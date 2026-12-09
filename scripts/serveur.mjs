@@ -1283,7 +1283,7 @@ if [[ $PSEUDO == 1 ]]; then
   install -d -m 700 "$(dirname "$K")"
   if [[ ! -s $K ]]; then (umask 077 && head -c 32 /dev/urandom | base64 >"$K"); fi
   info "Pseudonymisation de la copie (noms, adresses, textes privés, secrets)…"
-  if ! res=$(docker run --rm --network none --user 0 --entrypoint node -v "$E/data:/data" -v "$K:/cle:ro" ${ESSAI.image} scripts/pseudonymiser.mjs --base /data/grimoire.db --cle /cle); then
+  if ! res=$(docker run --rm --network none --user 0 --entrypoint node -v "$E/data:/data" -v "$K:/cle:ro" ${ESSAI.image} scripts/pseudonymiser.mjs --base /data/grimoire.db --cle /cle --fichiers /data/uploads); then
     rm -rf -- "$E/data"
     die "La pseudonymisation a échoué : la copie des données a été effacée, l'essai n'a pas été démarré."
   fi

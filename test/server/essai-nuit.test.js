@@ -37,7 +37,7 @@ if [[ $1 == run ]]; then
   while (($#)); do
     case $1 in -v) case $2 in *:/data) data=\${2%:/data} ;; *:/cle:ro) cle=\${2%:/cle:ro} ;; esac; shift 2 ;; *) shift ;; esac
   done
-  exec node ${shq(path.join(ROOT, 'scripts', 'pseudonymiser.mjs'))} --base "$data/grimoire.db" --cle "$cle"
+  exec node ${shq(path.join(ROOT, 'scripts', 'pseudonymiser.mjs'))} --base "$data/grimoire.db" --cle "$cle" --fichiers "$data/uploads"
 fi
 [[ $1 == inspect ]] && echo healthy
 exit 0
@@ -93,6 +93,7 @@ exit 0
     const iStop = appels.findIndex((l) => l.endsWith(' stop'));
     const iUp = appels.findIndex((l) => l.endsWith('up -d --force-recreate'));
     assert.ok(iRun >= 0 && iStop > iRun && iUp > iStop, `pseudonymiser, puis arrêter, échanger, redémarrer :\n${appels.join('\n')}`);
+    assert.ok(appels[iRun].includes('--fichiers /data/uploads'), 'fichiers privés retirés de la copie');
     const avant = fs.readFileSync(path.join(E, 'data', 'grimoire.db'));
 
     // une sauvegarde illisible : l'essai garde ses données, le passage est noté en échec

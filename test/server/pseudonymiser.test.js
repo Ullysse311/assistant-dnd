@@ -54,7 +54,23 @@ test('copie de production pseudonymisée : rien ne reste, déterministe, irréve
     assert.equal((await joueuse.post(`/api/invites/${inv.token}/accept`, { username: 'gwendoline', password: 'motdepasse-solide', displayName: 'Gwendoline Brisefer' })).status, 201);
     srv.ctx.db.prepare("UPDATE users SET email = 'gwen.brisefer@courriel-test.invalid' WHERE username = 'gwendoline'").run();
     const E = `/api/campaigns/${cid}/entries`;
-    const prive = (await joueuse.post(E, { type: 'note', title: 'Journal secret de Gwendoline', body: 'Mon adresse : 12 rue des Lilas, Quimperlé. Code du coffre 4471. Aldebert ne doit rien savoir.', visibility: 'private' })).body;
+    // fichiers : une photo gardée pour soi (citée par la note privée), une image « privée » citée par une carte partagée
+    // (image des joueurs d'une carte sous brouillard), une image partagée
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const envoyer = async (qui, nom, visibility) => {
+      const fd = new FormData();
+      fd.append('file', new Blob([png], { type: 'image/png' }), nom);
+      fd.append('visibility', visibility);
+      const r = await fetch(`${srv.base}/api/campaigns/${cid}/assets`, { method: 'POST', headers: { cookie: qui.cookie, 'x-grimoire': '1' }, body: fd });
+      assert.equal(r.status, 201);
+      return (await r.json()).id;
+    };
+    const photo = await envoyer(joueuse, 'coffre-lilas.png', 'private');
+    const masquee = await envoyer(mj, 'carte-masquee.png', 'private');
+    const partagee = await envoyer(mj, 'taverne.png', 'group');
+    fs.writeFileSync(path.join(srv.ctx.config.uploadsDir, `${photo}.flou`), 'flou');
+    assert.equal((await mj.post(E, { type: 'map', title: 'Les Marches', visibility: 'group', data: { image: partagee, playerImage: masquee, width: 400, height: 300 } })).status, 201);
+    const prive = (await joueuse.post(E, { type: 'note', title: 'Journal secret de Gwendoline', body: `Mon adresse : 12 rue des Lilas, Quimperlé. Code du coffre 4471. Aldebert ne doit rien savoir. ![](/api/campaigns/${cid}/assets/${photo})`, visibility: 'private' })).body;
     assert.ok(prive.id);
     // une seconde version : l'ancienne part dans entry_revisions, privée elle aussi
     assert.equal((await joueuse.patch(`${E}/${prive.id}`, { title: 'Journal secret de Gwendoline', body: 'Mon adresse : 12 rue des Lilas, Quimperlé. Code du coffre 4471 (changé).' })).status, 200);
@@ -71,7 +87,9 @@ test('copie de production pseudonymisée : rien ne reste, déterministe, irréve
     const cleA = crypto.randomBytes(32);
     const copie = (nom) => { const f = path.join(dir, nom); fs.copyFileSync(prod, f); return f; };
     const a = copie('a.db'), b = copie('b.db'), c = copie('c.db');
-    const bilan = pseudonymiser(a, cleA);
+    const fichiers = path.join(dir, 'uploads');
+    fs.cpSync(srv.ctx.config.uploadsDir, fichiers, { recursive: true });
+    const bilan = pseudonymiser(a, cleA, { fichiers });
     pseudonymiser(b, cleA);
     pseudonymiser(c, crypto.randomBytes(32));
     assert.equal(bilan.ok, true);
@@ -79,6 +97,13 @@ test('copie de production pseudonymisée : rien ne reste, déterministe, irréve
     assert.equal(bilan.administrateurs.length, 1);
     assert.match(bilan.administrateurs[0], /^joueur-[0-9a-f]{8}$/);
     assert.ok(bilan.textesPrives >= 2, JSON.stringify(bilan));
+    // fichier gardé pour soi : retiré de la copie (et son image floue), nom remplacé ; fichiers cités ou partagés : gardés
+    assert.equal(bilan.fichiersPrives, 1, JSON.stringify(bilan));
+    assert.equal(fs.existsSync(path.join(fichiers, photo)), false, 'photo privée retirée de la copie');
+    assert.equal(fs.existsSync(path.join(fichiers, `${photo}.flou`)), false, 'image floue retirée');
+    assert.equal(fs.existsSync(path.join(fichiers, masquee)), true, 'image des joueurs d’une carte partagée gardée');
+    assert.equal(fs.existsSync(path.join(fichiers, partagee)), true, 'image partagée gardée');
+    assert.equal(fs.existsSync(path.join(srv.ctx.config.uploadsDir, photo)), true, 'les fichiers de la production ne sont pas touchés');
 
     // 1. aucun nom ni texte d'origine : ni dans les octets du fichier…
     const octets = fs.readFileSync(a).toString('latin1').toLowerCase();
@@ -103,6 +128,11 @@ test('copie de production pseudonymisée : rien ne reste, déterministe, irréve
       assert.ok(u.email === null || u.email.endsWith('@essai.invalid'));
     }
     // 3. textes partagés gardés (volumes réels), noms remplacés ; textes privés remplacés, forme gardée
+    const noms = Object.fromEntries(db.prepare('SELECT id, name FROM assets').all().map((x) => [x.id, x.name]));
+    assert.equal(noms[photo].length, 'coffre-lilas.png'.length);
+    assert.notEqual(noms[photo], 'coffre-lilas.png');
+    assert.equal(noms[masquee], 'carte-masquee.png');
+    assert.equal(noms[partagee], 'taverne.png');
     const g = db.prepare('SELECT title, body FROM entries WHERE id = ?').get(groupe.id);
     assert.equal(g.title, 'Taverne du Sanglier');
     const gwen = users.find((u) => g.body.includes(u.display_name));
@@ -183,7 +213,7 @@ if [[ $1 == run ]]; then
   while (($#)); do
     case $1 in -v) case $2 in *:/data) data=\${2%:/data} ;; *:/cle:ro) cle=\${2%:/cle:ro} ;; esac; shift 2 ;; *) shift ;; esac
   done
-  exec node ${shq(path.join(ROOT, 'scripts', 'pseudonymiser.mjs'))} --base "$data/grimoire.db" --cle "$cle"
+  exec node ${shq(path.join(ROOT, 'scripts', 'pseudonymiser.mjs'))} --base "$data/grimoire.db" --cle "$cle" --fichiers "$data/uploads"
 fi
 [[ $1 == inspect ]] && echo healthy
 exit 0
@@ -222,6 +252,7 @@ exit 0
       const iUp = appels.findIndex((l) => l.endsWith('up -d --force-recreate'));
       assert.ok(iRun >= 0 && iUp > iRun, `pseudonymisation avant le démarrage :\n${appels.join('\n')}`);
       assert.ok(appels[iRun].includes(`-v ${K}:/cle:ro`), 'clé montée en lecture seule');
+      assert.ok(appels[iRun].includes('--fichiers /data/uploads'), 'fichiers privés retirés de la copie');
       // même clé la fois suivante : mêmes pseudonymes
       const premier = new Database(path.join(E, 'data', 'grimoire.db'), { readonly: true }).prepare('SELECT username FROM users').get().username;
       assert.equal(jouer(scriptEssai(opts)).status, 0);

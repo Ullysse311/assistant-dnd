@@ -10,12 +10,14 @@
 //   - complet : comptes (identifiant, nom affiché, adresse, mot de passe), noms des joueurs partout où ils apparaissent
 //     (textes, JSON, journaux), textes privés (notes privées et leurs versions, messages chuchotés, limites et retours de
 //     sécurité, mots des cadeaux et des demandes de jet), sessions, jetons, clés, codes, abonnements push, journaux
-//     d'erreurs et d'administration ; index de recherche reconstruits ; fichier réécrit (VACUUM) sans pages libres.
+//     d'erreurs et d'administration ; fichiers privés envoyés (images, PDF d'une note privée) retirés de la copie ;
+//     index de recherche reconstruits ; fichier réécrit (VACUUM) sans pages libres.
 //
 // Utilisation (lancé par l'environnement d'essai sur sa copie, jamais sur la base en service) :
-//   node scripts/pseudonymiser.mjs --base grimoire.db --cle FICHIER [--creer-cle]
+//   node scripts/pseudonymiser.mjs --base grimoire.db --cle FICHIER [--creer-cle] [--fichiers DOSSIER]
 //        --cle        fichier de la clé (32 octets, base64) ; --creer-cle la crée (600) si elle manque
-//   Sortie : une ligne JSON { ok, comptes, administrateurs: [identifiants pseudonymes], textesPrives, tablesVidees, ... }
+//        --fichiers   dossier des fichiers envoyés de la copie (uploads) : les fichiers privés y sont effacés
+//   Sortie : une ligne JSON { ok, comptes, administrateurs: [identifiants pseudonymes], textesPrives, fichiersPrives, ... }
 //   Personne ne peut plus se connecter avec son mot de passe : un lien de réinitialisation se crée dans l'essai pour un
 //   identifiant pseudonyme (scripts/admin.mjs reset-link).
 import fs from 'node:fs';
@@ -127,10 +129,18 @@ const existe = (db, table) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE ty
 const colonnes = (db, table) => db.prepare(`PRAGMA table_info("${table}")`).all();
 const ignoree = (t) => t.startsWith('sqlite_') || t === '_migrations' || /(^|_)fts($|_)/.test(t);
 
-/** Pseudonymise la base (fichier, sur place). Rend le bilan. */
-export function pseudonymiser(fichier, cle) {
+/**
+ * Pseudonymise la base (fichier, sur place). Rend le bilan.
+ * @param {string} fichier base SQLite (une copie, jamais la base en service)
+ * @param {Buffer} cle clé du HMAC (32 octets)
+ * @param {{ fichiers?: string }} [options] fichiers : dossier des fichiers envoyés de la copie (les fichiers privés y
+ *   sont effacés : image ou PDF d'une note privée, fichier gardé pour soi)
+ */
+export function pseudonymiser(fichier, cle, { fichiers } = {}) {
   const db = new Database(fichier);
-  const bilan = { ok: false, comptes: 0, administrateurs: [], textesPrives: 0, tablesVidees: 0, colonnesRevues: 0, valeursNoms: 0 };
+  const bilan = { ok: false, comptes: 0, administrateurs: [], textesPrives: 0, fichiersPrives: 0, tablesVidees: 0, colonnesRevues: 0, valeursNoms: 0 };
+  /** fichiers privés à effacer de la copie une fois la base écrite */
+  const aEffacer = [];
   try {
     db.pragma('journal_mode = DELETE');
     db.pragma('secure_delete = ON');
@@ -179,6 +189,36 @@ export function pseudonymiser(fichier, cle) {
       prive('safety_feedback', 'WHERE t.note IS NOT NULL', ['note']);
       prive('gifts', 'WHERE t.note IS NOT NULL', ['note']);
       prive('roll_requests', 'WHERE t.note IS NOT NULL', ['note']);
+      // fichiers privés (gardés pour soi : image d'une note privée, document personnel) : nom remplacé, contenu retiré de
+      // la copie (le Grimoire répond 404 pour un fichier absent). Un fichier « privé » encore cité par ce qui reste
+      // partagé après l'étape 3 (image des joueurs d'une carte sous brouillard, portrait d'une fiche…) n'est pas un
+      // texte privé : il reste, comme les fichiers partagés (volumes réels).
+      if (existe(db, 'assets')) {
+        const privees = new Set(db.prepare("SELECT id FROM assets WHERE visibility = 'private'").all().map((a) => String(a.id)));
+        const citees = new Set();
+        if (privees.size) {
+          db.function('gdg_cite', { deterministic: true }, (v) => {
+            if (typeof v === 'string' && v.length >= 8) for (const id of privees) if (!citees.has(id) && v.includes(id)) citees.add(id);
+            return 0;
+          });
+          for (const { name: t } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql NOT LIKE 'CREATE VIRTUAL TABLE%'").all()) {
+            if (ignoree(t) || t === 'assets' || TABLES_VIDEES.includes(t)) continue;
+            for (const c of colonnes(db, t)) {
+              if (/TEXT|^$/i.test(c.type)) db.prepare(`SELECT COUNT(gdg_cite("${c.name}")) FROM "${t}"`).get();
+            }
+          }
+        }
+        const retires = [...privees].filter((id) => !citees.has(id));
+        aEffacer.push(...retires);
+        bilan.fichiersPrives = retires.length;
+        if (retires.length) {
+          db.exec('CREATE TEMP TABLE gdg_retires (id TEXT PRIMARY KEY)');
+          const ins = db.prepare('INSERT INTO gdg_retires (id) VALUES (?)');
+          for (const id of retires) ins.run(id);
+          prive('assets', 'WHERE t.name IS NOT NULL AND t.id IN (SELECT id FROM gdg_retires)', ['name']);
+          db.exec('DROP TABLE gdg_retires');
+        }
+      }
 
       // 4. noms des joueurs partout ailleurs (textes partagés, JSON, journaux, noms recopiés)
       db.function('gdg_contient_nom', { deterministic: true }, (v) => (noms.contient(v) ? 1 : 0));
@@ -195,6 +235,13 @@ export function pseudonymiser(fichier, cle) {
       }
     })();
 
+    // 4 bis. contenu des fichiers privés retiré de la copie (et leur image floue de remplacement)
+    if (fichiers) {
+      for (const id of aEffacer) {
+        if (!/^[\w-]+$/.test(id)) continue; // (identifiants internes : jamais de chemin)
+        for (const f of [id, `${id}.flou`]) fs.rmSync(path.join(fichiers, f), { force: true });
+      }
+    }
     // 5. index de recherche reconstruits et compactés (aucun mot d'origine ne reste dans leurs segments)
     if (existe(db, 'entries_fts')) { db.exec("INSERT INTO entries_fts(entries_fts) VALUES('rebuild')"); db.exec("INSERT INTO entries_fts(entries_fts) VALUES('optimize')"); }
     if (existe(db, 'search_fts')) {
@@ -212,13 +259,13 @@ export function pseudonymiser(fichier, cle) {
 export function main(argv = process.argv.slice(2), sortie = console) {
   let v;
   try {
-    v = parseArgs({ args: argv, options: { base: { type: 'string' }, cle: { type: 'string' }, 'creer-cle': { type: 'boolean' } } }).values;
+    v = parseArgs({ args: argv, options: { base: { type: 'string' }, cle: { type: 'string' }, 'creer-cle': { type: 'boolean' }, fichiers: { type: 'string' } } }).values;
   } catch (e) { sortie.error(e.message); return 2; }
-  if (!v.base || !v.cle) { sortie.error('Utilisation : node scripts/pseudonymiser.mjs --base grimoire.db --cle FICHIER [--creer-cle]'); return 2; }
+  if (!v.base || !v.cle) { sortie.error('Utilisation : node scripts/pseudonymiser.mjs --base grimoire.db --cle FICHIER [--creer-cle] [--fichiers DOSSIER]'); return 2; }
   try {
     if (!fs.existsSync(v.base)) throw new Error(`Base introuvable : ${v.base}`);
     if (v['creer-cle'] && !fs.existsSync(v.cle)) creerCle(v.cle);
-    const bilan = pseudonymiser(v.base, lireCle(v.cle));
+    const bilan = pseudonymiser(v.base, lireCle(v.cle), { fichiers: v.fichiers });
     sortie.log(JSON.stringify(bilan));
     return 0;
   } catch (e) {

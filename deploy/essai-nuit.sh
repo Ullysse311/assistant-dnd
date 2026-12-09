@@ -104,7 +104,7 @@ passage() {
   if [[ -f $E/data/secret ]]; then cp -p -- "$E/data/secret" "$W/data/secret"; fi
   rm -rf -- "$W/x"
   info "Pseudonymisation de $(basename "$S")…"
-  if ! res=$(docker run --rm --network none --user 0 --entrypoint node -v "$W/data:/data" -v "$K:/cle:ro" "$IMAGE" scripts/pseudonymiser.mjs --base /data/grimoire.db --cle /cle); then
+  if ! res=$(docker run --rm --network none --user 0 --entrypoint node -v "$W/data:/data" -v "$K:/cle:ro" "$IMAGE" scripts/pseudonymiser.mjs --base /data/grimoire.db --cle /cle --fichiers /data/uploads); then
     printf 'dernier=%s\nresultat=echec\nsauvegarde=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$S")" >"$ETAT"
     die "La pseudonymisation a échoué : l'essai garde ses données d'avant."
   fi
