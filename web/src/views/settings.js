@@ -32,6 +32,7 @@ import { jetonsSection, jetonsForms, adminJetonsPanel } from './_jetons-api.js';
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
+import { adminCan, hasAdminSection, delegueBanner, rolesPanel, demandesPanel, moderationPanel } from './_admin-roles.js'; // 3.2 (lot 8, AD4 + AD7)
 import { usdText } from '../../../shared/aicost.js';
 import './_invitation-qr.js'; // 2.8 (A11) : « Montrer le QR code » d'une invitation (action iq-show)
 /** 3.0 (VP6) : l'appareil sait-il vibrer ? (Android ; ni iPhone ni PC) */
@@ -58,7 +59,7 @@ const SECTIONS = [
   { id: 'donnees', icon: 'database' },
   { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
   { id: 'modules', icon: 'sliders', when: (ctx) => !!ctx.cid && ctx.role === 'gm' }, // modules et vocabulaire (2.6, A14)
-  { id: 'admin', icon: 'key', when: (ctx) => !!ctx.me?.isAdmin },
+  { id: 'admin', icon: 'key', when: (ctx) => hasAdminSection(ctx) }, // 3.2 (AD4) : administrateur complet ou rôle délégué
   { id: 'apropos', icon: 'book' },
 ];
 const visibleSections = (ctx) => SECTIONS.filter((s) => !s.when || s.when(ctx));
@@ -639,34 +640,39 @@ function admin(ctx) {
   const made = ctx.ui.newCampaign;
   const users = ctx.store.get(USERS)?.items || [];
   const gms = users.filter((u) => !u.disabled && u.id !== ctx.me?.id);
-  return `<p class="hint">${th('outils.adm.intro')}</p>
-    ${sub(th('cpt.dash.title'), adminDashboard(ctx), 'ad-dash')}
-    ${sub(th('adm.users.title'), adminUsers(ctx), 'ad-users')}
-    ${sub(th('adm.pending.title'), adminPending(ctx), 'ad-pending')}
-    ${sub(th('outils.adm.invite'), `<form class="form" data-form="ou-adm-invite" data-key="f-adm" novalidate>
-        <label class="check full"><input type="checkbox" name="makeAdmin" id="ou-adm-admin"><span>${th('outils.adm.makeAdmin')}<small>${th('outils.adm.makeAdminHint')}</small></span></label>
+  // 3.2 (lot 8, AD4) : chaque panneau n'apparaît que pour la portée qui le permet (le serveur vérifie aussi chaque route)
+  const can = (p) => adminCan(ctx, p);
+  const full = !!ctx.me?.isAdmin;
+  return `<p class="hint">${th('outils.adm.intro')}</p>${delegueBanner(ctx)}
+    ${can('surveillance') ? sub(th('cpt.dash.title'), adminDashboard(ctx), 'ad-dash') : ''}
+    ${can('comptes') ? sub(th('adm.users.title'), adminUsers(ctx), 'ad-users') : ''}
+    ${can('comptes') || can('moderation') ? sub(th('adm.pending.title'), adminPending(ctx), 'ad-pending') : ''}
+    ${can('comptes') ? sub(th('outils.adm.invite'), `<form class="form" data-form="ou-adm-invite" data-key="f-adm" novalidate>
+        ${full ? `<label class="check full"><input type="checkbox" name="makeAdmin" id="ou-adm-admin"><span>${th('outils.adm.makeAdmin')}<small>${th('outils.adm.makeAdminHint')}</small></span></label>` : ''}
         ${fieldHtml({ id: 'admDays', label: t('outils.inv.days'), type: 'select', value: '7', options: DAYS.map((d) => [String(d), t('outils.days', { n: d })]) })}
         <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.adm.create')}</span></button></div></form>
-      ${inv ? `<div class="banner ok" data-key="adm-new" role="status">${icon('link')}<div class="grow"><b>${th(inv.admin ? 'outils.adm.readyAdmin' : 'outils.adm.ready')}</b><div class="ou-copybox"><code id="ou-adm-url" class="grow">${esc(inv.url)}</code>${copyBtn(inv.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, inv.expiresAt) })}</p></div></div>` : ''}`, 'ad-inv')}
-    ${sub(th('outils.adm.campaign'), `<form class="form" data-form="ou-adm-camp" data-key="f-admc" novalidate>
+      ${inv ? `<div class="banner ok" data-key="adm-new" role="status">${icon('link')}<div class="grow"><b>${th(inv.admin ? 'outils.adm.readyAdmin' : 'outils.adm.ready')}</b><div class="ou-copybox"><code id="ou-adm-url" class="grow">${esc(inv.url)}</code>${copyBtn(inv.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, inv.expiresAt) })}</p></div></div>` : ''}`, 'ad-inv') : ''}
+    ${can('campagnes') ? sub(th('outils.adm.campaign'), `<form class="form" data-form="ou-adm-camp" data-key="f-admc" novalidate>
         ${fieldHtml({ id: 'admCampName', label: t('outils.camp.name'), required: true, maxlength: 120 })}
         ${fieldHtml({ id: 'admCampGm', label: t('adm.camp.gm'), type: 'select', value: '', options: [['', t('adm.camp.gmMe', { name: ctx.me?.displayName || '' })], ...gms.map((u) => [u.id, `${u.displayName} (@${u.username})`])] })}
         <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'admCampLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], ctx.lang, t('outils.camp.lang'))}</fieldset>
         <fieldset class="field full"><legend>${th('rules.choose')}</legend>${rulesetPicker(ctx, 'admCampRules', 'srd52')}<p class="hint">${th('rules.chooseHint')}</p></fieldset>
         <div class="row full"><button type="submit" class="btn primary">${icon('castle')}<span>${th('outils.adm.createCamp')}</span></button></div></form>
-      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp')}
-    ${sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps')}
-    ${sub(th('cpt.adm.ai.title'), adminAiPanel(ctx), 'ad-ai')}
-    ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
-    ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
-    ${sub(th('mfa.adm.title'), adminMfaPanel(ctx), 'ad-mfa')}
-    ${sub(th('apiv1.adm.title'), adminJetonsPanel(ctx), 'ad-api')}
-    ${annoncesAdminPanel(ctx)}
-    ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
-    ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
-    ${sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health')}
-    ${sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts')}
-    ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}`;
+      ${made ? `<div class="banner ok" data-key="adm-camp" role="status">${icon('check')}<span class="grow">${made.gmName ? th('adm.camp.madeFor', { name: made.name, gm: made.gmName }) : th('outils.adm.campMade', { name: made.name })}</span>${made.mine ? `<a class="btn sm" href="${esc(ctx.href({ cid: made.id }))}">${th('outils.adm.open')}</a>` : ''}</div>` : ''}`, 'ad-camp') : ''}
+    ${can('campagnes') ? sub(th('adr.req.title'), demandesPanel(ctx), 'ad-requests') : ''}
+    ${can('campagnes') ? sub(th('cv.adm.camps.title'), adminCampaignsPanel(ctx), 'ad-camps') : can('moderation') ? sub(th('adr.mod.title'), moderationPanel(ctx), 'ad-moderation') : ''}
+    ${can('campagnes') ? sub(th('cpt.adm.ai.title'), adminAiPanel(ctx), 'ad-ai') : ''}
+    ${can('campagnes') ? sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators') : ''}
+    ${can('sauvegardes') ? sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport') : ''}
+    ${can('comptes') ? sub(th('mfa.adm.title'), adminMfaPanel(ctx), 'ad-mfa') : ''}
+    ${can('comptes') ? sub(th('apiv1.adm.title'), adminJetonsPanel(ctx), 'ad-api') : ''}
+    ${can('campagnes') ? annoncesAdminPanel(ctx) : ''}
+    ${full ? sub(th('adr.title'), rolesPanel(ctx), 'ad-roles') : ''}
+    ${can('surveillance') ? sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit') : ''}
+    ${can('sauvegardes') ? sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups') : ''}
+    ${can('surveillance') ? sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health') : ''}
+    ${can('surveillance') ? sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts') : ''}
+    ${can('surveillance') ? sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors') : ''}`;
 }
 
 /** Santé du serveur : bilan à la demande (GET /api/admin/health, textes déjà dans la langue du compte). */

@@ -18,6 +18,7 @@ import { app } from '../core/app.js';
 import { skel, loadError } from './_outils.js';
 import { sizeText, usageState, AI_PERIODS, GRANT_DEFAULTS, QUOTA_LIMITS } from '../../../shared/campagnes.js';
 import { campaignFactsLine, asleepPill, campaignAiLine, quotaCostField, quotaCostValue } from './_compte-campagnes.js'; // 2.8 (A9 + A12)
+import { accessRequestBlock } from './_admin-roles.js'; // 3.2 (lot 8, AD7)
 
 export const RIGHTS = '/api/me/campaign-rights';
 export const ADMIN_CAMPAIGNS = '/api/admin/campaigns';
@@ -164,7 +165,8 @@ export function createButton(ctx, cls = 'btn primary') {
   if (!ctx.me || ctx.me.isAdmin) return '';
   const q = ctx.use(RIGHTS, { ttl: 60000 });
   const r = q.data;
-  if (!r || (!r.can && !r.max)) return '';
+  // 3.2 (AD7) : sans le droit de créer, « Demander à héberger ma campagne » (ou l'état de la demande)
+  if (!r || (!r.can && !r.max)) return r ? accessRequestBlock(ctx, cls) : '';
   if (!r.can) return `<p class="small cv-limit" data-key="cv-limit">${th('cv.clone.limit', { n: r.active, max: r.max })}</p>`;
   return `<button type="button" class="${cls}" data-a="cv-create">${icon('castle')}<span>${th('cv.create.btn')}</span></button>`;
 }
