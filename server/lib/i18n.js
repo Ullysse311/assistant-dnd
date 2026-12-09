@@ -179,7 +179,7 @@ const EXACT = {
   'Seuls le MJ et l’auteur de la session l’annoncent sur Discord.': 'Only the GM and the session’s author can announce it on Discord.',
   'Publie d’abord la session au groupe : une annonce ne montre que ce que tout le groupe peut lire.': 'Share the session with the group first: an announcement only shows what the whole group can read.',
   'Cette session n’est plus planifiée.': 'This session is no longer planned.', 'Cette session n’est pas terminée.': 'This session has not ended.',
-  'Cette session n’a pas encore de résumé.': 'This session has no recap yet.',
+  'Cette session n’a pas encore de résumé.': 'This session has no summary yet.',
   'Discord n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Discord is not set up for this campaign (the GM adds a webhook in the settings).',
   'La session a changé depuis l’aperçu : relis le texte avant de l’envoyer.': 'The session changed since the preview: read the text again before sending it.',
   'Environnement d’essai : rien n’est envoyé sur Discord.': 'Trial environment: nothing is sent to Discord.', 'Discord ne répond pas.': 'Discord is not responding.',

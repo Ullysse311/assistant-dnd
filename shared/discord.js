@@ -80,7 +80,7 @@ export function longDate(date, lang) {
 
 const L = {
   fr: { planned: 'Prochaine session', recap: 'Résumé de la session', on: (d) => `Le ${d}`, at: (t) => ` à ${t}`, tbd: 'Date à fixer', more: 'Suite', page: 'Sur le Grimoire' },
-  en: { planned: 'Next session', recap: 'Session recap', on: (d) => `On ${d}`, at: (t) => ` at ${t}`, tbd: 'Date to be set', more: 'Read more', page: 'On the Grimoire' },
+  en: { planned: 'Next session', recap: 'Session summary', on: (d) => `On ${d}`, at: (t) => ` at ${t}`, tbd: 'Date to be set', more: 'Read more', page: 'On the Grimoire' },
 };
 
 /**

@@ -47,7 +47,7 @@ test('texte : résumé (liens internes réduits, variantes bilingues, titres), m
   const first = discordText({ event: 'recap_published', title: 'Soirée 3', body, url: 'https://g.example/x' }, { variant: 'first' }).text;
   assert.equal(first, '**Résumé de la session : Soirée 3**\n\n# Ce soir\n\n- Le passeur a parlé à <@\u200b123> et @\u200bhere\n- Voir la carte\n**Détail**\n\nSur le Grimoire : <https://g.example/x>');
   const second = discordText({ event: 'recap_published', title: 'Soirée 3', body, url: 'https://g.example/x' }, { variant: 'second', lang: 'en' }).text;
-  assert.equal(second, '**Session recap: Soirée 3**\n\n# Tonight\n\nEnglish part\n\nOn the Grimoire: <https://g.example/x>');
+  assert.equal(second, '**Session summary: Soirée 3**\n\n# Tonight\n\nEnglish part\n\nOn the Grimoire: <https://g.example/x>');
   // neutralisation idempotente, sur toutes les formes de mention
   for (const m of ['@everyone', '@HERE', '<@1>', '<@!1>', '<@&9>', '<#5>', '</commande:1>']) {
     const n = neutralize(m);
@@ -109,7 +109,7 @@ test('aperçu : texte exact pour le MJ et l’auteur ; jamais un invité, un aut
   assert.equal(p.body.postedAt, null);
   const r = await P.julien.get(`${B()}/discord/preview?event=recap_published&id=${ended.id}&lang=en`);
   assert.equal(r.status, 200, r.text);
-  assert.match(r.body.text, /^\*\*Session recap · Mages de Toulouse: Soirée 4\*\*\n\nLe groupe a traversé le gué\. @\u200beveryone/);
+  assert.match(r.body.text, /^\*\*Session summary · Mages de Toulouse: Soirée 4\*\*\n\nLe groupe a traversé le gué\. @\u200beveryone/);
   assert.equal((await P.guest.get(`${B()}/discord/preview?event=session_planned&id=${planned.id}`)).status, 403, 'invité');
   assert.equal((await P.remy.get(`${B()}/discord/preview?event=session_planned&id=${planned.id}`)).status, 403, 'autre joueur');
   const np = await P.gm.get(`${B()}/discord/preview?event=session_planned&id=${prive.id}`);
