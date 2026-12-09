@@ -34,7 +34,7 @@ async function demarrer(racine) {
   const { makeClient } = await imp(racine, 'test/server/helpers.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-qa3-'));
   const config = loadConfig({ DATA_DIR: dir, PORT: '0', LOG_LEVEL: 'silent', BASE_URL: 'http://127.0.0.1:0', VAPID_AUTO: '0', ALERTS: '0' });
-  config.loginRateLimit = 1e6; config.apiRateLimit = 1e9;
+  config.loginRateLimit = 1e6; config.apiRateLimit = 1e9; config.limitesCompte = false;
   const ctx = createContext(config);
   const app = await createApp(ctx);
   const server = await new Promise((resolve) => { const x = app.listen(0, '127.0.0.1', () => resolve(x)); });

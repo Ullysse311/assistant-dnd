@@ -91,7 +91,7 @@ export async function demarrerMonde({ racine, journal = () => {}, etats = Object
     DATA_DIR: dir, PORT: '0', LOG_LEVEL: 'silent', BASE_URL: 'http://127.0.0.1:0', GRIMOIRE_ESSAI: '1', VAPID_AUTO: '0',
     SMTP_URL: 'smtp://forge:forge@127.0.0.1:1?tls=off', ALERTS: '0', ...env,
   });
-  config.loginRateLimit = 1e6; config.apiRateLimit = 1e9; config.vapidPublic = ''; config.vapidPrivate = '';
+  config.loginRateLimit = 1e6; config.apiRateLimit = 1e9; config.limitesCompte = false; config.vapidPublic = ''; config.vapidPrivate = '';
   config.pushHosts = ['push.forge.invalid']; // abonnements push acceptés, jamais envoyés (essai, sans clés VAPID)
   const ctx = createContext(config);
   const app = await createApp(ctx);

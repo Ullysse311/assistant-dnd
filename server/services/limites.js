@@ -11,6 +11,8 @@
 //    ne doit jamais l'être sans le savoir) ;
 //  - place maximale par membre (fichiers envoyés, toutes campagnes) : réglage de l'administrateur (auth_policy
 //    « limits.userStorageMb », vide = sans limite), vérifiée à l'envoi d'un fichier (413 « quota_user_storage »).
+// Seuils par compte : ctx.config.limitesCompte (objet par genre) ; false les coupe (bancs de la Forge seulement, comme
+// apiRateLimit relevé : ces bancs font des milliers d'appels par compte ; les limites ont leurs propres tests).
 import { AppError } from '../lib/errors.js';
 import { tr, langOf } from '../lib/i18n.js';
 import { lirePolitique, ecrirePolitique } from '../lib/politique.js';
@@ -55,7 +57,7 @@ function memoire(ctx) {
 export function compter(ctx, userId, method, path) {
   const mem = memoire(ctx);
   const genre = genreRoute(method, path);
-  const limite = Number(ctx.config?.limitesCompte?.[genre] ?? LIMITES[genre]) || LIMITES[genre];
+  const limite = Number((ctx.config?.limitesCompte || {})[genre] ?? LIMITES[genre]) || LIMITES[genre];
   const t = horloge(ctx);
   const fenetre = Math.floor(t / 60_000);
   const cle = `${userId}|${genre}`;
@@ -116,7 +118,8 @@ export function limiterCompte(ctx) {
   return (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => {
     // déjà comptée par une garde précédente (rejeu des écritures, puis garde de la route) : même verdict
     if (req._limiteCompte) return next(req._limiteRefus || undefined);
-    if (!req.user?.id) return next();
+    // bancs de la Forge (des milliers d'appels par compte, comme pour apiRateLimit) : config.limitesCompte = false
+    if (!req.user?.id || ctx.config?.limitesCompte === false) return next();
     req._limiteCompte = true;
     const path = req.path || req.url;
     const trop = compter(ctx, req.user.id, req.method, path);

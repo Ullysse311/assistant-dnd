@@ -221,6 +221,9 @@ test('SV10 : limite par compte et par genre de route (429 avec Retry-After), les
     assert.equal((await roll(P.julien)).status, 201);
     // le rejeu d'une écriture (Idempotency-Key) ne contourne pas la limite
     assert.equal((await P.remy.post(`/api/campaigns/${P.cid}/dice`, { expr: '1d6', visibility: 'group' }, { 'idempotency-key': `k-${Date.now()}` })).status, 429);
+    // bancs de la Forge seulement : limitesCompte = false coupe les limites par compte
+    ctx.config.limitesCompte = false;
+    assert.equal((await roll(P.remy)).status, 201);
   } finally { delete ctx.config.limitesCompte; ctx.limites.fenetres.clear(); }
 });
 

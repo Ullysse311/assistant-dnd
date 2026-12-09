@@ -19,6 +19,7 @@ export async function demarrer(env = {}) {
   // le banc fait des milliers d'appels depuis la même adresse : limites de débit relevées (elles ont leurs propres tests)
   config.loginRateLimit = 100000;
   config.apiRateLimit = 1000000;
+  config.limitesCompte = false; // limites par compte (3.2, SV10)
   config.oauthRegisterRateLimit = 100000;
   config.oauthTokenRateLimit = 100000;
   const ctx = createContext(config);
