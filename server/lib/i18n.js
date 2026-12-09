@@ -497,6 +497,12 @@ const EXACT = {
   'Élément introuvable.': 'Item not found.',
   'Piège maison illisible.': 'Unreadable homebrew trap.',
   'Élément trop gros pour la bibliothèque.': 'Item too large for the library.',
+  // 3.2 (lot 10, MJ7) : carnet de bord du MJ
+  'Ce personnage n’est pas à ce joueur.': 'This character does not belong to that player.',
+  'Joueur introuvable dans cette campagne.': 'Player not found in this campaign.',
+  'Choisis le joueur qui a brillé.': 'Choose the player who shone.',
+  'Écris quelques mots.': 'Write a few words.',
+  'Marque du carnet introuvable.': 'Logbook mark not found.',
   'Ta bibliothèque garde 500 éléments au plus : retires-en d\'abord.': 'Your library keeps at most 500 items: remove some first.',
   'Ta bibliothèque est pleine (images) : retires-en une carte ou un portrait d’abord.': 'Your library is full (images): remove a map or a portrait first.',
 };
@@ -522,6 +528,9 @@ const SMTP_EN = [
 ];
 const smtpEn = (s) => { for (const [re, fn] of SMTP_EN) { const m = String(s).match(re); if (m) return fn(m); } return s; };
 const PATTERNS = [
+  // 3.2 (lot 10, MJ7) : carnet de bord du MJ
+  [/^Le carnet garde (\d+) marques par session au plus\.$/, (m) => `The logbook keeps at most ${m[1]} marks per session.`],
+  [/^Le carnet garde (\d+) marques ouvertes au plus : marque-en d’abord comme faites\.$/, (m) => `The logbook keeps at most ${m[1]} open marks: mark some as done first.`],
   // 3.2 (lot 9, JO8 à JO10) : prétirés, notes vocales de session, sondages entre deux sessions
   [/^Note vocale trop lourde \((\d+) Mo au plus\)\.$/, (m) => `Voice note too large (at most ${m[1]} MB).`],
   [/^Durée invalide : (\d+) minutes au plus\.$/, (m) => `Invalid duration: at most ${m[1]} minutes.`],

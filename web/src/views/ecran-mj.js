@@ -13,6 +13,7 @@
    remarque ? ».
    2.9 (M10) : panneau « Scène en cours » (_scenes-live.js) : la scène du plan de séance de la soirée et ses gestes.
    3.0 (lot 4, MJ1) : panneau « Régie » (_regie.js) : ce que montre l'écran de table et ce qu'il montrera ensuite. */
+import { logbookPanel } from './_carnet-bord.js'; // 3.2 (lot 10, MJ7) : carnet de bord de la session
 import { derive } from '../../../shared/rules/character.js';
 import { getClass } from '../../../shared/rules/classes.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
@@ -246,7 +247,7 @@ const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${pollPanelH
 const scenePanel = (ctx) => panel(ctx, 'scene', 'mjChecklist', 'scn.panel', scenePanelBody(ctx, { panel: true }));
 
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
-const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, regie: regiePanel, srd: compendiumPanel };
+const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, regie: regiePanel, srd: compendiumPanel, log: logbookPanel };
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };

@@ -128,6 +128,7 @@ const fr = {
   'lay.mj.tv': 'Ce que montre l’écran de table.',
   'lay.mj.regie': 'Régie de l’écran de table : miniature en direct, file de ce qui sera montré, écran noir, minuteur, caméra, PNJ qui parle.',
   'lay.mj.srd': 'Recherche rapide dans les règles.',
+  'lay.mj.log': 'Chronomètre de la session et marques rapides : à reprendre, idée, promesse, a brillé.', // 3.2 (lot 10, MJ7)
   'lay.mj.rolls': 'Demander un jet aux joueurs, suivre leurs résultats, « Qui remarque ? ».',
   // fiche
   'fd.secs.menu': 'Réorganiser la fiche',
@@ -285,6 +286,7 @@ const en = {
   'lay.mj.tv': 'What the table screen shows.',
   'lay.mj.regie': 'Table screen control room: live thumbnail, what comes next, black screen, timer, camera, speaking NPC.',
   'lay.mj.srd': 'Quick rules search.',
+  'lay.mj.log': 'Session stopwatch and quick marks: follow up, idea, promise, shone.',
   'lay.mj.rolls': 'Ask players for a roll, follow their results, “Who notices?”.',
   // fiche
   'fd.secs.menu': 'Rearrange the sheet',

@@ -26,6 +26,7 @@ const MJ_PANELS = {
   regie: ['mjScreen', 'cin.rg.title'], // 3.0 (lot 4, MJ1) : régie de l'écran de table
   srd: ['book', 'mj.screen.compendium'],
   scene: ['mjChecklist', 'scn.panel'], // 2.9 (M10) : scène en cours du plan de séance
+  log: ['mjLogbook', 'lgb.panel'], // 3.2 (lot 10, MJ7) : carnet de bord de la session
 };
 /** Écran du MJ par défaut : tous les panneaux, en petit (trois colonnes au PC, deux sur tablette, une au téléphone). */
 export const mjDefault = () => ({ v: 2, active: 'pdef', pages: [{ id: 'pdef', name: '', def: true, from: 'default', layout: 'grid', cols: 3, widgets: ECRAN_MJ_PANELS.map((id) => ({ id: `w-${id}`, type: id, size: 's' })) }] });

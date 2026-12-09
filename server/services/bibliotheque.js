@@ -47,7 +47,10 @@ function out(ctx, row, { full = false } = {}) {
   return full ? { ...base, data } : base;
 }
 
-/** Ce que contient la bibliothèque du compte (récents d'abord), avec la place prise. */
+/**
+ * Ce que contient la bibliothèque du compte (récents d'abord), avec la place prise.
+ * @param {any} ctx @param {any} user @param {{ kind?: string }} [q]
+ */
 export function list(ctx, user, { kind } = {}) {
   if (kind !== undefined && kind !== '') oneOf(kind, LIB_KINDS, { name: 'genre' });
   const rows = ctx.db.prepare(`SELECT * FROM gm_library WHERE owner_id = ? ${kind ? 'AND kind = ?' : ''} ORDER BY updated_at DESC LIMIT ${LIB_LIMITS.items}`).all(...[user.id, kind].filter(Boolean));
@@ -59,7 +62,10 @@ export function get(ctx, user, id) {
   if (!row) throw notFound('Élément de bibliothèque introuvable.');
   return out(ctx, row, { full: true });
 }
-/** Renommer (propriétaire). */
+/**
+ * Renommer (propriétaire).
+ * @param {any} ctx @param {any} user @param {string} id @param {{ title?: string, ifVersion?: number }} [body]
+ */
 export function rename(ctx, user, id, { title, ifVersion } = {}) {
   const row = rowOf(ctx, user.id, id);
   if (!row) throw notFound('Élément de bibliothèque introuvable.');
@@ -148,6 +154,7 @@ function captureFrom(ctx, actor, kind, id) {
 /**
  * « Envoyer à ma bibliothèque » : copie de l'élément (contenu maison, PNJ, piège maison, carte) dans la bibliothèque du
  * MJ. Un élément déjà envoyé depuis cette campagne est mis à jour (version suivante), pas doublé.
+ * @param {any} ctx @param {any} actor @param {{ kind?: string, id?: string }} [body]
  * @returns {{ item: any, created: boolean }}
  */
 export function send(ctx, actor, { kind, id } = {}) {

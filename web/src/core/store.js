@@ -297,6 +297,8 @@ export function onEvent(evt) {
   if (evt.kind === 'entry' && (evt.type === 'map' || evt.type === 'pin')) invalidate(`${base}/atlas`);
   // 3.1 (lot 6, MJ10) : documents en morceaux (un morceau donné, une énigme résolue)
   if (evt.kind === 'entry' && evt.type === 'handout') invalidate(`${base}/documents/`);
+  // 3.2 (lot 10, MJ7, MJ8) : une session qui commence ou finit change le carnet de bord (reprises) et les projecteurs
+  if (evt.kind === 'entry' && evt.type === 'session') { invalidate(`${base}/logbook`); invalidate(`${base}/spotlight`); }
   switch (evt.kind) {
     case 'entry':
       if (v2 && (hasItem || evt.gone || evt.action === 'deleted')) applyEntry(base, evt); else invalidateEntries(base, evt.type);
@@ -326,6 +328,8 @@ export function onEvent(evt) {
       break;
     }
     case 'whisper': if (!hasItem && !evt.gone) invalidate(`${base}/whispers`, { exact: true }); break;
+    // 3.2 (lot 10, MJ7 + MJ8) : carnet de bord du MJ (l'avis ne part qu'aux MJ) et projecteurs qui en dépendent
+    case 'logbook': invalidate(`${base}/logbook`); invalidate(`${base}/spotlight`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
     case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
     case 'notification': invalidate('/api/notifications'); break;

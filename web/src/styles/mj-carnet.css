@@ -18,3 +18,40 @@
 .lib-src-g + .lib-src-g { margin-top: 12px; }
 .lib-src li { gap: 8px; }
 .lib-src .s { display: block; }
+
+/* ---- carnet de bord (panneau de l'écran du MJ, plan de session) */
+.lgb { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lgb-clock { margin: 0; gap: 8px; align-items: baseline; }
+.lgb-st { min-width: 0; overflow-wrap: anywhere; }
+.lgb-time { font-size: 1.5rem; font-weight: 700; letter-spacing: .02em; }
+.lgb-form { display: flex; flex-direction: column; gap: 6px; }
+.lgb-form .field { margin: 0; }
+.lgb-form input, .lgb-form select { width: 100%; min-height: 44px; }
+.lgb-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lgb-quick .btn { justify-content: center; min-height: 44px; }
+.lgb-list { margin: 0; }
+.lgb-item { display: flex; align-items: flex-start; gap: 8px; }
+.lgb-k { flex: none; display: inline-flex; padding-top: 2px; color: var(--accent, currentColor); }
+.lgb-body { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.lgb-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.lgb-acts { gap: 4px; flex: none; }
+.lgb-closed .t { text-decoration: line-through; opacity: .75; }
+.lgb-carried, .lgb-spot { margin: 0; }
+.lgb-plan .lgb-item { flex-wrap: wrap; }
+.lgb-plan .lgb-acts { margin-left: auto; }
+
+/* ---- équilibre des projecteurs */
+.spot-count { margin: 0 0 12px; }
+.spot-alerts, .spot-ok { margin: 0 0 12px; }
+.spot-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.spot-p { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spot-n { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.spot-c, .spot-a, .spot-q { margin: 0; overflow-wrap: anywhere; }
+.spot-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.spot-s { border-top: 1px solid var(--line, rgba(127, 127, 127, .3)); padding-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.spot-abs { flex-direction: row; justify-content: space-between; opacity: .8; }
+.spot-sh { gap: 6px; }
+.spot-sh .t { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.spot-ms { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .9rem; }
+.spot-l { color: var(--on-muted, inherit); }
+.spot-how { margin-top: 12px; }

@@ -153,3 +153,146 @@ def t_bibliotheque(b):
         assert not [e for e in p.errors if 'status of 4' not in e], p.errors
     for c in (cg, cj, cr):
         c.close()
+
+
+def start_session(g, players, title):
+    s = api(g, 'POST', B() + '/sessions', {'title': title})
+    assert s['status'] == 201, s
+    sid = s['body']['id']
+    for p in players:
+        r = api(p, 'POST', B() + f'/sessions/{sid}/join', {})
+        assert r['status'] == 200, r
+    return sid
+
+
+def end_session(g, sid):
+    r = api(g, 'POST', B() + f'/sessions/{sid}/end', {})
+    assert r['status'] == 200, r
+
+
+SECRET = 'canaricarnetbordE2E4k'
+
+
+# ------------------------------------------------------------ 2. MJ7 : carnet de bord
+@test('mj-carnet · carnet de bord : chronomètre et marques rapides pendant la session, reprises dans le plan de la suivante', real=True)
+def t_carnet(b):
+    cg, g = open_as(b, 'noah', w=1366, h=900, lang='en')
+    cj, j = open_as(b, 'julien')
+    cr, r = open_as(b, 'remy')
+    jid = api(j, 'GET', '/api/me')['body']
+    jid = (jid.get('user') or jid)['id']
+    sid = start_session(g, [j, r], 'Session of the ferry')
+    view(g, 'ecran-mj', 1500)
+    panel = '#mj-screen [data-lay-type="log"]'
+    g.wait_for_selector(panel + ' .lgb-time')
+    g.locator(panel).scroll_into_view_if_needed()
+    assert g.locator(panel + ' [data-lgb-running="1"]').count() == 1, 'chronomètre en marche'
+    t0 = g.inner_text(panel + ' .lgb-time')
+    g.wait_for_timeout(2200)
+    assert g.inner_text(panel + ' .lgb-time') != t0, 'le chronomètre avance'
+    # « Follow up » : sans texte, refusé avec un message ; avec texte, noté
+    g.click(panel + ' [data-a="lgb-add"][data-kind="resume"]')
+    assert 'Write a few words first' in toast_text(g)
+    g.fill(panel + ' input[name="lgb-text"]', f'The ferryman lies {SECRET}')
+    g.click(panel + ' [data-a="lgb-add"][data-kind="resume"]')
+    g.wait_for_selector(panel + ' .lgb-item.lgb-resume')
+    assert g.input_value(panel + ' input[name="lgb-text"]') == '', 'champ vidé'
+    # promesse à julien, « a brillé » pour rémy
+    g.fill(panel + ' input[name="lgb-text"]', 'A scene for his sister')
+    g.select_option(panel + ' select[name="lgb-who"]', f'u:{jid}')
+    g.click(panel + ' [data-a="lgb-add"][data-kind="promise"]')
+    g.wait_for_selector(panel + ' .lgb-item.lgb-promise')
+    rid = api(r, 'GET', '/api/me')['body']
+    rid = (rid.get('user') or rid)['id']
+    g.select_option(panel + ' select[name="lgb-who"]', f'u:{rid}')
+    g.click(panel + ' [data-a="lgb-add"][data-kind="shine"]')
+    g.wait_for_selector(panel + ' .lgb-item.lgb-shine')
+    assert g.locator(panel + ' .lgb-item').count() == 3
+    assert 'for Julien' in g.inner_text(panel + ' .lgb-promise')
+    snap(g, 'carnet_ecran_mj_en_1366')
+    # thème sombre : rien ne déborde
+    g.emulate_media(color_scheme='dark'); settle(g, 400)
+    no_overflow(g, 'écran du MJ sombre 1366')
+    g.locator(panel).scroll_into_view_if_needed()
+    snap(g, 'carnet_ecran_mj_sombre_1366')
+    g.emulate_media(color_scheme='light'); settle(g, 300)
+    # QA5 : aucun joueur ne lit le carnet (API, écran du MJ, recherche)
+    for p in (j, r):
+        assert api(p, 'GET', B() + '/logbook')['status'] == 403
+        assert SECRET not in json.dumps(api(p, 'GET', B() + '/search?q=' + SECRET)['body'])
+        view(p, 'ecran-mj', 900)
+        assert p.locator('.lgb').count() == 0 and SECRET not in p.inner_text('body')
+    end_session(g, sid)
+    # la session suivante : un plan, où les marques ouvertes sont reprises
+    nxt = api(g, 'POST', B() + '/entries', {'type': 'session', 'title': 'Next session', 'visibility': 'group', 'data': {'status': 'planned'}})
+    assert nxt['status'] == 201, nxt
+    plan = api(g, 'POST', B() + '/scenes', {'title': 'Plan for next time', 'scenes': [{'title': 'Opening'}]})
+    assert plan['status'] == 201, plan
+    view(g, 'scenes/' + plan['body']['id'], 1400)
+    g.wait_for_selector('[data-key="lgb-carried"] .lgb-item')
+    block = g.inner_text('[data-key="lgb-carried"]')
+    assert 'The ferryman lies' in block and 'A scene for his sister' in block and 'Session of the ferry' in block, block
+    assert g.locator('[data-key="lgb-carried"] .lgb-shine').count() == 0, '« a brillé » n’est pas reprise'
+    g.click('[data-key="lgb-carried"] .lgb-promise [data-a="lgb-to-plan"]')
+    g.wait_for_selector('[data-key="lgb-carried"] .lgb-promise .pill.ok')
+    assert g.locator('.sc-list > li').count() == 2
+    assert 'A scene for his sister' in g.inner_text('.sc-list')
+    # « Fait » : la marque sort du plan
+    g.click('[data-key="lgb-carried"] .lgb-resume [data-a="lgb-done"]')
+    g.wait_for_function("!document.querySelector('[data-key=\"lgb-carried\"] .lgb-resume')")
+    g.set_viewport_size({'width': 390, 'height': 844}); settle(g, 500)
+    no_overflow(g, 'plan 390')
+    snap(g, 'carnet_plan_en_390', full=True)
+    for p in (g, j, r):
+        assert not [e for e in p.errors if 'status of 4' not in e], p.errors
+    for c in (cg, cj, cr):
+        c.close()
+
+
+# ------------------------------------------------------------ 3. MJ8 : projecteurs
+@test('mj-carnet · projecteurs : un joueur dans l’ombre deux sessions de suite → alerte douce au MJ ; rien chez les joueurs', real=True)
+def t_projecteurs(b):
+    cg, g = open_as(b, 'noah', lang='en')
+    cj, j = open_as(b, 'julien')
+    cr, r = open_as(b, 'remy')
+    jid = api(j, 'GET', '/api/me')['body']
+    jid = (jid.get('user') or jid)['id']
+    for n in (1, 2):
+        sid = start_session(g, [j, r], f'Spotlight session {n}')
+        api(j, 'POST', B() + f'/sessions/{sid}/feed', {'body': f'Julien acts {n}'})
+        mk = api(g, 'POST', B() + '/logbook', {'kind': 'shine', 'userId': jid})
+        assert mk['status'] == 201, mk
+        end_session(g, sid)
+    sp = api(g, 'GET', B() + '/spotlight?sessions=2')['body']
+    assert [a['name'] for a in sp['alerts']] == ['Rémy'], sp['alerts']
+    view(g, 'projecteurs', 1400)
+    g.wait_for_selector('.spot-alerts')
+    assert 'Rémy got little spotlight 2 sessions in a row' in g.inner_text('.spot-alerts')
+    names = g.eval_on_selector_all('.spot-p .spot-n', 'els => els.map((e) => e.textContent.trim())')
+    assert names == sorted(names, key=str.lower), names
+    assert g.locator('.spot-p.spot-alerted').count() == 1
+    assert g.locator('.spot-p').first.locator('.spot-s').count() == 4, 'quatre dernières sessions jouées (la session prévue est écartée)'
+    g.click('.spot-count label:has(input[value="2"])')
+    g.wait_for_function("document.querySelector('.spot-p')?.querySelectorAll('.spot-s').length === 2")
+    assert 'Spotlight session 2' in g.inner_text('.spot-p') and 'Next session' not in g.inner_text('main')
+    no_overflow(g, 'projecteurs 390')
+    snap(g, 'projecteurs_en_390', full=True)
+    g.emulate_media(color_scheme='dark'); settle(g, 400)
+    no_overflow(g, 'projecteurs sombre 390')
+    snap(g, 'projecteurs_sombre_en_390', full=True)
+    g.emulate_media(color_scheme='light'); settle(g, 300)
+    # l'alerte douce aussi dans le carnet de bord de l'écran du MJ
+    view(g, 'ecran-mj', 1400)
+    g.wait_for_selector('#mj-screen [data-lay-type="log"] .lgb-spot')
+    # jamais chez les joueurs : ni l'API, ni l'écran, ni l'onglet
+    for p in (j, r):
+        assert api(p, 'GET', B() + '/spotlight')['status'] == 403
+        view(p, 'projecteurs', 900)
+        txt = p.inner_text('body')
+        assert 'Rémy' not in txt or 'spotlight' not in txt.lower()
+        assert p.locator('.spot-p').count() == 0 and p.locator('.lgb-spot').count() == 0
+        assert p.locator('a[href$="/projecteurs"]').count() == 0, 'pas d’onglet pour un joueur'
+    for p in (g, j, r):
+        assert not [e for e in p.errors if 'status of 4' not in e], p.errors
+    for c in (cg, cj, cr):
+        c.close()

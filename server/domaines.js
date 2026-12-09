@@ -177,7 +177,7 @@ export const DOMAINES = {
     services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux',
       // 3.2 (lot 10, mj-carnet) : bibliothèque personnelle du MJ (MJ6), carnet de bord (MJ7), équilibre des projecteurs (MJ8),
       // brouillon de séance assisté (MJ3)
-      'bibliotheque', 'carnet', 'projecteurs', 'brouillon'],
+      'bibliotheque', 'carnetbord', 'projecteurs', 'brouillon'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],
