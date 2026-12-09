@@ -163,8 +163,12 @@ function planEntree(ctx, b, id) {
 function appliquerEntree(ctx, b, plan) {
   const cols = communes(b, ctx.db, 'entries').filter((c) => !['data_status', 'data_date', 'data_kind'].includes(c));
   const ids = new Set(plan.lignes.map((r) => r.id));
-  const ins = ctx.db.prepare(`INSERT INTO entries (${cols.join(', ')}) VALUES (${cols.map((c) => '@' + c).join(', ')})
-    ON CONFLICT(id) DO UPDATE SET ${cols.filter((c) => c !== 'id').map((c) => `${c} = excluded.${c}`).join(', ')}`);
+  // INSERT ou UPDATE séparés, jamais « INSERT … ON CONFLICT DO UPDATE » : la clause de conflit d'une instruction
+  // s'impose aux déclencheurs, et celui de l'index de recherche (022, « INSERT OR IGNORE INTO search_docs ») échouait
+  // alors pour une entrée encore à la corbeille (vu par le scénario e2e)
+  const insert = ctx.db.prepare(`INSERT INTO entries (${cols.join(', ')}) VALUES (${cols.map((c) => '@' + c).join(', ')})`);
+  const update = ctx.db.prepare(`UPDATE entries SET ${cols.filter((c) => c !== 'id').map((c) => `${c} = @${c}`).join(', ')} WHERE id = @id`);
+  const ins = { run: (row) => (update.run(row).changes ? null : insert.run(row)) };
   const parents = ctx.db.prepare('SELECT 1 FROM entries WHERE id = ?');
   let n = 0;
   // parents d'abord (famille() rend la racine puis les niveaux suivants)

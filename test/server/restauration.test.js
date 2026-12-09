@@ -229,3 +229,27 @@ test('campagne : rendue comme une NOUVELLE campagne, l’actuelle et les autres 
   const imports = path.join(ctx.config.dataDir, 'tmp', 'campaign-imports');
   assert.deepEqual(fs.existsSync(imports) ? fs.readdirSync(imports) : [], []);
 });
+
+test('entrée encore à la corbeille : elle en sort, avec l’état de la sauvegarde, et reste trouvable par la recherche', async () => {
+  // sauvegarde neuve (la première a pu tourner) ; la voisine change ensuite, puis part à la corbeille (sans être vidée)
+  await pause(1100); // noms d'archive à la seconde : pas la même seconde que les sauvegardes du test précédent
+  const bk = await admin.post('/api/admin/backups', Y);
+  assert.equal(bk.status, 201, bk.text);
+  const nom = bk.body.name;
+  assert.equal((await admin.patch(`${B}/entries/${ids.voisine}`, { title: 'Voisine changée encore' })).status, 200);
+  assert.equal((await admin.del(`${B}/entries/${ids.voisine}`)).status, 200);
+  assert.ok(ctx.db.prepare('SELECT deleted_at FROM entries WHERE id = ?').get(ids.voisine).deleted_at);
+  const ap = await admin.post('/api/admin/restore/preview', { name: nom, kind: 'entry', id: ids.voisine });
+  assert.equal(ap.status, 200, ap.text);
+  assert.equal(ap.body.exists, true);
+  assert.equal(ap.body.trashed, true);
+  // 3.2 : l'écriture passait par « INSERT … ON CONFLICT DO UPDATE », dont la clause s'imposait au déclencheur de
+  // l'index de recherche (UNIQUE search_docs) : 500 pour une entrée à la corbeille
+  const r = await admin.post('/api/admin/restore/apply', { ...Y, name: nom, kind: 'entry', id: ids.voisine });
+  assert.equal(r.status, 200, r.text);
+  const e = ctx.db.prepare('SELECT title, body, deleted_at FROM entries WHERE id = ?').get(ids.voisine);
+  assert.equal(e.deleted_at, null);
+  assert.equal(e.title, 'Voisine modifiée après');
+  assert.equal(ctx.db.prepare("SELECT COUNT(*) n FROM search_docs WHERE kind = 'e' AND ref = ?").get(ids.voisine).n, 1);
+  assert.equal((await admin.get(`${B}/entries/${ids.voisine}`)).body.title, 'Voisine modifiée après');
+});
