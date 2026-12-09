@@ -953,6 +953,24 @@ Depuis la 2.13, `update.sh` met à jour **sans couper le site** (installation Do
 
 **Première mise à jour depuis la 2.12 (ou avant).** Elle est faite par le `update.sh` **déjà installé** sur le serveur, celui de ta version actuelle : c'est lui qui tourne quand tu lances la mise à jour (le nouveau fichier ne prend effet qu'à la fois suivante). Elle se passe donc **exactement comme avant** : sauvegarde, construction, redémarrage de l'application (5 à 10 secondes de coupure), contrôle de santé et retour automatique à l'image précédente en cas d'échec ; comme `docker-compose.yml` change (second conteneur `relais`, jamais démarré par `docker compose up`), Caddy est aussi redémarré, une à deux secondes. Rien à faire de plus. **À partir de la mise à jour suivante**, `update.sh` de la 2.13 fait la bascule sans coupure. Le plan affiché par `node scripts/serveur.mjs deployer` dit laquelle des deux méthodes servira.
 
+### 10.9 Plusieurs instances sur un même serveur (3.2)
+
+**L'instance unique reste le mode normal** : un serveur, un Grimoire, autant de MJ et de campagnes qu'on veut. Si un autre groupe veut **son propre Grimoire** (ses comptes, son administrateur, ses données à lui), `deploy/instance.sh` installe sur le même serveur une **instance isolée** : son domaine, sa base, ses fichiers, son secret, ses sauvegardes et son conteneur à elle. Le Caddy de l'installation principale les sert toutes, avec un certificat HTTPS chacune. Rien ne se fait sans commande : une mise à jour (`update.sh`) ne crée, ne démarre ni ne met à jour aucune instance.
+
+```bash
+sudo /opt/grimoire/deploy/instance.sh --verifier                                    # instances, état, version ; ne modifie rien
+sudo /opt/grimoire/deploy/instance.sh --appliquer jeudi --domaine jeudi.exemple.fr   # crée (données vides) et démarre l'instance
+sudo docker exec -it grimoire-i-jeudi node scripts/admin.mjs create-admin <identifiant>   # son premier administrateur
+sudo /opt/grimoire/deploy/instance.sh --mettre-a-jour                               # après update.sh : les instances, une par une
+sudo /opt/grimoire/deploy/instance.sh --retirer jeudi                               # arrête l'instance ; ses données sont gardées
+```
+
+- **Avant** : un enregistrement DNS (A/AAAA) du nouveau domaine vers ce serveur, et l'installation principale en service, en 2.7 ou plus (son Caddy importe le dossier des sites supplémentaires).
+- **Ce qui est séparé** : tout est dans `/var/lib/grimoire-instances/<nom>/` : `instance.env` (ses réglages ; rien n'est repris de `deploy/.env` de l'installation principale : ni clé Claude du serveur, ni clés push, ni courriel ; ajoute-y les variables voulues, mêmes noms que `deploy/.env.example`, puis relance `--appliquer <nom>`), `docker-compose.yml`, `data/` (base, fichiers, secret) et `data/backups/` (ses sauvegardes). Projet Compose, conteneur et image s'appellent `grimoire-i-<nom>` / `grimoire-app:i-<nom>` ; son site est `/var/lib/grimoire-essai/caddy/instance-<nom>.caddy`.
+- **Sauvegardes** : `--appliquer` pose une sauvegarde quotidienne de chaque instance (3 h 50, `/etc/cron.d/grimoire-instances`, retirée avec la dernière instance) ; les 14 plus récentes sont gardées dans son `data/backups/`. `--sauvegarder [nom]` en fait une tout de suite. La copie vers ton ordinateur (`serveur.mjs copie`) ne concerne que l'installation principale : récupère au besoin le dossier `data/backups/` d'une instance par `scp`. Pour restaurer une instance : `--retirer`, remplacer `data/grimoire.db` du dossier gardé par la copie voulue, le renommer en `<nom>`, puis `--appliquer <nom>`.
+- **Mise à jour en série** : `update.sh` met à jour l'installation principale (et construit l'image `grimoire-app:latest`) ; `--mettre-a-jour` passe ensuite chaque instance sur cette image, **une par une** : sauvegarde, redémarrage (quelques secondes de coupure pour cette instance), contrôle de santé. Au premier échec, l'instance revient à son image précédente et **la mise à jour s'arrête** : les suivantes ne sont pas touchées (la commande les cite). `--verifier` dit pour chacune si elle est à jour (`a_jour=1`).
+- **Ressources** : chaque instance est un processus Node.js de plus (comptez 100 à 200 Mo de mémoire chacune).
+
 ---
 
 ## 11. Surveillance
@@ -1227,6 +1245,7 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Durcissement : vérifier / appliquer / retirer (3.2) | `sudo /opt/grimoire/deploy/durcir.sh --verifier` / `--appliquer` / `--retirer` |
 | Reconstruire l'image (correctifs Node.js et Debian, 3.2) | `sudo /opt/grimoire/deploy/update.sh --reconstruire` |
 | Essai pseudonymisé rafraîchi chaque nuit : état / allumer / éteindre (3.2) | `sudo /opt/grimoire/deploy/essai-nuit.sh --verifier` / `--appliquer` / `--retirer` |
+| Instances isolées : état / créer / mettre à jour en série / retirer (3.2) | `sudo /opt/grimoire/deploy/instance.sh --verifier` / `--appliquer NOM --domaine DOMAINE` / `--mettre-a-jour` / `--retirer NOM` |
 
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
 

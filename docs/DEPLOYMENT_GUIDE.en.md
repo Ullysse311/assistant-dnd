@@ -957,6 +957,24 @@ Since 2.13, `update.sh` updates **without taking the site down** (Docker install
 
 **First update from 2.12 (or earlier).** It is run by the `update.sh` **already installed** on the server, the one from your current version: that is the one running when you start the update (the new file only takes effect the next time). So it goes **exactly as before**: backup, build, application restart (5 to 10 seconds of downtime), health check and automatic rollback to the previous image on failure; since `docker-compose.yml` changes (second `relais` container, never started by `docker compose up`), Caddy is restarted too, for one or two seconds. Nothing else to do. **From the following update on**, the 2.13 `update.sh` does the zero-downtime switch. The plan shown by `node scripts/serveur.mjs deployer` says which of the two methods will be used.
 
+### 10.9 Several instances on one server (3.2)
+
+**A single instance remains the normal mode**: one server, one Grimoire, as many GMs and campaigns as you like. If another group wants **its own Grimoire** (its own accounts, its own administrator, its own data), `deploy/instance.sh` installs an **isolated instance** on the same server: its own domain, database, files, secret, backups and container. The main installation's Caddy serves them all, each with its own HTTPS certificate. Nothing happens without a command: an update (`update.sh`) never creates, starts or updates an instance.
+
+```bash
+sudo /opt/grimoire/deploy/instance.sh --verifier                                    # instances, status, version; changes nothing
+sudo /opt/grimoire/deploy/instance.sh --appliquer jeudi --domaine jeudi.example.org  # creates (empty data) and starts the instance
+sudo docker exec -it grimoire-i-jeudi node scripts/admin.mjs create-admin <username>      # its first administrator
+sudo /opt/grimoire/deploy/instance.sh --mettre-a-jour                               # after update.sh: the instances, one by one
+sudo /opt/grimoire/deploy/instance.sh --retirer jeudi                               # stops the instance; its data is kept
+```
+
+- **Before**: a DNS record (A/AAAA) of the new domain pointing to this server, and the main installation running, 2.7 or later (its Caddy imports the extra sites folder).
+- **What is separate**: everything lives in `/var/lib/grimoire-instances/<name>/`: `instance.env` (its settings; nothing is taken from the main installation's `deploy/.env`: no server Claude key, no push keys, no email; add the variables you want, same names as `deploy/.env.example`, then run `--appliquer <name>` again), `docker-compose.yml`, `data/` (database, files, secret) and `data/backups/` (its backups). Compose project, container and image are named `grimoire-i-<name>` / `grimoire-app:i-<name>`; its site is `/var/lib/grimoire-essai/caddy/instance-<name>.caddy`.
+- **Backups**: `--appliquer` sets up a daily backup of each instance (3:50, `/etc/cron.d/grimoire-instances`, removed with the last instance); the 14 most recent are kept in its `data/backups/`. `--sauvegarder [name]` makes one right away. The copy to your computer (`serveur.mjs copie`) only covers the main installation: fetch an instance's `data/backups/` folder with `scp` if needed. To restore an instance: `--retirer`, replace `data/grimoire.db` in the kept folder with the copy you want, rename the folder back to `<name>`, then `--appliquer <name>`.
+- **Updates in series**: `update.sh` updates the main installation (and builds the `grimoire-app:latest` image); `--mettre-a-jour` then moves each instance to that image, **one at a time**: backup, restart (a few seconds of downtime for that instance), health check. On the first failure, that instance goes back to its previous image and **the update stops**: the following ones are not touched (the command lists them). `--verifier` tells for each one whether it is up to date (`a_jour=1`).
+- **Resources**: each instance is one more Node.js process (count 100 to 200 MB of memory each).
+
 ---
 
 ## 11. Monitoring
@@ -1231,6 +1249,7 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Hardening: check / apply / remove (3.2) | `sudo /opt/grimoire/deploy/durcir.sh --verifier` / `--appliquer` / `--retirer` |
 | Rebuild the image (Node.js and Debian fixes, 3.2) | `sudo /opt/grimoire/deploy/update.sh --reconstruire` |
 | Pseudonymised trial refreshed every night: status / on / off (3.2) | `sudo /opt/grimoire/deploy/essai-nuit.sh --verifier` / `--appliquer` / `--retirer` |
+| Isolated instances: status / create / update in series / remove (3.2) | `sudo /opt/grimoire/deploy/instance.sh --verifier` / `--appliquer NAME --domaine DOMAIN` / `--mettre-a-jour` / `--retirer NAME` |
 
 `admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
 
