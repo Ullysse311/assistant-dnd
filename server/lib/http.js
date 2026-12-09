@@ -28,7 +28,13 @@ const ANON_WRITES = /^\/campaigns\/[^/]+\/safety\/(?:x|feedback)$/;
  */
 const SECRET_WRITES = /^\/me\/(?:2fa|api-tokens)(?:\/|$)/;
 
-/** Rejeu sûr : une écriture répétée avec la même Idempotency-Key renvoie la réponse initiale. */
+/**
+ * Rejeu sûr : une écriture répétée avec la même Idempotency-Key renvoie la réponse initiale.
+ * 3.2 (lot 10, UX10) : la clé est réservée AVANT de traiter l'écriture (ligne « en cours » : status 0) ; un second envoi
+ * de la même opération pendant que le premier est encore traité (deux onglets qui rejouent la même file, un réseau qui
+ * renvoie) reçoit 409 `idem_pending` et n'écrit rien : le client réessaiera et recevra la réponse gardée. Une réponse
+ * sans JSON ou une erreur du serveur (5xx) libère la réservation (l'opération pourra être refaite).
+ */
 export function idempotency(ctx) {
   return (req, res, next) => {
     const key = req.get('idempotency-key');
@@ -36,15 +42,28 @@ export function idempotency(ctx) {
     // carte X et bilan anonyme (2.3, M4) : aucune trace qui relierait le compte à l'écriture
     if (ANON_WRITES.test(req.path) || SECRET_WRITES.test(req.path)) return next();
     if (key.length > 100) return next(new AppError(400, 'bad_request', 'Idempotency-Key trop longue.'));
-    const hit = ctx.db.prepare('SELECT status, body FROM idempotency WHERE user_id = ? AND key = ?').get(req.user.id, key);
-    if (hit) { res.set('Idempotent-Replay', 'true'); return res.status(hit.status).type('json').send(hit.body); }
+    const uid = req.user.id;
+    const reserve = ctx.db.prepare("INSERT OR IGNORE INTO idempotency (key, user_id, status, body, created_at) VALUES (?, ?, 0, '', ?)").run(key, uid, now());
+    if (!reserve.changes) {
+      const hit = ctx.db.prepare('SELECT status, body FROM idempotency WHERE user_id = ? AND key = ?').get(uid, key);
+      if (hit && hit.status > 0) { res.set('Idempotent-Replay', 'true'); return res.status(hit.status).type('json').send(hit.body); }
+      return next(new AppError(409, 'idem_pending', 'Cette opération est déjà en cours d’envoi : réessaie dans un instant.'));
+    }
+    let kept = false;
+    const free = () => { if (!kept) { kept = true; try { ctx.db.prepare('DELETE FROM idempotency WHERE user_id = ? AND key = ? AND status = 0').run(uid, key); } catch { /* */ } } };
     const json = res.json.bind(res);
     res.json = (body) => {
-      if (res.statusCode < 500) {
-        try { ctx.db.prepare('INSERT OR IGNORE INTO idempotency (key, user_id, status, body, created_at) VALUES (?, ?, ?, ?, ?)').run(key, req.user.id, res.statusCode, JSON.stringify(body ?? null), now()); } catch { /* */ }
+      if (!kept) {
+        kept = true;
+        try {
+          if (res.statusCode < 500) ctx.db.prepare('UPDATE idempotency SET status = ?, body = ? WHERE user_id = ? AND key = ?').run(res.statusCode, JSON.stringify(body ?? null), uid, key);
+          else ctx.db.prepare('DELETE FROM idempotency WHERE user_id = ? AND key = ? AND status = 0').run(uid, key);
+        } catch { /* */ }
       }
       return json(body);
     };
+    res.on('finish', free);
+    res.on('close', free);
     next();
   };
 }

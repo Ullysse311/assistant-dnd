@@ -11,8 +11,15 @@
      (les corrections de règles se voient tout de suite), l'ancienne copie restant le repli hors ligne.
    - Polices (fonts/*) hébergées par le Grimoire : cache d'abord (elles ne changent pas).
    - Notifications push : affichage (événement push) et ouverture de la bonne page au clic.
-   - /api : toujours le réseau ; JAMAIS de mise en cache des réponses (elles sont authentifiées).
-     Sans réseau, une requête /api reçoit 503 { error: { code: 'offline' } } (le client met alors l'écriture en file).
+   - /api : toujours le réseau d'abord. 3.2 (lot 10, UX10, hors ligne de table) : les lectures de la liste LECTURES
+     (compte, campagnes, fiches et leur chronique, entrées et notes, membres, réglages, couverture, sessions, combat en
+     cours, dons, demandes, sondages, notifications, messages à tous) que le compte a VRAIMENT faites sont gardées dans un cache propre au compte (gdg-api-<compte>), tel
+     que le serveur les a rendues (donc projetées pour lui : rien d'un autre joueur au-delà de ce qu'il voyait déjà) ;
+     sans réseau, la dernière copie est rendue avec l'en-tête x-gdg-copie (date de la copie). Rien n'est lu à l'avance.
+     Le compte est noté par la page (/__gdg-owner dans gdg-data-v1) et vérifié sur chaque réponse de /api/me : un autre
+     compte, une session finie (401) ou la déconnexion effacent toutes les copies. Une copie de plus de 30 jours n'est
+     plus rendue. Jamais : secrets, administration, export, IA, flux temps réel, jetons.
+     Sans réseau ni copie, une requête /api reçoit 503 { error: { code: 'offline' } } (le client met alors l'écriture en file).
    La version vient de l'URL d'enregistrement (sw.js?v=<empreinte du build>). */
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const SHELL = `gdg-shell-${VERSION}`;
@@ -24,6 +31,68 @@ const FAMILLES = ['registre', 'registre-nuit', 'grimoire', 'atlas', 'forge', 'fe
 const SHELL_FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
   ...FAMILLES.map((f) => `icons/famille-${f}.svg`)];
 const HASHED = /^dist\/chunks\//;
+// 3.2 (UX10) : lectures gardées pour le hors ligne (réponses du serveur à CE compte, au fil de ses lectures)
+const API_PREFIX = 'gdg-api-';
+const LECTURES = [
+  /^\/api\/me$/, /^\/api\/campaigns$/, /^\/api\/notifications$/, /^\/api\/announcements$/,
+  /^\/api\/campaigns\/[\w-]+$/,
+  /^\/api\/campaigns\/[\w-]+\/(?:characters|entries|members|prefs|couverture|first-steps|homebrew|gifts|roll-requests|polls|recaps|season|book|pantheon|combat)(?:\/[\w-]+)?$/,
+  /^\/api\/campaigns\/[\w-]+\/characters\/[\w-]+\/chronicle$/,
+  /^\/api\/campaigns\/[\w-]+\/sessions\/live$/,
+];
+const JAMAIS = /secret|token|admin|export|\/ai(?:\/|$)|events|2fa|mfa|discord|slack|invites|display-tokens/;
+const COPIE_MAX_MS = 30 * 864e5;
+const COPIES_MAX = 400;
+const lisible = (url) => !JAMAIS.test(url.pathname) && LECTURES.some((re) => re.test(url.pathname));
+let owner = { id: null, at: 0 };
+/** Compte noté par la page (relu au plus toutes les 5 secondes). */
+async function compte() {
+  if (Date.now() - owner.at < 5000) return owner.id;
+  let id = null;
+  try { const r = await (await caches.open(DATA)).match('/__gdg-owner'); id = r ? (await r.text()).trim() || null : null; } catch (e) { /* */ }
+  owner = { id: id && /^[\w-]{1,40}$/.test(id) ? id : null, at: Date.now() };
+  return owner.id;
+}
+/** Efface les copies de lecture (toutes, ou toutes sauf celles de `garder`). */
+async function oublier(garder = null) {
+  for (const k of await caches.keys()) if (k.startsWith(API_PREFIX) && k !== `${API_PREFIX}${garder}`) await caches.delete(k);
+  if (!garder) { try { await (await caches.open(DATA)).delete('/__gdg-owner'); } catch (e) { /* */ } owner = { id: null, at: Date.now() }; }
+}
+/** Lecture /api : réseau d'abord ; copie gardée pour le compte ; sans réseau, la copie (x-gdg-copie) ou 503. */
+async function lecture(req, url) {
+  const id = await compte();
+  const net = await fetch(req).catch(() => null);
+  if (net) {
+    if (url.pathname === '/api/me') {
+      // le compte réel de la session : un autre compte ou plus de session → aucune copie d'un autre ne reste
+      if (net.status === 401) await oublier();
+      else if (net.ok && id) {
+        try { const me = await net.clone().json(); if (me?.user?.id && me.user.id !== id) { await oublier(); return net; } } catch (e) { /* */ }
+      }
+    }
+    if (net.ok && id && lisible(url) && !(net.headers.get('cache-control') || '').includes('private-no-offline')) {
+      try {
+        const cache = await caches.open(`${API_PREFIX}${id}`);
+        const h = new Headers(net.headers); h.set('x-gdg-at', new Date().toISOString());
+        await cache.put(req, new Response(await net.clone().blob(), { status: net.status, statusText: net.statusText, headers: h }));
+        const keys = await cache.keys();
+        if (keys.length > COPIES_MAX) for (const k of keys.slice(0, keys.length - COPIES_MAX)) await cache.delete(k);
+      } catch (e) { /* stockage plein : la lecture reste servie */ }
+    }
+    return net;
+  }
+  if (id && lisible(url)) {
+    try {
+      const hit = await (await caches.open(`${API_PREFIX}${id}`)).match(req, { ignoreVary: true });
+      const at = hit?.headers.get('x-gdg-at');
+      if (hit && at && Date.now() - Date.parse(at) < COPIE_MAX_MS) {
+        const h = new Headers(hit.headers); h.set('x-gdg-copie', at);
+        return new Response(await hit.blob(), { status: hit.status, statusText: hit.statusText, headers: h });
+      }
+    } catch (e) { /* */ }
+  }
+  return offline();
+}
 
 /** Langue de l'interface : notée par la page (core/i18n.js, cache gdg-data-v1, adresse /__gdg-lang), sinon celle du navigateur. */
 async function langueDeLaPage() {
@@ -73,12 +142,17 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keep = new Set([SHELL, DATA]);
-    for (const k of await caches.keys()) if (k.startsWith('gdg-') && !keep.has(k)) await caches.delete(k);
+    // 3.2 (UX10) : les copies de lecture du compte (gdg-api-<compte>) survivent à une mise à jour de l'appli
+    for (const k of await caches.keys()) if (k.startsWith('gdg-') && !keep.has(k) && !k.startsWith(API_PREFIX)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 
-self.addEventListener('message', (event) => { if (event.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('message', (event) => {
+  if (event.data === 'skipWaiting') self.skipWaiting();
+  // 3.2 (UX10) : la page vient de noter (ou d'effacer) le compte : relu tout de suite
+  else if (event.data?.type === 'gdg-owner') owner = { id: null, at: 0 };
+});
 
 const offline = () => new Response(JSON.stringify({ error: { code: 'offline', message: 'Hors ligne.' } }), { status: 503, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -150,7 +224,7 @@ self.addEventListener('fetch', (event) => {
     if (url.pathname.startsWith('/api/')) {
       // flux temps réel : on ne s'en mêle pas
       if (req.headers.get('accept')?.includes('text/event-stream')) return;
-      event.respondWith(fetch(req).catch(offline));
+      event.respondWith(lecture(req, url));
       return;
     }
     if (url.pathname.startsWith('/mcp') || url.pathname.startsWith('/.well-known') || ['/authorize', '/token', '/register', '/revoke'].includes(url.pathname)) return;

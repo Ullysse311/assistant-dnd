@@ -544,6 +544,7 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
     if (!getMe()) return;
     ls.del(SESSION_HINT); ls.del('gdg.citation');
     clearDraftsOf(getMe().id); // session expirée : pas de saisie en clair laissée sur un appareil partagé
+    api.offline.forget(); // 3.2 (UX10) : ni les copies de lecture hors ligne
     setMe(null); store.clear(); api.events.disconnect();
     const r = currentRoute();
     if (r.name !== 'login' && r.name !== 'invite') go(`#/login?next=${encodeURIComponent(r.hash)}`, { replace: true });
@@ -558,6 +559,8 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
     go('#/double-auth', { replace: true });
   });
   api.onQueueError((q, e) => toast(t('sync.replayFailed', { msg: e.message }), { type: 'error' }));
+  // 3.2 (UX10) : une modification hors ligne d'une entrée changée entre-temps : les deux versions attendent un choix
+  api.onConflict((c) => toast(t('nc.q.conflictToast', { what: c.title || t('nc.q.kind') }), { type: 'warn', action: { label: t('nc.q.see'), run: () => import('./file-envoi.js').then((m) => m.ouvrirFile()).catch(() => {}) } }));
   api.events.on((evt) => store.onEvent(evt));
   api.sync.on(() => shell.renderSync());
 
@@ -628,6 +631,8 @@ export function acceptMe(res) {
 export async function signedIn(user, { navigate = true, next = null, campaignId = null } = {}) {
   setMe(user);
   ls.set(SESSION_HINT, true);
+  // 3.2 (UX10) : le service worker garde les lectures de ce compte (et seulement les siennes) pour le hors ligne
+  if (user?.id) api.offline.owner(user.id);
   // la langue du compte s'applique, sauf si on vient d'en choisir une sur l'écran de connexion : on l'enregistre alors
   if (ls.get('gdg.langPicked', false)) {
     ls.del('gdg.langPicked');
@@ -657,6 +662,7 @@ export async function signOut() {
   }
   if (me) api.queue.clearFor(me.id);
   if (me) clearDraftsOf(me.id);
+  await api.offline.forget(); // 3.2 (UX10) : aucune copie de lecture ne reste après la déconnexion
   ls.del(SESSION_HINT); ls.del('gdg.citation'); // 3.2 (VP44) : la citation montrée au chargement part avec la session
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();

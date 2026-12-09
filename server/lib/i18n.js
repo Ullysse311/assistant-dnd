@@ -165,6 +165,7 @@ const EXACT = {
   'Utilisateur introuvable.': 'User not found.', 'Élément introuvable dans ta corbeille.': 'Item not found in your trash.', 'Un invité ne supprime rien.': 'Guests cannot delete anything.', // corbeille unique (3.0, UX6)
   'Élément introuvable.': 'Item not found.',
   'Élément parent introuvable.': 'Parent item not found.', 'Idempotency-Key trop longue.': 'Idempotency-Key too long.',
+  'Cette opération est déjà en cours d’envoi : réessaie dans un instant.': 'This operation is already being sent: try again in a moment.',
   'La clé Anthropic est refusée. Vérifie-la dans tes réglages.': 'The Anthropic key was rejected. Check it in your settings.',
   'Le service IA est surchargé : réessaie dans un instant.': 'The AI service is overloaded: try again in a moment.',
   'L’IA dans l’appli n’est pas activée : ajoute ta clé Anthropic dans tes réglages (ou utilise le connecteur Claude).': 'In-app AI is not enabled: add your Anthropic key in your settings (or use the Claude connector).',

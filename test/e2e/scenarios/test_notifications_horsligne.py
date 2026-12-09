@@ -244,3 +244,118 @@ def t_notifs_sombre(b):
     shot(p, 'nh-reglages-1366-sombre')
     clean(p); assert_clean(p, 'centre sombre')
     ctx.close()
+
+
+def sw_ready(p):
+    """Le service worker prend la main (coquille, dictionnaire et copies de lecture du compte)."""
+    p.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", timeout=10000)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    p.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+    settle(p, 600)
+
+
+def queue_len(p):
+    return p.evaluate("(JSON.parse(localStorage.getItem('gdg.queue') || '[]')).length")
+
+
+def conflicts_len(p):
+    return p.evaluate("(JSON.parse(localStorage.getItem('gdg.conflits') || '[]')).length")
+
+
+@test('hors ligne de table : fiche et notes lues sans réseau, modifications en file visible, retour sans doublon, conflit tranché', real=True)
+def t_horsligne(b):
+    uniq = str(abs(hash('nh')) % 100000)
+    ctx, p, cid = open_as(b, 'julien')
+    B = f'/api/campaigns/{cid}'
+    sw_ready(p)
+    tobin = next(c for c in chars(p, B) if 'Tobin' in c['name'])
+    note = api(p, 'POST', f'{B}/entries', {'type': 'note', 'title': f'Carnet de table {uniq}', 'body': 'Indice : la clé est sous le tonneau.', 'visibility': 'private'})['body']
+    pnj = api(p, 'POST', f'{B}/entries', {'type': 'npc', 'title': f'Passeur du gué {uniq}', 'body': 'Bourru mais honnête.', 'visibility': 'group'})['body']
+    # ce que julien lit est gardé pour SON compte (rien n'est lu à l'avance)
+    go(p, f'#/c/{cid}/fiche/{tobin["id"]}'); settle(p, 1500)
+    go(p, f'#/c/{cid}/wiki/{note["id"]}'); settle(p, 1000)
+    go(p, f'#/c/{cid}/wiki/{pnj["id"]}'); settle(p, 1000)
+    me = api(p, 'GET', '/api/me')['body']['user']['id']
+    caches = p.evaluate("caches.keys()")
+    assert f'gdg-api-{me}' in caches, caches
+    assert [k for k in caches if k.startswith('gdg-api-')] == [f'gdg-api-{me}'], caches
+    # coupure, puis rechargement : l'appli démarre sur la copie (pas l'écran « Pas de réseau »)
+    sans_copie = []
+    p.on('response', lambda r: sans_copie.append(r.url.split('/api/', 1)[-1]) if r.status == 503 and '/api/' in r.url and r.request.method == 'GET' else None)
+    ctx.set_offline(True)
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    settle(p, 800)
+    assert p.locator('[data-key="offline-start"]').count() == 0, 'démarrage sur la copie du compte'
+    go(p, f'#/c/{cid}/fiche/{tobin["id"]}'); settle(p, 1500)
+    assert 'Tobin' in p.inner_text('#view'), 'fiche lue sans réseau'
+    assert p.evaluate("document.getElementById('sync').dataset.state") in ('offline', 'pending')
+    go(p, f'#/c/{cid}/wiki/{note["id"]}'); settle(p, 1200)
+    assert 'la clé est sous le tonneau' in p.inner_text('#view'), 'note lue sans réseau'
+    # modifier la note hors ligne : gardée en file, l'écran montre déjà le nouveau texte
+    p.click('[data-a="wk-edit"]'); p.wait_for_selector('#wk-body')
+    p.fill('#wk-body', 'Indice : la clé est sous le tonneau. Le passeur ment.')
+    p.click('form[data-form="wk-save"] button[type="submit"]'); settle(p, 900)
+    assert 'Hors ligne' in p.inner_text('#toasts'), p.inner_text('#toasts')
+    assert 'Le passeur ment.' in p.inner_text('#view')
+    # deux fois de suite : une seule modification en file (fusionnée)
+    p.click('[data-a="wk-edit"]'); p.wait_for_selector('#wk-body')
+    p.fill('#wk-body', 'Indice : la clé est sous le tonneau. Le passeur ment. Il craint l’eau.')
+    p.click('form[data-form="wk-save"] button[type="submit"]'); settle(p, 900)
+    assert queue_len(p) == 1, queue_len(p)
+    # la page commune, que le MJ va changer pendant ce temps
+    go(p, f'#/c/{cid}/wiki/{pnj["id"]}'); settle(p, 1000)
+    p.click('[data-a="wk-edit"]'); p.wait_for_selector('#wk-body')
+    p.fill('#wk-body', 'Bourru mais honnête. Il connaît le gué secret.')
+    p.click('form[data-form="wk-save"] button[type="submit"]'); settle(p, 900)
+    assert queue_len(p) == 2
+    # file visible : nombre et contenu, « Retirer » de 44 px
+    p.click('#sync'); p.wait_for_selector('dialog.sheet.fe-sheet[open]', timeout=8000); settle(p, 400)
+    txt = p.inner_text('dialog.sheet.fe-sheet')
+    assert 'En attente d’envoi' in txt and '(2)' in txt, txt
+    assert f'Carnet de table {uniq}' in txt and f'Passeur du gué {uniq}' in txt, txt
+    assert 'Lecture hors ligne' in txt, txt
+    for bb in p.locator('dialog.sheet.fe-sheet [data-fe="remove"]').all():
+        assert bb.bounding_box()['height'] >= 44
+    shot(p, 'nh-file-390')
+    p.click('dialog.sheet.fe-sheet .sheet-f [data-close]'); settle(p, 300)
+    # pendant ce temps, le MJ (en ligne) modifie la page commune
+    ctxN, n, _ = open_as(b, 'noah', w=1366, h=900)
+    cur = api(n, 'GET', f'{B}/entries/{pnj["id"]}')['body']
+    assert api(n, 'PATCH', f'{B}/entries/{pnj["id"]}', {'body': 'Bourru mais honnête. Il doit de l’argent à la guilde.', 'ifVersion': cur['version']})['status'] == 200
+    # retour du réseau : la file repart dans l'ordre, sans doublon ; le conflit garde les deux versions
+    ctx.set_offline(False)
+    p.evaluate("() => window.dispatchEvent(new Event('online'))")
+    p.wait_for_function("(JSON.parse(localStorage.getItem('gdg.queue') || '[]')).length === 0", timeout=15000)
+    p.wait_for_function("(JSON.parse(localStorage.getItem('gdg.conflits') || '[]')).length === 1", timeout=15000)
+    srv_note = api(p, 'GET', f'{B}/entries/{note["id"]}')['body']
+    assert srv_note['body'] == 'Indice : la clé est sous le tonneau. Le passeur ment. Il craint l’eau.', srv_note['body']
+    assert srv_note['version'] == note['version'] + 1, 'une seule écriture pour deux saisies hors ligne'
+    settle(p, 600)
+    assert 'changé pendant que tu étais hors ligne' in p.inner_text('#toasts'), p.inner_text('#toasts')
+    p.click('#sync'); p.wait_for_selector('dialog.sheet.fe-sheet[open] .fe-c', timeout=8000); settle(p, 400)
+    txt = p.inner_text('dialog.sheet.fe-sheet')
+    assert 'ta version' in txt.lower() and 'leur version' in txt.lower(), txt
+    assert 'Il connaît le gué secret.' in txt and 'Il doit de l’argent à la guilde.' in txt, txt
+    for sel in ('[data-fe="mine"]', '[data-fe="theirs"]'):
+        assert p.locator(f'dialog.sheet.fe-sheet {sel}').bounding_box()['height'] >= 44, sel
+    assert low_contrast(p, 'dialog.sheet.fe-sheet') == [], low_contrast(p, 'dialog.sheet.fe-sheet')
+    shot(p, 'nh-conflit-390')
+    p.click('dialog.sheet.fe-sheet [data-fe="mine"]'); settle(p, 900)
+    assert conflicts_len(p) == 0
+    srv_pnj = api(p, 'GET', f'{B}/entries/{pnj["id"]}')['body']
+    assert srv_pnj['body'] == 'Bourru mais honnête. Il connaît le gué secret.', srv_pnj['body']
+    p.click('dialog.sheet.fe-sheet .sheet-f [data-close]'); settle(p, 300)
+    # toutes les lectures faites pendant la coupure (fiche, chronique, notes, pages, messages…) avaient leur copie
+    lus = sorted(set(sans_copie))
+    assert lus == [], f'lectures sans copie hors ligne : {lus}'
+    # sans réseau, le navigateur note chaque 503 rendu par le service worker (écritures mises en file, édition à
+    # plusieurs) et le 504 d'une police jamais chargée avant la coupure (italique : repli sur celle du système) : attendus
+    p.errors[:] = [e for e in p.errors if 'status of 503' not in e and 'status of 504' not in e]
+    clean(p); assert_clean(p, 'hors ligne julien')
+    # déconnexion : aucune copie de lecture ne reste sur l'appareil (appareil partagé)
+    p.evaluate("() => { const x = document.createElement('button'); x.dataset.a = 'logout'; document.body.appendChild(x); x.click(); x.remove(); }")
+    p.wait_for_selector('form[data-form="login"]', timeout=8000)
+    settle(p, 500)
+    left = [k for k in p.evaluate("caches.keys()") if k.startswith('gdg-api-')]
+    assert left == [], left
+    ctxN.close(); ctx.close()

@@ -93,6 +93,9 @@ def t_offline_start(b):
     p.reload(); p.wait_for_selector('body.ready', timeout=15000)
     p.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
     settle(p, 600)
+    # 3.2 (lot 10, UX10) : avec une copie de lecture du compte, l'appli démarre sur la copie (test_notifications_horsligne) ;
+    # ici, l'appareil n'en a pas (jamais lue, ou effacée) : écran « Pas de réseau »
+    p.evaluate("caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('gdg-api-')).map((k) => caches.delete(k))))")
     ctx.set_offline(True)
     p.reload(); p.wait_for_selector('body.ready', timeout=15000)
     p.wait_for_selector('[data-key="offline-start"]', timeout=8000)

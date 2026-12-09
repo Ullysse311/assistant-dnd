@@ -808,7 +808,17 @@ const forms = {
     try {
       res = await W.saveEntry(ctx, before, { title, body, data });
     } catch (e) {
-      ctx.set({ saving: false, editError: e.offline ? ctx.t('wiki.edit.offline') : e.message });
+      // 3.2 (lot 10, UX10) : sans réseau, la modification attend dans la file d'envoi (version de départ gardée : un
+      // conflit au retour montrera les deux versions) ; l'écran montre déjà le nouveau texte
+      if (e.offline) {
+        W.saveEntryOffline(ctx, before, { title, body, data });
+        setLeaveGuard(null);
+        ctx.ui.saving = false;
+        ctx.set({ edit: null });
+        ctx.toast(ctx.t('nc.q.savedOffline'), { type: 'warn' });
+        return;
+      }
+      ctx.set({ saving: false, editError: e.message });
       return;
     }
     ctx.ui.saving = false;
