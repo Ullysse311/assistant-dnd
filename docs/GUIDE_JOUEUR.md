@@ -391,10 +391,20 @@ Dans **Marches → Carte**, les cartes du MJ se rangent les unes dans les autres
 - **Confidentialité et partage** : visibilité par défaut de tes notes, ce que les autres voient de tes personnages, statistiques de dés, accord pour l'export de la campagne (§ 3), **Tes données** et **Supprimer mon compte** (ci-dessous).
 - **Profil** : ton nom affiché, **Ma couleur** (elle te repère auprès des autres : dés, présence, carte), la **Langue** de l'appli (français ou anglais), ton **Mot de passe**.
 - **Profil → Adresse de courriel** (seulement si l'administrateur a réglé les courriels sur le serveur) : écris ton adresse et ton mot de passe actuel, puis ouvre le lien reçu (valable 48 h) et touche **Confirmer ton adresse**. Seule une adresse vérifiée reçoit des courriels ; elle n'est jamais montrée aux autres membres (l'administrateur la voit). Elle sert au lien **Mot de passe oublié ?** de l'écran de connexion (un lien valable une heure, à usage unique).
-- **Notifications** : **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil). **Par courriel** (adresse vérifiée) : le **Résumé de la semaine** (le lundi matin, ce qui s'est passé dans tes campagnes et ce qui arrive, seulement ce que tu peux lire) et les **Rappels de session et d'expédition** (la veille, seulement si aucune notification n'est active sur tes appareils). Chaque courriel porte un lien pour ne plus le recevoir.
+- **Notifications** : **Par type de notification** (3.2, voir « Les notifications » ci-dessous), puis **Activer sur cet appareil** (sur iPhone, ajoute d'abord le Grimoire à l'écran d'accueil). **Par courriel** (adresse vérifiée) : le **Résumé de la semaine** (le lundi matin, ce qui s'est passé dans tes campagnes et ce qui arrive, seulement ce que tu peux lire) et les **Rappels de session et d'expédition** (la veille, seulement si aucune notification n'est active sur tes appareils). Chaque courriel porte un lien pour ne plus le recevoir.
 - **Connexion et sécurité** : double authentification et clés d'accès (ci-dessous).
 - **Jetons d'API** : pour qu'un script ou un robot de ton groupe lise et écrive en ton nom (ci-dessous).
 - **Données** : exports (JSON, Obsidian, agenda) et **Importer une sauvegarde « … HQ »** (Tobin HQ, Mass Baf' HQ…). Si tu as déjà un personnage du même nom, l'aperçu le signale et propose **Remplacer : mettre l'ancien … à la retraite** (rien n'est effacé).
+
+### Les notifications (3.2)
+<!-- aide: notifications settings/notifications -->
+
+La cloche en haut de l'écran ouvre tes notifications, **rangées par session puis par sujet** : trois commentaires sur la même page font une seule ligne (« ×3 »), et ce qui est arrivé pendant une session est regroupé sous son nom. Toucher une ligne ouvre ce dont elle parle et la marque lue (avec les autres du même sujet) ; **Tout marquer comme lu** en bas de la liste ; glisser une ligne vers la droite la marque lue.
+
+- **À faire**, en tête : ce qui attend ta réponse, avec le bouton pour le faire sans quitter la liste : **Accepter** (ou **Refuser**) un don, **Lancer** le jet que le MJ demande, **voter** à un sondage entre deux sessions. Ce sont les mêmes gestes, avec les mêmes droits, que sur leur écran d'origine.
+- **Pendant ton absence** : quand tu reviens après plus de trois heures sans ouvrir la campagne, une carte de l'accueil (et le haut de la liste) résume ce qui s'est passé : combien de notifications, par sujet, et ce qui t'attend. **Vu** la range.
+- **Par type de notification** (**Réglages → Notifications**) : pour chaque sujet (la table, le MJ, les dons, les sondages, les discussions, les sessions, la compagnie), **Dans l'appli** (la cloche, et ton téléphone si tu y as activé les notifications), **Par courriel** (adresse vérifiée ; un courriel au plus par heure, seulement pour ce que tu n'as pas lu au bout de dix minutes) ou **Coupé** (rien du tout). Ce qui concerne ton compte ne se coupe pas, et la **Carte X** arrive toujours au MJ.
+- Une notification ne porte jamais un secret du MJ ni la note privée de quelqu'un : seulement ce que tu pouvais déjà lire.
 
 ### Connexion et sécurité : double authentification et clés d'accès
 <!-- aide: settings/connexion -->
@@ -443,7 +453,7 @@ Pour confirmer : ton mot de passe, un code de ton appli d'authentification (ou u
 ## 9. Hors ligne et raccourcis
 <!-- aide: raccourcis -->
 
-Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon. Si l'appli redémarre sans réseau, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule. Les écrans moins courants (carte, réglages, base commune…) se téléchargent à leur première ouverture ; après une première visite avec du réseau, l'appli les garde tous sur ton appareil. Un écran pas encore mis de côté le dit : rouvre-le avec du réseau.
+Sans réseau, tes saisies attendent dans une file et partent au retour de la connexion, sans doublon (voir « Hors ligne à la table » ci-dessous). Si l'appli redémarre sans réseau et sans rien de gardé sur cet appareil, elle affiche « Pas de réseau » (tu n'es pas déconnecté) et repart seule. Les écrans moins courants (carte, réglages, base commune…) se téléchargent à leur première ouverture ; après une première visite avec du réseau, l'appli les garde tous sur ton appareil. Un écran pas encore mis de côté le dit : rouvre-le avec du réseau.
 
 Pour aller plus vite, l'appli prépare l'écran visé dès que ton doigt se pose sur un lien (ou que la souris s'y arrête) ; s'il n'est pas encore prêt, l'écran d'avant reste affiché un court instant au lieu d'un écran vide. Les images envoyées dans la campagne apparaissent d'abord floues, dans leurs couleurs, puis nettes dès qu'elles sont arrivées. En mode économie de données (ou en 2G), rien n'est préparé à l'avance.
 
@@ -455,6 +465,16 @@ Pour aller plus vite, l'appli prépare l'écran visé dès que ton doigt se pose
 | Ctrl+Maj+Z, Ctrl+Y | rétablir |
 | Échap | fermer la fenêtre ouverte |
 | ? | aide de l'écran affiché |
+
+### Hors ligne à la table (3.2)
+<!-- aide: hors-ligne -->
+
+Le Wi-Fi de la salle tombe ? Ta **fiche**, tes **sorts**, les **règles** déjà ouvertes et tes **notes** (et les pages de la base commune que tu as lues) restent lisibles : l'appli garde sur cet appareil une copie de ce que **tu** as lu, telle que tu l'as vue, et la montre sans réseau, même après avoir rechargé la page. Rien n'est lu à l'avance, et rien de ce qu'un autre joueur garde pour lui n'y entre. Ces copies sont effacées quand tu te déconnectes, quand ta session se termine ou quand quelqu'un d'autre se connecte sur l'appareil.
+
+- **Tu peux continuer à écrire** : une page modifiée sans réseau montre tout de suite ton texte ; un geste sur ta fiche (dégâts, sort lancé…) s'applique aussi. Tout attend dans la **file d'envoi**.
+- **La file d'envoi** : touche l'indicateur de synchronisation (en haut, « 2 en attente ») : chaque saisie en attente, dans l'ordre d'envoi, avec son heure ; **Retirer** en enlève une (et **Annuler** la remet) ; la date de la copie que tu lis est rappelée. Au retour du réseau, tout part dans l'ordre et **sans doublon**, même si la connexion a coupé au milieu d'un envoi ou si deux onglets renvoient la même chose.
+- **Si quelqu'un a modifié la même page entre-temps**, rien n'est écrasé : un message te prévient et la file montre **les deux versions** côte à côte (**Ta version**, **Leur version**). **Garder la mienne** l'enregistre par-dessus la version actuelle ; **Prendre la leur** abandonne la tienne. L'indicateur affiche « À trancher » tant que tu n'as pas choisi.
+- Se déconnecter avec des saisies en attente demande confirmation : elles seraient perdues.
 
 ### Gestes, menu et pages à côté
 <!-- aide: gestes -->

@@ -446,6 +446,7 @@ export const cas = [
       'route:POST /campaigns/:cid/discord',
       'route:PUT /campaigns/:cid/secrets/:kind',
       'module:discord',
+      'aide:discord',
     ],
     verifie_par: [
       'QA4',
