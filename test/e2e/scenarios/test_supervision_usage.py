@@ -90,7 +90,11 @@ def t_supervision_usage(b):
         aud.scroll_into_view_if_needed(); settle(p, 200)
         p.select_option('#f-svAction', 'probe_')
         aud.locator('form[data-form="sv-audit"] button[type="submit"]').click()
-        p.wait_for_function("document.querySelector('[data-key=\"sv-audit-n\"]')?.textContent.includes('ligne')", timeout=8000)
+        # attendre le résultat FILTRÉ : juste après le clic, l'ancienne liste (« N lignes », toutes actions) est encore là,
+        # puis un squelette pendant la lecture ; le lien CSV porte le filtre dès le rendu qui suit l'envoi
+        p.wait_for_function("""() => { const r = document.querySelector('[data-key="sv-audit-res"]');
+            return (document.querySelector('[data-key="sv-csv"]')?.getAttribute('href') || '').includes('action=probe_')
+                && !!r && !r.querySelector('.skel') && !!r.querySelector('[data-key="sv-audit-n"]'); }""", timeout=8000)
         rows = aud.locator('.sv-audit-r li')
         assert rows.count() == 1, aud.inner_text()
         assert 'a allumé la sonde de production' in rows.first.inner_text(), rows.first.inner_text()
