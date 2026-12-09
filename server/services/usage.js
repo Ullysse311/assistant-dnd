@@ -109,8 +109,8 @@ export function noterErreur(ctx, source, version, userId = null) {
     if (!usageOn(ctx)) return;
     if (userId) { const u = ctx.db.prepare('SELECT prefs FROM users WHERE id = ?').get(userId); if (refuse(u?.prefs)) return; }
     const v = String(version || '').split(' · ')[0].slice(0, 40);
-    ajouterLigne(ctx, jourDe(horloge(ctx)), 'error', source === 'server' ? 'server' : 'client', VERSION_RE.test(v) ? v : '');
-  } catch { /* la mesure ne gêne jamais le journal */ }
+    ajouterLigne(ctx, jourDe(horloge(ctx)), 'error', source === 'server' ? 'server' : 'client', VERSION_RE.test(v) ? v : '', 1);
+  } catch (e) { ctx.log?.warn?.('mesures d’usage', e?.message); /* la mesure ne gêne jamais le journal */ }
 }
 
 /** Percentile approché d'un histogramme de tranches (borne haute de la tranche). @param {number[]} b @param {number} q */
