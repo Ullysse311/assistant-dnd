@@ -19,11 +19,8 @@ const fr = {
   'couv.frise': 'Derniers événements',
   'couv.frise.none': 'Les lignes publiées du fil de la session apparaîtront ici.',
   'couv.book': 'Ouvrir le livre',
-  'couv.fond': 'Fond : {title}',
   'couv.quote': '« {text} »',
-  'couv.quoteBy': '{author}',
   // connexion mise en scène
-  'couv.login.open': 'Le livre s’ouvre…',
   // livre feuilletable
   'lv.mode.flip': 'Feuilleter',
   'lv.mode.read': 'Lire d’un trait',
@@ -34,14 +31,10 @@ const fr = {
   'lv.keys': 'Flèches ← → ou glisser pour tourner les pages ; Début et Fin pour la couverture et la dernière page.',
   'lv.chapter': 'Chapitre {n}',
   'lv.chapterOf': 'Chapitre {n} · {title}',
-  'lv.prologue': 'Prologue',
-  'lv.cover': 'Couverture',
-  'lv.toc.page': 'p. {n}',
   'lv.end': 'Fin du livre',
   'lv.pdf': 'Exporter en PDF',
   'lv.pdfHint': 'Choisis « Enregistrer en PDF » dans la boîte d’impression : une page de couverture, le sommaire, puis un chapitre par session, numérotés.',
   // chargement initial (amorce)
-  'couv.boot.loading': 'Ouverture du grimoire…',
 };
 const en = {
   'couv.label': 'Campaign cover',
@@ -61,10 +54,7 @@ const en = {
   'couv.frise': 'Latest events',
   'couv.frise.none': 'Published lines of the session log will appear here.',
   'couv.book': 'Open the book',
-  'couv.fond': 'Background: {title}',
   'couv.quote': '“{text}”',
-  'couv.quoteBy': '{author}',
-  'couv.login.open': 'The book opens…',
   'lv.mode.flip': 'Leaf through',
   'lv.mode.read': 'Read straight through',
   'lv.mode.label': 'Book layout',
@@ -74,12 +64,8 @@ const en = {
   'lv.keys': 'Arrow keys ← → or swipe to turn the pages; Home and End for the cover and the last page.',
   'lv.chapter': 'Chapter {n}',
   'lv.chapterOf': 'Chapter {n} · {title}',
-  'lv.prologue': 'Prologue',
-  'lv.cover': 'Cover',
-  'lv.toc.page': 'p. {n}',
   'lv.end': 'End of the book',
   'lv.pdf': 'Export as PDF',
   'lv.pdfHint': 'Choose “Save as PDF” in the print dialog: a cover page, the table of contents, then one numbered chapter per session.',
-  'couv.boot.loading': 'Opening the grimoire…',
 };
 export default { fr, en };

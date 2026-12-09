@@ -162,6 +162,15 @@ A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete 
    - **Publish to the journal**: a note shared with the group (links to the quests and loot it mentions), editable afterwards like any note; players are notified and read it from **Session → Previously…** or **Session recaps**. Removing or restoring a line afterwards also updates the journal, unless you edited the text by hand (it is then kept, only the figures follow). Before it is published, players see nothing.
    - **Statistics** (tab of **Session recaps**): every session of the campaign as tiles and charts (rolls, d20 average against the expected 10.5, damage, creatures defeated, gold, play time; **See the figures** under each chart), and one card per player.
 
+### The campaign cover and the book (3.2)
+
+Every member's home screen (yours too, outside **Customize** mode) opens on the campaign **cover**: its name over a picture, the latest quote, the next session and its countdown (or the session in progress), and a timeline of the latest events. It only shows **what is published to the whole table**, for you as for the players: everyone sees the same cover.
+
+- **The background picture**: publish to the group a **region** or **world** map whose image is published too (otherwise another published map, or a handout given to the table); the most recent wins. A map kept "GM only", an unpublished image or a handout given to one player is never used; under fog of war, only the image the players see can be used. With no published picture, the theme's emblem.
+- **The countdown**: the next **planned** and published session (or scheduled expedition), in the campaign's time zone (**Settings → Campaign**); it stays up 6 hours after the planned time, then moves to the next one. A session with no time counts in days until the end of its day.
+- **The timeline**: the latest published feed lines and played sessions; a "GM only" line never shows there.
+- **The campaign book** (**Company → Campaign book**) can be leafed through page by page (swipe, arrow keys, buttons) or read straight through; one numbered chapter per played session, with an initial and an illumination. **Export as PDF** goes through the browser's print dialog (page numbers, one chapter per page). A session that is only planned is not in it.
+
 ### 3D dice and slow motion of the night (3.0)
 
 - **On the table screen**, public rolls roll in 3D inside their card, with the same seed as on the roller's screen: the same die, the same face. A critical hit shows the player's signature there (and yours: **Shadows** by default for the GM, to change in **Settings → Dice look**).

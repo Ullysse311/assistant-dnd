@@ -162,6 +162,15 @@ Une seule corbeille pour toute la campagne (3.0, **☰ → Corbeille**). Ce que 
    - **Publier dans le journal** : une note publiée au groupe (liens vers les quêtes et le butin cités), modifiable ensuite comme toute note ; les joueurs sont prévenus et le relisent depuis **Session → Précédemment…** ou **Bilans de session**. Retirer ou remettre une ligne ensuite met aussi le journal à jour, sauf si tu as modifié le texte à la main (il est alors gardé, seuls les chiffres suivent). Avant publication, les joueurs ne voient rien.
    - **Statistiques** (onglet de **Bilans de session**) : toutes les sessions de la campagne en tuiles et en graphiques (jets, moyenne du d20 face aux 10,5 attendus, dégâts, créatures vaincues, or, temps de jeu ; **Voir les chiffres** sous chaque graphique), et une carte par joueur.
 
+### La couverture de la campagne et le livre (3.2)
+
+L'accueil de chaque membre (le tien aussi, hors du mode **Personnaliser**) s'ouvre sur la **couverture** de la campagne : son nom sur une image, la dernière citation, la prochaine session et son compte à rebours (ou la session en cours), et la frise des derniers événements. Elle ne montre **que ce qui est publié à toute la table**, pour toi comme pour les joueurs : c'est la même couverture pour tous.
+
+- **L'image de fond** : publie au groupe une carte de **région** ou de **monde** dont l'image est publiée elle aussi (sinon une autre carte publiée, ou un document remis à la table) ; la plus récente l'emporte. Une carte gardée « au MJ », une image non publiée ou un document à part ne sont jamais repris ; sous le brouillard, seule l'image que voient les joueurs peut servir. Sans image publiée, l'emblème du thème.
+- **Le compte à rebours** : la prochaine session **planifiée** et publiée (ou expédition prévue), à l'heure du fuseau de la campagne (**Réglages → Campagne**) ; il reste affiché 6 heures après l'heure prévue, puis passe à la suivante. Une session sans heure compte en jours jusqu'à la fin de sa journée.
+- **La frise** : les dernières lignes publiées du fil et les sessions jouées ; une ligne « au MJ » n'y figure jamais.
+- **Le livre de campagne** (**Compagnie → Livre de campagne**) se feuillette page par page (glisser, flèches, boutons) ou se lit d'un trait ; un chapitre par session jouée, numéroté, avec lettrine et enluminure. **Exporter en PDF** passe par l'impression du navigateur (numéros de page, un chapitre par page). Une session seulement planifiée n'y entre pas.
+
 ### Dés en 3D et ralenti du soir (3.0)
 
 - **Sur l'écran de table**, les jets publics roulent en 3D dans leur carte, avec la même graine que chez le lanceur : le même dé, la même face. Un coup critique y montre la signature du joueur (et la tienne : **Ombres** par défaut pour le MJ, à changer dans **Réglages → Apparence des dés**).

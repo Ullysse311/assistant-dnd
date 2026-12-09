@@ -324,9 +324,10 @@ export const cas = [
     acteur: 'joueur',
     etapes: [
       'Ouvrir le livre',
-      'Imprimer',
+      'Feuilleter (glisser, flèches, Début, Fin, sommaire) ou lire d’un trait (3.2, VP13)',
+      'Imprimer ou exporter en PDF (chapitres numérotés, numéros de page)',
     ],
-    attendu: 'Seulement ce que le lecteur voit ; annexes selon les modules',
+    attendu: 'Seulement ce que le lecteur voit ; un chapitre par session jouée (pas les sessions planifiées) ; annexes selon les modules ; le PDF a le sommaire et les chapitres',
     elements: [
       'route:GET /campaigns/:cid/book',
       'ecran:livre',
@@ -336,7 +337,30 @@ export const cas = [
       'QA4',
       'QA5',
       'unit:test/server/modules.test.js',
+      'unit:test/web/livre.test.js',
       'e2e:test_fiche_chronique.py',
+      'e2e:test_couverture_livre.py',
+    ],
+  },
+  {
+    id: 'campagnes.couverture',
+    titre: { fr: 'Couverture de la campagne à l’accueil : fond publié, prochaine session, frise (3.2, VP10)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir l’accueil de la campagne (joueur, MJ ou invité)',
+      'Lire la prochaine session et son compte à rebours (fuseau de la campagne), ou la session en cours',
+      'Parcourir la frise des derniers événements publiés, ouvrir le livre',
+    ],
+    attendu: 'Seulement ce qui est publié à toute la table, même pour le MJ : jamais une carte ou une image gardée au MJ, une ligne « au MJ », une citation privée ni une session seulement planifiée dans la frise ; 404 hors de la campagne',
+    elements: [
+      'route:GET /campaigns/:cid/couverture',
+      'ecran:dashboard',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/couverture.test.js',
+      'unit:test/shared/couverture.test.js',
+      'e2e:test_couverture_livre.py',
     ],
   },
   {
