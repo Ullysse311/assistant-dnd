@@ -175,11 +175,11 @@ export function registerV3(K) {
     let posted = null;
     if (post !== 'no') {
       const sid = sessions.live(ctx, actor)[0]?.id;
-      if (!sid) throw localError(404, 'no_session', L(`Aucune séance en cours : le résultat (${r.roll}) n’a pas été ajouté au fil.`, `No live session: the result (${r.roll}) was not added to the feed.`));
+      if (!sid) throw localError(404, 'no_session', L(`Aucune session en cours : le résultat (${r.roll}) n’a pas été ajouté au fil.`, `No session in progress: the result (${r.roll}) was not added to the session log.`));
       posted = sessions.post(ctx, actor, sid, { body: `${tbl.title}${C}${r.text}`.slice(0, 2000), kind: 'note', visibility: post });
     }
     const out = [`**${F.title(tbl.title)}** — d${r.die} → **${r.roll}**${r.row.from !== r.row.to ? ` (${r.row.from}-${r.row.to})` : ''}`, '', F.member(r.text, tbl.mine ? null : tbl.ownerName)];
-    if (posted) out.push('', L(`Ajouté au fil de la séance (${F.visL(posted.visibility)}).`, `Added to the session feed (${F.visL(posted.visibility)}).`));
+    if (posted) out.push('', L(`Ajouté au fil de la session (${F.visL(posted.visibility)}).`, `Added to the session log (${F.visL(posted.visibility)}).`));
     return ok(out.join('\n'), { result: { tableId: tbl.id, roll: r.roll, die: r.die, text: r.text, posted: posted ? { id: posted.id, visibility: posted.visibility } : null } });
   });
 

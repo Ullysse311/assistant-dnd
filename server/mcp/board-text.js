@@ -6,7 +6,7 @@ import { cellAt, cellName } from '../../shared/mapdata.js';
 import { SIZES } from '../../shared/board.js';
 import { LIGHT_TERMS, decodeSight } from '../../shared/vision.js';
 
-const KIND_L = { pc: ['PJ', 'PC'], npc: ['PNJ', 'NPC'], monster: ['monstre', 'monster'], treasure: ['trésor', 'treasure'], trap: ['piège', 'trap'], object: ['objet', 'object'], marker: ['repère', 'marker'] };
+const KIND_L = { pc: ['personnage', 'PC'], npc: ['PNJ', 'NPC'], monster: ['monstre', 'monster'], treasure: ['trésor', 'treasure'], trap: ['piège', 'trap'], object: ['objet', 'object'], marker: ['repère', 'marker'] };
 export const pieceKindText = (k, lang) => (KIND_L[k] ? KIND_L[k][lang === 'en' ? 1 : 0] : k);
 
 /** Index d'une case d'après son nom (« C4 », « c4 », « 0304 ») ; -1 si la grille n'a pas cette case. */

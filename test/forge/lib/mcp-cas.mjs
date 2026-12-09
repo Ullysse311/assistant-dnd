@@ -50,6 +50,25 @@ async function nouveauSondage(C, w, who = 'joueur') {
   return r.body;
 }
 
+/** Tour du combat : jamais celui du personnage du joueur (le MJ avance), pour que seul le meneur puisse passer au suivant. */
+async function tourDuGobelin(C, w) {
+  if (C.etat === 'archivee') return {};
+  for (let i = 0; i < 8; i++) {
+    const cb = (await w.u.mj.get(`${C.B}/combats/${C.combat}`)).body;
+    const cur = (cb?.order || []).find((c) => c.id === cb.turnId);
+    if (!cur || cur.kind !== 'pc') return {};
+    await w.u.mj.post(`${C.B}/combats/${C.combat}/ops`, { action: 'next', args: {} });
+  }
+  return {};
+}
+/** Don neuf du joueur à l'autre joueur (pour « autre », qui l'accepte) ; sinon le don en attente du monde. */
+async function donNeuf(C, w, role) {
+  if (C.etat === 'archivee' || role !== 'autre') return { id: C.giftEnAttente };
+  const r = await w.u.joueur.post(`${C.B}/gifts`, { characterId: C.pcJoueur, to: C.pcAutre, amount: 1, unit: 'gp' });
+  if (r.status !== 201) throw new Error(`prep don → ${r.status} ${r.text}`);
+  return r.body.gift;
+}
+
 export const CAS = [
   // ============================================================ compte et campagnes
   { outil: 'whoami', global: true, attendu: TOUS, args: () => ({}), rest: () => get('/api/me'), forme: sc('user.username') },
@@ -187,6 +206,68 @@ export const CAS = [
     args: (C, w, r, p) => ({ poll_id: p.id, choice: 1, campaign: C.id }), rest: (C, w, r, p) => post(`${C.B}/polls/${p.id}/vote`, { choice: 1 }) },
   { outil: 'close_poll', attendu: PROPRIO_ET_MJ, prep: async (C, w) => (C.etat === 'archivee' ? { id: C.poll } : nouveauSondage(C, w, 'joueur')),
     args: (C, w, r, p) => ({ poll_id: p.id, campaign: C.id }), rest: (C, w, r, p) => post(`${C.B}/polls/${p.id}/close`) },
+
+  // ============================================================ outils 4.0 : compte
+  { outil: 'list_notifications', global: true, attendu: TOUS, args: () => ({ limit: 50 }), rest: () => get('/api/notifications'), forme: sc('items') },
+  { outil: 'mark_notifications_read', global: true, attendu: TOUS, args: () => ({ all: true }), rest: () => post('/api/notifications/read', { ids: 'all' }), forme: sc('unread') },
+
+  // ============================================================ outils 4.0 : wiki, personnages
+  { outil: 'ask_gm', attendu: ECRIVENT, args: (C, w) => ({ title: w.L('Puis-je crocheter la porte ?', 'May I pick the lock?'), text: w.L('Avec mes outils de voleur.', 'With my thieves’ tools.'), campaign: C.id }),
+    rest: (C, w) => post(`${C.B}/entries`, { type: 'question', visibility: 'gm', title: w.L('Puis-je crocheter la porte ?', 'May I pick the lock?'), body: '' }), forme: sc('entry.id') },
+  // seul un joueur donne, depuis un de ses personnages ; le MJ (rôle « gm ») et l'invité sont refusés
+  { outil: 'give_gift', attendu: V({ joueur: 'ok', autre: 'invalide', mjInvite: 'invalide' }),
+    args: (C) => ({ character_id: C.pcJoueur, to: C.pcAutre, amount: 1, unit: 'gp', campaign: C.id }),
+    rest: (C) => post(`${C.B}/gifts`, { characterId: C.pcJoueur, to: C.pcAutre, amount: 1, unit: 'gp' }), forme: sc('gift.id') },
+  // sans réponse : la liste (l'outil écrit quand il répond : une campagne archivée le refuse, la route GET non)
+  { outil: 'answer_gift', nom: 'liste', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/gifts`), restEtats: ['active', 'eteinte'], forme: sc('gifts') },
+  { outil: 'answer_gift', nom: 'accepter', attendu: V({ autre: 'ok' }), prep: donNeuf,
+    args: (C, w, r, p) => ({ gift_id: p.id, answer: 'accept', campaign: C.id }), rest: (C, w, r, p) => post(`${C.B}/gifts/${p.id}/accept`), forme: sc('gift.status') },
+  { outil: 'downtime', nom: 'liste', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/downtime/rules`), restEtats: ['active', 'eteinte'], forme: sc('items') },
+  { outil: 'downtime', nom: 'déclarer', attendu: V({ joueur: 'ok', autre: 'invalide', mj: 'invalide', mjInvite: 'invalide' }),
+    args: (C) => ({ action: 'declare', character_id: C.pcJoueur, activity: 'rumors', days: 1, details: { topic: 'port' }, campaign: C.id }),
+    rest: (C) => post(`${C.B}/downtime`, { characterId: C.pcJoueur, activity: 'rumors', days: 1, topic: 'port' }), forme: sc('entry.id') },
+  { outil: 'list_followers', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/followers`), forme: sc('items') },
+
+  // ============================================================ outils 4.0 : table
+  { outil: 'next_turn', attendu: MJ, prep: tourDuGobelin, args: (C) => ({ campaign: C.id }),
+    rest: (C) => post(`${C.B}/combats/${C.combat}/ops`, { action: 'next', args: {} }), forme: sc('combat') },
+  { outil: 'update_combatant', attendu: MJ, args: (C) => ({ combatant: C.gob, damage: 1, campaign: C.id }),
+    rest: (C) => post(`${C.B}/combats/${C.combat}/ops`, { action: 'update', args: { id: C.gob, damage: 1 } }), forme: sc('combat') },
+  { outil: 'update_combatant', nom: 'états', attendu: MJ, args: (C) => ({ combatant: C.gob, conditions: ['prone'], campaign: C.id }),
+    rest: (C) => post(`${C.B}/combats/${C.combat}/ops`, { action: 'conditions', args: { id: C.gob, conditions: ['prone'] } }) },
+  { outil: 'area_damage', attendu: MJ, args: (C, w) => ({ targets: [C.gob], damage: 1, name: w.L('Flammes', 'Flames'), campaign: C.id }),
+    rest: (C) => post(`${C.B}/combats/${C.combat}/ops`, { action: 'zone', args: { targets: [C.gob], given: 1 } }), forme: sc('zone.id') },
+  // ligne du fil écrite par le joueur (groupe) : son auteur, et le MJ qui modère le groupe
+  { outil: 'edit_session_event', attendu: PROPRIO_ET_MJ, args: (C, w) => ({ id: C.feedLine, text: w.L('Nous entrons dans la crypte, torches levées', 'We enter the crypt, torches raised'), campaign: C.id }),
+    rest: (C, w) => ({ m: 'PATCH', p: `${C.B}/entries/${C.feedLine}`, b: { body: w.L('Nous entrons dans la crypte', 'We enter the crypt') } }), forme: sc('entry.version') },
+  { outil: 'propose_slots', attendu: ECRIVENT, args: (C, w) => ({ title: w.L('Session suivante', 'Next game'), slots: [{ date: '2031-01-10', time: '20:00' }, { date: '2031-01-11' }], campaign: C.id }),
+    rest: (C, w) => post(`${C.B}/entries`, { type: 'calendar', visibility: 'group', collab: true, title: w.L('Session suivante', 'Next game'), body: '', data: { slots: [{ date: '2031-01-10', time: '20:00' }], answers: {}, chosen: null } }),
+    forme: sc('calendar.slots') },
+  { outil: 'answer_slots', nom: 'liste', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), forme: sc('calendars') },
+  // créneaux communs (groupe, collaboratifs) : chaque membre qui écrit répond ; l'invité ne modifie rien
+  { outil: 'answer_slots', nom: 'répondre', attendu: ECRIVENT, args: (C) => ({ id: C.cal, answers: [{ slot: 1, answer: 'yes' }, { slot: 2, answer: 'maybe' }], campaign: C.id }), forme: sc('calendar.slots') },
+
+  // ============================================================ outils 4.0 : monde
+  { outil: 'reveal_map_area', attendu: MJ, args: (C) => ({ map_id: C.carteBrume, room: 'rcaveau', campaign: C.id }), forme: sc('revealed') },
+  { outil: 'get_game_time', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), forme: (r) => (r.structuredContent?.active !== true ? 'temps de jeu non suivi (active ≠ true)' : r.structuredContent?.events?.length !== 1 ? `événements à venir : ${r.structuredContent?.events?.length} (1 attendu)` : null) },
+  { outil: 'list_clocks', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/entries?type=clock`),
+    // le joueur ne voit que l'horloge montrée ; le MJ voit aussi la sienne
+    forme: (r, C, w, role) => { const ids = (r.structuredContent?.items || []).map((x) => x.id); return ids.includes(C.clockGm) !== (role === 'mj') ? `horloge du MJ ${role === 'mj' ? 'absente' : 'visible'} (${role})` : !ids.includes(C.clock) ? 'horloge montrée absente' : null; } },
+  { outil: 'advance_clock', attendu: MJ, args: (C) => ({ id: C.clock, by: 1, campaign: C.id }),
+    rest: (C) => ({ m: 'PATCH', p: `${C.B}/entries/${C.clock}`, b: { data: { segments: 6, filled: 2 } } }), forme: sc('clock.filled') },
+  { outil: 'advance_clock', nom: 'horloge du MJ', attendu: MJ, args: (C) => ({ id: C.clockGm, by: 1, campaign: C.id }) },
+
+  // ============================================================ outils 4.0 : MJ (scènes, ambiance)
+  // le MJ invité de l'expédition entre dans l'outil (plans de sa sortie) ; il ne voit pas le plan du MJ
+  { outil: 'list_scenes', attendu: V({ mj: 'ok', mjInvite: 'ok' }), args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/scenes`), forme: sc('plans') },
+  { outil: 'list_scenes', nom: 'un plan', attendu: MJ, args: (C) => ({ plan_id: C.plan, campaign: C.id }), rest: (C) => get(`${C.B}/scenes/${C.plan}`), forme: sc('plan.scenes') },
+  { outil: 'advance_scene', attendu: MJ, args: (C) => ({ op: 'start', scene_id: 'sc01', plan_id: C.plan, campaign: C.id }),
+    rest: (C) => post(`${C.B}/scenes/${C.plan}/ops`, { op: 'start', args: { scene: 'sc01' } }), forme: sc('plan.current') },
+  { outil: 'mark_clue_found', attendu: MJ, args: (C) => ({ clue_id: C.clue, plan_id: C.plan, campaign: C.id }),
+    rest: (C) => post(`${C.B}/scenes/${C.plan}/ops`, { op: 'found', args: { clue: C.clue, on: true } }), forme: sc('plan.clues') },
+  { outil: 'set_ambiance', nom: 'liste', attendu: MJ, args: (C) => ({ action: 'list', campaign: C.id }), rest: (C) => get(`${C.B}/ambiance`), restEtats: ['active', 'eteinte'], forme: sc('items') },
+  { outil: 'set_ambiance', nom: 'jouer', attendu: MJ, args: (C) => ({ action: 'play', ambiance: C.amb, campaign: C.id }),
+    rest: (C) => post(`${C.B}/ambiance/live`, { action: 'play', ambianceId: C.amb }), forme: sc('live.current.id') },
 ];
 
 /**

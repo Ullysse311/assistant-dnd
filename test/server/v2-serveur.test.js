@@ -191,8 +191,8 @@ test('connecteur : descriptions des outils et des modèles dans la langue du com
   const fr = await mcpClient(srv.base, tj.access_token);
   const { tools } = await fr.listTools();
   const by = Object.fromEntries(tools.map((t) => [t.name, t]));
-  assert.match(by.whoami.description, /^Montre l’utilisateur connecté/);
-  assert.match(by.search.inputSchema.properties.q.description, /Mots à chercher/);
+  assert.match(by.whoami.description, /^L’utilisateur connecté/);
+  assert.match(by.search.inputSchema.properties.q.description, /Mots \(français ou anglais\)/);
   assert.match(by.character_action.description, /règles 2024, SRD 5\.2\.1/);
   assert.match(fr.getInstructions(), /West Marches/);
   const { prompts } = await fr.listPrompts();

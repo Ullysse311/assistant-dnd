@@ -4,6 +4,7 @@
 // user.lang (fr ou en) ; voir descriptions.js.
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { AppError } from '../lib/errors.js';
 import { record as recordError } from '../services/errorlog.js';
 import { actorFor } from '../lib/perms.js';
@@ -35,9 +36,17 @@ import { registerCreatures, TITLES_CR } from './creatures.js'; // 2.5 (J3) : cr�
 import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { registerPolls, TITLES_PO } from './sondages.js'; // 2.8 (J8) : sondage éclair à la table
+import { registerV4, TITLES_V4, SORTIES_V4 } from './v4.js'; // 3.1 (IA2) : vingt et un outils de plus
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
+import { erreurOutil } from './erreurs.js';
+import { listerOutils, avisDepasse } from './catalogue.js';
+import { SORTIES, sortieJson, ecartSortie, ajouterSorties } from './sorties.js';
+
+/** Hors production (tests, banc QA6, démo) : une sortie qui s'écarte de son schéma devient une erreur visible. */
+const SORTIES_STRICTES = process.env.NODE_ENV !== 'production';
+ajouterSorties(SORTIES_V4);
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -49,7 +58,6 @@ const instructions = (lang) => DESC[lang].instructions();
 
 const when = (iso) => (iso ? `${String(iso).slice(0, 16).replace('T', ' ')} UTC` : '');
 const ok = (text, structuredContent) => ({ content: [{ type: 'text', text }], ...(structuredContent ? { structuredContent } : {}) });
-const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] });
 const tagsOf = (e) => (Array.isArray(e.data?.tags) ? e.data.tags : []);
 /** Erreur déjà rédigée dans la langue de l'utilisateur (non retraduite). */
 function localError(status, code, message) { const e = /** @type {AppError & { localized?: boolean }} */ (new AppError(status, code, message)); e.localized = true; return e; }
@@ -315,22 +323,38 @@ export function buildServer(ctx, user) {
     campaignsForTools ??= myCampaigns();
     return !campaignsForTools.length || campaignsForTools.some((c) => isOn(c.settings, mod));
   };
+  /** Outils enregistrés, dans l'ordre : la liste `tools/list` en est tirée (catalogue.js). */
+  const catalogue = [];
+  /** Erreur d'un outil → résultat d'erreur normalisé (code, cause dans la langue du membre, remède : erreurs.js). */
+  function erreurDe(name, e) {
+    if (e instanceof AppError) {
+      const suite = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
+      return erreurOutil({ code: e.code, status: e.status, cause: errorMessage(e, lang), suite, lang });
+    }
+    if (e?.code === 'ERR_MODULE_NOT_FOUND') return erreurOutil({ code: 'rules_unavailable', status: 503, cause: t.rulesUnavailable, lang });
+    ctx.log.error(`MCP ${name}`, e?.stack || e);
+    recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
+    return erreurOutil({ code: 'internal', status: 500, cause: t.internal, lang });
+  }
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name])[lang];
-    server.registerTool(name, { title, description, inputSchema: input, annotations: { title, ...hints } }, async (args) => {
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name] || TITLES_V4[name])[lang];
+    // 3.1 (IA7) : un outil dépassé l'annonce au début de sa description (le seul texte que le modèle lit)
+    const desc = avisDepasse(name, lang) + description;
+    const annotations = { title, ...hints };
+    catalogue.push({ name, title, description: desc, input, annotations });
+    server.registerTool(name, { title, description: desc, inputSchema: input, annotations }, async (args) => {
       writing = !hints?.readOnlyHint;
-      try { const out = await fn(args || {}); return lang === 'en' ? formerTool(ctx, out) : out; } catch (e) {
-        if (e instanceof AppError) {
-          const cur = e.extra?.current?.version != null ? t.currentVersion(e.extra.current.version) : '';
-          const msg = errorMessage(e, lang);
-          return fail(lang === 'en' ? `${t.error} (${e.code}): ${msg}${cur}` : `${t.error} (${e.code}) : ${msg}${cur}`);
-        }
-        if (e?.code === 'ERR_MODULE_NOT_FOUND') return fail(t.rulesUnavailable);
-        ctx.log.error(`MCP ${name}`, e?.stack || e);
-        recordError(ctx, { source: 'server', message: e?.message || String(e), stack: e?.stack, place: `MCP ${name}`, userId: user?.id });
-        return fail(t.internal);
+      let out;
+      try { out = await fn(args || {}); } catch (e) { return erreurDe(name, e); }
+      // 3.1 (IA4) : chaque réponse réussie suit le schéma de sortie annoncé (sorties.js)
+      const ecart = out && !out.isError ? ecartSortie(name, out.structuredContent) : null;
+      if (ecart) {
+        ctx.log.error(`MCP ${name} : sortie hors schéma — ${ecart}`);
+        recordError(ctx, { source: 'server', message: `sortie hors schéma : ${ecart}`, place: `MCP ${name}`, userId: user?.id });
+        if (SORTIES_STRICTES) return erreurOutil({ code: 'internal', status: 500, cause: `${t.internal} (${ecart})`, lang });
       }
+      return lang === 'en' ? formerTool(ctx, out) : out;
     });
   }
   /** Résultat structuré léger : la fiche complète est déjà dans le texte de get_character (et coûte ~7 ko par réponse). */
@@ -344,16 +368,20 @@ export function buildServer(ctx, user) {
 
   // ============================================================ compte et campagnes
   tool('whoami', { hints: RO,
-    description: D.whoami },
-  async () => {
+    description: D.whoami,
+    input: { members: z.boolean().default(false).describe(D.whoami_members) } },
+  async ({ members }) => {
     const camps = myCampaigns().map((c) => {
       const actor = actorFor(ctx, user, c.id);
-      return { id: c.id, name: c.name, role: c.role, members: c.members, characters: characters.list(ctx, actor, { owner: 'me' }).map((x) => ({ id: x.id, name: x.name, status: x.status, level: x.level ?? null })) };
+      // 3.1 (IA7) : members remplace list_campaigns (dépassé, retiré en 3.2)
+      const memberList = members ? campaigns.getCampaign(ctx, user, c.id).members.map((m) => ({ id: m.id, username: m.username, displayName: m.displayName, role: m.role })) : undefined;
+      return { id: c.id, name: c.name, role: c.role, members: c.members, ...(memberList ? { memberList } : {}), characters: characters.list(ctx, actor, { owner: 'me' }).map((x) => ({ id: x.id, name: x.name, status: x.status, level: x.level ?? null })) };
     });
     const lines = [`# ${user.displayName} (${user.username})`, '', camps.length ? `## ${t.campaignsH}` : t.notMember];
     for (const c of camps) {
       lines.push(t.campaignLine({ ...c, role: t.roles[c.role] || c.role }));
       for (const ch of c.characters) lines.push(t.charOfLine({ ...ch, status: t.charStatus[ch.status] || ch.status }));
+      if (c.memberList) lines.push(`  - ${t.members}${t.colon}${c.memberList.map((m) => `${m.displayName} (${m.username}, ${t.roles[m.role] || m.role})`).join(', ')}`);
     }
     if (camps.length > 1) lines.push('', t.defaultCampaign(camps[0].name));
     return ok(lines.join('\n'), { user: { id: user.id, username: user.username, displayName: user.displayName, lang }, campaigns: camps });
@@ -692,13 +720,8 @@ export function buildServer(ctx, user) {
   });
 
   // ============================================================ table : combat et fil de la séance
-  tool('get_combat', { hints: RO,
-    description: D.get_combat,
-    input: { campaign: campaignArg } },
-  async ({ campaign }) => {
-    const actor = actorIn(campaign);
-    const cb = combatSvc.current(ctx, actor);
-    if (!cb) return ok(t.noCombat, { combat: null });
+  /** Texte et contenu structuré d'un combat tel que l'acteur le voit (get_combat, et les outils de combat de v4.js). */
+  function combatVue(actor, cb) {
     const condL = (x) => { const ci = conditionInfo(x); return ci ? T(ci.en, ci.fr) : x === 'exhaustion' ? T('Exhaustion', 'Épuisement') : x; };
     const cur = cb.order.find((c) => c.id === cb.turnId);
     const started = cb.log.some((l) => l.code === 'turn') || cb.round > 1;
@@ -716,13 +739,23 @@ export function buildServer(ctx, user) {
       if (c.exhaustion) bits.push(`${T('Exhaustion', 'Épuisement')} ${c.exhaustion}`);
       if (c.hidden) bits.push(t.hiddenL);
       if (c.ownerId === actor.userId) bits.push(t.yoursL);
-      lines.push(`${c.id === cb.turnId ? '▶' : ' '} ${i + 1}. **${c.name}** — ${bits.join(' · ')}`);
+      lines.push(`${c.id === cb.turnId ? '▶' : ' '} ${i + 1}. **${c.name}** — ${bits.join(' · ')} — id \`${c.id}\``);
     });
     const log = cb.log.slice(-8);
     if (log.length) lines.push('', `## ${t.combatLog}`, ...log.map((l) => `- ${l.q || l.text || l.code}`));
     lines.push('', `_${t.combatFoot}_`);
     const order = cb.order.map((c) => ({ id: c.id, name: c.name, init: c.init, kind: c.kind, hp: c.hp, hpState: c.hpState, conditions: c.conditions, current: c.id === cb.turnId, mine: c.ownerId === actor.userId }));
-    return ok(lines.join('\n'), { combat: { id: cb.id, name: cb.name, round: cb.round, turnId: cb.turnId, order } });
+    return { text: lines.join('\n'), combat: { id: cb.id, name: cb.name, round: cb.round, turnId: cb.turnId, order } };
+  }
+  tool('get_combat', { hints: RO,
+    description: D.get_combat,
+    input: { campaign: campaignArg } },
+  async ({ campaign }) => {
+    const actor = actorIn(campaign);
+    const cb = combatSvc.current(ctx, actor);
+    if (!cb) return ok(t.noCombat, { combat: null });
+    const v = combatVue(actor, cb);
+    return ok(v.text, { combat: v.combat });
   });
 
   tool('post_session_event', { hints: ADD,
@@ -748,7 +781,7 @@ export function buildServer(ctx, user) {
     input: { q: z.string().min(1).max(100), kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)).optional(), limit: z.number().int().min(1).max(50).default(10), campaign: campaignArg } },
   async ({ q, kind, limit, campaign }) => {
     const rule = srdRuleIn(campaign);
-    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const items = refSearch(rule, q, { kind: srdKindOf(kind), limit }).map((h) => srdShown(h, rule));
     const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${attribution}_`].join('\n');
@@ -760,7 +793,7 @@ export function buildServer(ctx, user) {
     input: { kind: z.enum(SRD_KIND_INPUTS(srd.KINDS)), id: z.string().min(1).max(120), campaign: campaignArg } },
   async ({ kind: kindIn, id, campaign }) => {
     const rule = srdRuleIn(campaign);
-    if (!srd.available(ctx, rule)) return fail(t.srdMissing);
+    if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
     const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
     /** @type {{ item: any, homebrew?: any, hidden?: boolean } | null} */
@@ -859,6 +892,9 @@ export function buildServer(ctx, user) {
   registerDungeon({ ctx, lang, T, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD });
   // 2.8 (J8) : sondage éclair à la table (poser, voter, suivre, fermer)
   registerPolls({ ctx, lang, F, tool, ok, localError, actorIn, campaignArg, RO, ADD, EDIT });
+  // 3.1 (IA2) : notifications, question au MJ, dons, intermèdes, suivants, combat, fil, créneaux, brouillard, temps,
+  // horloges, scènes, ambiance
+  registerV4({ ctx, user, lang, T, F, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD, EDIT, myCampaigns, combatVue, slimChar, when });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {
@@ -886,7 +922,7 @@ export function buildServer(ctx, user) {
     ],
   } : {
     recap: ({ session_id, campaign, style }) => [
-      'Rédige le résumé de notre dernière séance de jeu à partir du Grimoire de la Guilde.',
+      'Rédige le résumé de notre dernière session de jeu à partir du Grimoire de la Guilde.',
       `1. Appelle l'outil session_recap_context${session_id ? ` avec session_id="${session_id}"` : ''}${campaign ? ` et campaign="${campaign}"` : ''} pour rassembler la matière.`,
       '2. Écris en français un résumé vivant mais fidèle : événements dans l’ordre, PNJ rencontrés, lieux, quêtes ouvertes ou terminées, butin, questions en suspens.',
       '3. N’invente rien. Signale ce qui est incertain. Ne révèle pas le contenu des entrées privées, « gm » ou « custom » dans un texte destiné au groupe sans me le demander.',
@@ -901,11 +937,11 @@ export function buildServer(ctx, user) {
       '5. N’applique aucune action à ma fiche (character_action) et ne lance aucun dé sans me le demander.',
     ],
     end: ({ character_id, campaign }) => [
-      'La séance vient de se terminer : aide-moi à mettre le Grimoire à jour.',
+      'La session vient de se terminer : aide-moi à mettre le Grimoire à jour.',
       `1. Lis mon personnage avec get_character${character_id ? ` (character_id="${character_id}")` : ' (trouve-le d’abord avec whoami)'}${campaign ? `, campaign="${campaign}"` : ''}, puis session_recap_context pour ce qui est déjà noté.`,
       '2. Pose-moi en UNE seule liste courte : présents, ce qui s’est passé, combats, butin et argent, PNJ, lieux, indices, mes PV et consommables restants.',
       '3. Montre-moi la liste exacte des changements de ma fiche (character_action : dégâts, soins, argent, objets, états, repos…) et ne les applique qu’après mon accord.',
-      '4. Rédige un court résumé en anglais pour le groupe et une note privée avec les indices et les questions en suspens ; enregistre-les avec create_entry en privé et laisse-moi décider de ce que je publie. Ne publie jamais rien au groupe ni sur Slack toi-même.',
+      '4. Rédige un court résumé en français pour le groupe et une note privée avec les indices et les questions en suspens ; enregistre-les avec create_entry en privé et laisse-moi décider de ce que je publie. Ne publie jamais rien au groupe ni sur Slack toi-même.',
     ],
   };
 
@@ -940,5 +976,13 @@ export function buildServer(ctx, user) {
 
   // serveur sans état : il ne peut jamais notifier un changement de liste, donc il ne l'annonce pas
   server.server.registerCapabilities({ tools: { listChanged: false }, prompts: { listChanged: false } });
+  // 3.1 (IA4, IA7) : `tools/list` servie par le catalogue (ordre fixe par groupe, version, outils dépassés, schéma de
+  // sortie de chaque outil) ; le `_meta` posé à l'enregistrement (vues MCP Apps…) est gardé
+  const enregistres = /** @type {any} */ (server)._registeredTools || {};
+  server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: listerOutils(
+      catalogue.filter((x) => enregistres[x.name]?.enabled !== false).map((x) => ({ ...x, meta: enregistres[x.name]?._meta, sortie: SORTIES[x.name] ? x.name : null })),
+      (nom) => sortieJson(nom, lang)),
+  }));
   return server;
 }

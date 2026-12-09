@@ -19,8 +19,8 @@ export const COUCHES_PREVUES = {
 /** Couches dont l'absence est signalée à chaque niveau (lot 0 ; un lot qui livre une couche l'ajoute ici). */
 export const ATTENDUES = {
   eclair: ['QA1', 'QA2'],
-  chantier: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
-  version: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA8', 'QA9', 'QA10'],
+  chantier: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA7', 'QA8', 'QA9', 'QA10'],
+  version: ['QA1', 'QA2', 'QA3', 'QA4', 'QA5', 'QA6', 'QA7', 'QA8', 'QA9', 'QA10'],
   nuit: ['QA3', 'QA8', 'QA10'],
 };
 

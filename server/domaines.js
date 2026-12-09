@@ -94,9 +94,9 @@ export const DOMAINES = {
   },
 
   table: {
-    nom: { fr: 'Soirée à la table', en: 'Game night at the table' },
-    role: 'La soirée en direct : séance et son fil, combat partagé, dés et demandes de jet, sondage éclair, sécurité de la '
-      + 'table, écran de table, plateau de jeu et vision, bilan de la soirée, butin pris ; combat en direct (tour de monstre '
+    nom: { fr: 'Session à la table', en: 'Session at the table' },
+    role: 'La session en direct et son fil, combat partagé, dés et demandes de jet, sondage éclair, sécurité de la '
+      + 'table, écran de table, plateau de jeu et vision, bilan de session, butin pris ; combat en direct (tour de monstre '
       + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil.',
     services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence',
       'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte'],
@@ -141,7 +141,7 @@ export const DOMAINES = {
 
   mj: {
     nom: { fr: 'Outils du MJ', en: 'GM tools' },
-    role: 'Ce que prépare et mène le MJ : rencontres, plan de séance en scènes, donjons et pièges, suivants et mercenaires, '
+    role: 'Ce que prépare et mène le MJ : rencontres, plan de session en scènes, donjons et pièges, suivants et mercenaires, '
       + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux.',
     services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux'],
     interface: {

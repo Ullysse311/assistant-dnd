@@ -16,11 +16,11 @@ export const TITLES_CR = {
 
 const DESC = {
   en: {
-    list_creatures: 'List the creatures attached to a character (familiar, steed, Wild Shape forms, animated undead, other creature): kind, Hit Points, AC, speeds, conditions, whether it is in its Wild Shape form, and its attacks with the attack roll and damage dice ready for roll_dice. Without character_id: the creatures of your own active characters. Read-only. To act: character_action with creatureHp {id, op: damage|heal|temp|set, amount}, creatureCond {id, cond, on}, creatureSet, creatureAdd, creatureRemove (the GM may run these on a player’s character); Wild Shape into a known form: character_action feature {id: "wild-shape", creature: id}.',
+    list_creatures: 'Creatures attached to a character (familiar, steed, Wild Shape forms, undead…): HP, AC, speeds, conditions, attacks ready for roll_dice. Without character_id: your active characters’ creatures. Read-only. To act: character_action creatureHp {id, op, amount}, creatureCond {id, cond, on}, creatureSet, creatureAdd, creatureRemove (the GM may too); Wild Shape: feature {id: "wild-shape", creature: id}.',
     lc_char: 'Id of the character (optional: your active characters)',
   },
   fr: {
-    list_creatures: 'Liste les créatures rattachées à un personnage (familier, destrier, formes de la Forme sauvage, morts-vivants animés, autre créature) : genre, points de vie, CA, vitesses, états, forme sauvage prise ou non, et ses attaques avec le jet d’attaque et les dés de dégâts prêts pour roll_dice. Sans character_id : les créatures de tes personnages actifs. Lecture seule. Pour agir : character_action avec creatureHp {id, op: damage|heal|temp|set, amount}, creatureCond {id, cond, on}, creatureSet, creatureAdd, creatureRemove (le MJ peut les faire sur le personnage d’un joueur) ; prendre une forme connue : character_action feature {id: "wild-shape", creature: id}.',
+    list_creatures: 'Les créatures rattachées à un personnage (familier, destrier, formes de la Forme sauvage, morts-vivants…) : PV, CA, vitesses, états, attaques prêtes pour roll_dice. Sans character_id : celles de tes personnages actifs. Lecture seule. Pour agir : character_action creatureHp {id, op, amount}, creatureCond {id, cond, on}, creatureSet, creatureAdd, creatureRemove (le MJ aussi) ; Forme sauvage : feature {id: "wild-shape", creature: id}.',
     lc_char: 'Identifiant du personnage (facultatif : tes personnages actifs)',
   },
 };

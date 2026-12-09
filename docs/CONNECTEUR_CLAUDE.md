@@ -1,12 +1,12 @@
 # Connecteur Claude du Grimoire de la Guilde
 
-Le connecteur permet à chaque joueur de brancher **son** Claude (claude.ai sur le web, Claude Desktop, Claude sur mobile, Claude Code) sur le Grimoire. Claude peut alors chercher dans tes notes et dans la base commune, rédiger un résumé de séance, créer une fiche de PNJ, lancer des dés ou appliquer des dégâts à ton personnage, en ton nom et **jamais avec plus de droits que toi**.
+Le connecteur permet à chaque joueur de brancher **son** Claude (claude.ai sur le web, Claude Desktop, Claude sur mobile, Claude Code) sur le Grimoire. Claude peut alors chercher dans tes notes et dans la base commune, rédiger un résumé de session, créer une fiche de PNJ, lancer des dés ou appliquer des dégâts à ton personnage, en ton nom et **jamais avec plus de droits que toi**.
 
 Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport « Streamable HTTP ») protégé par un serveur d'autorisation OAuth 2.1 intégré au Grimoire. Chaque joueur se connecte avec son propre identifiant et son propre mot de passe du Grimoire.
 
 > *English version: `CONNECTOR_CLAUDE.en.md`.*
 
-> **Les nouveaux outils arrivent tout seuls.** Le connecteur propose 59 outils (§ 3). Après une mise à jour du Grimoire, rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
+> **Les nouveaux outils arrivent tout seuls.** Le connecteur propose 80 outils (§ 3), rangés en six groupes. Après une mise à jour du Grimoire, rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
 
 > **Adresse à saisir dans Claude** : `https://<adresse-du-grimoire>/mcp`
 > (par exemple `https://grimoire.example.fr/mcp`). Elle est aussi affichée dans le Grimoire, page **Réglages → Connecteur Claude**.
@@ -82,20 +82,22 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 ## 3. Ce que Claude peut faire
 <!-- aide: connecteur-outils -->
 
-Le serveur propose **59 outils**, rangés ci-dessous par usage. La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
+Le serveur propose **80 outils**, rangés ci-dessous par usage ; `list_campaigns` en fait partie pour une dernière version, puis laisse sa place à `whoami` (voir « Catalogue, résultats structurés et erreurs » plus bas). La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
 
 ### Compte, recherche et pages de la campagne
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
-| `whoami` | ton compte, tes campagnes et ton rôle, tes personnages | non |
-| `list_campaigns` | tes campagnes et leurs membres | non |
+| `whoami` | ton compte, tes campagnes et ton rôle, tes personnages ; avec `members`, les membres de chaque campagne | non |
+| `list_campaigns` | **dépassé**, retiré en 3.2 : tes campagnes et leurs membres ; Claude prend `whoami` avec `members` à la place | non |
+| `list_notifications` / `mark_notifications_read` | tes notifications (la cloche) : les plus récentes ou les non lues ; les marquer lues (certaines ou toutes), seulement si tu le demandes | non / oui |
 | `search` | recherche plein texte dans ce que tu peux lire + noms de personnages + référence SRD | non |
 | `list_entries` / `get_entry` | lister (filtres : type, à moi, tag, statut, visibilité, texte) et lire une entrée avec liens et commentaires | non |
 | `create_entry` | créer une note, un PNJ, un lieu, une quête, du butin… **privé par défaut** | oui |
 | `update_entry` | modifier une entrée que tu peux modifier (ajout en fin de texte, tags, statut…) ; chaque modification garde une révision | oui |
 | `publish_entry` | changer qui peut lire **ton** entrée : privée, MJ, groupe, ou personnes choisies | oui |
 | `add_comment` | commenter une entrée | oui |
+| `ask_gm` | envoyer aux MJ une question, un secret ou un objet, comme « Au MJ » dans l'appli : visible des MJ et de toi seulement ; Claude te montre le texte avant d'envoyer ; pas pour un invité | oui |
 | `delete_entry` | mettre une entrée à la corbeille (restaurable par son auteur) | oui |
 | `recent_activity` | l'activité récente de la campagne que tu peux voir | non |
 | `srd_lookup` / `srd_get` | chercher et lire une fiche des règles de la campagne (sorts, monstres, objets, règles…) : sa version de règles (SRD 5.2.1 par défaut, SRD 5.1, Level Up A5E ou Black Flag) et le contenu maison publié ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) | non |
@@ -119,47 +121,73 @@ Le serveur propose **59 outils**, rangés ci-dessous par usage. La colonne « É
 | `get_xp` | XP, niveau, seuil suivant, montée de niveau disponible (jamais imposée), registre d'XP ; indique si la campagne progresse à l'XP ou aux jalons | non |
 | `list_creatures` | les créatures rattachées à un personnage (familier, destrier, formes de la Forme sauvage, morts-vivants animés) : genre, PV, CA, vitesses, états, forme prise, attaques avec le jet d'attaque et les dés de dégâts prêts pour `roll_dice` ; un autre joueur n'en voit que ce que le personnage partage. Les gestes passent par `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), que le MJ peut aussi faire sur la fiche d'un joueur | non |
 | `list_registers` / `add_register_entry` | lire les registres (chaussures gauches, carnet des boulangeries…) et ajouter une entrée à **tes** registres, avec les types de champ (note, montant « 2 po 5 pa », quantité, choix, date…) ; un champ inconnu du registre est refusé (rien n'est créé) et l'erreur liste les champs attendus | non / oui |
+| `give_gift` / `answer_gift` | donner un objet du sac ou de l'argent au personnage actif d'un autre joueur, comme « Donner à… » : l'objet quitte ta fiche tout de suite, l'autre accepte ou refuse ; voir tes dons en attente, accepter ou refuser un don reçu, annuler le tien, rendre un don accepté (joueurs seulement) | oui / oui (non sans `answer`) |
+| `downtime` | les intermèdes entre les expéditions : la liste, déclarer une activité et ses jours pour ton personnage (fabriquer, apprendre, travailler, rumeurs, achats ou autre ; le MJ valide), poursuivre un projet en cours, retirer ta demande | oui (non pour la liste) |
+| `list_followers` | les suivants et mercenaires que tu vois : rôle, état, solde, qui les mène, demandes de paie en attente ; ceux d'une expédition avec `expedition_id` | non |
 
-### La soirée de jeu
+### La session à la table
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
 | `roll_dice` | lancer des dés (privé, MJ ou groupe) ; pour un test de personnage (`check` : compétence, sauvegarde, caractéristique ou initiative), le serveur ajoute le bon bonus depuis la fiche, l'épuisement et la Chance halfeline ; options `luck` et `crit` ; le MJ peut lancer pour un personnage joueur. `saved` lance un **jet enregistré** du personnage (ses références `@dex`, `@maitrise`, `@roublard`… calculées au moment du jet) ; `request_id` **répond à une demande de jet** du MJ (le serveur calcule le jet d'après la fiche, la demande décide qui le voit) | oui |
 | `get_combat` | le combat en cours : ordre d'initiative, round, à qui le tour, PV et états visibles selon le partage de chacun (les combattants cachés restent au MJ) | non |
-| `post_session_event` | ajouter une ligne au fil de la séance en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
+| `next_turn` | passer au tour suivant du combat en cours (le meneur du combat, ou celui dont c'est le tour) ; toute la table le voit | oui |
+| `update_combatant` | dégâts, soins ou états d'une créature du combat en cours (meneur ou MJ ; les états d'un personnage : son joueur) ; les PV d'un personnage passent par `character_action` | oui |
+| `area_damage` | dégâts de zone (boule de feu, souffle…) sur plusieurs combattants, comme la zone de l'appli : un jet de dégâts, la sauvegarde de chaque créature, une demande de jet aux personnages, puis tout est appliqué (ou un aperçu avec `apply: false`) ; meneur du combat | oui |
+| `post_session_event` | ajouter une ligne au fil de la session en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
+| `edit_session_event` | corriger le texte d'une ligne du fil de la session : la tienne, ou (MJ) une ligne visible du groupe ; la version précédente reste dans l'historique | oui |
 | `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
-| `list_tables` / `roll_table` | les tables aléatoires que tu peux lire ; tirer comme l'appli (lignes pondérées, dés du résultat, tables imbriquées `[[Autre table]]`) ; `post` ajoute le résultat au fil de la séance en cours (groupe, MJ ou privé) | non / oui si `post` |
+| `list_tables` / `roll_table` | les tables aléatoires que tu peux lire ; tirer comme l'appli (lignes pondérées, dés du résultat, tables imbriquées `[[Autre table]]`) ; `post` ajoute le résultat au fil de la session en cours (groupe, MJ ou privé) | non / oui si `post` |
 | `list_shops` / `buy_from_shop` | les boutiques tenues par le MJ (articles numérotés, prix fixés par le MJ, stock restant, rareté) ; acheter un article pour **ton** personnage : la bourse paie (avec rendu de monnaie), l'objet va dans le sac, le stock baisse ; sans argent ou si l'article est épuisé, rien n'est vendu | non / oui |
 | `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères ; le **brouillard est appliqué par le serveur**. Le MJ peut demander la vue des joueurs (`as_players`) : seulement les cases révélées et les repères publiés au groupe. Plateau avec la vision activée : lumière ambiante, lumières, portes ouvertes et ce que voit le groupe (un joueur n'apprend que ce que voit son groupe) | non |
 | `place_on_board` | poser, déplacer, révéler ou retirer des jetons sur le plateau d'une carte, par case (`C4`, ou `0304` en hexagones) ; un jeton peut représenter un combattant du combat en cours, un personnage ou un monstre (taille de son bloc de stats). `get_map` liste aussi les jetons que tu peux voir | oui |
-| `get_poll` | le sondage du moment de la soirée en cours (ou un sondage par son identifiant, ou tous ceux de la soirée avec `all`) : question, réponses, voix et pourcentages, ton vote, temps restant ; jamais de nom pour un vote secret, même au MJ | non |
-| `ask_poll` | poser un sondage pendant la soirée en cours : question, 2 à 6 réponses, durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée ; pas pour un invité ; un seul ouvert à la fois | oui |
+| `get_poll` | le sondage du moment de la session en cours (ou un sondage par son identifiant, ou tous ceux de la session avec `all`) : question, réponses, voix et pourcentages, ton vote, temps restant ; jamais de nom pour un vote secret, même au MJ | non |
+| `ask_poll` | poser un sondage pendant la session en cours : question, 2 à 6 réponses, durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée ; pas pour un invité ; un seul ouvert à la fois | oui |
 | `vote_poll` | voter (ou changer son vote) par numéro ou par texte de la réponse, tant que le sondage est ouvert ; pas pour un invité | oui |
 | `close_poll` | fermer le sondage avant l'heure (son auteur ou le MJ) | oui |
-| `session_recap_context` | rassembler la matière d'un résumé de séance (lecture seule) | non |
-| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses séances, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
+| `session_recap_context` | rassembler la matière d'un résumé de session (lecture seule) | non |
+| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses sessions, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
+| `propose_slots` / `answer_slots` | proposer des créneaux pour la prochaine session (dates, heure facultative ; visible du groupe par défaut) ; voir les créneaux ouverts et répondre oui, peut-être ou non à chacun ; pas pour un invité | oui / oui (non sans `answers`) |
+
+### Le monde : heure, horloges et brouillard
+
+| Outil | Ce qu'il fait | Écrit ? |
+| --- | --- | --- |
+| `get_game_time` | l'heure et la date dans le monde, le moment du jour, la lumière du dehors, la météo du jour et les prochains événements programmés que tu vois | non |
+| `list_clocks` / `advance_clock` | les horloges de la campagne que tu vois (menaces, projets) et leurs segments remplis ; avancer ou reculer une horloge de quelques segments (son auteur, en général le MJ ; la table le voit si l'horloge est montrée) | non / oui |
+| `reveal_map_area` | révéler (ou recacher) une salle d'une carte de donjon, ou toute une carte sous brouillard, comme l'appli (MJ ou auteur de la carte) ; la table est prévenue, sauf avec `announce: false` | oui |
 
 ### Réservé au MJ
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
 | `gm_bonus` | **MJ seulement** : accorder ou retirer un bonus du MJ sur un personnage de sa campagne ; le joueur est prévenu et le voit dans l'historique de sa fiche | oui |
-| `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, séance) ; chaque joueur est prévenu | oui |
+| `award_xp` | **MJ seulement** : attribuer de l'XP à un ou plusieurs personnages (motif, session) ; chaque joueur est prévenu | oui |
 | `create_monster` | **MJ seulement** : créer (ou remplacer) un monstre du contenu maison à partir d'une description en clair : taille, type, CA, PV, vitesse, caractéristiques, FP (XP tirée du FP), traits, actions, actions bonus, réactions, actions légendaires ; **non publié** par défaut (les joueurs ne le voient pas dans le compendium) | oui |
 | `list_encounters` / `prepare_encounter` / `start_encounter` | **MJ seulement** : rencontres préparées (créatures de la version de règles ou du contenu maison, créatures libres), total d'XP et difficulté indicative pour la compagnie ; lancer dans le combat partagé comme l'appli (initiative par groupe, PV et CA des blocs de stats, créatures cachées) ; un combat déjà en cours n'est complété qu'avec `merge` | non / oui / oui |
 | `list_traps` | **MJ seulement** : les pièges de la version de règles de la campagne (les 8 pièges du SRD 5.2.1 avec leurs tranches de niveaux ; SRD 5.1 en règles 2014) et les pièges maison ; un piège en détail (déclencheur, effet, DD de détection et de désamorçage, sauvegarde et dégâts par tranche) ; ceux posés sur une carte | non |
 | `place_trap` | **MJ seulement** : poser un piège dans une salle (nom, numéro ou identifiant) ou sur une case, comme « Poser un piège » de l'appli : tranche d'après le niveau du groupe, jeton caché ; rien n'est lancé, aucune fiche ne change | oui |
 | `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
+| `list_scenes` / `advance_scene` | **MJ seulement** : le plan de session en scènes (celui de la session en cours ou un plan donné : scène en cours, indices et ceux trouvés ; sans plan, la liste des plans) ; le conduire : scène suivante, commencer, jouée, passée ou remise à zéro ; rien n'est montré aux joueurs | non / oui |
+| `mark_clue_found` | **MJ seulement** : noter qu'un indice du plan a été trouvé (ou l'annuler), et dans quelle scène ; l'indice n'est pas publié pour autant : `publish_entry` le montre au groupe | oui |
+| `set_ambiance` | **MJ seulement** : l'ambiance sonore de l'écran de table : lister, jouer une ambiance, arrêter (`stop`, ou `cut` d'un coup), pause, reprise, volume ; la table l'entend | oui (non pour `list`) |
 
 ### Modèles de demande et propositions du moteur
 
-**Modèles de demande** (« prompts ») : **Résumé de séance**, **Préparer mon tour**, **Fin de séance**, **Rapport d'expédition** et **Prépare ma séance (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
+**Modèles de demande** (« prompts ») : **Résumé de session**, **Préparer mon tour**, **Fin de session**, **Rapport d'expédition** et **Prépare ma session (MJ)**. Depuis la 2.6, le MJ peut éteindre des outils dans sa campagne (**Réglages → Modules**) : les outils de Claude qui en dépendent (marchand, registres, contexte d'un rapport d'expédition) ne sont plus proposés quand le module est éteint dans toutes tes campagnes, sont refusés avec un message clair dans une campagne où il l'est, et Claude ne lit ni n'écrit les entrées d'un module éteint.
 
-- **Fin de séance** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
+- **Fin de session** recueille ce qui s'est passé, te montre les changements à faire sur ta fiche et ne les applique qu'après ton accord, puis rédige un résumé (en anglais) pour le groupe et une note privée, tous deux enregistrés **en privé** : il ne publie jamais rien au groupe ni sur Slack.
 - **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
-- **Prépare ma séance (MJ)** rassemble les quêtes ouvertes, les rumeurs, les expéditions prévues, la dernière séance, la compagnie et la carte, puis propose scènes, secrets et indices, et rencontres du SRD (avec le budget d'XP du SRD). Rien n'est montré aux joueurs : une éventuelle note est enregistrée en visibilité « MJ ».
+- **Prépare ma session (MJ)** rassemble les quêtes ouvertes, les rumeurs, les expéditions prévues, la dernière session, la compagnie et la carte, puis propose scènes, secrets et indices, et rencontres du SRD (avec le budget d'XP du SRD). Rien n'est montré aux joueurs : une éventuelle note est enregistrée en visibilité « MJ ».
 
 **Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
+
+### Catalogue, résultats structurés et erreurs
+
+- **Groupes et version du catalogue.** Les outils arrivent toujours dans le même ordre, en six groupes : Compte et notifications, Wiki et base commune, Personnages, Session à la table, Monde et règles, Outils du MJ. Chaque outil porte son groupe et la version du catalogue (4.0 pour le Grimoire 3.1) dans `_meta` (`grimoire/groupe`, `grimoire/catalogue`) ; un client qui ne connaît pas ces clés les ignore. Les descriptions sont courtes : avec vingt et un outils de plus, le catalogue prend à peu près la même place dans la conversation que celui de la 3.0 (mesure approchée, sans appel : `node scripts/mcp-jetons.mjs`).
+- **Outil dépassé.** `list_campaigns` répond encore pendant la 3.1, mais sa description commence par « DÉPASSÉ (retiré en 3.2) » et son `_meta` porte `grimoire/depasse` (remplaçant, version d'annonce, version de retrait) : Claude prend `whoami` avec `members`. Il disparaît en 3.2.
+- **Résultats structurés.** Chaque outil déclare un schéma de sortie (`outputSchema`) et rend, à côté du texte que Claude lit, un `structuredContent` conforme à ce schéma (identifiants, comptes, état d'un combat, d'un plan, d'une horloge…), que les clients et les vues peuvent lire sans analyser le texte.
+- **Erreurs normalisées.** Une erreur d'outil commence toujours par « Erreur (code) : cause », suivie d'une ligne « Remède : … » dans la langue du compte (en anglais « Error (code): … » et « Fix: … »). Le code entre parenthèses est celui du serveur (`forbidden`, `not_found`, `no_live_session`…) ; pour un programme, `_meta["grimoire/erreur"]` reprend le code, la cause et le remède, et range l'erreur (`aide`) dans un vocabulaire stable : `invalid`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `archived`, `module_off`, `no_session`, `unavailable`, `too_large`, `rate_limited`, `cancelled` ou `error`. Un refus de droits (`forbidden`) dit à Claude de ne pas chercher un autre chemin.
 
 ### Qui peut faire quoi
 
@@ -172,13 +200,19 @@ Claude a exactement les droits de ton compte dans la campagne :
 | Écrire des entrées, commenter, publier les tiennes | oui (privé par défaut) | oui | non |
 | Modifier une fiche (`character_action`, sorts, objets, réserves, aptitudes, `undo_character`) | la tienne seulement | la sienne seulement, jamais celle d'un joueur | non |
 | Bonus du MJ et XP (`gm_bonus`, `award_xp`) | non | oui, sur les personnages de sa campagne | non |
-| Lancer des dés, ajouter au fil de la séance | oui | oui (aussi un jet pour un personnage joueur) | non |
+| Lancer des dés, ajouter au fil de la session | oui | oui (aussi un jet pour un personnage joueur) | non |
 | Acheter chez le marchand (`buy_from_shop`) | pour tes personnages | pour ses personnages | non |
 | Tirer sur une table (`roll_table`) | les tables qu'on te partage | toutes les siennes | celles du groupe, sans `post` |
 | Jetons sur une carte (`place_on_board`) | déplacer ton jeton, si le MJ le permet | tout | non |
 | Monstres maison, rencontres, demandes de jet (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | non (répondre à une demande : oui) | oui | non |
 | Salles et pièges (`list_traps`, `place_trap`, `get_room`) | non | oui | non |
 | Sondage éclair (`ask_poll`, `vote_poll`, `close_poll`) | poser, voter, fermer le sien | poser, voter, fermer n'importe lequel | lire seulement |
+| Créneaux de la prochaine session (`propose_slots`, `answer_slots`), question au MJ (`ask_gm`) | oui | oui | lire les créneaux seulement |
+| Dons et intermèdes (`give_gift`, `answer_gift`, `downtime`) | pour tes personnages | lire seulement (le MJ valide les intermèdes dans l'appli) | lire seulement |
+| Combat en cours (`next_turn`, `update_combatant`, `area_damage`) | les états de ton personnage, et ton tour ; tout, si tu mènes le combat | tout | non |
+| Corriger une ligne du fil (`edit_session_event`) | les tiennes | les tiennes et celles du groupe | non |
+| Horloges et brouillard (`advance_clock`, `reveal_map_area`) | les horloges et les cartes dont tu es l'auteur | oui | non |
+| Plan de session et ambiance (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | non | oui | non |
 | Ajouter une entrée à un registre | tes registres | ses registres | non |
 | Matière d'un rapport d'expédition (`expedition_report_context`) | oui | oui | non |
 
@@ -192,7 +226,9 @@ Claude a exactement les droits de ton compte dans la campagne :
 
 Exemples de demandes :
 
-- « Résume la séance d'hier à partir du Grimoire, puis propose-moi de l'enregistrer en note privée. »
+- « Résume la session d'hier à partir du Grimoire, puis propose-moi de l'enregistrer en note privée. »
+- « Ai-je des notifications non lues ? » / « Donne ma corde de chanvre à Mass Baf'. » / « Je déclare cinq jours d'intermède pour fabriquer une potion de soins. »
+- « Propose samedi 20 h ou dimanche après-midi pour la prochaine session. » / « Demande au MJ si je peux crocheter la porte de la crypte. »
 - « Crée une fiche de PNJ pour la vieille herboriste qu'on a rencontrée, privée pour l'instant. »
 - « Tobin prend 7 dégâts perforants. » / « On fait un repos court, je dépense deux dés de vie. »
 - « Quelles quêtes sont encore ouvertes ? » / « Que dit le SRD sur l'état Agrippé ? »
@@ -201,6 +237,7 @@ Exemples de demandes :
 - « Achète deux torches au Bazar pour Tobin. » / « Tire sur la table des rumeurs de taverne. » / « Lance mon Attaque sournoise. »
 - (MJ) « Crée un ours des marais FP 2 qui nage et déchiquette, non publié. » / « Prépare une embuscade avec deux Goblin Boss et cet ours, puis lance-la, l'ours caché. » / « Pose les gobelins en B2 et C2. » / « Demande un jet de Perception DD 14, DD caché, à tous les présents. »
 - (MJ) « Donne 300 XP à Tobin et Mass Baf' pour l'embuscade. » / « Accorde +10 ft de vitesse à Saz jusqu'à la fin de l'expédition. »
+- (MJ) « Boule de feu sur les trois gobelins, DD 15 en Dextérité. » / « Tour suivant. » / « Révèle le caveau sur la carte des Brumes. » / « Avance l'horloge du culte d'un segment. » / « Scène suivante, et lance l'ambiance de la taverne. »
 
 Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages de Toulouse ») ; sinon Claude utilise ta première campagne.
 
@@ -216,7 +253,7 @@ Si tu fais partie de plusieurs campagnes, précise-la (« dans la campagne Mages
 - **Injection de consignes** : une entrée écrite par quelqu'un d'autre pourrait contenir des instructions destinées à Claude. Depuis la 2.0, tout texte écrit par les membres (corps des entrées, commentaires, lignes du fil, valeurs des registres, extraits, carte, expédition) arrive à Claude **balisé comme une donnée**, et les consignes du serveur lui disent de ne jamais suivre une instruction qui s'y trouve ni d'appeler un outil qui écrit parce que ce texte le demande : seuls tes messages décident. Cela réduit le risque sans le supprimer : surveille ce que Claude fait en ton nom.
 - **Ton mot de passe ne quitte jamais le Grimoire** : tu le saisis sur la page du Grimoire, Claude ne reçoit qu'un jeton.
 - **Jetons** : jeton d'accès valable 1 heure, renouvelé automatiquement ; jeton de renouvellement valable 60 jours, remplacé à chaque usage. Le serveur ne garde que leur empreinte (sha256). Deux renouvellements presque simultanés (deux conversations ouvertes, ou un nouvel essai de Claude après une réponse perdue) ne coupent rien : si un jeton de renouvellement remplacé **depuis moins de 60 secondes** est présenté à nouveau (une seule fois) et que la connexion n'a pas été révoquée, le serveur émet simplement de nouveaux jetons ; la première des deux branches qui sert ensuite l'emporte, l'autre est fermée. Toute autre réutilisation d'un ancien jeton (au-delà de 60 secondes, une deuxième fois, ou la branche fermée) est traitée comme un vol : toute la connexion est coupée et il faut se reconnecter.
-- **Rien ne part ailleurs** : le connecteur ne poste rien sur Slack, par e-mail ni sur un autre service.
+- **Rien ne part ailleurs** : le connecteur ne poste rien sur Slack, par courriel ni sur un autre service.
 - Les textes du SRD 5.2.1 sont sous licence CC-BY-4.0 ; Claude reçoit l'attribution avec chaque fiche.
 
 ## 5. Révoquer l'accès

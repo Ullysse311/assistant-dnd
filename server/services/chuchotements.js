@@ -23,7 +23,7 @@ import { CHUCHO } from '../../shared/emojisfil.js';
 const MSG = {
   whisper_members: 'Un chuchotement réunit de 2 à 4 membres, toi compris.',
   whisper_member: 'Participant inconnu : seuls les joueurs et les MJ de la campagne chuchotent.',
-  whisper_limit: 'Trop de chuchotements pendant cette soirée.',
+  whisper_limit: 'Trop de chuchotements pendant cette session.',
   whisper_full: 'Ce chuchotement est plein : commences-en un autre.',
 };
 const horloge = (ctx) => (typeof ctx.horloge === 'function' ? Number(ctx.horloge()) : Date.now());
@@ -151,7 +151,7 @@ export function create(ctx, actor, body = {}) {
   if (!table.has(actor.userId) || others.some((u) => !table.has(u))) throw bad(MSG.whisper_member, 'whisper_member');
   const text = body.body != null && String(body.body).trim() ? str(body.body, { name: 'message', min: 1, max: CHUCHO.texte }) : null;
   const s = liveSession(ctx, actor, body.sessionId);
-  if (!s) throw new AppError(409, 'no_live_session', 'Aucune soirée en cours : on chuchote pendant la soirée.');
+  if (!s) throw new AppError(409, 'no_live_session', 'Aucune session en cours : on chuchote pendant la session.');
   const all = [actor.userId, ...others].sort();
   const t = now();
   let w = ctx.db.prepare(`SELECT w.* FROM whispers w JOIN whisper_members m ON m.whisper_id = w.id WHERE w.session_id = ? AND m.user_id = ?`).all(s.id, actor.userId)

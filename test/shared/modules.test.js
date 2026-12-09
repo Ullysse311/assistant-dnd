@@ -72,7 +72,8 @@ test('vues, modules de l’accueil, types, outils et notifications d’un module
   assert.deepEqual([...offViews(s)].sort(), ['collections', 'dispos', 'expeditions', 'intermedes']);
   assert.deepEqual([...offWidgets(s)].sort(), ['collection', 'dispos', 'expeditions']);
   assert.deepEqual([...offTypes(s)].sort(), ['calendar', 'collection', 'collection_item', 'downtime', 'expedition']);
-  assert.deepEqual([...offTools(s)].sort(), ['add_register_entry', 'expedition_report_context', 'list_registers']);
+  // 3.1 (outils-claude) : créneaux (module dispos) et intermèdes ont leurs outils du connecteur, éteints avec le module
+  assert.deepEqual([...offTools(s)].sort(), ['add_register_entry', 'answer_slots', 'downtime', 'expedition_report_context', 'list_registers', 'propose_slots']);
   assert.ok(offNotifs(s).has('expedition') && offNotifs(s).has('downtime'));
   // revue serveur (2.10) : MJ de la sortie nommé ou retiré, passation : des avis des expéditions
   assert.ok(offNotifs(s).has('exp_gm') && offNotifs(s).has('handover'));

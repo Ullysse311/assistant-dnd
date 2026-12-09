@@ -212,7 +212,7 @@ export function command(ctx, actor, body = {}) {
     }
     case 'opening': {
       const ses = liveSession(ctx, cid);
-      if (!ses) throw new AppError(409, 'no_live_session', 'Aucune soirée en cours.');
+      if (!ses) throw new AppError(409, 'no_live_session', 'Aucune session en cours.');
       s = { ...s, opening: { sessionId: ses.id, at: now(), place: s.opening?.sessionId === ses.id ? s.opening.place : null } };
       break;
     }

@@ -347,7 +347,7 @@ function publishedOf(ctx, actor, card) {
 }
 function assertStarted(row) {
   const d = parseJson(row.data);
-  if (!['live', 'ended'].includes(d.status) || !(d.startedAt || row.created_at)) throw bad('Cette soirée n’a pas encore commencé.', 'recap_not_started');
+  if (!['live', 'ended'].includes(d.status) || !(d.startedAt || row.created_at)) throw bad('Cette session n’a pas encore commencé.', 'recap_not_started');
 }
 const displayCount = (ctx, cid) => ctx.db.prepare('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ? AND revoked_at IS NULL').get(cid).n;
 
@@ -364,7 +364,7 @@ export function get(ctx, actor, sessionId) {
     assertStarted(row);
     return { ...build(ctx, actor.campaignId, row), hidden: card.hidden, tv: card.tv, tvAt: card.tvAt, published: pub?.info || null, displays: displayCount(ctx, actor.campaignId), canEdit: true };
   }
-  if (!pub || pub.row.visibility !== 'group') throw new AppError(404, 'recap_unpublished', 'Le bilan de cette soirée n’est pas encore publié.');
+  if (!pub || pub.row.visibility !== 'group') throw new AppError(404, 'recap_unpublished', 'Le bilan de cette session n’est pas encore publié.');
   return { ...pub.data.snapshot, hidden: [], published: pub.info, canEdit: false };
 }
 

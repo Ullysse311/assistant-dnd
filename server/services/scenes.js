@@ -59,7 +59,7 @@ function assertAccess(ctx, actor) {
 }
 function planRow(ctx, actor, id) {
   const row = rowOf(ctx, id);
-  if (!canReadPlan(ctx, actor, row)) throw notFound('Plan de séance introuvable.');
+  if (!canReadPlan(ctx, actor, row)) throw notFound('Plan de session introuvable.');
   return row;
 }
 /** Plans lisibles par l'acteur (récents d'abord), avec leur data normalisée. */
@@ -164,7 +164,7 @@ function checkExpedition(ctx, actor, id) {
   if (id == null || id === '') return null;
   const x = rowOf(ctx, id);
   if (!x || x.type !== 'expedition' || x.deleted_at || x.campaign_id !== actor.campaignId || !moduleOn(ctx, actor.campaignId, 'expeditions') || !canReadEntry(ctx, actor, x)) throw bad('Expédition introuvable.');
-  if (!actor.isGm && !leadsExpedition(actor, x.id)) throw forbidden('Réservé aux MJ de la sortie.');
+  if (!actor.isGm && !leadsExpedition(actor, x.id)) throw forbidden('Réservé aux MJ de l’expédition.');
   return x.id;
 }
 function checkSession(ctx, actor, id, expeditionId) {
@@ -172,7 +172,7 @@ function checkSession(ctx, actor, id, expeditionId) {
   const s = rowOf(ctx, id);
   if (!s || s.type !== 'session' || s.deleted_at || s.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, s)) throw bad('Session introuvable.');
   // MJ invité : seulement la soirée de sa sortie
-  if (!actor.isGm && (!expeditionId || parseJson(s.data).expeditionId !== expeditionId)) throw forbidden('Réservé aux MJ de la sortie.');
+  if (!actor.isGm && (!expeditionId || parseJson(s.data).expeditionId !== expeditionId)) throw forbidden('Réservé aux MJ de l’expédition.');
   return s.id;
 }
 /** Fiches nouvellement reliées : lisibles par l'acteur et du bon type (celles déjà reliées restent, même hors de sa vue). */
@@ -190,8 +190,8 @@ function checkLinks(ctx, actor, prev, next) {
   }
 }
 function editedData(ctx, actor, prev, input) {
-  if (input.scenes !== undefined && (!Array.isArray(input.scenes) || input.scenes.length > LIMITS.scenes)) throw bad('Un plan de séance compte 40 scènes au plus.');
-  if (input.clues !== undefined && (!Array.isArray(input.clues) || input.clues.length > LIMITS.planClues)) throw bad('Un plan de séance garde 40 indices à placer au plus.');
+  if (input.scenes !== undefined && (!Array.isArray(input.scenes) || input.scenes.length > LIMITS.scenes)) throw bad('Un plan de session compte 40 scènes au plus.');
+  if (input.clues !== undefined && (!Array.isArray(input.clues) || input.clues.length > LIMITS.planClues)) throw bad('Un plan de session garde 40 indices à placer au plus.');
   for (const s of Array.isArray(input.scenes) ? input.scenes : []) {
     if (s && typeof s === 'object') {
       for (const [k, max] of /** @type {[string, number][]} */ ([['npcs', LIMITS.npcs], ['encounters', LIMITS.encounters], ['handouts', LIMITS.handouts], ['clues', LIMITS.clues]])) {
@@ -373,7 +373,7 @@ export function save(ctx, actor, id, input = {}) {
   }
   if (input.sessionId !== undefined) data.sessionId = checkSession(ctx, actor, input.sessionId, data.expeditionId);
   // le plan reste à portée de qui le modifie : un MJ invité ne le détache pas de sa sortie
-  if (!actor.isGm && !leadsExpedition(actor, data.expeditionId)) throw forbidden('Réservé aux MJ de la sortie.');
+  if (!actor.isGm && !leadsExpedition(actor, data.expeditionId)) throw forbidden('Réservé aux MJ de l’expédition.');
   return view(ctx, actor, write(ctx, row, { title, body, visibility, data: cleanPlan(data) }));
 }
 
@@ -464,7 +464,7 @@ export function placeClueIn(ctx, actor, clueId, { places } = {}) {
   if (!clue || clue.type !== 'clue' || clue.deleted_at || !canReadEntry(ctx, actor, clue)) throw notFound('Indice introuvable.');
   const list = (Array.isArray(places) ? places : []).filter((p) => p && isEntryId(p.plan)).slice(0, 60).map((p) => ({ plan: p.plan, scene: isSceneId(p.scene) ? p.scene : null }));
   const plans = readablePlans(ctx, actor).filter((p) => p.data.status !== 'closed');
-  for (const p of list) if (!plans.some((x) => x.row.id === p.plan)) throw notFound('Plan de séance introuvable.');
+  for (const p of list) if (!plans.some((x) => x.row.id === p.plan)) throw notFound('Plan de session introuvable.');
   ctx.db.transaction(() => {
     for (const p of plans) {
       const here = list.filter((x) => x.plan === p.row.id);

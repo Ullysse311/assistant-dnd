@@ -1080,8 +1080,8 @@ H.longRest = (s, a, ctx) => {
     if (r && r.qty > 0) { r.qty -= 1; extra = t(` · ration mangée (reste ${r.qty})`, ` · ate a ration (${r.qty} left)`); } else msgs.push(M('warn', t('Plus de rations dans le sac !', 'Out of rations!'), 'no-rations'));
   }
   if (getSpecies(s.species)?.resourceful) {
-    if (s.inspiration) msgs.push(M('info', t('Ingénieux : Inspiration héroïque déjà acquise, donne-la à un autre PJ ou elle est perdue.',
-      'Resourceful: you already have Heroic Inspiration; give it to another PC or it is lost.'), 'inspiration-already'));
+    if (s.inspiration) msgs.push(M('info', t('Ingénieux : Inspiration héroïque déjà acquise, donne-la à un autre personnage ou elle est perdue.',
+      'Resourceful: you already have Heroic Inspiration; give it to another character or it is lost.'), 'inspiration-already'));
     s.inspiration = true;
     extra += t(' · Inspiration héroïque (Ingénieux)', ' · Heroic Inspiration (Resourceful)');
   }
@@ -1402,8 +1402,8 @@ H.inspiration = (s, a, ctx) => {
   const { t } = ctx;
   const before = s.inspiration;
   s.inspiration = a.on === undefined ? !before : !!a.on;
-  const msgs = before && a.on === true ? [M('info', t('Déjà une Inspiration héroïque : donne-la à un PJ qui n’en a pas, sinon elle est perdue.',
-    'You already have Heroic Inspiration: give it to a PC who lacks it, or it is lost.'), 'inspiration-already')] : [];
+  const msgs = before && a.on === true ? [M('info', t('Déjà une Inspiration héroïque : donne-la à un personnage qui n’en a pas, sinon elle est perdue.',
+    'You already have Heroic Inspiration: give it to a character who lacks it, or it is lost.'), 'inspiration-already')] : [];
   return { q: t(`Inspiration héroïque : ${s.inspiration ? 'oui' : 'non'}`, `Heroic Inspiration: ${s.inspiration ? 'yes' : 'no'}`), d: '', msgs };
 };
 

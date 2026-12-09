@@ -323,8 +323,8 @@ test('matière de résumé de session : ce que le lecteur peut lire, rien de plu
   // fenêtre de dates : pas la note privée de Julien ni l'antre du MJ
   const w2 = textOf(await okCall('remy', 'session_recap_context', { since: new Date(Date.now() - 86400_000).toISOString() }));
   assert.ok(!w2.includes('zéphyrine') && !w2.includes('Vouivre'));
-  assert.match(w2, /Dernière séance enregistrée/);
-  await errCall('julien', 'session_recap_context', { session_id: data.npc.id }, /n’est pas une séance/);
+  assert.match(w2, /Dernière session enregistrée/);
+  await errCall('julien', 'session_recap_context', { session_id: data.npc.id }, /n’est pas une session/);
   await errCall('julien', 'session_recap_context', { since: 'hier soir' }, /Date « since » invalide/);
   const since = await okCall('julien', 'session_recap_context', { since: new Date(Date.now() - 3600_000).toISOString() });
   assert.ok(since.structuredContent.entries.some((e) => e.id === pub.id));
@@ -455,10 +455,10 @@ test('utilisateur anglophone (lang: en) : titres, résultats et erreurs des outi
       outputs.push(['prompt end_of_session', pe.messages[0].content.text]);
     }
     // erreurs : celles des services sont traduites, celles du connecteur rédigées en anglais
-    assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.$/);
+    assert.match(textOf(await run('get_entry', { id: lair.id }, true)), /^Error \(not_found\): Item not found\.\nFix: Check the id/);
     assert.match(textOf(await run('update_entry', { id: chronicle.id, patch: { append: 'graffiti' } }, true)), /You can read this item but not edit it/);
     const conflict = textOf(await run('update_entry', { id, patch: { title: 'Old title' }, if_version: 1 }, true));
-    assert.match(conflict, /^Error \(conflict\): .*Current version: \d+\.$/);
+    assert.match(conflict, /^Error \(conflict\): .*Current version: \d+\.\nFix: The data changed/);
     assert.match(textOf(await run('search', { q: '   ' }, true)), /search/);
     assert.match(textOf(await run('create_entry', { type: 'clue', title: 'Secret', visibility: 'custom', acl: ['nobody'] }, true)), /Unknown member/);
     assert.match(textOf(await run('list_entries', { campaign: 'Mages de Toulouse' }, true)), /Campaign not found/);
@@ -545,10 +545,10 @@ test('MCP QA : termes dans la langue du compte, combat en cours, fil de séance,
   assert.ok(!cj.includes('Gobelin caché'), cj);
   assert.match(textOf(await okCall('noah', 'get_combat', {})), /Gobelin caché/);
   // fil de séance : pas de séance, puis une séance lancée
-  await errCall('julien', 'post_session_event', { text: 'Butin : 12 po' }, /Aucune séance en cours/);
+  await errCall('julien', 'post_session_event', { text: 'Butin : 12 po' }, /Aucune session en cours/);
   const s = (await gm.post(`/api/campaigns/${cid}/sessions`, { title: 'Séance test' })).body;
   const posted = await okCall('julien', 'post_session_event', { text: 'Butin : 12 po et une botte gauche', kind: 'loot' });
-  assert.match(textOf(posted), /fil de la séance \(groupe\)/);
+  assert.match(textOf(posted), /fil de la session \(groupe\)/);
   const feedTxt = (await gm.get(`/api/campaigns/${cid}/sessions/${s.id}/feed`)).body.items.map((x) => x.body).join('\n');
   assert.match(feedTxt, /botte gauche/);
   await errCall('invite', 'post_session_event', { text: 'coucou' });
@@ -573,7 +573,8 @@ test('capacités : pas de listChanged annoncé par un serveur sans état', () =>
 test('prompt end_of_session : FR et rien n’est publié sans accord', async () => {
   const p = await M.julien.getPrompt({ name: 'end_of_session', arguments: { character_id: data.char.id } });
   const txt = p.messages[0].content.text;
-  assert.match(txt, /La séance vient de se terminer/);
+  assert.match(txt, /La session vient de se terminer/);
+  assert.match(txt, /résumé en français/);
   assert.match(txt, new RegExp(data.char.id));
   assert.match(txt, /Ne publie jamais rien/);
 });

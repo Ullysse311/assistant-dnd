@@ -130,13 +130,13 @@ export function feedback(ctx, actor, body = {}) {
   notGuest(actor);
   const cid = actor.campaignId;
   const s = endedSessions(ctx, cid, { days: ANSWER_DAYS, limit: 20 }).find((x) => x.id === body.sessionId);
-  if (!s) throw notFound('Séance introuvable ou trop ancienne.');
-  if (!wasThere(s, actor.userId)) throw forbidden('Tu n’étais pas à cette séance.');
+  if (!s) throw notFound('Session introuvable ou trop ancienne.');
+  if (!wasThere(s, actor.userId)) throw forbidden('Tu n’étais pas à cette session.');
   const mood = oneOf(body.mood, MOODS, { name: 'réponse' });
   const note = str(body.note ?? '', { max: SAFETY_LIMITS.note, name: 'mot' }) || null;
   ctx.db.transaction(() => {
     const r = ctx.db.prepare('INSERT OR IGNORE INTO safety_voters (session_id, campaign_id, user_id) VALUES (?, ?, ?)').run(s.id, cid, actor.userId);
-    if (!r.changes) throw conflict('Tu as déjà répondu pour cette séance.');
+    if (!r.changes) throw conflict('Tu as déjà répondu pour cette session.');
     ctx.db.prepare('INSERT INTO safety_feedback (session_id, id, campaign_id, mood, note, created_on) VALUES (?, ?, ?, ?, ?, ?)')
       .run(s.id, crypto.randomBytes(12).toString('base64url'), cid, mood, note, now().slice(0, 10));
   })();

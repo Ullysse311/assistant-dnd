@@ -449,7 +449,7 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   // but et lieu : texte libre des membres, balisé (Forge QA6)
   assert.match(jt, /But : <member_content>Retrouver le reliquaire<\/member_content>/);
   assert.match(jt, /Compagnie : Ilse \(julien\)/);
-  assert.match(jt, /Séance — Séance 7 : la crypte/);
+  assert.match(jt, /Session — Séance 7 : la crypte/);
   assert.match(jt, /dague runique/);
   assert.match(jt, /Rémy a triché — PRIVÉE \(pas pour le groupe sans accord\)/);
   assert.match(jt, /Brann boit/);
@@ -478,7 +478,7 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   assert.match(pp, /ne publie rien/);
   assert.match(pp, /Thème : la crypte/);
   const { prompts } = await M.noah.listPrompts();
-  assert.equal(prompts.find((p) => p.name === 'prepare_session').title, 'Prépare ma séance (MJ)');
+  assert.equal(prompts.find((p) => p.name === 'prepare_session').title, 'Prépare ma session (MJ)');
 });
 
 test('écran de table : un jeton d’affichage n’ouvre pas le connecteur', async () => {

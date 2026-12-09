@@ -2,8 +2,8 @@
    shared/polls.js) : mêmes droits (un invité ne pose ni ne vote, fermer et retirer : l'auteur ou le MJ), même durée,
    même vote secret (aucun nom ne sort, pour personne).
    - get_poll : le sondage du moment (ouvert, sinon fermé il y a moins de deux minutes) ou un sondage précis ; avec
-     all : tous les sondages de la soirée.
-   - ask_poll : pose un sondage pendant la soirée en cours (partagé avec la table : demander d'abord).
+     all : tous les sondages de la session.
+   - ask_poll : pose un sondage pendant la session en cours (partagé avec la table : demander d'abord).
    - vote_poll : vote, ou change son vote, par numéro ou texte de la réponse.
    - close_poll : ferme un sondage avant l'heure (auteur ou MJ). */
 import { z } from 'zod';
@@ -11,30 +11,30 @@ import * as polls from '../services/polls.js';
 import { DURATIONS, DEFAULT_DURATION, POLL_LIMITS, remainingS } from '../../shared/polls.js';
 
 export const TITLES_PO = {
-  get_poll: { fr: 'Sondage de la soirée', en: 'Game night poll' },
+  get_poll: { fr: 'Sondage de la session', en: 'Session poll' },
   ask_poll: { fr: 'Poser un sondage à la table', en: 'Ask the table a poll' },
   vote_poll: { fr: 'Voter à un sondage', en: 'Vote in a poll' },
   close_poll: { fr: 'Fermer un sondage', en: 'Close a poll' },
 };
 const DESC = {
   en: {
-    get_poll: 'The quick poll of the live game night (“The bridge or the forest?”): the open one, else the one closed less than two minutes ago; or a given poll; with all: every poll of the game night. Question, answers with their counts and percentages, your own vote, time left, result. Secret vote: nobody’s name is ever shown, not even to the GM; show of hands: the names under each answer. Read-only.',
-    gp_id: 'Id of a poll (optional: the current one)', gp_all: 'List every poll of the live game night',
-    ask_poll: 'Ask the table a quick poll during the live game night, like “Poll” in Game night mode: a question, 2 to 6 answers, a duration (30, 60 or 120 seconds, or 0: closed by hand), a secret vote (default) or a show of hands. Shown on every phone and on the table screen at once; one open poll at a time. Guests cannot ask. It is shared with the table: ask the user first.',
-    ap_question: 'The question (200 characters at most)', ap_options: 'The answers, 2 to 6 (80 characters each)', ap_duration: 'Seconds: 30, 60 (default) or 120; 0: closed by hand', ap_secret: 'Secret vote (default true); false: show of hands, names visible',
-    vote_poll: 'Vote in the open poll (or change your vote: one vote per member, until the end), by answer number (1 to 6) or answer text. Guests cannot vote. Ask the user which answer first.',
-    vp_id: 'Id of the poll (optional: the open one)', vp_choice: 'The answer: its number (1 = first) or its text',
-    close_poll: 'Close a poll before its end (its author or the GM). The result stays in the game night feed.',
-    cp_id: 'Id of the poll (optional: the open one)',
+    get_poll: 'The quick poll of the session in progress (open, else closed less than two minutes ago), a given poll, or all of them: answers with counts, your vote, time left. A secret vote never shows names, not even to the GM. Read-only.',
+    gp_id: 'Poll id (optional: the current one)', gp_all: 'Every poll of the session',
+    ask_poll: 'Ask the table a quick poll during the session in progress: question, 2 to 6 answers, duration, secret vote (default) or show of hands. Shown at once on every phone and the table screen; one open poll at a time. Not guests. Shared with the table: ask the user first.',
+    ap_question: 'The question', ap_options: '2 to 6 answers', ap_duration: 'Seconds: 30, 60 (default), 120; 0: closed by hand', ap_secret: 'Secret vote (default true); false: names visible',
+    vote_poll: 'Vote (or change your vote) in the open poll, by answer number or text. Not guests. Ask the user first which answer.',
+    vp_id: 'Poll id (optional: the open one)', vp_choice: 'Answer number (1 = first) or text',
+    close_poll: 'Close a poll before its end (its author or the GM). The result stays in the session log.',
+    cp_id: 'Poll id (optional: the open one)',
   },
   fr: {
-    get_poll: 'Le sondage éclair de la soirée en cours (« Le pont ou la forêt ? ») : l’ouvert, sinon celui fermé il y a moins de deux minutes ; ou un sondage précis ; avec all : tous les sondages de la soirée. Question, réponses avec leur compte et leur pourcentage, ton vote, temps restant, résultat. Vote secret : aucun nom n’est jamais montré, même au MJ ; à main levée : les noms sous chaque réponse. Lecture seule.',
-    gp_id: 'Identifiant d’un sondage (facultatif : celui du moment)', gp_all: 'Liste tous les sondages de la soirée en cours',
-    ask_poll: 'Pose un sondage éclair à la table pendant la soirée en cours, comme « Sondage » en mode Soirée : une question, 2 à 6 réponses, une durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée. Montré tout de suite sur chaque téléphone et sur l’écran de table ; un seul sondage ouvert à la fois. Un invité ne pose pas de sondage. C’est partagé avec la table : demande d’abord à l’utilisateur.',
-    ap_question: 'La question (200 caractères au plus)', ap_options: 'Les réponses, de 2 à 6 (80 caractères chacune)', ap_duration: 'Secondes : 30, 60 (par défaut) ou 120 ; 0 : fermé à la main', ap_secret: 'Vote secret (vrai par défaut) ; faux : à main levée, noms visibles',
-    vote_poll: 'Vote au sondage ouvert (ou change ton vote : un vote par membre, jusqu’à la fin), par numéro (1 à 6) ou texte de la réponse. Un invité ne vote pas. Demande d’abord à l’utilisateur quelle réponse.',
-    vp_id: 'Identifiant du sondage (facultatif : l’ouvert)', vp_choice: 'La réponse : son numéro (1 = la première) ou son texte',
-    close_poll: 'Ferme un sondage avant la fin (son auteur ou le MJ). Le résultat reste dans le fil de la soirée.',
+    get_poll: 'Le sondage éclair de la session en cours (ouvert, sinon fermé depuis moins de deux minutes), un sondage précis, ou tous : réponses avec leur compte, ton vote, temps restant. Un vote secret ne montre jamais de nom, même au MJ. Lecture seule.',
+    gp_id: 'Identifiant d’un sondage (facultatif : celui du moment)', gp_all: 'Tous les sondages de la session',
+    ask_poll: 'Pose un sondage éclair à la table pendant la session en cours : question, 2 à 6 réponses, durée, vote secret (par défaut) ou à main levée. Montré tout de suite sur chaque téléphone et l’écran de table ; un seul ouvert à la fois. Pas un invité. Partagé avec la table : demande d’abord à l’utilisateur.',
+    ap_question: 'La question', ap_options: 'De 2 à 6 réponses', ap_duration: 'Secondes : 30, 60 (par défaut), 120 ; 0 : fermé à la main', ap_secret: 'Vote secret (vrai par défaut) ; faux : noms visibles',
+    vote_poll: 'Vote (ou change ton vote) au sondage ouvert, par numéro ou texte de la réponse. Pas un invité. Demande d’abord à l’utilisateur quelle réponse.',
+    vp_id: 'Identifiant du sondage (facultatif : l’ouvert)', vp_choice: 'Numéro de la réponse (1 = la première) ou son texte',
+    close_poll: 'Ferme un sondage avant la fin (son auteur ou le MJ). Le résultat reste dans le fil de la session.',
     cp_id: 'Identifiant du sondage (facultatif : l’ouvert)',
   },
 };
@@ -62,11 +62,11 @@ export function registerPolls(K) {
   }
   const slim = (p) => ({ id: p.id, question: p.question, open: p.open, secret: p.secret, endsAt: p.endsAt, closedAt: p.closedAt, total: p.total, mine: p.mine ?? null, winners: p.winners,
     options: p.options.map((o) => ({ n: o.n, label: o.label, count: o.count, pct: o.pct, ...(o.voters ? { voters: o.voters } : {}) })) });
-  /** Sondage visé : celui donné, sinon l'ouvert de la soirée en cours (erreur claire sinon). */
+  /** Sondage visé : celui donné, sinon l'ouvert de la session en cours (erreur claire sinon). */
   function target(actor, id) {
     if (id) return polls.get(ctx, actor, id);
     const cur = polls.current(ctx, actor).poll;
-    if (!cur || !cur.open) throw localError(404, 'not_found', L('Aucun sondage ouvert dans la soirée en cours (get_poll pour voir les derniers).', 'No open poll in the live game night (get_poll shows the latest ones).'));
+    if (!cur || !cur.open) throw localError(404, 'not_found', L('Aucun sondage ouvert dans la session en cours (get_poll pour voir les derniers).', 'No open poll in the session in progress (get_poll shows the latest ones).'));
     return cur;
   }
 
@@ -76,12 +76,12 @@ export function registerPolls(K) {
     const actor = actorIn(campaign);
     if (all && !poll_id) {
       const items = polls.list(ctx, actor);
-      const out = [`# ${L('Sondages de la soirée', 'Game night polls')} (${items.length})`, '', ...items.map(pollText).join('\n\n').split('\n')];
-      if (!items.length) out.push(L('Aucun sondage dans la soirée en cours (ou aucune soirée en cours).', 'No poll in the live game night (or no game night in progress).'));
+      const out = [`# ${L('Sondages de la session', 'Session polls')} (${items.length})`, '', ...items.map(pollText).join('\n\n').split('\n')];
+      if (!items.length) out.push(L('Aucun sondage dans la session en cours (ou aucune session en cours).', 'No poll in the session in progress (or no session in progress).'));
       return ok(out.join('\n').trimEnd(), { polls: items.map(slim) });
     }
     const p = poll_id ? polls.get(ctx, actor, poll_id) : polls.current(ctx, actor).poll;
-    if (!p) return ok(L('Aucun sondage en cours ni tout juste fermé. ask_poll en pose un pendant la soirée.', 'No poll open or just closed. ask_poll asks one during the game night.'), { poll: null });
+    if (!p) return ok(L('Aucun sondage en cours ni tout juste fermé. ask_poll en pose un pendant la session.', 'No poll open or just closed. ask_poll asks one during the session.'), { poll: null });
     return ok(pollText(p), { poll: slim(p) });
   });
 

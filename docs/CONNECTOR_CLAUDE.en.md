@@ -1,12 +1,12 @@
 # Grimoire de la Guilde: the Claude connector
 
-The connector lets each player plug **their own** Claude (claude.ai on the web, Claude Desktop, Claude on mobile, Claude Code) into the Grimoire. Claude can then search your notes and the shared campaign wiki, draft a session recap, write up an NPC, roll dice or apply damage to your character, on your behalf and **never with more rights than you have**.
+The connector lets each player plug **their own** Claude (claude.ai on the web, Claude Desktop, Claude on mobile, Claude Code) into the Grimoire. Claude can then search your notes and the shared campaign wiki, draft a session summary, write up an NPC, roll dice or apply damage to your character, on your behalf and **never with more rights than you have**.
 
 Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HTTP" transport) protected by an OAuth 2.1 authorization server built into the Grimoire. Every player signs in with their own Grimoire username and password.
 
 > *Version française : `CONNECTEUR_CLAUDE.md`.*
 
-> **New tools arrive by themselves.** The connector offers 59 tools (§ 3). After a Grimoire update there is nothing to redo: a connector you already added gets the new tools in new conversations.
+> **New tools arrive by themselves.** The connector offers 80 tools (§ 3), in six groups. After a Grimoire update there is nothing to redo: a connector you already added gets the new tools in new conversations.
 
 > **Address to enter in Claude**: `https://<grimoire-address>/mcp`
 > (for example `https://grimoire.example.com/mcp`). It is also shown in the Grimoire under **Settings → Claude connector**.
@@ -80,20 +80,22 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 ## 3. What Claude can do
 <!-- aide: connecteur-outils -->
 
-The server offers **59 tools**, grouped below by use. The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
+The server offers **80 tools**, grouped below by use; `list_campaigns` is one of them for one last version, then gives way to `whoami` (see "Catalogue, structured results and errors" below). The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
 
 ### Account, search and campaign pages
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
-| `whoami` | your account, your campaigns and role, your characters | no |
-| `list_campaigns` | your campaigns and their members | no |
+| `whoami` | your account, your campaigns and role, your characters; with `members`, the members of each campaign | no |
+| `list_campaigns` | **deprecated**, removed in 3.2: your campaigns and their members; Claude uses `whoami` with `members` instead | no |
+| `list_notifications` / `mark_notifications_read` | your notifications (the bell): the latest or the unread ones; mark them read (some or all), only when you ask | no / yes |
 | `search` | full-text search in what you can read, plus character names and the SRD reference | no |
 | `list_entries` / `get_entry` | list (filters: type, mine, tag, status, visibility, text) and read an entry with its links and comments | no |
 | `create_entry` | create a note, NPC, place, quest, loot… **private by default** | yes |
 | `update_entry` | edit an entry you are allowed to edit (append text, tags, status…); every edit keeps a revision | yes |
 | `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
 | `add_comment` | comment on an entry | yes |
+| `ask_gm` | send the GMs a question, a secret or an item, like "To the GM" in the app: seen by the GMs and you only; Claude shows you the text before sending; not for a guest | yes |
 | `delete_entry` | move an entry to the trash (its author can restore it) | yes |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
 | `srd_lookup` / `srd_get` | search and read an entry from the campaign's rules (spells, monsters, items, rules…): its rules version (SRD 5.2.1 by default, SRD 5.1, Level Up A5E or Black Flag) and published homebrew; **monster statistics** follow the GM's setting (see below) | no |
@@ -117,25 +119,41 @@ The server offers **59 tools**, grouped below by use. The "Writes?" column says 
 | `get_xp` | XP, level, next threshold, level up available (never forced), XP log; says whether the campaign uses XP or milestones | no |
 | `list_creatures` | the creatures attached to a character (familiar, steed, Wild Shape forms, animated undead): kind, HP, AC, speeds, conditions, form assumed, attacks with the attack roll and damage dice ready for `roll_dice`; another player only sees what the character shares. Changes go through `character_action` (`creatureHp`, `creatureCond`, `creatureSet`, `creatureAdd`, `creatureRemove`), which the GM may also run on a player's character | no |
 | `list_registers` / `add_register_entry` | read registers (left-shoe register, bakery log…) and add an entry to **your** registers, with typed fields (rating, money such as "2 gp 5 sp", quantity, choice, date…); a field the register does not have is refused (nothing is created) and the error lists the expected fields | no / yes |
+| `give_gift` / `answer_gift` | give an item from the bag, or money, to another player's active character, like "Give to…": the item leaves your sheet at once, they accept or decline; see your pending gifts, accept or decline a gift you received, cancel yours, give back an accepted gift (players only) | yes / yes (no without `answer`) |
+| `downtime` | downtime between expeditions: the list, declare an activity and its days for your character (craft, learn, work, rumors, shop or other; the GM approves), continue an ongoing project, withdraw your request | yes (no for the list) |
+| `list_followers` | the hirelings and followers you can see: role, state, wage, who leads them, pending pay requests; those of one expedition with `expedition_id` | no |
 
-### Game night
+### Session at the table
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
 | `roll_dice` | roll dice (private, GM or group); for a character check (`check`: skill, saving throw, ability or initiative) the server adds the right bonus from the sheet, exhaustion and Halfling Luck; `luck` and `crit` options; the GM can roll for a player character. `saved` rolls one of the character's **saved rolls** (its `@dex`, `@pb`, `@rogue`… references worked out when you roll); `request_id` **answers a GM roll request** (the server computes the roll from the sheet, and the request decides who sees it) | yes |
 | `get_combat` | the combat in progress: initiative order, round, whose turn it is, hit points and conditions as each player shares them (hidden combatants stay with the GM) | no |
+| `next_turn` | move to the next turn of the current combat (the combat leader, or whoever's turn it is); the whole table sees it | yes |
+| `update_combatant` | damage, healing or conditions of a creature in the current combat (combat leader or GM; a character's conditions: its player); a character's HP go through `character_action` | yes |
+| `area_damage` | area damage (fireball, breath…) on several combatants, like the app's area tool: one damage roll, each creature's saving throw, a roll request to the characters, then everything is applied (or a preview with `apply: false`); combat leader | yes |
 | `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
+| `edit_session_event` | fix the text of a session log line: yours, or (GM) a line the group can see; the previous version stays in the history | yes |
 | `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
 | `list_tables` / `roll_table` | the random tables you can read; roll like the app (weighted rows, dice in the result, nested `[[Other table]]` tables); `post` adds the result to the live session log (group, GM or private) | no / yes with `post` |
 | `list_shops` / `buy_from_shop` | the shops run by the GM (numbered items, prices set by the GM, stock left, rarity); buy an item for **your** character: the purse pays (with change), the item goes into the bag, the stock goes down; short of money or sold out, nothing is sold | no / yes |
 | `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins; **fog of war is applied by the server**. The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group. A board with vision on: ambient light, lights, open doors and what the party sees (a player only learns what their party sees) | no |
 | `place_on_board` | place, move, reveal or remove pieces on a map's board, by cell (`C4`, or `0304` on hexes); a piece can stand for a combatant of the running combat, a character or a monster (size from its stat block). `get_map` also lists the pieces you can see | yes |
-| `get_poll` | the current poll of the game night in progress (or a poll by its id, or all of the game night's polls with `all`): question, answers, votes and percentages, your vote, time left; never a name for a secret vote, not even to the GM | no |
-| `ask_poll` | ask a poll during the game night in progress: question, 2 to 6 answers, duration (30, 60 or 120 seconds, or 0: closed by hand), secret vote (the default) or show of hands; not for a guest; only one open at a time | yes |
+| `get_poll` | the current poll of the session in progress (or a poll by its id, or all of the session's polls with `all`): question, answers, votes and percentages, your vote, time left; never a name for a secret vote, not even to the GM | no |
+| `ask_poll` | ask a poll during the session in progress: question, 2 to 6 answers, duration (30, 60 or 120 seconds, or 0: closed by hand), secret vote (the default) or show of hands; not for a guest; only one open at a time | yes |
 | `vote_poll` | vote (or change your vote) by number or by the answer's text, while the poll is open; not for a guest | yes |
 | `close_poll` | close the poll early (its author or the GM) | yes |
-| `session_recap_context` | gather the material for a session recap (read-only) | no |
+| `session_recap_context` | gather the material for a session summary (read-only) | no |
 | `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
+| `propose_slots` / `answer_slots` | propose time slots for the next session (dates, optional time; seen by the group by default); see the open slots and answer yes, maybe or no to each; not for a guest | yes / yes (no without `answers`) |
+
+### The world: time, clocks and fog
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `get_game_time` | the time and date in the world, time of day, outdoor light, today's weather and the upcoming scheduled events you can see | no |
+| `list_clocks` / `advance_clock` | the campaign clocks you can see (threats, projects) and their filled segments; advance or roll back a clock by a few segments (its author, usually the GM; the table sees it if the clock is shown) | no / yes |
+| `reveal_map_area` | reveal (or hide again) a room of a dungeon map, or a whole fogged map, like the app (GM or the map's author); the table is told, unless `announce: false` | yes |
 
 ### GM only
 
@@ -148,16 +166,26 @@ The server offers **59 tools**, grouped below by use. The "Writes?" column says 
 | `list_traps` | **GM only**: the traps of the campaign's rules version (the 8 traps of SRD 5.2.1 with their level tiers; SRD 5.1 on the 2014 rules) and the homebrew traps; one trap in detail (trigger, effect, detection and disarm DCs, saving throw and damage per tier); those placed on a map | no |
 | `place_trap` | **GM only**: place a trap in a room (name, number or id) or on a cell, like "Place a trap" in the app: tier from the party level, hidden token; nothing is rolled, no sheet changes | yes |
 | `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
+| `list_scenes` / `advance_scene` | **GM only**: the scene-by-scene session plan (the current session's plan or a given one: current scene, clues and those found; without a plan, the list of plans); run it: next scene, start, played, skip or reset; nothing is shown to the players | no / yes |
+| `mark_clue_found` | **GM only**: note that a plan clue was found (or undo it), and in which scene; the clue is not published for all that: `publish_entry` shows it to the group | yes |
+| `set_ambiance` | **GM only**: the table screen's ambient sound: list, play an ambience, stop (`stop`, or `cut` at once), pause, resume, volume; the table hears it | yes (no for `list`) |
 
 ### Ready-made prompts and engine offers
 
-**Ready-made prompts**: **Session recap**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
+**Ready-made prompts**: **Session summary**, **Prepare my turn**, **End of session**, **Expedition report** and **Prepare my session (GM)**. Since 2.6, the GM can turn tools off in their campaign (**Settings → Modules**): the Claude tools that depend on them (merchant, registers, expedition report context) are no longer offered when the module is off in all your campaigns, are refused with a clear message in a campaign where it is off, and Claude neither reads nor writes the entries of a module that is off.
 
-- **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a recap (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
+- **End of session** gathers what happened, shows you the changes to make to your sheet and only applies them once you agree, then writes a summary (in English) for the group and a private note, both saved **privately**: it never publishes anything to the group or to Slack.
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
 - **Prepare my session (GM)** gathers open quests, rumors, scheduled expeditions, the last session, the party and the map, then suggests scenes, secrets and clues, and SRD encounters (with the SRD XP budget). Nothing is shown to the players: a note, if any, is saved as GM only.
 
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
+
+### Catalogue, structured results and errors
+
+- **Groups and catalogue version.** Tools always come in the same order, in six groups: Account and notifications, Wiki and shared base, Characters, Session at the table, World and rules, GM tools. Each tool carries its group and the catalogue version (4.0 for Grimoire 3.1) in `_meta` (`grimoire/groupe`, `grimoire/catalogue`); a client that does not know these keys ignores them. Descriptions are short: with twenty-one more tools, the catalogue takes up about the same room in the conversation as the 3.0 one (rough count, no API call: `node scripts/mcp-jetons.mjs`).
+- **Deprecated tool.** `list_campaigns` still answers during 3.1, but its description starts with "DEPRECATED (removed in 3.2)" and its `_meta` carries `grimoire/depasse` (replacement, version announced, version removed): Claude uses `whoami` with `members`. It goes away in 3.2.
+- **Structured results.** Every tool declares an output schema (`outputSchema`) and returns, next to the text Claude reads, a `structuredContent` that matches it (ids, counts, the state of a combat, a plan, a clock…), which clients and views can read without parsing the text.
+- **Normalized errors.** A tool error always starts with "Error (code): cause", followed by a "Fix: …" line in the account's language (in French "Erreur (code) : …" and "Remède : …"). The code in brackets is the server's (`forbidden`, `not_found`, `no_live_session`…); for a program, `_meta["grimoire/erreur"]` repeats the code, the cause and the fix, and files the error (`aide`) under a stable vocabulary: `invalid`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `archived`, `module_off`, `no_session`, `unavailable`, `too_large`, `rate_limited`, `cancelled` or `error`. A rights refusal (`forbidden`) tells Claude not to look for another way.
 
 ### Who can do what
 
@@ -177,6 +205,12 @@ Claude has exactly your account's rights in the campaign:
 | Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes) | yes | no |
 | Rooms and traps (`list_traps`, `place_trap`, `get_room`) | no | yes | no |
 | Quick poll (`ask_poll`, `vote_poll`, `close_poll`) | ask, vote, close your own | ask, vote, close any | read only |
+| Next session's slots (`propose_slots`, `answer_slots`), question to the GM (`ask_gm`) | yes | yes | read the slots only |
+| Gifts and downtime (`give_gift`, `answer_gift`, `downtime`) | for your characters | read only (the GM approves downtime in the app) | read only |
+| Current combat (`next_turn`, `update_combatant`, `area_damage`) | your character's conditions, and your turn; everything, if you lead the combat | everything | no |
+| Fix a log line (`edit_session_event`) | your own | their own and the group's | no |
+| Clocks and fog (`advance_clock`, `reveal_map_area`) | the clocks and maps you authored | yes | no |
+| Session plan and ambience (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | no | yes | no |
 | Add an entry to a register | your registers | their registers | no |
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 
@@ -190,7 +224,9 @@ Claude has exactly your account's rights in the campaign:
 
 Example requests:
 
-- "Recap yesterday's session from the Grimoire, then offer to save it as a private note."
+- "Summarize yesterday's session from the Grimoire, then offer to save it as a private note."
+- "Do I have unread notifications?" / "Give my hempen rope to Wren." / "I declare five days of downtime to craft a potion of healing."
+- "Propose Saturday 8 pm or Sunday afternoon for the next session." / "Ask the GM whether I can pick the crypt door's lock."
 - "Write up an NPC entry for the old herbalist we met, private for now."
 - "Pip takes 7 piercing damage." / "We take a short rest, I spend two Hit Dice."
 - "Which quests are still open?" / "What does the SRD say about the Grappled condition?"
@@ -199,6 +235,7 @@ Example requests:
 - "Buy two torches at the bazaar for Pip." / "Roll on the tavern rumors table." / "Roll my Sneak Attack."
 - (GM) "Create a CR 2 swamp bear that swims and rends, not published." / "Prepare an ambush with two Goblin Bosses and that bear, then start it with the bear hidden." / "Put the goblins on B2 and C2." / "Ask everyone present for a DC 14 Perception check, DC hidden."
 - (GM) "Give 300 XP to Pip and Wren for the ambush." / "Grant Pip +10 ft of Speed until the end of the expedition."
+- (GM) "Fireball on the three goblins, DC 15 Dexterity." / "Next turn." / "Reveal the vault on the Misty map." / "Advance the cult's clock by one segment." / "Next scene, and start the tavern ambience."
 
 If you belong to several campaigns, name the one you mean ("in the Silver Road campaign"); otherwise Claude uses your first campaign.
 

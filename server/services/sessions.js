@@ -54,7 +54,7 @@ export function start(ctx, actor, { title, number, gameDate, present, characterI
   if (expeditionId) {
     const x = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(expeditionId));
     if (!x || x.type !== 'expedition' || x.deleted_at || !canReadEntry(ctx, actor, x)) throw notFound('Expédition introuvable.');
-    if (!actor.isGm && !leadsExpedition(actor, x.id)) throw forbidden('Réservé aux MJ de la sortie.');
+    if (!actor.isGm && !leadsExpedition(actor, x.id)) throw forbidden('Réservé aux MJ de l’expédition.');
     expId = x.id;
   }
   const n = number ?? (ctx.db.prepare("SELECT COUNT(*) n FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL").get(actor.campaignId).n + 1);
@@ -139,7 +139,7 @@ export function end(ctx, actor, id, { summary } = {}) {
  */
 export function pause(ctx, actor, id, { on = true } = {}) {
   const prow = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
-  if (!actor.isGm && !(prow && prow.campaign_id === actor.campaignId && leadsSession(actor, prow))) throw forbidden('Seul le MJ met la soirée en pause.');
+  if (!actor.isGm && !(prow && prow.campaign_id === actor.campaignId && leadsSession(actor, prow))) throw forbidden('Seul le MJ met la session en pause.');
   let paused = null;
   const out = mergeData(ctx, actor, id, (d) => {
     if (d.status !== 'live') throw bad('Cette session n’est pas en cours.');
