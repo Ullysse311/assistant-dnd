@@ -921,7 +921,16 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 node scripts/serveur.mjs essai path/grimoire-vX.Y.Z.tar.gz --pseudonymiser
 ```
 
-The nightly task that would redo this trial every day does not exist yet: run the command when you need it.
+**Every night (optional, off by default).** Once a pseudonymised trial is in place, `deploy/essai-nuit.sh` ("nightly trial") can replace its data every night at 4:45 with a pseudonymised copy of the latest backup (same code, same image). The copy is pseudonymised separately, before the trial's data is replaced: if it fails, the trial keeps its previous data. An update never turns it on, and `essai --effacer` turns it off.
+
+```bash
+sudo /opt/grimoire/deploy/essai-nuit.sh --verifier     # on or off, last run; changes nothing
+sudo /opt/grimoire/deploy/essai-nuit.sh --appliquer    # turns it on (/etc/cron.d/grimoire-essai-nuit)
+sudo /opt/grimoire/deploy/essai-nuit.sh --passage      # one refresh right now
+sudo /opt/grimoire/deploy/essai-nuit.sh --retirer      # turns it off (the trial stays)
+```
+
+Log: `/var/log/grimoire-essai-nuit.log`.
 - On the server: each trial's log is in `/var/log/grimoire-essai-YYYYMMDD-HHMMSS.log`; its files are in `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
 
 ### 10.8 Zero-downtime updates (2.13): switch, return window, fallback
@@ -1221,6 +1230,7 @@ Run all of these on the server with `sudo` (or as root), and run the `docker com
 | Rebuild on a new server (3.2) | `sudo bash /root/grimoire/deploy/reprise.sh /root/grimoire-YYYYMMDD-HHMMSS.tar.gz` |
 | Hardening: check / apply / remove (3.2) | `sudo /opt/grimoire/deploy/durcir.sh --verifier` / `--appliquer` / `--retirer` |
 | Rebuild the image (Node.js and Debian fixes, 3.2) | `sudo /opt/grimoire/deploy/update.sh --reconstruire` |
+| Pseudonymised trial refreshed every night: status / on / off (3.2) | `sudo /opt/grimoire/deploy/essai-nuit.sh --verifier` / `--appliquer` / `--retirer` |
 
 `admin.sh` accepts `--json` for machine-readable output and `--help` for the full list of commands (the help text is in French).
 

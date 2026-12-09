@@ -917,7 +917,16 @@ ssh -i ~/.ssh/grimoire_deploy -p 22 -N -L 3100:127.0.0.1:3100 deploy@203.0.113.1
 node scripts/serveur.mjs essai chemin/grimoire-vX.Y.Z.tar.gz --pseudonymiser
 ```
 
-La tâche de nuit qui referait cet essai tous les jours n'existe pas encore : lance la commande quand tu en as besoin.
+**Chaque nuit (facultatif, coupé par défaut).** Une fois un essai pseudonymisé en place, `deploy/essai-nuit.sh` peut remplacer ses données chaque nuit à 4 h 45 par une copie pseudonymisée de la dernière sauvegarde (même code, même image). La copie est pseudonymisée à part, avant de remplacer les données de l'essai : en cas d'échec, l'essai garde ses données d'avant. Une mise à jour ne l'allume jamais, et `essai --effacer` l'éteint.
+
+```bash
+sudo /opt/grimoire/deploy/essai-nuit.sh --verifier     # allumé ou non, dernier passage ; ne modifie rien
+sudo /opt/grimoire/deploy/essai-nuit.sh --appliquer    # l'allume (/etc/cron.d/grimoire-essai-nuit)
+sudo /opt/grimoire/deploy/essai-nuit.sh --passage      # un rafraîchissement tout de suite
+sudo /opt/grimoire/deploy/essai-nuit.sh --retirer      # l'éteint (l'essai reste)
+```
+
+Journal : `/var/log/grimoire-essai-nuit.log`.
 - Sur le serveur : le journal de chaque essai est dans `/var/log/grimoire-essai-AAAAMMJJ-HHMMSS.log` ; ses fichiers sont dans `/var/lib/grimoire-essai/` (`docker-compose.yml`, `essai.env`, `code/`, `data/`, `caddy/`).
 
 ### 10.8 Mise à jour sans coupure (2.13) : bascule, fenêtre de retour, repli
@@ -1217,6 +1226,7 @@ Toutes depuis le serveur, avec `sudo` (ou en root).
 | Reconstruire sur un serveur neuf (3.2) | `sudo bash /root/grimoire/deploy/reprise.sh /root/grimoire-AAAAMMJJ-HHMMSS.tar.gz` |
 | Durcissement : vérifier / appliquer / retirer (3.2) | `sudo /opt/grimoire/deploy/durcir.sh --verifier` / `--appliquer` / `--retirer` |
 | Reconstruire l'image (correctifs Node.js et Debian, 3.2) | `sudo /opt/grimoire/deploy/update.sh --reconstruire` |
+| Essai pseudonymisé rafraîchi chaque nuit : état / allumer / éteindre (3.2) | `sudo /opt/grimoire/deploy/essai-nuit.sh --verifier` / `--appliquer` / `--retirer` |
 
 `admin.sh` accepte `--json` pour une sortie machine et `--help` pour la liste complète.
 

@@ -1353,6 +1353,9 @@ if [[ -f $E/caddy/essai.caddy ]]; then
   if caddy_pret; then caddy_recharger || warn "Caddy n'a pas pu être rechargé : l'adresse de l'essai répondra en erreur jusqu'au prochain rechargement."; fi
 fi
 rm -rf -- "$E/code" "$E/data" "$E/essai.env" "$E/docker-compose.yml"
+# 3.2 (SV6) : plus d'essai, plus de rafraîchissement de nuit (deploy/essai-nuit.sh)
+rm -rf -- "$E/data.ancien" "$E/nuit.etat"
+rm -f -- /etc/cron.d/grimoire-essai-nuit
 ok "Environnement d'essai effacé (copie des données comprise). Le vrai Grimoire n'a pas été touché."
 `;
 }
