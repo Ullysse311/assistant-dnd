@@ -300,7 +300,7 @@ Chaque compte peut ouvrir **une** campagne d'essai privée, guidée selon le rô
 
 | Méthode | Route | Corps | Réponse |
 | --- | --- | --- | --- |
-| GET | `/me/sandbox` | | `{ sandbox: { campaignId, role, createdAt, fait } \| null, roles: ['player', 'gm'] }` |
+| GET | `/me/sandbox` | | `{ sandbox: { campaignId, role, createdAt, fait, cibles: { pnj, carte, perso } } \| null, roles: ['player', 'gm'] }` (`cibles` : le PNJ, la carte et le personnage d'exemple que le guide ouvre, `null` une fois supprimés) |
 | POST | `/me/sandbox` | `{ role: 'player' \| 'gm' }` | 201 → `sandbox` ; aucun droit de créer des campagnes n'est demandé ; 409 `sandbox_exists` (avec `campaignId`) s'il y en a déjà une ; 429 `sandbox_rate` |
 | DELETE | `/me/sandbox` | | `{ ok, campaignId }` : tout est effacé d'un geste (campagne et tout ce qui s'y rattache, index de recherche, notifications, temps réel, fichiers envoyés sur le disque) ; 404 sans campagne d'essai |
 | PUT | `/campaigns/:cid/sandbox` | `{ fait: [<étape>] }` | le compte de l'essai coche les étapes du guide (liste nettoyée, dans l'ordre du rôle) → `{ campaignId, role, fait, total }` ; 404 sur une vraie campagne |

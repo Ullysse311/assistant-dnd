@@ -351,7 +351,7 @@ function renderNow(noTransition = false) {
   if (r.name === 'home' && me) {
     const list = store.get('/api/campaigns')?.items;
     const last = ls.get('gdg.lastCampaign', null);
-    const pick = Array.isArray(list) ? (list.length === 1 ? list[0] : list.find((c) => c.id === last)) : null;
+    const pick = Array.isArray(list) ? (list.find((c) => c.id === last) || seuleCampagne(list)) : null;
     if (pick) { go(href({ cid: pick.id }), { replace: true }); return; }
   }
   let view = resolveView(r);
@@ -612,10 +612,19 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
 function prefetchCampaign(r) {
   const list = store.get('/api/campaigns')?.items;
   const last = ls.get('gdg.lastCampaign', null);
-  const cid = r.name === 'campaign' ? r.cid : r.name === 'home' && Array.isArray(list) ? (list.length === 1 ? list[0].id : list.find((c) => c.id === last)?.id) : null;
+  const cid = r.name === 'campaign' ? r.cid : r.name === 'home' && Array.isArray(list) ? (list.find((c) => c.id === last) || seuleCampagne(list))?.id : null;
   if (!cid || !/^[\w-]{4,40}$/.test(cid)) return;
   for (const k of [`/api/campaigns/${cid}`, `/api/campaigns/${cid}/characters`]) store.fetch(k).catch(() => {});
   useCampaignPrefs(cid);
+}
+
+/**
+ * La campagne où entrer tout droit : la seule vraie campagne du compte (3.2, UX7 : sa campagne d'essai ne compte pas),
+ * ou la campagne d'essai si c'est tout ce qu'il a ; sinon null (choix dans le hall).
+ */
+function seuleCampagne(list) {
+  const vraies = list.filter((c) => !c.settings?.bac);
+  return vraies.length === 1 ? vraies[0] : !vraies.length && list.length === 1 ? list[0] : null;
 }
 
 /** Réponse de GET /api/me : { user, campaigns, features }. */
@@ -642,7 +651,7 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
   if (campaignId) { go(href({ cid: campaignId }), { replace: true }); return; }
   try {
     const list = (await store.fetch('/api/campaigns'))?.items || [];
-    const pick = list.length === 1 ? list[0] : null;
+    const pick = seuleCampagne(list);
     go(pick ? href({ cid: pick.id }) : '#/campaigns', { replace: true });
   } catch (e) { go('#/campaigns', { replace: true }); }
 }

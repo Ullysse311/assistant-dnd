@@ -34,15 +34,21 @@ function ligneDe(ctx, userId) {
   return ctx.db.prepare(`SELECT c.id, c.settings, c.created_at FROM campaigns c JOIN memberships m ON m.campaign_id = c.id AND m.user_id = ?
     WHERE json_extract(c.settings, '$.bac.owner') = ? ORDER BY c.created_at DESC LIMIT 1`).get(userId, userId) || null;
 }
-/** Forme rendue au client : { campaignId, role, createdAt, fait } ou null. */
-function forme(row) {
+/**
+ * Forme rendue au client : { campaignId, role, createdAt, fait, cibles } ou null. `cibles` : ce que le guide ouvre
+ * (le PNJ, la carte et le personnage d'exemple encore là ; null s'ils ont été supprimés entre-temps).
+ */
+function forme(ctx, row) {
   if (!row) return null;
   const b = bacDe(parseJson(row.settings));
-  return b ? { campaignId: row.id, role: b.role, createdAt: b.at || row.created_at, fait: faitesPropres(b.role, b.fait) } : null;
+  if (!b) return null;
+  const premiere = (type) => ctx.db.prepare('SELECT id FROM entries WHERE campaign_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at, id LIMIT 1').pluck().get(row.id, type) || null;
+  const cibles = { pnj: premiere('npc'), carte: premiere('map'), perso: premierPerso(ctx, row.id) };
+  return { campaignId: row.id, role: b.role, createdAt: b.at || row.created_at, fait: faitesPropres(b.role, b.fait), cibles };
 }
 /** Campagne d'essai du compte connecté (GET /me/sandbox). @param {any} ctx @param {any} user */
 export function etat(ctx, user) {
-  return { sandbox: forme(ligneDe(ctx, user.id)), roles: BAC_ROLES };
+  return { sandbox: forme(ctx, ligneDe(ctx, user.id)), roles: BAC_ROLES };
 }
 
 // ------------------------------------------------------------ limite de fréquence (en mémoire ; ctx.config.bacParJour : tests)
@@ -109,7 +115,7 @@ export async function creer(ctx, user, { role } = {}) {
     throw e;
   }
   ctx.db.prepare('UPDATE memberships SET prefs = ? WHERE campaign_id = ? AND user_id = ?').run(toJson({ activeCharacter: premierPerso(ctx, id) }), id, user.id);
-  return forme(ligneDe(ctx, user.id));
+  return forme(ctx, ligneDe(ctx, user.id));
 }
 const premierPerso = (ctx, cid) => ctx.db.prepare('SELECT id FROM characters WHERE campaign_id = ? ORDER BY created_at LIMIT 1').pluck().get(cid) || null;
 

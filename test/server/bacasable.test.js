@@ -78,6 +78,8 @@ test('ouvrir l’essai en joueur : un geste, contenu d’exemple complet, quotas
   const { campaignId: cid, role, fait } = r.body;
   assert.equal(role, 'player');
   assert.deepEqual(fait, []);
+  // le guide sait quoi ouvrir : le PNJ, la carte et le personnage d'exemple
+  assert.ok(r.body.cibles.pnj && r.body.cibles.carte && r.body.cibles.perso, JSON.stringify(r.body.cibles));
   assert.equal((await solo.get('/api/me/sandbox')).body.sandbox.campaignId, cid);
   // dans la liste des campagnes du compte, marquée comme essai, rôle joueur, seul membre
   const mine = (await solo.get('/api/campaigns')).body.items || (await solo.get('/api/campaigns')).body;

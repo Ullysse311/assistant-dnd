@@ -102,6 +102,8 @@ export function openTour() {
 export function maybeTour(ctx) {
   curVersion = ctx.features?.version || curVersion;
   if (!auto() || ctx.view?.id === 'accueil') return;
+  // 3.2 (UX7) : dans la campagne d'essai, son guide pas à pas (views/_bac.js) remplace la visite
+  if (ctx.campaign?.settings?.bac) return;
   if (ctx.prefs?.tour20) {
     const v = ctx.features?.version;
     if (newsThisSession || !newsHook || !v || ctx.prefs.seenVersion === v) return;
