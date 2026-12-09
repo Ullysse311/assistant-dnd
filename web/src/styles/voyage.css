@@ -1,0 +1,10 @@
+/* Transitions de voyage (3.2, lot 9, VP44, chantier couverture-livre) : changer de campagne, entrer dans une campagne
+   depuis le hall ou en sortir. core/app.js pose [data-vt-voyage] sur <html> le temps de la transition de vue : l'écran
+   qu'on quitte se replie comme une carte qu'on range (vers le haut), le suivant s'ouvre comme une carte qu'on déplie.
+   Moins de 0,6 s en tout ; seulement en mouvement complet (data-vt="normal") : les animations réduites gardent le fondu
+   court de base.css, « aucune » et prefers-reduced-motion n'ont pas de transition du tout. La carte du hall et la
+   couverture de la campagne portent le même data-vt : la carte vole jusqu'à la couverture (transition nommée du lot 2). */
+:root[data-vt="normal"][data-vt-voyage]::view-transition-old(gdg-view) { transform-origin: 50% 0; animation: calc(220ms * var(--motion-scale, 1)) cubic-bezier(.4, 0, 1, 1) both voyage-replie; }
+:root[data-vt="normal"][data-vt-voyage]::view-transition-new(gdg-view) { transform-origin: 50% 0; animation: calc(320ms * var(--motion-scale, 1)) cubic-bezier(.2, .7, .2, 1) calc(160ms * var(--motion-scale, 1)) both voyage-ouvre; }
+@keyframes voyage-replie { to { opacity: 0; transform: perspective(1200px) rotateX(58deg) scaleY(.72); } }
+@keyframes voyage-ouvre { from { opacity: 0; transform: perspective(1200px) rotateX(-58deg) scaleY(.72); } }

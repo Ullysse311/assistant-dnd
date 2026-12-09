@@ -49,8 +49,9 @@ export function couverture(ctx, actor, { now = Date.now() } = {}) {
   const prochaine = prochaineSoiree(soirees, { today, now, toUtc: (date, time) => zonedToUtc(date, time || '00:00', tz) });
   const live = ctx.db.prepare(`SELECT e.id, e.title FROM entries e WHERE ${pub} AND e.type = 'session' AND json_extract(e.data, '$.status') = 'live' ORDER BY e.created_at DESC LIMIT 1`).get(p);
 
-  // ---- frise : lignes du fil et séances publiées, les plus récentes
-  const lignes = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.body, e.visibility, e.data, e.created_at FROM entries e WHERE ${pub} AND e.type IN ('event', 'session') ORDER BY e.created_at DESC LIMIT 24`).all(p)
+  // ---- frise : lignes du fil et séances publiées (lancées ou terminées : une séance planifiée n'est pas un événement)
+  const lignes = ctx.db.prepare(`SELECT e.id, e.type, e.title, e.body, e.visibility, e.data, e.created_at FROM entries e WHERE ${pub} AND (e.type = 'event'
+      OR (e.type = 'session' AND COALESCE(json_extract(e.data, '$.status'), 'ended') IN ('live', 'ended'))) ORDER BY e.created_at DESC LIMIT 24`).all(p)
     .map((r) => { const d = parseJson(r.data); return { id: r.id, type: r.type, title: r.type === 'session' ? r.title : '', body: r.type === 'session' ? '' : r.body || r.title, visibility: r.visibility, createdAt: r.created_at, kind: r.type === 'session' ? 'session' : d.kind || null }; });
 
   // ---- citation publiée la plus récente

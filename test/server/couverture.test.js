@@ -118,6 +118,7 @@ test('frise et citation : lignes du fil publiées seulement (jamais « au MJ » 
     const texts = b.frise.map((x) => x.text);
     assert.ok(texts.includes('Mass Baf’ gifle un crabe géant.'), JSON.stringify(b.frise));
     assert.ok(texts.includes('Session 7 — La plage'));
+    assert.ok(!texts.includes('Le gué de Hamlin'), 'une séance planifiée n’est pas un événement');
     assert.deepEqual(b.citation, { text: 'Ils ont eu un bol de bouillie, ça ira.', author: 'Saz' });
     assert.ok(!JSON.stringify(b).includes(CANARI), 'rien de non publié');
   }

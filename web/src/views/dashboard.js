@@ -18,6 +18,7 @@ import { postFeed } from './session.js';
 import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { widgetOn } from '../core/modules.js';
+import { couvertureHtml } from './_couverture.js'; // 3.2 (lot 9, VP10) : l'accueil en couverture de livre
 
 const current = (ctx) => layoutOf(ctx, DASH);
 const save = (ctx, next, label) => saveLayout(ctx, DASH, next, label);
@@ -52,7 +53,7 @@ function guestHome(ctx) {
   const list = rememberTitles(docs.data?.items || []);
   const papers = docs.loading ? '' : `<section class="card" data-key="g-docs" aria-labelledby="g-docs-h"><div class="card-h"><h2 id="g-docs-h">${icon('scroll')}${th('liens.guest.docs')}</h2></div>
       ${list.length ? `<ul class="list">${list.map((e) => `<li data-key="gd-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('documents') ? 'documents' : 'wiki', ...(views.has('documents') ? {} : { id: e.id }) }))}"><span class="t">${esc(e.title || '')}</span><span class="s">${esc(ctx.fmtRel(e.revealedAt || e.updatedAt))}</span></a></li>`).join('')}</ul>` : `<p class="muted small">${th('liens.guest.noDocs')}</p>`}</section>`;
-  return `<header class="view-h" data-key="head"><div><h1>${esc(ctx.campaign?.name || '')}</h1><p><span class="pill line liens-ro">${icon('lock')}<span>${th('liens.guest.readOnly')}</span></span></p></div></header>
+  return `${couvertureHtml(ctx, { boutons: `<span class="pill line liens-ro">${icon('lock')}<span>${th('liens.guest.readOnly')}</span></span>` })}
     <div class="liens-guest stack" data-key="guest">
       <section class="card" data-key="g-prev" aria-labelledby="g-prev-h"><div class="card-h"><h2 id="g-prev-h">${icon('scroll')}${th('liens.prev.title')}</h2></div>${prev}
         <div class="row"><a class="btn ghost sm" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('chronologie') ? 'chronologie' : 'wiki' }))}">${icon('calendar')}<span>${th('liens.guest.all')}</span></a></div></section>
@@ -105,8 +106,9 @@ export default {
     const name = ctx.character?.name || ctx.campaign?.name || '';
     const greet = greeting(ctx);
     const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
-    const head = `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${editing && d ? editingLine(ctx, d) : greet ? `<p class="greet">${esc(greet)}</p>` : ''}</div>
-      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>${editing ? '' : momentHtml(ctx, m) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
+    // 3.2 (VP10) : hors du mode « Personnaliser », l'en-tête est la couverture de la campagne (mêmes boutons, à portée)
+    const head = `${editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
+      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${back}${headButtons(ctx, DASH, d, { editing })}` })}${editing ? '' : momentHtml(ctx, m) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>

@@ -7,12 +7,28 @@ import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
 import { stepHtml, stepHandlers, passkeySignIn, passkeyReady, METHODS } from './_double-auth.js';
 import { authorizeTarget } from './_double-auth-logic.js';
+import { motionLevel } from '../core/theme.js';
+
+/** 3.2 (lot 9, VP10) : connexion mise en scène, le livre s'ouvre (la carte de connexion pivote sur sa reliure, moins de
+ * 0,5 s, puis l'appli) ; rien avec les animations réduites ou coupées. window.__gdgLivre dit ce qui s'est joué. */
+async function ouvrirLivre() {
+  const el = document.querySelector('.auth form[data-form="login"], .auth .card');
+  const plein = motionLevel() === 'normal' && el && typeof el.animate === 'function';
+  window.__gdgLivre = { mode: plein ? 'ouvert' : 'fixe', at: Date.now() };
+  if (!plein) return;
+  const a = el.animate([
+    { transform: 'perspective(1400px) rotateY(0deg)', transformOrigin: '0 50%', opacity: 1 },
+    { transform: 'perspective(1400px) rotateY(-78deg)', transformOrigin: '0 50%', opacity: 0 },
+  ], { duration: 420, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+  await Promise.race([a.finished.catch(() => {}), new Promise((ok) => setTimeout(ok, 480))]);
+}
 
 /** Session ouverte : retour au connecteur Claude, sinon l'appli (campagne, écran demandé). */
 async function done(ctx, res) {
   const back = authorizeTarget(ctx.route.params.get('authorize'));
   ctx.ui.step = null; ctx.ui.busy = false; ctx.ui.error = '';
   if (back) { location.assign(back); return; }
+  await ouvrirLivre();
   try { acceptMe(await ctx.api.get('/api/me', { noAuthRedirect: true })); } catch (e) { /* la liste des campagnes se chargera plus tard */ }
   await signedIn(res.user, { next: ctx.route.params.get('next') });
 }
