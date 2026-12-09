@@ -448,8 +448,8 @@ function campagne(ctx) {
         ${d.set ? `<button type="button" class="btn ghost danger" data-a="ou-csecret-del" data-kind="${kind}">${icon('trash')}<span>${th('outils.key.remove')}</span></button>` : ''}</div></form>`;
     };
     // Slack et Claude dans l'appli éteints par le MJ (2.6, A14) : leur secret n'est plus proposé (il reste enregistré)
-    const offNote = ['slack', 'claude'].filter((m) => !moduleOn(m)).map((m) => t('mod.' + m)).join(', ');
-    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${moduleOn('slack') ? one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…') : ''}${moduleOn('claude') ? one('anthropic', 'key', 'password', 'sk-ant-…') : ''}
+    const offNote = ['slack', 'discord', 'claude'].filter((m) => !moduleOn(m)).map((m) => t('mod.' + m)).join(', ');
+    secrets = `<p class="hint">${th('outils.cs.hint')}</p>${moduleOn('slack') ? one('slack_webhook', 'chat', 'url', 'https://hooks.slack.com/services/…') : ''}${moduleOn('discord') ? one('discord_webhook', 'send', 'url', 'https://discord.com/api/webhooks/…') : ''}${moduleOn('claude') ? one('anthropic', 'key', 'password', 'sk-ant-…') : ''}
       ${offNote ? `<p class="hint" data-key="cs-off">${icon('eyeoff')} ${th('mod.secretsOff', { list: offNote })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'modules' }))}">${th('outils.s.modules')}</a></p>` : ''}`;
   }
   // calendrier et date en jeu
@@ -1057,6 +1057,7 @@ export default {
       await ctx.api.del(ctx.path(`/secrets/${kind}`), { queue: false });
       ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
       ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.store.invalidate(ctx.path('/discord'), { exact: true });
       ctx.toast(ctx.t('outils.key.removed'), { type: 'ok' });
     },
     'ou-cal-add': (el, ctx) => {
@@ -1179,6 +1180,7 @@ export default {
       form.reset();
       ctx.store.invalidate(ctx.path('/secrets'), { exact: true });
       ctx.store.invalidate(ctx.path('/ai'), { exact: true });
+      ctx.store.invalidate(ctx.path('/discord'), { exact: true }); // 3.2 (BK9) : le bouton « Annoncer sur Discord » apparaît
       ctx.toast(ctx.t('ui.saved'), { type: 'ok' });
     },
     async 'ou-cal'(form, ctx) {

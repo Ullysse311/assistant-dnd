@@ -7,7 +7,7 @@ import * as W from './_wiki.js';
 import { groupByDay, relativeDay, sinceIndex, groupRepeats } from './_wikilib.js';
 
 export const actKey = (ctx, before) => ctx.path(`/activity?limit=60${before ? `&before=${encodeURIComponent(before)}` : ''}`);
-export const VERB_ICON = { created: 'plus', updated: 'edit', published: 'users', visibility: 'eye', deleted: 'trash', commented: 'chat', character_created: 'shield', character_died: 'flame', character_status: 'shield', character_action: 'heart', slack_posted: 'send' };
+export const VERB_ICON = { created: 'plus', updated: 'edit', published: 'users', visibility: 'eye', deleted: 'trash', commented: 'chat', character_created: 'shield', character_died: 'flame', character_status: 'shield', character_action: 'heart', slack_posted: 'send', discord_posted: 'send' };
 const seen = new Map(); // cid → date de la visite précédente (capturée à l'arrivée sur l'écran)
 
 /** Phrase d'une ligne d'activité (texte, sans HTML). */

@@ -96,6 +96,8 @@ class RealServer:
         # 2.2.1 : pas de passage automatique des alertes pendant la suite (une alerte inattendue dans la cloche de julien
         # gênerait les autres scénarios) ; test_surveillance.py les déclenche à la main
         self.env.setdefault('ALERTS', '0')
+        # 3.2 (BK9) : les annonces Discord partent vers un FAUX webhook local (http://127.0.0.1:…), jamais le vrai Discord
+        self.env.setdefault('GRIMOIRE_TEST_DISCORD', '1')
         if DIST:
             self.env['WEB_DIST'] = DIST
         if not self.shared:

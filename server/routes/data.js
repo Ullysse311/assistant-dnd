@@ -38,11 +38,11 @@ export default function (router, ctx) {
   router.patch('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.update(ctx, req.actor, req.params.id, req.body || {})));
   router.delete('/campaigns/:cid/assets/:id', user, actor, (req, res) => res.json(assets.remove(ctx, req.actor, req.params.id)));
 
-  // ---- secrets : ma clé Anthropic ; clé et webhook Slack de la campagne (MJ)
+  // ---- secrets : ma clé Anthropic ; clé et webhooks Slack et Discord de la campagne (MJ)
   router.get('/me/secrets', user, (req, res) => res.json({ anthropic: secrets.describe(ctx, 'user', req.user.id, 'anthropic') }));
   router.put('/me/secrets/:kind', user, (req, res) => res.json(secrets.setSecret(ctx, 'user', req.user.id, oneOf(req.params.kind, ['anthropic'], { name: 'type' }), req.body?.value)));
   router.delete('/me/secrets/:kind', user, (req, res) => res.json(secrets.deleteSecret(ctx, 'user', req.user.id, oneOf(req.params.kind, ['anthropic'], { name: 'type' }))));
-  router.get('/campaigns/:cid/secrets', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json({ anthropic: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'anthropic'), slack_webhook: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook') }); });
+  router.get('/campaigns/:cid/secrets', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json({ anthropic: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'anthropic'), slack_webhook: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'slack_webhook'), discord_webhook: secrets.describe(ctx, 'campaign', req.actor.campaignId, 'discord_webhook') }); });
   router.put('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.setSecret(ctx, 'campaign', req.actor.campaignId, req.params.kind, req.body?.value)); });
   router.delete('/campaigns/:cid/secrets/:kind', user, actor, (req, res) => { secrets.assertCampaignAdmin(req.actor); res.json(secrets.deleteSecret(ctx, 'campaign', req.actor.campaignId, oneOf(req.params.kind, secrets.KINDS, { name: 'type' }))); });
   // 2.6 (A14) : Slack éteint par le MJ : « non configuré » pour l'interface (aucun bouton d'envoi), l'envoi est refusé

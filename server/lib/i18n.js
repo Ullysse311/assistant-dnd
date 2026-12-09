@@ -24,7 +24,7 @@ export function langOf(req) {
 }
 
 const FIELDS = {
-  'CA': 'AC', 'campagne': 'campaign', 'PV max': 'max HP', 'PV': 'HP', 'client': 'client', 'commentaire': 'comment', 'données': 'data', 'durée': 'duration', 'dégâts': 'damage',
+  'CA': 'AC', 'campagne': 'campaign', 'événement': 'event', 'variante': 'variant', 'PV max': 'max HP', 'PV': 'HP', 'client': 'client', 'commentaire': 'comment', 'données': 'data', 'durée': 'duration', 'dégâts': 'damage',
   'expression': 'expression', 'fiche': 'sheet', 'format': 'format', 'identifiant': 'username', 'initiative': 'initiative', 'langue': 'language', 'limite': 'limit',
   'message': 'message', 'mode': 'mode', 'mot de passe': 'password', 'nom affiché': 'display name', 'nom': 'name', 'partage MJ': 'GM sharing', 'partage groupe': 'group sharing',
   'portée': 'scope', 'préférences': 'preferences', 'recherche': 'search', 'réglages': 'settings', 'rôle': 'role', 'statut': 'status', 'texte': 'text', 'titre': 'title',
@@ -171,6 +171,17 @@ const EXACT = {
   'L’IA est très sollicitée : réessaie dans un instant.': 'The AI is very busy: try again in a moment.', 'L’IA n’a pas pu répondre.': 'The AI could not answer.',
   'Environnement d’essai : rien n’est envoyé sur Slack.': 'Trial environment: nothing is sent to Slack.',
   'Environnement d’essai : aucun courriel n’est envoyé.': 'Trial environment: no email is sent.',
+  // 3.2 (lot 10, BK9) : annonces vers Discord
+  'Adresse de webhook Discord invalide (https://discord.com/api/webhooks/…).': 'Invalid Discord webhook URL (https://discord.com/api/webhooks/…).',
+  'Confirmation requise avant l’envoi sur Discord.': 'Confirmation required before posting to Discord.',
+  'Un invité n’annonce rien sur Discord.': 'Guests cannot post to Discord.',
+  'Seuls le MJ et l’auteur de la soirée l’annoncent sur Discord.': 'Only the GM and the session’s author can announce it on Discord.',
+  'Publie d’abord la soirée au groupe : une annonce ne montre que ce que tout le groupe peut lire.': 'Share the session with the group first: an announcement only shows what the whole group can read.',
+  'Cette soirée n’est plus planifiée.': 'This session is no longer planned.', 'Cette soirée n’est pas terminée.': 'This session has not ended.',
+  'Cette soirée n’a pas encore de résumé.': 'This session has no recap yet.',
+  'Discord n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Discord is not set up for this campaign (the GM adds a webhook in the settings).',
+  'La soirée a changé depuis l’aperçu : relis le texte avant de l’envoyer.': 'The session changed since the preview: read the text again before sending it.',
+  'Environnement d’essai : rien n’est envoyé sur Discord.': 'Trial environment: nothing is sent to Discord.', 'Discord ne répond pas.': 'Discord is not responding.',
   'Slack ne répond pas.': 'Slack is not responding.', 'Slack n’est pas configuré pour cette campagne (le MJ ajoute un webhook dans les réglages).': 'Slack is not set up for this campaign (the GM adds a webhook in the settings).',
   'Erreur interne du serveur.': 'Internal server error.', 'Le disque du serveur est plein : rien n’a été enregistré. Préviens l’administrateur.': 'The server’s disk is full: nothing was saved. Please tell the administrator.', 'Fichier trop volumineux.': 'File too large.', 'JSON invalide.': 'Invalid JSON.', 'Requête trop volumineuse.': 'Request too large.',
   'Route inconnue.': 'Unknown route.', 'Trop de requêtes. Patiente un instant.': 'Too many requests. Please wait a moment.', 'Trop de tentatives. Réessaie dans une minute.': 'Too many attempts. Try again in a minute.',
@@ -558,6 +569,7 @@ const PATTERNS = [
   [/^Valeur interdite : « (.+) »\.$/, (m) => `Forbidden value: "${m[1]}".`],
   [/^Fichier trop gros \((\d+) Mo maximum\)\.$/, (m) => `File too large (${m[1]} MB maximum).`],
   [/^Slack a refusé le message \((\d+)\)\.$/, (m) => `Slack rejected the message (${m[1]}).`],
+  [/^Discord a refusé le message \((\d+)\)\.$/, (m) => `Discord rejected the message (${m[1]}).`],
   [/^La sauvegarde a échoué : (.+)$/s, (m) => `The backup failed: ${m[1]}`],
   [/^Champ « (.+) » : nombre entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a number between ${m[2]} and ${m[3]}.`],
   [/^Champ « (.+) » : (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} has at most ${m[2]} items.`],

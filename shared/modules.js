@@ -51,6 +51,8 @@ export const MODULES = Object.freeze([
   { id: 'rumeurs', name: { fr: 'Rumeurs', en: 'Rumors' }, views: ['rumeurs'], widgets: ['rumeurs'], types: ['rumor'] },
   { id: 'claude', name: { fr: 'Claude dans l’appli', en: 'Claude in the app' }, views: ['claude'], widgets: ['claude'] },
   { id: 'slack', name: { fr: 'Slack', en: 'Slack' } },
+  // 3.2 (lot 10, BK9) : annonces de la campagne sur un salon Discord (webhook réglé par le MJ, toujours confirmées)
+  { id: 'discord', name: { fr: 'Discord', en: 'Discord' } },
 ].map((m) => Object.freeze({ views: [], widgets: [], panels: [], types: [], tools: [], notifs: [], ...m })));
 
 export const MODULE_IDS = Object.freeze(MODULES.map((m) => m.id));
