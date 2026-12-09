@@ -320,3 +320,8 @@ kbd { white-space: nowrap; }
 .hid-set { margin-top: 18px; }
 .hid-list li { gap: 10px; align-items: center; }
 .hid-list .s { display: block; }
+
+/* 3.2 (MJ6) : une ligne du contenu maison porte jusqu'à quatre commandes (voir, modifier, envoyer à ma bibliothèque,
+   supprimer) : au téléphone, elles passent sous le nom au lieu de déborder de l'écran */
+.hb-list > li { flex-wrap: wrap; }
+.hb-list > li > .grow { flex: 1 1 12rem; min-width: 0; }
