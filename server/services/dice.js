@@ -4,7 +4,7 @@ import { oneOf, str, int } from '../lib/validate.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { loadRules } from './characters.js';
 import { assertCanCreate } from '../lib/perms.js';
-import { parseJson } from '../db/index.js';
+import { parseJson, prep } from '../db/index.js';
 import { NATURES, assignLooks, normalizeLook, critOf, EARNED_SIGNATURES } from '../../shared/dicelook.js';
 import { signaturesDebloquees } from './prestige.js';
 import * as rollrequests from './rollrequests.js';
@@ -72,7 +72,7 @@ export async function roll(ctx, actor, { expr, label = '', visibility = 'private
  * couleur » si le joueur les a réglés, sinon une couleur de la palette que personne n'a dans la campagne.
  */
 export function memberLooks(ctx, campaignId) {
-  const rows = ctx.db.prepare('SELECT u.id, u.display_name, u.prefs, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY m.joined_at, u.id').all(campaignId);
+  const rows = prep(ctx.db, 'SELECT u.id, u.display_name, u.prefs, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY m.joined_at, u.id').all(campaignId);
   const members = rows.map((r) => ({ id: r.id, role: r.role, name: r.display_name, prefs: parseJson(r.prefs) }));
   const looks = assignLooks(members);
   const map = new Map(members.map((m) => [m.id, { ...looks.get(m.id), role: m.role, name: m.name }]));

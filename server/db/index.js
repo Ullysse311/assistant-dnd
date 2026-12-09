@@ -46,5 +46,20 @@ export function sansColonnesPresentes(db, sql) {
 }
 
 /** JSON sûr : texte → objet. */
+/**
+ * Requête préparée gardée par base et par texte SQL (3.2) : pour les chemins chauds (chaque requête HTTP, chaque
+ * connexion temps réel servie), au lieu de préparer le même texte à chaque appel. Seulement pour `get`, `all` et `run` :
+ * jamais avec `pluck()`, `raw()`, `expand()`, `bind()` ni `iterate()`, qui changent ou occupent la requête partagée.
+ * @param {any} db base better-sqlite3 @param {string} sql
+ */
+export function prep(db, sql) {
+  let m = PREPAREES.get(db);
+  if (!m) { m = new Map(); PREPAREES.set(db, m); }
+  let s = m.get(sql);
+  if (!s) { s = db.prepare(sql); m.set(sql, s); }
+  return s;
+}
+const PREPAREES = new WeakMap();
+
 export const parseJson = (s, def = {}) => { if (s == null || s === '') return def; try { return JSON.parse(s); } catch { return def; } };
 export const toJson = (o) => JSON.stringify(o ?? {});

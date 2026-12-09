@@ -1,7 +1,7 @@
 // Sessions par cookie (jeton aléatoire, seul son hachage est stocké) et garde d'accès
 import { newToken, sha256, now, addSeconds } from './ids.js';
 import { unauthorized, forbidden } from './errors.js';
-import { parseJson } from '../db/index.js';
+import { parseJson, prep } from '../db/index.js';
 import { autoriserDelegue } from './roles-admin.js';
 
 export const COOKIE = 'gdg_session';
@@ -25,7 +25,7 @@ export function clearSessionCookie(ctx, res) { res.clearCookie(COOKIE, { path: '
 export function userFromRequest(ctx, req) {
   const token = req.cookies?.[COOKIE];
   if (!token) return null;
-  const row = ctx.db.prepare(`SELECT u.*, s.expires_at AS s_exp FROM auth_sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ?`).get(sha256(token));
+  const row = prep(ctx.db, `SELECT u.*, s.expires_at AS s_exp FROM auth_sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ?`).get(sha256(token));
   if (!row || row.disabled) return null;
   if (row.s_exp < now()) { destroySession(ctx, token); return null; }
   return publicUser(row);

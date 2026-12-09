@@ -8,7 +8,7 @@
 // brouillard levé au passage (seule écriture du plateau qui change la version de la carte, quand une case s'ouvre).
 import { notFound, forbidden, bad } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
-import { parseJson, toJson } from '../db/index.js';
+import { parseJson, toJson, prep } from '../db/index.js';
 import { now } from '../lib/ids.js';
 import { projectBoard, applyBoardOp, BoardError } from '../../shared/board.js';
 import { gridInfo, gridExtent } from '../../shared/mapdata.js';
@@ -44,16 +44,19 @@ export function boardFor(ctx, actor, row, data = parseJson(row.data)) {
  * [{ id, title }], la plus récemment modifiée d'abord. Pour qui ne voit pas toute la carte, le lien ne compte que si un
  * jeton relié lui reste visible après projection : un jeton caché ou sous le brouillard ne trahit pas la carte.
  */
-export function mapsOfCombat(ctx, actor, order = []) {
+export function mapsOfCombat(ctx, actor, order = [], memo = {}) {
   const ids = new Set((order || []).map((c) => c && c.id).filter(Boolean));
   if (!ids.size || !actor?.campaignId) return [];
-  const rows = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND instr(data, '"combatantId"') > 0
-    ORDER BY updated_at DESC LIMIT 50`).all(actor.campaignId);
+  // 3.2 (rafales) : memo partagé par les connexions d'une même publication du combat : cartes lues une fois
+  if (!memo.cartes) {
+    memo.cartes = prep(ctx.db, `SELECT * FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND instr(data, '"combatantId"') > 0
+    ORDER BY updated_at DESC LIMIT 50`).all(actor.campaignId).map((row) => ({ row, data: parseJson(row.data) }))
+      .filter(({ data }) => (data.board?.tokens || []).some((t) => t && ids.has(t.combatantId)));
+  }
   const out = [];
-  for (const row of rows) {
+  // boardFor (projectBoard, sightOf) ne retouche pas ce qu'il reçoit : les cartes lues se partagent entre lecteurs
+  for (const { row, data } of memo.cartes) {
     if (!canReadEntry(ctx, actor, row)) continue;
-    const data = parseJson(row.data);
-    if (!(data.board?.tokens || []).some((t) => t && ids.has(t.combatantId))) continue;
     if (!boardFor(ctx, actor, row, data).tokens.some((t) => ids.has(t.combatantId))) continue;
     out.push({ id: row.id, title: row.title || '' });
   }

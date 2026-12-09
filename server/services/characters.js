@@ -3,7 +3,7 @@ import { randomInt } from '../lib/hasard.js'; // 2.13 (QA8) : rejouable avec GRI
 import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, oneOf, obj } from '../lib/validate.js';
-import { parseJson, toJson } from '../db/index.js';
+import { parseJson, prep, toJson } from '../db/index.js';
 import { assertCanCreate, characterLevelFor } from '../lib/perms.js';
 import { logActivity } from './activity.js';
 import { assertSafe } from '../lib/safekeys.js';
@@ -87,7 +87,7 @@ export function portraitOf(ctx, actor, id) {
   return { id: row.id, ownerId: row.owner_id, access: v.access, species: v.species ?? null, classes: v.classes || [], level: v.level ?? null, portrait: v.portrait, portraitLook: v.portraitLook };
 }
 function rowOf(ctx, id) {
-  return ctx.db.prepare('SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(id);
+  return prep(ctx.db, 'SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(id);
 }
 function mustRead(actor, row) { if (!row || row.campaign_id !== actor.campaignId) throw notFound('Personnage introuvable.'); }
 function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.userId) throw forbidden('Seul le joueur de ce personnage peut le modifier.'); }

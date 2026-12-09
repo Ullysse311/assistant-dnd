@@ -12,7 +12,7 @@
 // - événements éphémères (présence, gestes en direct sur la carte) : ni numéro ni journal, envoyés par send().
 // Le format reste celui de la 2.12 (`event: change`, `{ kind, id, type?, action }`) : un client 2.12 ignore les champs
 // ajoutés (seq, item, rel, gone) et les événements nouveaux (presence, live), et ne donne jamais de numéro de reprise.
-import { guestGmScope } from './perms.js';
+import { guestGmScopes } from './perms.js';
 
 /** Rétention du journal : au plus KEEP événements par campagne, et RETENTION_H heures. */
 export const KEEP = 1000;
@@ -103,10 +103,14 @@ export function createHub({ db = null, now = () => new Date().toISOString(), log
   function audienceOf(campaignId, allow) {
     if (allow === ALL || !stmts) return null;
     const out = [];
+    // 3.2 (rafales) : la portée de MJ invité de tous les membres en une requête, plus une par membre
+    /** @type {Map<string, string[]>} */
+    let scopes = new Map();
+    try { scopes = guestGmScopes({ db }, campaignId); } catch { /* */ }
     for (const m of stmts.members.all(campaignId)) {
       /** @type {import('./types.js').Actor} */
       const a = { user: { id: m.user_id, displayName: m.display_name, lang: m.lang }, userId: m.user_id, campaignId, role: m.role, isGm: m.role === 'gm' };
-      if (m.role !== 'gm') { try { const ids = guestGmScope({ db }, m.user_id, campaignId); if (ids.length) a.expGm = ids; } catch { /* */ } }
+      if (m.role !== 'gm') { const ids = scopes.get(String(m.user_id)); if (ids?.length) a.expGm = ids; }
       try { if (allow(a)) out.push(m.user_id); } catch { /* refus */ }
     }
     try { if (allow(displayActor(campaignId))) out.push('@display'); } catch { /* refus */ }

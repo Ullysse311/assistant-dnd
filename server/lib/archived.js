@@ -1,11 +1,12 @@
-// Campagne archivée (2.6, lot 5, A8) : lecture seule pour tous. Ce module ne dépend que des erreurs : il est lu par
+// Campagne archivée (2.6, lot 5, A8) : lecture seule pour tous. Ce module ne dépend que des erreurs et de la base (requête préparée une fois) : il est lu par
 // lib/http.js (routes REST), le connecteur Claude (outils qui écrivent), les notifications et les rappels.
 import { AppError } from './errors.js';
+import { prep } from '../db/index.js';
 
 /** La campagne est-elle archivée ? (campagne inconnue : non) */
 export function isArchived(ctx, campaignId) {
   if (!campaignId) return false;
-  return !!ctx.db.prepare('SELECT archived_at FROM campaigns WHERE id = ?').get(String(campaignId))?.archived_at;
+  return !!prep(ctx.db, 'SELECT archived_at FROM campaigns WHERE id = ?').get(String(campaignId))?.archived_at;
 }
 export const archivedError = () => new AppError(403, 'campaign_archived', 'Campagne archivée : lecture seule. Le MJ ou l’administrateur peut la désarchiver.');
 /** Refuse toute écriture dans une campagne archivée. */

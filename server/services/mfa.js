@@ -26,6 +26,7 @@ import { loginGate, noteLoginFailure, noteLoginSuccess } from '../lib/login-limi
 import * as T from '../lib/totp.js';
 import * as W from '../lib/webauthn.js';
 import { notifyUser } from './notifications.js';
+import { prep } from '../db/index.js';
 
 export const ISSUER = 'Grimoire de la Guilde';
 export const STEP_TTL = 300; // s : étape « code demandé » après le mot de passe
@@ -79,7 +80,7 @@ function needRp(ctx) {
 // ------------------------------------------------------------ obligation (réglage de l'administrateur)
 /** { admins, gms } : double authentification obligatoire pour les administrateurs, pour les MJ. Toujours relu (la ligne de commande peut l'avoir changé). */
 export function policy(ctx) {
-  const rows = ctx.db.prepare('SELECT key, value FROM auth_policy WHERE key IN (?, ?)').all(KEYS.admins, KEYS.gms);
+  const rows = prep(ctx.db, 'SELECT key, value FROM auth_policy WHERE key IN (?, ?)').all(KEYS.admins, KEYS.gms);
   const v = new Map(rows.map((r) => [r.key, r.value === '1']));
   return { admins: !!v.get(KEYS.admins), gms: !!v.get(KEYS.gms) };
 }

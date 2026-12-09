@@ -2,7 +2,7 @@
 import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
-import { parseJson, toJson } from '../db/index.js';
+import { parseJson, toJson, prep } from '../db/index.js';
 import { hpState, applyAction, loadRules, rulesSync, onCharacterPublished } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
@@ -214,27 +214,47 @@ function zonesView(ctx, actor, s) {
   return out;
 }
 
-/** Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au MJ (ou à qui les a ajoutés). */
-export function project(ctx, actor, row) {
-  const s = parseJson(row.state, {});
+/**
+ * Vue d'un combat pour un acteur : combattants cachés et PV des PNJ réservés au MJ (ou à qui les a ajoutés).
+ * 3.2 (rafales) : `memo`, partagé par toutes les connexions d'une même publication (publish), garde l'état du combat,
+ * les personnages de la campagne et ce que l'on lit sur chaque fiche (PV, états, CA) : lus et calculés une fois par
+ * publication, plus une fois par connexion. Seul le tri selon les droits du lecteur reste par connexion.
+ * @param {any} ctx @param {any} actor @param {any} row @param {any} [memo]
+ */
+export function project(ctx, actor, row, memo = {}) {
+  if (memo.state === undefined) memo.state = parseJson(row.state, {});
+  const s = memo.state;
   const driver = canDrive(actor, row);
-  const chars = new Map(ctx.db.prepare('SELECT id, owner_id, sheet, share_group, share_gm, status FROM characters WHERE campaign_id = ?').all(actor.campaignId).map((c) => [c.id, c]));
+  if (!memo.chars) memo.chars = new Map(prep(ctx.db, 'SELECT id, owner_id, sheet, share_group, share_gm, status FROM characters WHERE campaign_id = ?').all(actor.campaignId).map((c) => [c.id, c]));
+  /** @type {Map<string, any>} */
+  const chars = memo.chars;
+  if (!memo.pcs) memo.pcs = new Map();
+  /** Ce qu'on lit sur la fiche d'un personnage joueur, une fois par publication (la CA seulement si quelqu'un la voit). */
+  const lu = (ch) => {
+    let f = memo.pcs.get(ch.id);
+    if (!f) {
+      const sheet = parseJson(ch.sheet);
+      f = { sheet, hp: { current: sheet.hp?.current ?? null, max: sheet.hp?.max ?? null, temp: sheet.hp?.temp ?? 0 }, hpState: hpState(sheet, ch.status), st: sheetConditions(sheet), conc: !!sheet.concentration, ac: undefined };
+      memo.pcs.set(ch.id, f);
+    }
+    return f;
+  };
   const order = (s.order || []).filter((c) => !c.hidden || sees(actor, c)).map((c) => {
     const mine = sees(actor, c);
     const out = { id: c.id, name: c.name, init: c.init, kind: c.kind, characterId: c.characterId || null, ownerId: c.ownerId || null, conditions: c.conditions || [], hidden: !!c.hidden, note: mine ? c.note || '' : undefined, canEdit: c.kind === 'pc' ? (c.ownerId === actor.userId || actor.isGm) : mine };
     if (c.kind === 'pc' && c.characterId && chars.has(c.characterId)) {
       const ch = chars.get(c.characterId);
-      const sheet = parseJson(ch.sheet);
+      const f = lu(ch);
       const level = ch.owner_id === actor.userId ? 'owner' : actor.isGm ? ch.share_gm : ch.share_group;
-      if (level === 'owner' || level === 'full') out.hp = { current: sheet.hp?.current ?? null, max: sheet.hp?.max ?? null, temp: sheet.hp?.temp ?? 0 };
-      if (level !== 'name') out.hpState = hpState(sheet, ch.status);
-      if (level === 'owner' || level === 'full') out.ac = sheetAc(sheet);
+      if (level === 'owner' || level === 'full') out.hp = { ...f.hp };
+      if (level !== 'name') out.hpState = f.hpState;
+      if (level === 'owner' || level === 'full') { if (f.ac === undefined) f.ac = sheetAc(f.sheet); out.ac = f.ac; }
       // une seule vérité : les états d'un personnage joueur sont ceux de sa fiche (selon ce que son joueur partage)
-      const st = level === 'name' ? { conditions: [], exhaustion: 0 } : sheetConditions(sheet);
-      out.conditions = st.conditions;
+      const st = level === 'name' ? { conditions: [], exhaustion: 0 } : f.st;
+      out.conditions = [...st.conditions];
       if (st.exhaustion) out.exhaustion = st.exhaustion;
       // 3.1 (VP32, carte vivante) : concentration en cours (l'orbe du jeton), montrée à qui voit les états de la fiche
-      if (level !== 'name' && sheet.concentration) out.conc = true;
+      if (level !== 'name' && f.conc) out.conc = true;
     } else if (c.creature) {
       // créature du personnage (2.5, J3) : PV, CA et états lus sur la fiche, selon ce que son joueur partage
       const { ch, cr } = creatureOfRow(chars.get(c.creature.charId), c);
@@ -281,7 +301,7 @@ export function project(ctx, actor, row) {
     initCall: s.initCall ? { t: s.initCall.t, n: s.initCall.n || 1 } : null,
     zones: zonesView(ctx, actor, s),
     // cartes 2.2 : plateaux reliés à ce combat (retour du combat vers la carte), seulement pour le combat en cours
-    maps: row.status === 'active' ? mapsOfCombat(ctx, actor, s.order) : [],
+    maps: row.status === 'active' ? mapsOfCombat(ctx, actor, s.order, memo) : [],
     // 3.0 (lot 4, MJ2 et JO3) : gestes du meneur, coups reçus, propositions de réaction (chacun ne voit que les siens)
     ...direct.vueDirecte(ctx, actor, row, s),
   };
@@ -912,7 +932,8 @@ function publish(ctx, campaignId, id, action) {
   /** @type {any} */
   let row;
   const once = () => (row === undefined ? (row = ctx.db.prepare('SELECT * FROM combats WHERE id = ? AND campaign_id = ?').get(id, campaignId) || null) : row);
-  ctx.hub?.publish(campaignId, { kind: 'combat', id, action }, undefined, { project: (a) => (a.display || !once() ? null : { item: project(ctx, a, once()) }) });
+  const memo = {};
+  ctx.hub?.publish(campaignId, { kind: 'combat', id, action }, undefined, { project: (a) => (a.display || !once() ? null : { item: project(ctx, a, once(), memo) }) });
 }
 /** Outils internes prêtés au combat en direct (services/combat-direct.js, 3.0 lot 4) : une seule vérité pour les droits,
  *  la concentration, la CA des personnages et la publication projetée. */

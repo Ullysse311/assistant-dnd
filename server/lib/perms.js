@@ -1,7 +1,7 @@
 // Permissions : LA référence pour qui lit et modifie quoi (voir docs/ARCHITECTURE.md)
 import { forbidden, notFound } from './errors.js';
 import { assertTypeOn } from './modules.js';
-import { parseJson } from '../db/index.js';
+import { parseJson, prep } from '../db/index.js';
 import { guestActive, localToday, tzOf } from '../../shared/gmteam.js';
 import { isOn } from '../../shared/modules.js';
 
@@ -10,7 +10,7 @@ export const ROLES = ['gm', 'player', 'guest'];
 
 /** Rôle de l'utilisateur dans la campagne, ou null s'il n'en est pas membre. */
 export function roleIn(ctx, userId, campaignId) {
-  const r = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(campaignId, userId);
+  const r = prep(ctx.db, 'SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(campaignId, userId);
   return r ? r.role : null;
 }
 /** Construit l'acteur (utilisateur + campagne + rôle) ou refuse l'accès. */
@@ -34,14 +34,36 @@ export function actorFor(ctx, user, campaignId) {
  * Ni les fiches des personnages, ni les autres entrées « gm », ni les réglages, ni l'administration.
  */
 export function guestGmScope(ctx, userId, campaignId, now = Date.now()) {
-  const rows = ctx.db.prepare(`SELECT id, data, deleted_at FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL
+  const rows = prep(ctx.db, `SELECT id, data, deleted_at FROM entries WHERE campaign_id = ? AND type = 'expedition' AND deleted_at IS NULL
     AND json_extract(data, '$.gm.userId') = ? AND json_extract(data, '$.gm.guest') = 1`).all(campaignId, userId);
   if (!rows.length) return [];
-  const settings = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings);
+  return actives(ctx, campaignId, rows, now);
+}
+/** Expéditions des lignes `rows` où le MJ invité est actif aujourd'hui (module des expéditions allumé, période, fuseau). */
+function actives(ctx, campaignId, rows, now) {
+  const settings = parseJson(prep(ctx.db, 'SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings);
   // 2.6 (A14 × M13) : expéditions éteintes par le MJ (modules) : plus de MJ invité, comme plus de sorties
   if (!isOn(settings, 'expeditions')) return [];
   const today = localToday(tzOf(settings), now);
   return rows.filter((r) => guestActive(parseJson(r.data), today, { deleted: !!r.deleted_at })).map((r) => r.id);
+}
+/**
+ * 3.2 : guestGmScope de tous les membres d'une campagne en une requête (audience d'un événement temps réel) :
+ * Map userId → identifiants des expéditions dont il est le MJ invité aujourd'hui (absent : aucune). Même règle.
+ */
+export function guestGmScopes(ctx, campaignId, now = Date.now()) {
+  const rows = prep(ctx.db, `SELECT id, data, deleted_at, json_extract(data, '$.gm.userId') AS gm FROM entries WHERE campaign_id = ?
+    AND type = 'expedition' AND deleted_at IS NULL AND json_extract(data, '$.gm.guest') = 1`).all(campaignId);
+  const out = new Map();
+  if (!rows.length) return out;
+  const ok = new Set(actives(ctx, campaignId, rows, now));
+  for (const r of rows) {
+    if (!ok.has(r.id) || r.gm == null) continue;
+    const k = String(r.gm);
+    if (!out.has(k)) out.set(k, []);
+    out.get(k).push(r.id);
+  }
+  return out;
 }
 /** L'acteur est-il MJ invité de cette expédition, aujourd'hui ? (un MJ de la campagne n'a pas besoin de cette portée) */
 export const leadsExpedition = (actor, expeditionId) => !!expeditionId && Array.isArray(actor?.expGm) && actor.expGm.includes(expeditionId);
