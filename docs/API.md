@@ -245,6 +245,54 @@ Effacé : compte, double authentification et clés d'accès, appareils (`auth_se
 
 `GET /admin/campaigns` (2.8) ajoute à chaque campagne `lastSessionDay`, `sessions`, `lastActivityAt`, `asleep` et `ai: { month, calls, usd, cents, costCap, adminCents, gmCalls, gmCents }` (mois en cours, clés partagées). Actions du journal (2.8) : `ai_price`, `ai_price_reset`, `user_deleted`, `user_deleted_self` ; `campaign_quota` porte aussi `aiCostCents`.
 
+### Administration déléguée (3.2, lot 8 : AD3, AD4, AD7, AD8, AD10)
+
+**Rôles délégués (AD4).** Un compte non administrateur peut recevoir des **portées** (`comptes`, `campagnes`, `sauvegardes`, `surveillance`) ou la **modération** d'une ou plusieurs campagnes (migration 025, table `admin_roles`). Chaque route `/admin/*` a sa portée dans `server/lib/roles-admin.js` (`REGLES_PORTEE`) : le serveur la vérifie à chaque requête (403 sinon) ; les routes sans portée (rôles, identité, données personnelles, `/admin/users/:uid/admin`, politiques de double authentification et de jetons d'API) restent à l'administrateur complet. Un modérateur ne voit que ses campagnes dans `GET /admin/campaigns` et n'agit que sur leurs membres (`/admin/campaigns/:cid/members/:uid/role` et `/remove`) et leurs invitations (`/admin/invites`), rien d'autre. `GET /auth/me` ajoute `adminRoles: { portees, campagnes }`.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/admin/roles` | administrateur complet : `{ items: [{ userId, username, displayName, disabled, portees, campagnes: [{ id, name }], grantedAt, grantedByName }], portees, roles }` |
+| POST | `/admin/roles/:uid` | administrateur complet, `{ confirm, portees: [], campagnes: [] }` (listes vides : rôle retiré) → `{ ok, userId, portees, campagnes }` ; 403 pour soi-même, 400 `already_admin` pour un administrateur, 404 campagne inconnue ; journal `admin_roles_granted`, `admin_roles_changed` ou `admin_roles_removed` |
+
+**Demandes d'accès des MJ (AD7, migration 026, table `access_requests`).**
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/me/access-request` | `{ request: { id, campaignName, players, message, status (pending, accepted, refused, cancelled), reply, quotas, decidedAt, createdAt } \| null, canAsk, granted }` |
+| POST | `/me/access-request` | `{ campaignName, players?, message? }` → 201 comme le GET ; 409 `already_granted` (déjà MJ autonome ou administrateur), 409 `already_pending`, 400 `too_many_requests` (3 par mois). Administrateurs et co-administrateurs « campagnes » prévenus (avis) |
+| POST | `/me/access-request/:id/cancel` | sa propre demande en attente → comme le GET ; 404 sinon |
+| GET | `/admin/access-requests` | portée `campagnes` : `{ pending: [...], done: [...] (50 dernières), defaults }` ; chaque demande ajoute `username, displayName, emailVerified, decidedByName` |
+| POST | `/admin/access-requests/:id/accept` | `{ confirm, maxCampaigns?, storageMb?, aiCalls?, aiPeriod?, reply? }` (quotas proposés par défaut) → `{ ok, pending, done, defaults }` : droit de créer ses campagnes donné en un geste (comme « MJ autonomes ») ; courriel si le courriel est configuré et l'adresse vérifiée, sinon avis dans l'appli ; 409 `already_decided`, 403 pour sa propre demande ; journal `access_accepted` |
+| POST | `/admin/access-requests/:id/refuse` | `{ confirm, reply }` (un mot, 500 caractères au plus) → comme ci-dessus ; journal `access_refused` |
+
+**Restauration ciblée (AD3, portée `sauvegardes`).** Source : une archive de l'appli (`DATA_DIR/backups`, jamais modifiée : la base est extraite dans un dossier temporaire) ou, pour une fiche, le journal de la fiche (BK4). Toute restauration fait d'abord une **sauvegarde automatique** (`backupBefore` ; si une sauvegarde de moins de 30 s existe, c'est elle) puis écrit en une transaction.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/admin/restore/:name?campaignId=` | inventaire de l'archive : `{ name, at, campaigns: [{ id, name, createdAt, archivedAt, entries, characters, existsNow }], entries: [{ id, campaignId, type, title, visibility, ownerId, ownerName, updatedAt, now: missing \| trashed }] (300 au plus), characters: [{ id, campaignId, name, ownerId, ownerName, updatedAt, now: missing \| changed \| same }] }` (entrées : seulement celles qui ont disparu ou sont à la corbeille depuis ; entrées et fiches de la campagne choisie) ; 404 archive inconnue, 400 archive illisible |
+| POST | `/admin/restore/preview` | `{ name, kind: entry \| character \| campaign, id, source?: backup \| journal, at? (fiche, journal), newName? (campagne) }` → aperçu sans rien écrire : entrée `{ title, type, exists, trashed, changes, attached }`, fiche `{ title, exists, changes, changed }`, campagne `{ campaign, counts, people: [{ username, displayName, matched }], warnings, newName }` |
+| POST | `/admin/restore/apply` | mêmes champs et `{ confirm }` → `{ ok, kind, backupBefore, … }` : une entrée revient telle qu'elle était (avec ses commentaires, accès et liens ; sortie de la corbeille si besoin), une fiche reprend son état (version `revert` du journal), une campagne revient **en nouvelle campagne** (rien d'existant n'est remplacé) ; rien d'autre ne change ; 409 `restore_backup_failed` si la sauvegarde automatique échoue (rien n'est écrit) ; journal `restore_entry`, `restore_character`, `restore_campaign` |
+
+**Données personnelles (AD8).**
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/me/export` | fichier JSON en pièce jointe (`grimoire-mes-donnees-<identifiant>-<date>.json`, `Cache-Control: no-store`) : `{ format: 'grimoire-export-compte', v: 1, exportedAt, version, note, account, campaigns, entries, characters, comments, votes, rolls, whispers, files, security, ai, accessRequests }` ; seulement ce que le compte a écrit ou possède : jamais le contenu privé d'un autre compte, ni hachage de mot de passe, secret de double authentification, jeton ou clé (clé Anthropic : seulement « présente ») ; journal `account_exported` |
+| GET | `/admin/privacy` | administrateur complet : `{ settings: { purgeDays, contact }, notLegalAdvice: true, fr: { registre, politique }, en: { registre, politique } }` (Markdown généré depuis la configuration du serveur, « ce n'est pas un avis juridique ») |
+| PUT | `/admin/privacy` | `{ confirm, purgeDays? (7 à 365, 30 par défaut), contact? (200 caractères) }` → `{ purgeDays, contact, documents }` ; journal `privacy_settings` |
+
+Purge planifiée : la tâche durable `comptes.purger` (chaque nuit à 4 h) remplace, pour les comptes supprimés depuis plus de `purgeDays` jours, les noms encore gardés au journal d'administration par « Ancien membre » et détache leurs appels d'IA ; idempotente ; journal `accounts_purged` quand elle change quelque chose.
+
+**Identité de l'instance (AD10).** Réglages gardés dans `auth_policy` (`instance.identity`, `instance.public.campaigns`), sans migration.
+
+| Méthode | Route | Notes |
+| --- | --- | --- |
+| GET | `/instance` | public (`Cache-Control: no-cache`) : `{ name, emblem: { kind: builtin, id } \| { kind: image, data }, colors: { primary, accent }, publicPage: { text: { fr, en }, campaigns: [{ name, pitch }] } \| null }` (`publicPage` : `null` tant que la page d'accueil publique est coupée, ce qui est le défaut) ; `GET /auth/features` ajoute `identity: { name, emblem, colors }` |
+| GET | `/admin/identity` | administrateur complet : identité complète et `campaigns` (celles qu'un MJ a mises en vitrine) |
+| PUT | `/admin/identity` | `{ confirm, name? (60), emblem? ({ kind: builtin, id } ou { kind: image, data: data URL PNG, WebP ou JPEG de 96 Ko au plus, jamais SVG }), colors? ({ primary, accent } en `#rrggbb`), publicPage? ({ on, text: { fr, en } (1000) }) }` → comme le GET ; 400 `bad_identity` avec `field` ; journal `instance_identity` |
+| GET | `/campaigns/:cid/public-listing` | MJ de la campagne : `{ listed, pitch, pageOn }` ; 403 aux autres membres |
+| PUT | `/campaigns/:cid/public-listing` | MJ : `{ listed, pitch? (300) }` → comme le GET. Seule cette présentation et le nom de la campagne sont montrés sur la page publique, et seulement si un MJ actuel l'a demandé et que la campagne n'est pas archivée |
+
 ## Entrées (tout ce qui s'écrit : notes, wiki, quêtes, butin…)
 
 Types : `note, npc, place, faction, item, quest, clue, creature, session, event, rumor, quote, handout, loot, collection, collection_item, map, pin, expedition, question, relation, stash, theory, calendar, debt, achievement, encounter, reminder, counter, table, list, shop, clock, downtime, trap, poll, plan, ambiance, follower` (`TYPES` de `services/entries.js`). Six types ne se créent que par leurs propres routes (`POST /entries` répond 403) : `downtime` (`/downtime`), `trap` (`/traps`, pièges maison), `poll` (`/polls`), `plan` (`/scenes`), `ambiance` (`/ambiance`) et `follower` (`/followers`). `plan`, `ambiance` et `follower` sont de plus réservés au MJ (`GM_ONLY_TYPES` de `server/lib/perms.js`) : ni un joueur, ni un invité, ni un ancien MJ redevenu joueur ne les lisent par les routes communes (liste, recherche, export).

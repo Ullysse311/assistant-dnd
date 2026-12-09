@@ -327,5 +327,43 @@ export const cas = [
       'unit:test/server/api-v1.test.js',
       'e2e:test_api_v1.py',
     ],
+  },  {
+    id: 'comptes.export-complet',
+    titre: { fr: 'Exporter tout son compte en un fichier (3.2, AD8)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir Réglages → Confidentialité et partage → Tes données',
+      'Cliquer « Télécharger toutes mes données »',
+    ],
+    attendu: 'Un fichier JSON avec le compte, ses campagnes, ses notes privées, ses fiches, ses fichiers et son activité ; jamais le contenu privé d’un autre compte ni aucun secret (mot de passe, jetons, clés)',
+    elements: [
+      'route:GET /me/export',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/donnees-perso.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
+  },
+  {
+    id: 'comptes.demande-acces',
+    titre: { fr: 'Demander à héberger sa campagne (3.2, AD7)' },
+    acteur: 'joueur',
+    etapes: [
+      'Sur l’écran des campagnes, cliquer « Demander à héberger ma campagne »',
+      'Donner le nom de la campagne, le nombre de joueurs et un mot',
+      'Suivre la réponse (ou annuler la demande)',
+    ],
+    attendu: 'Une demande en attente à la fois ; l’administrateur est prévenu ; la réponse arrive par courriel si configuré, sinon par un avis',
+    elements: [
+      'route:GET /me/access-request',
+      'route:POST /me/access-request',
+      'route:POST /me/access-request/:id/cancel',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/demandes-acces.test.js',
+      'e2e:test_administration_deleguee.py',
+    ],
   },
 ];
