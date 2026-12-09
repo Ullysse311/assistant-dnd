@@ -52,6 +52,14 @@ function mustPregen(row) {
  * Écrit le propriétaire et la fiche d'un prétiré en une fois, si la fiche n'a pas changé depuis la lecture (deux
  * preneurs en même temps : un seul gagne), puis note le geste au journal de la fiche et prévient la table.
  */
+/**
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {{ userId: string | null }} actor (null : le serveur, départ d'un membre)
+ * @param {any} row
+ * @param {string} ownerId
+ * @param {any} sheet
+ * @param {{ kind: string, i18n: any, lang: string, at?: string }} geste
+ */
 function write(ctx, actor, row, ownerId, sheet, { kind, i18n, lang, at }) {
   const t = at || now();
   const text = toJson(sheet);
@@ -227,7 +235,7 @@ export function onMemberGone(ctx, campaignId, userId) {
     sheet.pretire = { gm: p.gm, pitch: p.pitch || '', at: p.at, played };
     const who = row.owner_name || '?';
     try {
-      write(ctx, { userId: null, campaignId }, row, p.gm, sheet, { kind: 'pregen', lang: 'fr', i18n: { fr: { q: `Revenu au MJ (${who} a quitté la campagne)` }, en: { q: `Back to the GM (${who} left the campaign)` } } });
+      write(ctx, { userId: null }, row, p.gm, sheet, { kind: 'pregen', lang: 'fr', i18n: { fr: { q: `Revenu au MJ (${who} a quitté la campagne)` }, en: { q: `Back to the GM (${who} left the campaign)` } } });
       publishCharacter(ctx, campaignId, row.id, 'updated');
     } catch (e) { ctx.log?.warn?.('prétiré', e?.message); }
   }

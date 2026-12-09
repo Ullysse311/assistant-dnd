@@ -11,6 +11,11 @@ import { checkStorage } from './quotas.js';
 import { verifierPlaceMembre } from './limites.js';
 import { AUDIO_TYPES, isAudioMime, sniffAudio } from '../../shared/ambiance.js';
 import { lireFlou, svgFlou } from '../../shared/flou.js';
+import { isVoiceAsset } from '../../shared/notesvocales.js';
+
+// 3.2 (JO9) : le fichier d'une note vocale suit sa note (services/notesvocales.js) ; préfixe « voice: » réservé
+const sansVoix = (n) => String(n ?? '').replace(/^voice:/i, '');
+const voixRefusee = () => forbidden('Le fichier d’une note vocale suit sa note : partage-la ou supprime-la depuis tes notes vocales.');
 
 export const MIMES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', ...AUDIO_TYPES };
 // Signatures de fichiers : on ne fait pas confiance au type annoncé
@@ -47,7 +52,7 @@ export function save(ctx, actor, { buffer, name = '', visibility = 'private', au
   const id = newId();
   fs.writeFileSync(path.join(ctx.config.uploadsDir, id), buffer, { mode: 0o640 });
   ctx.db.prepare('INSERT INTO assets (id, campaign_id, owner_id, mime, size, sha256, name, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .run(id, actor.campaignId, actor.userId, mime, buffer.length, crypto.createHash('sha256').update(buffer).digest('hex'), str(name, { max: 200 }), oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }), now());
+    .run(id, actor.campaignId, actor.userId, mime, buffer.length, crypto.createHash('sha256').update(buffer).digest('hex'), sansVoix(str(name, { max: 200 })), oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }), now());
   // 3.0 (VP11) : empreinte de flou calculée par le navigateur à l'envoi (shared/flou.js), rangée à côté du fichier
   // (« <id>.flou », sans migration) ; une empreinte mal formée est ignorée (l'image s'affiche alors sans flou)
   if (mime.startsWith('image/') && lireFlou(flou)) { try { fs.writeFileSync(flouPath(ctx, id), flou, { mode: 0o640 }); } catch { /* sans flou */ } }
@@ -88,17 +93,19 @@ export function update(ctx, actor, id, { visibility, name }) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
   if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut modifier ce fichier.');
+  if (isVoiceAsset(a.name)) throw voixRefusee();
   // fichier audio (2.9, M11) : réservé aux MJ, entendu à la table seulement quand il est diffusé
   if (isAudioMime(a.mime) && visibility && visibility !== 'gm') throw forbidden('Un fichier audio reste réservé aux MJ : la table ne l’entend que diffusé par l’écran de table.');
   // cartes : l'image d'origine d'une carte sous brouillard n'est jamais publiée (les joueurs reçoivent l'image masquée)
   if (visibility === 'group' && ctx.db.prepare("SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND json_extract(data, '$.fog.on') = 1 AND json_extract(data, '$.image') = ?").get(a.campaign_id, id)) throw forbidden('Cette image est couverte par le brouillard de la carte.');
-  ctx.db.prepare('UPDATE assets SET visibility = ?, name = ? WHERE id = ?').run(visibility ? oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }) : a.visibility, name !== undefined ? str(name, { max: 200 }) : a.name, id);
+  ctx.db.prepare('UPDATE assets SET visibility = ?, name = ? WHERE id = ?').run(visibility ? oneOf(visibility, ['private', 'group', 'gm'], { name: 'visibilité' }) : a.visibility, name !== undefined ? sansVoix(str(name, { max: 200 })) : a.name, id);
   return meta(ctx, id);
 }
 export function remove(ctx, actor, id) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ?').get(id);
   if (!a || !canRead(actor, a)) throw notFound('Fichier introuvable.');
   if (a.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seul l’auteur peut supprimer ce fichier.');
+  if (isVoiceAsset(a.name)) throw voixRefusee();
   ctx.db.prepare('DELETE FROM assets WHERE id = ?').run(id);
   unlinkUpload(ctx, id);
   return { ok: true };

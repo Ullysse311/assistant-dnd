@@ -66,8 +66,8 @@ export const DOMAINES = {
       // succès du groupe repris par la chronique d'un personnage
       achievements: ['compute'],
       activity: ['listActivity', 'logActivity'],
-      // fichiers envoyés par un autre domaine (audio de l'ambiance, import)
-      assets: ['save'],
+      // fichiers envoyés par un autre domaine (audio de l'ambiance, import) ; 3.2 (JO9) : fichier d'une note vocale retiré
+      assets: ['save', 'unlinkUpload'],
       campaigns: ['checkSettings', 'inviteIssuerOk'],
       // 3.2 (AD3) : une campagne rendue depuis une sauvegarde passe par l'export et l'import d'archive éprouvés
       campaignarchive: ['CHUNK', 'appendChunk', 'applyImport', 'buildArchive', 'previewImport', 'startImport'],
@@ -75,7 +75,8 @@ export const DOMAINES = {
       entries: ['autoLink', 'create', 'get', 'invalidateNames', 'list', 'notify', 'present', 'remove', 'update'],
       // quotas d'IA et de place, lus par l'administration et par l'IA dans l'appli
       // 3.2 (AD7) : grantOf et setGrant : une demande d'accès acceptée donne le droit de créer des campagnes, avec ses quotas
-      quotas: ['aiReserve', 'campaignDay', 'grantOf', 'quotaOf', 'setGrant', 'usage'],
+      // 3.2 (JO9) : checkStorage : la place de la campagne avant d'y garder une note vocale
+      quotas: ['aiReserve', 'campaignDay', 'checkStorage', 'grantOf', 'quotaOf', 'setGrant', 'usage'],
       // contexte de l'IA dans l'appli
       search: ['search'],
     },
@@ -116,9 +117,11 @@ export const DOMAINES = {
     nom: { fr: 'Session à la table', en: 'Session at the table' },
     role: 'La session en direct et son fil, combat partagé, dés et demandes de jet, sondage éclair, sécurité de la '
       + 'table, écran de table, plateau de jeu et vision, bilan de session, butin pris ; combat en direct (tour de monstre '
-      + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil.',
+      + 'en un geste, réactions hors tour, difficulté en direct), chuchotements et réactions du fil, notes vocales de session.',
     services: ['sessions', 'combat', 'dice', 'rollrequests', 'polls', 'pollview', 'safety', 'display', 'recap', 'board', 'vision', 'loottake', 'presence',
-      'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte'],
+      'combat-direct', 'chuchotements', 'reactionsfil', 'difficulte',
+      // 3.2 (lot 9, JO9) : notes vocales de session (privées à leur auteur, partageables au MJ)
+      'notesvocales'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],

@@ -46,7 +46,8 @@ const STATUTS = {
 
 /** Un schéma par type d'entrée. */
 export const SCHEMAS_DONNEES = Object.freeze({
-  note: type({ kind: texte(), sessionId: id(), expeditionId: id(), testimony: bool(), snapshot: objetBrut(), bodyHash: texte(), threads: liste(), secrets: liste() }),
+  note: type({ kind: texte(), sessionId: id(), expeditionId: id(), testimony: bool(), snapshot: objetBrut(), bodyHash: texte(), threads: liste(), secrets: liste(),
+    asset: id(), durationS: nombre(0, 600), mime: texte(), size: entier(0) }), // asset…size : note vocale (3.2, JO9)
   // attitude : texte libre documenté (« amical, neutre, hostile… ») ; un mot reconnu est rangé sous son identifiant (NPC_ATTITUDES)
   npc: type({ role: texte(), place: lien(), attitude: texte(), alive: bool(), faction: lien() }),
   place: type({ region: texte(), map: objet({ mapId: id(), x: nombre(), y: nombre() }) }),

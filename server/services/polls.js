@@ -212,10 +212,11 @@ export function current(ctx, actor, { sessionId } = {}) {
 }
 
 /**
- * Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours.
+ * Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours ;
+ * `scope: 'between'` : les sondages entre deux sessions (3.2, JO10).
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {import('../lib/types.js').Actor} actor
- * @param {{ sessionId?: string }} [options]
+ * @param {{ sessionId?: string, scope?: string }} [options]
  */
 export function list(ctx, actor, { sessionId, scope } = {}) {
   if (scope === 'between') return listBetween(ctx, actor);

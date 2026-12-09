@@ -32,17 +32,18 @@ import {
   AMB, cleanName, cleanTracks, cleanVol, emptyLive, bedTracks, fxAssets, pruneFx, allowedAssets, liveExpired, fileLabel, isAudioMime,
 } from '../../shared/ambiance.js';
 import { AMB_TRIGGERS, autoFades } from '../../shared/cinema.js';
+import { isVoiceAsset, notVoiceSql } from '../../shared/notesvocales.js'; // 3.2 (JO9) : fichiers des notes vocales tenus à l'écart
 
 const gmOnly = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
 const guard = (ctx, actor) => { gmOnly(actor); assertModule(ctx, actor, 'ambiance'); };
 
 // ------------------------------------------------------------ fichiers audio
 const fileRows = (ctx, cid) => ctx.db.prepare(`SELECT a.id, a.name, a.mime, a.size, a.owner_id AS ownerId, a.created_at AS createdAt, u.display_name AS ownerName
-  FROM assets a LEFT JOIN users u ON u.id = a.owner_id WHERE a.campaign_id = ? AND a.mime LIKE 'audio/%' ORDER BY a.created_at DESC`).all(cid);
+  FROM assets a LEFT JOIN users u ON u.id = a.owner_id WHERE a.campaign_id = ? AND a.mime LIKE 'audio/%' AND ${notVoiceSql('a')} ORDER BY a.created_at DESC`).all(cid);
 const fileOut = (r, cid) => ({ id: r.id, name: r.name || '', mime: r.mime, size: r.size, ownerName: r.ownerName || null, createdAt: r.createdAt, url: `/api/campaigns/${cid}/assets/${r.id}` });
 function audioRow(ctx, actor, id) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(String(id || ''), actor.campaignId);
-  if (!a || !isAudioMime(a.mime)) throw notFound('Fichier audio introuvable.');
+  if (!a || !isAudioMime(a.mime) || isVoiceAsset(a.name)) throw notFound('Fichier audio introuvable.'); // 3.2 (JO9) : jamais une note vocale
   return a;
 }
 /** Fichiers audio de la campagne (tous les MJ les partagent). */
@@ -72,7 +73,7 @@ export function upload(ctx, actor, { buffer, name = '' } = {}) {
 export function renameFile(ctx, actor, id, { name } = {}) {
   guard(ctx, actor);
   const a = audioRow(ctx, actor, id);
-  const n = cleanName(str(name, { name: 'nom', min: 1, max: AMB.fileName }), AMB.fileName);
+  const n = cleanName(str(name, { name: 'nom', min: 1, max: AMB.fileName }), AMB.fileName).replace(/^voice:/i, '').trim();
   if (!n) throw bad('Champ « nom » obligatoire.', 'missing_field', { field: 'nom' });
   ctx.db.prepare('UPDATE assets SET name = ? WHERE id = ?').run(n, a.id);
   ctx.hub?.publish(actor.campaignId, { kind: 'ambiance', action: 'files' }, (x) => !!x.isGm);
@@ -89,7 +90,8 @@ export function removeFile(ctx, actor, id) {
 }
 
 // ------------------------------------------------------------ ambiances
-const audioIds = (ctx, cid) => new Set(ctx.db.prepare("SELECT id FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%'").all(cid).map((r) => r.id));
+// 3.2 (JO9) : le fichier d'une note vocale (privée à son auteur, ou partagée aux MJ) n'est jamais une piste
+const audioIds = (ctx, cid) => new Set(ctx.db.prepare(`SELECT id FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%' AND ${notVoiceSql()}`).all(cid).map((r) => r.id));
 function out(row, have) {
   const d = parseJson(row.data);
   const tracks = (Array.isArray(d.tracks) ? d.tracks : []).map((t) => ({ ...t, missing: !have.has(t.asset) }));
@@ -127,7 +129,7 @@ const announce = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action:
 export function library(ctx, actor) {
   guard(ctx, actor);
   const have = audioIds(ctx, actor.campaignId);
-  const used = ctx.db.prepare("SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%'").get(actor.campaignId).n;
+  const used = ctx.db.prepare(`SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%' AND ${notVoiceSql()}`).get(actor.campaignId).n;
   return {
     items: listRows(ctx, actor.campaignId).map((r) => out(r, have)),
     files: files(ctx, actor),
@@ -385,7 +387,7 @@ export function displayAudioFile(ctx, token, assetId) {
   const want = String(assetId || '');
   const ok = moduleOn(ctx, cid, 'ambiance') && !isArchived(ctx, cid) && allowedAssets(liveOf(ctx, cid), Date.now()).has(want);
   const a = ok ? ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(want, cid) : null;
-  if (!a || !isAudioMime(a.mime)) throw notFound('Fichier introuvable.');
+  if (!a || !isAudioMime(a.mime) || isVoiceAsset(a.name)) throw notFound('Fichier introuvable.');
   return { file: path.join(ctx.config.uploadsDir, a.id), mime: a.mime, size: a.size, etag: sha256(`${a.id}:${a.sha256}`).slice(0, 24) };
 }
 
