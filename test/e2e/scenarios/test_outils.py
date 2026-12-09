@@ -137,7 +137,7 @@ def t_settings_fr(b):
     open_campaign(p, 'settings')
     p.wait_for_selector('#ou-s-profil')
     secs = p.eval_on_selector_all('.ou-sec', 'els => els.map((e) => e.dataset.sec)')
-    assert secs[:10] == ['profil', 'connexion', 'apparence', 'des', 'confidentialite', 'notifications', 'securite', 'claude', 'ia', 'donnees'], secs  # « des » : apparence des dés (2.2) ; « securite » : sécurité de la table (2.3) ; « connexion » : double authentification et clés d'accès (2.7)
+    assert secs[:11] == ['profil', 'connexion', 'apparence', 'des', 'confidentialite', 'notifications', 'securite', 'claude', 'api', 'ia', 'donnees'], secs  # « des » : apparence des dés (2.2) ; « securite » : sécurité de la table (2.3) ; « connexion » : double authentification et clés d'accès (2.7) ; « api » : jetons d'API (3.1)
     assert 'campagne' not in secs, 'julien est joueur dans cette campagne : pas de section Campagne'
     assert 'admin' in secs, 'julien est administrateur'
     no_overflow(p, 'réglages 390')

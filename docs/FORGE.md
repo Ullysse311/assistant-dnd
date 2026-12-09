@@ -43,8 +43,8 @@ export async function lancer({ racine, niveau, journal }) { … }
 | QA1 | Catalogue des cas d'usage | `couches/qa1-catalogue.mjs` |
 | QA2 | Contrat statique | `couches/qa2-contrat-statique.mjs` |
 | QA3 | Moteur de règles par propriétés et mutation | `couches/qa3-proprietes.mjs` (lot 5, chantier journal-fiche) : fiches valides au hasard (graine affichée), invariants après chaque geste, mêmes fiches à travers le serveur (journal, annuler, rétablir), mutation du moteur sur une copie ; voir plus bas |
-| QA4 | Contrat d'API | lot 0 (chantier forge-api) |
-| QA5 | Fuite zéro par canaris | lot 0 (chantier forge-api) |
+| QA4 | Contrat d'API | lot 0 (chantier forge-api) ; 3.1 (lot 7, BK6) : étape « v1 » (`lib/api-v1.mjs`) : `/api/v1` par jetons d'API, chaque route comparée à la route de l'appli qui fait la même chose pour chaque acteur (l'appli refuse → `/api/v1` refuse), portées exigées, jetons absent, faux, révoqué, expiré ou d'un compte bloqué refusés, jetons coupés, limite de débit, corps strict ; `--etapes=v1` la lance seule |
+| QA5 | Fuite zéro par canaris | lot 0 (chantier forge-api) ; 3.1 (lot 7, BK6) : moisson par `/api/v1` (un jeton de toutes les portées par acteur, plus le jeton du MJ sans `gm`, qui ne doit lire aucun canari) |
 | QA6 | Banc du connecteur | lot 0 (chantier forge-connecteur) |
 | QA7 | Évaluations avec Claude | seulement si Julien l'autorise (clé et plafond) |
 | QA8 | Temps réel et concurrence | `couches/qa8-temps-reel.mjs` (lot 1, chantier temps-reel-v2) : diffusion filtrée par connexion (canaris dans les flux, présence, gestes en direct), courses (butin, votes, deux MJ, même texte), coupure et reprise exacte comparée à un flux resté ouvert, hasard et horloge de test, et les scénarios `test_temps_reel.py` (cinq navigateurs : soirée courte au niveau chantier, courte et longue la nuit) |

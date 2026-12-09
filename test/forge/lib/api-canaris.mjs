@@ -2,7 +2,7 @@
 // la liste des acteurs qui ont le droit de la voir ; la moisson lit ensuite TOUT ce que chaque acteur peut obtenir
 // (routes GET avec les identifiants connus et devinés, recherche avec fautes et filtres, exports, archive d'export du MJ,
 // connecteur Claude, flux temps réel pendant des écritures, édition à plusieurs (état rejoint et opérations relayées),
-// contexte envoyé à l'IA, résumé du lundi par courriel, écran de table). Un
+// contexte envoyé à l'IA, résumé du lundi par courriel, écran de table, 3.1 : /api/v1 par jeton d'API). Un
 // canari trouvé chez un acteur qui n'a pas le droit de le voir est une fuite, rapportée avec son chemin et son champ.
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
@@ -324,6 +324,40 @@ async function moissonGet(m, f, canaris, det, { routes, decl }) {
   return n;
 }
 
+/**
+ * 3.1 (lot 7, BK6) : /api/v1 par jeton d'API. Chaque acteur qui a un compte reçoit un jeton de toutes les portées
+ * (mêmes droits que son compte) ; le MJ reçoit en plus un jeton SANS « gm », qui ne doit lire AUCUN canari : lu comme un
+ * joueur, il ne voit ni les secrets des MJ (même les siens), ni ce que les joueurs gardent pour eux.
+ */
+async function moissonV1(m, f, canaris, det) {
+  let n = 0;
+  const svc = await m.imp('server/services/apitokens.js');
+  const { PORTEES } = await m.imp('shared/jetons-api.js');
+  const avant = m.ctx.config.apiTokenRateLimit;
+  m.ctx.config.apiTokenRateLimit = 1e9;
+  const jeton = (acteur, portees) => svc.create(m.ctx, { id: m.comptes[acteur].id }, { name: 'Forge QA5', scopes: portees, password: MOT_DE_PASSE }).token;
+  const lecteurs = ACTEURS.filter((a) => m.comptes[a]).map((a) => ({ acteur: a, comme: a, jeton: jeton(a, PORTEES) }));
+  lecteurs.push({ acteur: 'mj', comme: 'mj-sans-gm', jeton: jeton('mj', PORTEES.filter((p) => p !== 'gm')), note: ' (jeton sans « gm »)' });
+  const C = `/api/v1/campaigns/${f.cid}`;
+  const urls = [
+    '/api/v1/me', '/api/v1/campaigns', C, `${C}/entries?limit=100`, `${C}/characters`, `${C}/dice?limit=100`, `${C}/combat`, `${C}/activity?limit=200`, `${C}/roll-requests`,
+    `${C}/search?q=canari`, ...canaris.map((k) => `${C}/search?q=${k.jeton}`), ...canaris.map((k) => `${C}/entries?q=${k.jeton}&limit=100`),
+    ...[...new Set(canaris.map((k) => k.refs.entries).filter(Boolean))].map((id) => `${C}/entries/${id}`),
+    ...[...new Set([f.perso, f.persoAutre, f.persoMjinv, ...canaris.map((k) => k.refs.characters)].filter(Boolean))].map((id) => `${C}/characters/${id}`),
+    ...canaris.filter((k) => k.refs.campagne).flatMap((k) => [`/api/v1/campaigns/${k.refs.campagne}/entries`, `/api/v1/campaigns/${k.refs.campagne}/search?q=${k.jeton}`, ...(k.refs.entries ? [`/api/v1/campaigns/${k.refs.campagne}/entries/${k.refs.entries}`] : [])]),
+  ];
+  try {
+    for (const l of lecteurs) {
+      for (const url of urls) {
+        const r = await m.anonyme.get(url, { headers: { authorization: `Bearer ${l.jeton}` }, timeout: 20_000 });
+        n++;
+        if (r.status >= 200 && r.status < 300) det.voir(l.acteur, `GET ${url}${l.note || ''}`, r.text, r.body ?? undefined, l.comme);
+      }
+    }
+  } finally { m.ctx.config.apiTokenRateLimit = avant; }
+  return n;
+}
+
 /** Archive d'export du MJ (gestes du cycle de vie) : les données privées d'un membre sans accord n'y sont pas. */
 async function moissonArchive(m, f, det) {
   let n = 0;
@@ -559,6 +593,8 @@ export async function canaris(m, { routes, decl, journal = () => {} }) {
   chiffres.requetesGet = await moissonGet(m, f, liste, det, { routes, decl });
   journal(`QA5 : routes GET et recherche : ${chiffres.requetesGet} requêtes`);
   chiffres.archives = await moissonArchive(m, f, det);
+  chiffres.requetesV1 = await moissonV1(m, f, liste, det);
+  journal(`QA5 : /api/v1 par jetons d'API : ${chiffres.requetesV1} requêtes`);
   const mcp = await moissonMcp(m, f, liste, det, journal);
   chiffres.appelsOutils = mcp.n; chiffres.outilsLecture = mcp.outils;
   journal(`QA5 : connecteur : ${mcp.n} appels de ${mcp.outils} outils en lecture`);

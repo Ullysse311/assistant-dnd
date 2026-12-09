@@ -353,6 +353,7 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Claude connector** (Settings → Claude connector): copy the address into your Claude (web, app, Claude Code); it reads and writes with **your** permissions, never more. Ask it "Stealth check with advantage", "prepare Bless and cast it", "add a +1 dagger that needs attunement". It asks before changing your sheet or sharing anything. Full guide: Settings → Claude connector → **Read the full guide**.
 - **Claude in the app** (More → Claude): questions, turn advice, rules, campaign memory. It needs an Anthropic key: yours (**Settings → In-app AI → My Anthropic key**) or the campaign's.
 - **Your usage** (2.8, Settings → In-app AI): your requests per month, with your key and with the campaign's or the server's, and their **estimated cost** in dollars (from a price table: a guide, not an invoice; only the Anthropic invoice is authoritative). What you pay with your own key is your business only: neither the GM nor the administrator sees it. The Grimoire never keeps the text of questions or answers, only the number of tokens, and only for 13 months. If the GM or the administrator has set a **monthly cap**, a request beyond it is refused with the figures: wait for next month or add your own key.
+- **Claude sees the screen** (3.1): the **Claude** button (More menu, or **Ask Claude**) opened from your sheet, the combat, a wiki page or a scene takes that screen along: a banner says **Claude sees your sheet: …**, **the current combat**, **the page “…”**. It is never what your screen displays, but a summary made by the server with **your** rights (a hidden NPC in the combat, the exact hit points of monsters, a part of a sheet you are not shown or a GM secret are never in it); **What Claude receives** shows it word for word, **Remove** takes it away. It is only used for questions, turn advice and rules. From your own sheet or the combat, Claude can suggest up to three actions on your character ("damage 7", "cast Bless"): they arrive as cards showing what they would do, and **nothing changes until Apply** (**Skip** otherwise; **Undo** on the sheet reverts an applied action). No extra request: it is the same question, with your key or the campaign's as before.
 - **Hand a command to Claude**: with the in-app AI on, when the command bar does not understand ("I didn't understand…"), tap **Ask Claude**. It suggests a command and shows what it would do; nothing changes until **Apply** (or **Keep as a note**, **Cancel**). Not available to guests.
 
 ## 8. Useful settings
@@ -368,6 +369,7 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Profile → Email address** (only if the administrator has set up email on the server): type your address and your current password, then open the link you receive (valid for 48 h) and tap **Confirm your address**. Only a verified address receives emails; it is never shown to other members (the administrator can see it). It is used by the **Forgot your password?** link on the sign-in screen (a link valid for one hour, single use).
 - **Notifications**: **Turn on for this device** (on an iPhone, add the Grimoire to the home screen first). **By email** (verified address): the **Weekly summary** (on Monday morning, what happened in your campaigns and what is coming up, only what you can read) and **Session and expedition reminders** (the day before, only if no notification is active on your devices). Every email has a link to stop receiving it.
 - **Sign-in security**: two-step verification and passkeys (below).
+- **API tokens**: so that a script or a bot of your group reads and writes on your behalf (below).
 - **Data**: exports (JSON, Obsidian, calendar) and **Import a "… HQ" backup** (Tobin HQ, Mass Baf' HQ…). If you already have a character with the same name, the preview says so and offers **Replace: retire the old …** (nothing is deleted).
 
 ### Sign-in security: two-step verification and passkeys
@@ -382,6 +384,18 @@ In **Marches → Map**, the GM's maps nest inside one another: world, region, ci
 - **Turn off the app** asks for your password and a code (from the app or a backup code). Without a passkey, your backup codes go with it.
 - **Required**: the administrator can require it for GMs or administrators. You can then switch methods, but not go without. If you don't have it yet, the Grimoire opens the setup screen (your only other option is to sign out), and the Claude connector waits until it's done.
 - **Lost your phone and out of backup codes?** Ask the administrator to reset your two-step verification. You then sign in with your password alone, and the bell tells you: turn it back on right away.
+
+### API tokens: plugging in a script or a bot
+<!-- aide: settings/api -->
+
+**Settings → API tokens** (3.1) creates a key for a script, a chat bot, a dashboard or a spreadsheet of your group: it reads and writes in the Grimoire **on your behalf**, through API v1 (`/api/v1`). A token never has more rights than your account, and only the **scopes** you tick.
+
+- **New token**: a **Token name** ("Group bot", "Dashboard"), the **Scopes**, the **Campaign** (a single one, or **All my campaigns**; a token limited to one campaign neither sees nor touches the others), the **Duration** (30, 90 or 365 days, or **No end**, not recommended) and **Your password**, then **Create the token**.
+- **Scopes**: **Read** (always included: everything your account can read), **Entries** (create, edit, publish, comment on, trash), **Sheets** (game actions on **your** characters and undoing them), **Dice** (roll dice recorded in the campaign), **GM** (your GM rights, only in your GM campaigns; without it, the token reads you as a player and does not see your GM secrets). Only tick what the script needs.
+- **Shown only once**: the token (`gdg_…`) appears right after it is created, with **Copy the token** and a sample call from a terminal. The Grimoire only keeps a fingerprint of it: copy it straight away and keep it like a password. Tap **Got it** when you are done; if you lose it, create another one.
+- **My tokens**: each token with its scopes, its campaign, its end date (**Expires soon** a week before), its last use and its number of calls. **Revoke** cuts it off right away and for good. At most 20 active tokens.
+- **Documentation**: **Open the OpenAPI contract** describes every route, every field and every error (in English or French depending on your language). Each call sends the `Authorization: Bearer` header followed by the token; too many calls in one minute are slowed down (429 response, try again a little later).
+- **Turned off by the administrator**: the administrator can revoke a token or turn off every token on the server; the screen says so, and scripts are refused. Tokens do not exist in the offline demo.
 
 ### Your data and deleting your account
 <!-- aide: tes-donnees -->

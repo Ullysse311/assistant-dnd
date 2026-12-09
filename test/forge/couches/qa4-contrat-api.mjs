@@ -4,7 +4,9 @@
 //  1. matrice des droits : chaque route × chaque acteur (11, en entier) × les états de campagne par paires (5) ;
 //  2. données hostiles sur chaque route (courtes au niveau chantier, longues la nuit) : jamais de 500 ni de pollution
 //     du prototype ;
-//  3. écritures rejouées : même Idempotency-Key sans double effet, gestes uniques sans double effet.
+//  3. écritures rejouées : même Idempotency-Key sans double effet, gestes uniques sans double effet ;
+//  4. (3.1, BK6) /api/v1 par jetons d'API : déclarations du registre, droits face à l'appli (jamais plus que le compte),
+//     portées, jetons refusés, limite de débit, corps strict (test/forge/lib/api-v1.mjs).
 // Rapport : statuts qui ne correspondent pas, routes non déclarées, 500 avec leur requête.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,15 +16,16 @@ import { routesDeclarees, lireDeclarations, confronter } from '../lib/api-routes
 import { matrice } from '../lib/api-matrice.mjs';
 import { hostile } from '../lib/api-hostile.mjs';
 import { rejeu } from '../lib/api-rejeu.mjs';
+import { contratV1 } from '../lib/api-v1.mjs';
 
 export const couche = { code: 'QA4', nom: { fr: "Contrat d'API", en: 'API contract' }, niveaux: ['chantier', 'version', 'nuit'] };
 
 /**
  * @param {{ racine: string, niveau: string, journal?: (t: string) => void, filtre?: RegExp, etapes?: string[] }} o
- *   `filtre` (routes dont la clé ou le fichier correspond) et `etapes` ('matrice', 'hostile', 'rejeu') servent aux essais.
+ *   `filtre` (routes dont la clé ou le fichier correspond) et `etapes` ('matrice', 'hostile', 'rejeu', 'v1') servent aux essais.
  * @returns {Promise<{ ok: boolean, chiffres: Record<string, number>, problemes: { message: string, ou?: string }[], couvre: string[] }>}
  */
-export async function lancer({ racine, niveau = 'chantier', journal = () => {}, filtre, etapes = ['matrice', 'hostile', 'rejeu'] }) {
+export async function lancer({ racine, niveau = 'chantier', journal = () => {}, filtre, etapes = ['matrice', 'hostile', 'rejeu', 'v1'] }) {
   const t0 = Date.now();
   const problemes = [];
   const couvre = new Set();
@@ -68,6 +71,16 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
       for (const [k, v] of Object.entries(r.chiffres)) chiffres[`rejeu.${k}`] = v;
     } finally { await m.fermer(); }
   }
+  // ---- 4. /api/v1 par jetons d'API (monde à part : états E1 et E3)
+  if (etapes.includes('v1')) {
+    const m = await demarrerMonde({ racine, journal, etats: ['E1', 'E3'] });
+    try {
+      const r = await contratV1(m, { journal });
+      problemes.push(...r.problemes);
+      for (const [k, v] of Object.entries(r.chiffres)) chiffres[`v1.${k}`] = v;
+      for (const c of r.couvre) couvre.add(c);
+    } finally { await m.fermer(); }
+  }
   // aucune sortie réseau pendant la couche (garde de api-monde.mjs)
   if (sortiesTentees.length) problemes.push({ message: `sorties réseau tentées et refusées : ${sortiesTentees.length} (${sortiesTentees.slice(0, 3).map((s) => s.url).join(', ')})`, ou: 'test/forge/lib/api-monde.mjs', bloque: true });
   chiffres.problemes = problemes.length;
@@ -77,13 +90,14 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
   return { ok: !problemes.some((p) => p.bloque !== false), chiffres, problemes: problemes.map(({ message, ou, ...reste }) => ({ message, ou, ...reste })), couvre: [...couvre].sort() };
 }
 
-// ---- lancement seul : node test/forge/couches/qa4-contrat-api.mjs [--niveau=chantier|version|nuit] [--rapport=<dossier>] [--filtre=<regex>]
+// ---- lancement seul : node test/forge/couches/qa4-contrat-api.mjs [--niveau=chantier|version|nuit] [--rapport=<dossier>] [--filtre=<regex>] [--etapes=matrice,hostile,rejeu,v1]
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=').slice(1).join('=') ?? d;
   const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
   const niveau = arg('niveau', 'chantier');
   const f = arg('filtre');
-  const res = await lancer({ racine, niveau, journal: (t) => console.log(t), filtre: f ? new RegExp(f) : undefined });
+  const et = arg('etapes');
+  const res = await lancer({ racine, niveau, journal: (t) => console.log(t), filtre: f ? new RegExp(f) : undefined, ...(et ? { etapes: et.split(',') } : {}) });
   for (const p of res.problemes) console.log(`✗ ${p.message}${p.ou ? `  (${p.ou})` : ''}`);
   console.log(JSON.stringify(res.chiffres, null, 2));
   const dossier = arg('rapport');

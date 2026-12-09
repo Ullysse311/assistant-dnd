@@ -22,8 +22,11 @@ export function withActor(ctx) {
 
 /** Écritures anonymes : jamais gardées pour le rejeu (elles relieraient un compte à une carte X ou à un bilan). */
 const ANON_WRITES = /^\/campaigns\/[^/]+\/safety\/(?:x|feedback)$/;
-/** 2.7 (A4) : réponses qui portent un secret (secret TOTP, codes de secours) : jamais gardées en base pour le rejeu. */
-const SECRET_WRITES = /^\/me\/2fa(?:\/|$)/;
+/**
+ * 2.7 (A4) : réponses qui portent un secret (secret TOTP, codes de secours) : jamais gardées en base pour le rejeu.
+ * 3.1 (BK6) : création d'un jeton d'API (montré une seule fois).
+ */
+const SECRET_WRITES = /^\/me\/(?:2fa|api-tokens)(?:\/|$)/;
 
 /** Rejeu sûr : une écriture répétée avec la même Idempotency-Key renvoie la réponse initiale. */
 export function idempotency(ctx) {

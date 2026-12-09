@@ -1,4 +1,5 @@
-// Revue serveur (2.10) : docs/API.md décrit chaque route déclarée par server/routes/*.js, et aucune route qui n'existe plus.
+// Revue serveur (2.10) : docs/API.md décrit chaque route déclarée par server/routes/*.js (3.1 : et par server/api-v1/routes.js),
+// et aucune route qui n'existe plus.
 // Généralise les tests de documentation des suivants et du cycle de vie (qui gardent leurs vérifications des guides).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,6 +31,10 @@ async function declaredRoutes() {
       (await import(pathToFileURL(path.join(routesDir, f)).href)).default(router, ctx);
     }
   } finally { ctx.hub?.closeAll?.(); ctx.db.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  // 3.1 (lot 7, BK6) : /api/v1, monté à part (server/api-v1), décrit lui aussi dans API.md (partie générée)
+  const { ROUTES } = await import(pathToFileURL(path.join(ROOT, 'server', 'api-v1', 'routes.js')).href);
+  routes.push({ method: 'GET', path: '/v1/openapi.json', file: '../api-v1/index.js' });
+  for (const r of ROUTES) routes.push({ method: r.methode, path: `/v1${r.chemin}`, file: '../api-v1/routes.js' });
   return routes;
 }
 

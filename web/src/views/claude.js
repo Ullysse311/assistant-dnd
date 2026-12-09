@@ -2,10 +2,17 @@
    Modes : question libre, conseil de tour (mon personnage), règle, Mémoire (toute la base, sources citées en liens),
    mise au propre d'une dictée (réponse JSON → note à enregistrer), traduction d'une fiche, briefing du nouveau venu.
    Réponse en flux (POST …/ai?stream=1, lecture SSE par fetch + ReadableStream, bouton Arrêter). Historique en mémoire
-   (par campagne, effaçable). IA indisponible → les deux voies : relier Claude (connecteur) ou mettre sa clé. */
+   (par campagne, effaçable). IA indisponible → les deux voies : relier Claude (connecteur) ou mettre sa clé.
+   3.1 (lot 7, IA6) : ouvert par le bouton Claude, l'assistant reçoit l'écran d'où il vient (#/…/claude?ecran=fiche&ref=…) :
+   le client ne donne que la vue et l'identifiant ; le serveur en fait le résumé avec les droits du membre (aperçu :
+   GET …/ai/screen). Les propositions de Claude (gestes sur son personnage) arrivent en cartes « Appliquer » : rien ne
+   s'applique sans le geste du membre (runCommand, comme une commande tapée : moteur, serveur, « Annuler »). */
 import { app } from '../core/app.js';
 import { streamAI, aiErrorText, skel, dictate, canDictate, richMd } from './_outils.js';
 import './_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
+import { commandPreview, runCommand } from './_espace.js';
+import { suggestionView } from './_commande-ia-logic.js';
+import { ecranNettoye, extrairePropositions, MODES_ECRAN } from '../../../shared/ecran-claude.js';
 
 export const MODES = ['ask', 'turn', 'rules', 'memory', 'cleanup', 'translate', 'briefing'];
 const GUEST_MODES = ['ask', 'rules', 'memory', 'translate', 'briefing'];
@@ -51,9 +58,14 @@ export async function ask(ctx, { mode = 'ask', input = '', entryId = null, entry
     const body = { mode, input: input || (EMPTY_OK.has(mode) ? '' : shown), history, lang: ctx.lang };
     if (mode === 'turn' && ctx.character?.id) body.characterId = ctx.character.id;
     if (entryId) body.entryId = entryId;
-    const { text, done } = await streamAI(ctx.path('/ai'), body, { signal: conv.ctrl.signal, onText: (full) => { msg.content = full; app.render(); } });
-    msg.content = text;
+    // IA6 : l'écran d'où l'on vient (seulement lequel : le serveur le relit avec les droits du membre)
+    if (ctx.ui?.screen && MODES_ECRAN.includes(mode)) body.screen = ctx.ui.screen;
+    // le bloc des propositions ne s'affiche jamais, même pendant l'écriture
+    const shownText = (full) => (mode === 'cleanup' ? full : extrairePropositions(full).texte);
+    const { text, done } = await streamAI(ctx.path('/ai'), body, { signal: conv.ctrl.signal, onText: (full) => { msg.content = shownText(full); app.render(); } });
+    msg.content = shownText(text);
     if (mode === 'cleanup') msg.json = done?.json || null;
+    if (Array.isArray(done?.proposals) && done.proposals.length) msg.proposals = done.proposals.slice(0, 3).map((p) => ({ ...p, state: null }));
   } catch (e) {
     if (e?.name === 'AbortError') msg.stopped = true;
     else { msg.error = aiErrorText(e); if (e?.partial) msg.content = e.partial; if (e?.code === 'ai_unavailable') ctx.store.invalidate(ctx.path('/ai'), { exact: true }); }
@@ -99,7 +111,42 @@ function messageHtml(ctx, m) {
   else body = m.content ? `<div class="prose">${richMd(ctx, m.streaming ? m.content : withTitles(ctx, m.content))}</div>` : (m.streaming ? `<p class="muted ou-typing">${th('outils.ai.thinking')}</p>` : '');
   const foot = m.streaming ? `<div class="row"><button type="button" class="btn sm danger" data-a="ou-ai-stop">${icon('stop')}<span>${th('outils.ai.stop')}</span></button><span class="small muted" role="status">${th('outils.ai.writing')}</span></div>`
     : `${m.error ? `<p class="bad" role="alert">${esc(m.error)}</p>` : ''}${m.stopped ? `<p class="small muted">${th('outils.ai.stoppedNote')}</p>` : ''}${m.content && m.mode !== 'cleanup' ? `<div class="row"><button type="button" class="btn sm ghost" data-a="ou-copy" data-text="${esc(m.content)}">${icon('copy')}<span>${th('outils.copy')}</span></button></div>` : ''}`;
-  return `<div class="ou-msg ai${m.streaming ? ' live' : ''}" data-key="m-${m.id}"><span class="sr">${th('outils.ai.claude')}</span><div class="ou-bubble">${body}${foot}</div></div>`;
+  return `<div class="ou-msg ai${m.streaming ? ' live' : ''}" data-key="m-${m.id}"><span class="sr">${th('outils.ai.claude')}</span><div class="ou-bubble">${body}${m.streaming ? '' : proposalsHtml(ctx, m)}${foot}</div></div>`;
+}
+
+// ------------------------------------------------------------ IA6 : écran donné à Claude, cartes « Appliquer »
+/** Contexte où la commande vise le personnage de la proposition (runCommand et l'aperçu lisent route.id). */
+const ctxFor = (ctx, characterId) => ({ ...ctx, route: { ...ctx.route, id: characterId || ctx.route?.id } });
+const screenKey = (ctx, s) => ctx.path(`/ai/screen?${new URLSearchParams({ view: s.view, ...(s.id ? { id: s.id } : {}) })}`);
+
+function proposalsHtml(ctx, m) {
+  const list = Array.isArray(m.proposals) ? m.proposals : [];
+  if (!list.length) return '';
+  const { th, esc, icon } = ctx;
+  return `<div class="ia6-props" data-key="ia6-p-${m.id}"><p class="small muted">${th('ia6.props')}</p>${list.map((p, i) => {
+    const v = suggestionView({ json: { command: p.command, preview: p.preview } }, (c) => commandPreview(ctxFor(ctx, p.characterId), c));
+    const acts = p.state === 'applied' ? `<span class="pill ok" role="status">${icon('check')}${th('ia6.applied')}</span>`
+      : p.state === 'skipped' ? `<span class="pill line" role="status">${th('ia6.skipped')}</span>`
+        : `<button type="button" class="btn sm primary" data-a="ia6-apply" data-m="${m.id}" data-i="${i}"${p.state === 'busy' ? ' disabled aria-busy="true"' : ''} aria-label="${th('ia6.applyOf', { cmd: p.command })}">${icon('check')}<span>${th('ia6.apply')}</span></button>
+          <button type="button" class="btn sm ghost" data-a="ia6-skip" data-m="${m.id}" data-i="${i}" aria-label="${th('ia6.skipOf', { cmd: p.command })}">${th('ia6.skip')}</button>`;
+    return `<div class="ia6-card" data-key="ia6-c-${m.id}-${i}" data-state="${esc(p.state || 'waiting')}"><kbd class="ia6-cmd" lang="${esc(ctx.lang)}">${esc(p.command)}</kbd>${acts}${v.preview ? `<p class="small ${v.preview.warn ? 'warn' : 'muted'} ia6-prev">${esc(v.preview.text)}</p>` : ''}</div>`;
+  }).join('')}</div>`;
+}
+
+/** Bandeau « Claude voit … » : aperçu de ce que le serveur lui donnera (résumé projeté), avec le texte exact. */
+function screenHtml(ctx, mode) {
+  const s = ctx.ui.screen;
+  if (!s) return '';
+  const { th, esc, icon } = ctx;
+  const q = ctx.use(screenKey(ctx, s));
+  const off = `<button type="button" class="btn sm ghost" data-a="ia6-screen-off" aria-label="${th('ia6.offLabel')}">${icon('x')}<span>${th('ia6.off')}</span></button>`;
+  if (q.loading) return `<div class="ia6-screen" data-key="ia6-screen">${skel(1)}</div>`;
+  const d = q.data?.screen;
+  if (q.error || !d) return `<div class="ia6-screen" data-key="ia6-screen"><span class="ia6-what muted">${icon('eye')} ${th('ia6.none')}</span>${off}</div>`;
+  const what = d.kind === 'combat' ? (d.label ? ctx.t('ia6.kind.combatNamed', { label: d.label }) : /state="none"/.test(d.text || '') ? ctx.t('ia6.kind.noCombat') : ctx.t('ia6.kind.combat')) : ctx.t(`ia6.kind.${d.kind}`, { label: d.label || '' });
+  const note = !MODES_ECRAN.includes(mode) ? `<p class="small muted">${th('ia6.notMode')}</p>` : d.apply ? `<p class="small muted">${th('ia6.applyHint')}</p>` : '';
+  return `<div class="ia6-screen" data-key="ia6-screen" data-kind="${esc(d.kind)}"><span class="ia6-what">${icon('eye')} <b>${th('ia6.sees', { what })}</b></span>${off}
+    ${note}<details data-key="ia6-what"><summary>${th('ia6.what')}</summary><p class="small muted">${th('ia6.whatHint')}</p><pre class="ia6-pre" data-key="ia6-text">${esc(d.text || '')}</pre></details></div>`;
 }
 
 function translatePicker(ctx) {
@@ -144,6 +191,12 @@ export default {
       ctx.ui.autoRun = null;
       setTimeout(() => ask(ctx, { mode }), 0);
     }
+    // IA6 : écran d'où l'on vient (bouton Claude : ?ecran=…&ref=…), lu à chaque nouvelle adresse et dès le premier rendu
+    // (onEnter passe après lui) ; arrivé autrement (onglet, lien), aucun écran ; « Retirer » vaut jusqu'à la suivante
+    if (ctx.ui.screenHash !== ctx.route.hash) {
+      ctx.ui.screenHash = ctx.route.hash;
+      ctx.ui.screen = ecranNettoye({ view: ctx.route.params.get('ecran') || '', id: ctx.route.params.get('ref') || undefined });
+    }
     const busy = !!conv.ctrl;
     const chips = `<div class="chips ou-modes" role="radiogroup" aria-label="${th('outils.ai.modes')}" data-key="modes">${modes.map((m) => `<label class="chip${m === mode ? ' on' : ''}"><input type="radio" class="sr" name="ou-mode" value="${m}" data-a="ou-ai-mode"${m === mode ? ' checked' : ''}>${icon(MODE_ICON[m])}<span>${th('outils.ai.mode.' + m)}</span></label>`).join('')}</div>`;
     const hint = `<p class="hint" data-key="mode-hint">${th('outils.ai.hint.' + mode)}${mode === 'turn' ? ' ' + (ctx.character ? th('outils.ai.turnWith', { name: ctx.character.name }) : th('outils.ai.turnNone')) : ''}${mode === 'turn' && !ctx.prefs.aiRpLines ? ' ' + th('outils.ai.noRp') : ''}</p>`;
@@ -158,7 +211,7 @@ export default {
       <div class="row between"><span class="hint">${th('outils.ai.enter')}</span><span class="row nowrap">
         ${dict ? `<button type="button" class="iconbtn bordered${ctx.ui.listening ? ' on' : ''}" data-a="ou-ai-mic" aria-pressed="${!!ctx.ui.listening}" aria-label="${th(ctx.ui.listening ? 'outils.ai.micStop' : 'outils.ai.mic')}" title="${th(ctx.ui.listening ? 'outils.ai.micStop' : 'outils.ai.mic')}">${icon('mic')}</button>` : ''}
         <button type="submit" class="btn primary"${busy ? ' disabled' : ''}>${icon('send')}<span>${th('outils.ai.send')}</span></button></span></div></form>`;
-    return `${head}${chips}${hint}${log}${composer}<p class="small muted ou-ai-foot" data-key="foot">${th('outils.ai.foot')}</p>`;
+    return `${head}${screenHtml(ctx, mode)}${chips}${hint}${log}${composer}<p class="small muted ou-ai-foot" data-key="foot">${th('outils.ai.foot')}</p>`;
   },
   keys: {
     composer(ev, el) {
@@ -169,6 +222,24 @@ export default {
   actions: {
     'ou-ai-mode': (el, ctx) => { ctx.set({ mode: el.value }); document.getElementById('ou-ai-input')?.focus(); },
     'ou-ai-stop': (el, ctx) => stop(ctx.cid),
+    // IA6 : cartes « Appliquer » : la commande passe par le même chemin qu'une commande tapée (moteur, serveur, Annuler)
+    'ia6-apply': async (el, ctx) => {
+      const m = convOf(ctx.cid).messages.find((x) => x.id === Number(el.dataset.m));
+      const p = m?.proposals?.[Number(el.dataset.i)];
+      if (!p || p.state) return;
+      p.state = 'busy'; ctx.render();
+      let ok = false;
+      try { ok = await runCommand(ctxFor(app.ctx(), p.characterId), p.command); } finally {
+        p.state = ok ? 'applied' : null;
+        if (ok && ctx.ui.screen) ctx.store.invalidate(screenKey(ctx, ctx.ui.screen), { exact: true });
+        app.render();
+      }
+    },
+    'ia6-skip': (el, ctx) => {
+      const p = convOf(ctx.cid).messages.find((x) => x.id === Number(el.dataset.m))?.proposals?.[Number(el.dataset.i)];
+      if (p && !p.state) { p.state = 'skipped'; ctx.render(); }
+    },
+    'ia6-screen-off': (el, ctx) => ctx.set({ screen: null }),
     'ou-ai-clear': (el, ctx) => {
       const conv = convOf(ctx.cid);
       if (conv.ctrl) return;

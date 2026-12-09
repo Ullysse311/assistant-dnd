@@ -10,7 +10,7 @@ import { acteurAutorise } from './api-hostile.mjs';
 import { creer } from './api-prep.mjs';
 
 const ANON_WRITES = /^\/api\/campaigns\/[^/]+\/safety\/(?:x|feedback)(?:\?|$)/;
-const SECRET_WRITES = /^\/api\/me\/2fa(?:\/|\?|$)/;
+const SECRET_WRITES = /^\/api\/me\/(?:2fa|api-tokens)(?:\/|\?|$)/; // comme server/lib/http.js (3.1 : jetons d'API)
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const ecritures = (ctx) => ctx.db.prepare('SELECT total_changes() AS n').get().n;
 let nCle = 0;

@@ -28,6 +28,7 @@ import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adm
 import { viewOn, offViewIds, moduleOn } from '../core/modules.js';
 import { modulesSection, modulesActions, modulesForms } from './_modules.js';
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
+import { jetonsSection, jetonsForms, adminJetonsPanel } from './_jetons-api.js'; // 3.1 (lot 7, BK6) : jetons d'API personnels
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
 import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_annonces.js'; // 2.7 (A7)
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
@@ -52,6 +53,7 @@ const SECTIONS = [
   { id: 'notifications', icon: 'bell' },
   { id: 'securite', icon: 'shield', when: (ctx) => !!ctx.cid && ctx.role !== 'guest' }, // sécurité de la table (2.3)
   { id: 'claude', icon: 'spark' },
+  { id: 'api', icon: 'apiCode' }, // jetons d'API personnels pour les scripts du groupe (3.1, lot 7, BK6)
   { id: 'ia', icon: 'sparkle' },
   { id: 'donnees', icon: 'database' },
   { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
@@ -610,6 +612,8 @@ function auditLine(ctx, a) {
     // double authentification (2.7, A4) : obligation pour les administrateurs et pour les MJ
     // IA (2.8, A9) : prix estimé d'un modèle (dollars par million de jetons, entrée / sortie)
     model: a.detail?.model || '?', price: a.detail?.after ? `${usdText(a.detail.after.input, ctx.lang)} / ${usdText(a.detail.after.output, ctx.lang)}` : '?',
+    // jetons d'API (3.1, lot 7, BK6) : nom du jeton révoqué, jetons permis ou coupés
+    token: a.detail?.name || '?', onoff: a.action === 'api_tokens_policy' ? t(a.detail?.enabled ? 'apiv1.adm.logOn' : 'apiv1.adm.logOff') : '',
     mfa: a.action === 'mfa_policy' ? t('mfa.adm.logPolicy', { admins: t(a.detail?.admins ? 'mfa.adm.yes' : 'mfa.adm.no'), gms: t(a.detail?.gms ? 'mfa.adm.yes' : 'mfa.adm.no') }) : '',
   };
   if (ctx.lang === 'en') vars.campaign = a.campaignName ? `“${a.campaignName}”` : '?';
@@ -656,6 +660,7 @@ function admin(ctx) {
     ${sub(th('cv.adm.creators.title'), adminCreatorsPanel(ctx), 'ad-creators')}
     ${sub(th('cv.imp.title'), adminImportPanel(ctx), 'ad-cimport')}
     ${sub(th('mfa.adm.title'), adminMfaPanel(ctx), 'ad-mfa')}
+    ${sub(th('apiv1.adm.title'), adminJetonsPanel(ctx), 'ad-api')}
     ${annoncesAdminPanel(ctx)}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
@@ -693,7 +698,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, connexion: mfaSection, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
+const RENDER = { profil, connexion: mfaSection, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, api: jetonsSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;
@@ -1092,6 +1097,7 @@ export default {
   forms: {
     ...modulesForms,
     ...mfaForms,
+    ...jetonsForms,
     ...mailForms,
     ...annoncesForms,
     ...compteForms,

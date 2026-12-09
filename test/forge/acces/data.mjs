@@ -57,6 +57,11 @@ export default {
   // webhook posé : l'envoi est refusé par l'environnement d'essai (rien ne part) ; l'invité ne publie pas
   'POST /campaigns/:cid/slack': { attendu: 'ecrivain', module: 'slack', ok: '409 essai', avant: webhookSlack, avantTous: true, corps: { text: 'Message de la Forge', confirm: true } },
   'GET /campaigns/:cid/ai': { attendu: 'membre' },
+  // 3.1 (IA6) : aperçu de l'écran donné à Claude (résumé projeté avec les droits du lecteur ; aucun appel à Claude)
+  'GET /campaigns/:cid/ai/screen': {
+    attendu: 'membre', module: 'claude', requete: { view: 'combat' },
+    variantes: [{ nom: 'combat' }, { nom: 'fiche', requete: { view: 'fiche' } }, { nom: 'écran inconnu', requete: { view: 'settings' } }],
+  },
   // faux client IA (monde) avec la clé personnelle de chacun
   'POST /campaigns/:cid/ai': {
     attendu: 'membre', module: 'claude', corps: { mode: 'ask', input: 'Question de la Forge' },

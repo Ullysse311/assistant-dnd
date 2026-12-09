@@ -270,4 +270,26 @@ export const cas = [
       'unit:test/server/aiusage.test.js',
     ],
   },
+  {
+    id: 'administration.jetons-api',
+    titre: { fr: 'Voir les jetons d’API du serveur, en révoquer un, les couper tous (3.1, BK6)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Jetons d’API',
+      'Voir chaque jeton actif (compte, portées, dernière utilisation), jamais le jeton lui-même',
+      'Révoquer un jeton (confirmation)',
+      'Couper tous les jetons du serveur, puis les rétablir',
+    ],
+    attendu: 'Réservé à l’administrateur (403 sinon) ; révocation et coupure journalisées (api_token_revoked, api_tokens_policy) ; coupés : tout jeton refusé (403 api_tokens_off) et création refusée, sans les révoquer',
+    elements: [
+      'route:GET /admin/api-tokens',
+      'route:POST /admin/api-tokens/:id/revoke',
+      'route:PUT /admin/api-tokens/policy',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/api-v1.test.js',
+      'e2e:test_api_v1.py',
+    ],
+  },
 ];

@@ -72,6 +72,8 @@ export function loadConfig(env = process.env) {
     // import d'une campagne venue d'un autre Grimoire (2.6, A8) : taille maximale de l'archive (envoyée par morceaux de 4 Mo)
     campaignImportMaxMb: Number(env.MAX_CAMPAIGN_IMPORT_MB) > 0 ? Math.floor(Number(env.MAX_CAMPAIGN_IMPORT_MB)) : 2048,
     sessionDays: Number(env.SESSION_DAYS || 60),
+    // 3.1 (BK6) : requêtes par minute et par jeton d'API personnel sur /api/v1
+    apiTokenRateLimit: Number(env.API_TOKEN_RATE_LIMIT) > 0 ? Math.floor(Number(env.API_TOKEN_RATE_LIMIT)) : 120,
     extraRedirectUris: String(env.OAUTH_EXTRA_REDIRECT_URIS || '').split(',').map((x) => x.trim()).filter(Boolean),
     // ÉCHECS de connexion par minute et par adresse IP : connexion à l'appli ET page /authorize du connecteur Claude
     loginRateLimit: Number(env.LOGIN_RATE_LIMIT) > 0 ? Math.floor(Number(env.LOGIN_RATE_LIMIT)) : 10,
