@@ -30,7 +30,7 @@ export const DOMAINES = {
       // 3.1 (lot 7, IA6) : Claude voit l'écran (résumé projeté avec les droits du membre)
       'ai-ecran',
       // 3.2 (lot 8, AD7, AD3, AD8) : demandes d'accès des MJ, restauration ciblée, données personnelles
-      'demandes-acces',
+      'demandes-acces', 'restauration',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -62,12 +62,13 @@ export const DOMAINES = {
       // fichiers envoyés par un autre domaine (audio de l'ambiance, import)
       assets: ['save'],
       campaigns: ['checkSettings', 'inviteIssuerOk'],
+      // 3.2 (AD3) : une campagne rendue depuis une sauvegarde passe par l'export et l'import d'archive éprouvés
+      campaignarchive: ['CHUNK', 'appendChunk', 'applyImport', 'buildArchive', 'previewImport', 'startImport'],
       // le cœur commun : chaque domaine range ses données de jeu dans des entrées, toujours lues avec les droits
       entries: ['autoLink', 'create', 'get', 'invalidateNames', 'list', 'notify', 'present', 'remove', 'update'],
       // quotas d'IA et de place, lus par l'administration et par l'IA dans l'appli
-      quotas: ['aiReserve', 'campaignDay', 'quotaOf', 'usage',
-        // 3.2 (AD7) : une demande d'accès acceptée donne le droit de créer des campagnes, avec ses quotas
-        'grantOf', 'setGrant'],
+      // 3.2 (AD7) : grantOf et setGrant : une demande d'accès acceptée donne le droit de créer des campagnes, avec ses quotas
+      quotas: ['aiReserve', 'campaignDay', 'grantOf', 'quotaOf', 'setGrant', 'usage'],
       // contexte de l'IA dans l'appli
       search: ['search'],
     },
@@ -83,13 +84,16 @@ export const DOMAINES = {
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       // 3.1 (VP3) : portrait selon le partage (écran de table)
-      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync'],
+      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync',
+        // 3.2 (AD3) : une fiche rendue par l'administration passe par la fiche (révision, journal, annulable)
+        'saveSheetAs'],
       // livre de campagne (exports)
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés
       gifts: ['decline'],
       // 3.1 (BK4) : chaque opération du combat au journal ; journal d'une campagne dans son archive
-      'journal-fiche': ['autourCombat', 'depuisArchive', 'noterDebutCombat', 'pourArchive'],
+      // 3.2 (AD3) : etatApres et evenementA : fiche rendue à une date du journal
+      'journal-fiche': ['autourCombat', 'depuisArchive', 'etatApres', 'evenementA', 'noterDebutCombat', 'pourArchive'],
       // fiche calculée envoyée à l'IA dans l'appli
       sheetsummary: ['computed', 'registers', 'reserves', 'reservesText'],
       // 3.1 (VP39) : signatures du critique gagnées par les succès, montrées avec les dés de la campagne

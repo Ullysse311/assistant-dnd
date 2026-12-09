@@ -91,7 +91,12 @@ function pendingRow(ctx, id) {
   return r;
 }
 
-/** Prévient le demandeur : dans l'appli, et par courriel si possible (adresse vérifiée). */
+/**
+ * Prévient le demandeur : dans l'appli, et par courriel si possible (adresse vérifiée).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} r
+ * @param {{ accepted: boolean, reply: string, max?: any }} o
+ */
 function tell(ctx, r, { accepted, reply, max }) {
   notifyUser(ctx, r.user_id, null, 'access_answer', { requestId: r.id, accepted, reply: reply || '', max: max || null, campaign: r.campaign_name });
   if (mailOn(ctx) && r.email && r.email_verified_at) {

@@ -295,7 +295,13 @@ export function removeMember(ctx, admin, campaignId, userId) {
   return { ok: true };
 }
 
-/** Révoque n'importe quelle invitation encore utilisable (référence = début du hachage). */
+/**
+ * Révoque n'importe quelle invitation encore utilisable (référence = début du hachage).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {any} admin
+ * @param {any} ref
+ * @param {{ voit?: (campaignId: string | null) => boolean }} [o]
+ */
 export function revokeInvite(ctx, admin, ref, { voit = () => true } = {}) {
   const r = String(ref || '');
   if (!/^[0-9a-f]{12}$/.test(r)) throw notFound('Invitation introuvable ou déjà utilisée.');
