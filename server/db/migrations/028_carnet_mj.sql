@@ -39,8 +39,8 @@ CREATE INDEX IF NOT EXISTS idx_gm_library_files_item ON gm_library_files(item_id
 
 -- gm_logbook (MJ7) : carnet de bord du MJ pendant la soirée. Une ligne par marque : « à reprendre » (resume), « idée »
 --   (idea), promesse faite à un joueur (promise), « a brillé » (shine), note libre (note). Lu et écrit par les MJ de la
---   campagne (et le MJ invité de la sortie de la soirée) seulement, jamais par un joueur ni l'écran de table
---   (services/carnet.js). session_id : la soirée (entrée « session ») ; elapsed : secondes de jeu écoulées à la marque
+--   campagne seulement, jamais par un joueur, un MJ invité le temps d'une sortie ni l'écran de table
+--   (services/carnetbord.js). session_id : la soirée (entrée « session ») ; elapsed : secondes de jeu écoulées à la marque
 --   (chronomètre de la soirée, pauses retirées) ; user_id / character_id : joueur et personnage concernés ;
 --   status ∈ open|done|dropped (une marque ouverte est reprise dans le plan de la soirée suivante) ; plan_id : plan où elle
 --   a été reprise comme scène. author_id, user_id, character_id, session_id, plan_id sans clé étrangère (« Ancien membre »).

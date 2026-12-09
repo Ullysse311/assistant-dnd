@@ -8,7 +8,7 @@
 .lib-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .lib-item { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .lib-item-h { gap: 8px; align-items: flex-start; }
-.lib-t { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; }
+.lib-t { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; min-width: 0; flex: 1 1 auto; white-space: normal; }
 .lib-k { flex: none; }
 .lib-meta, .lib-ex, .lib-src-l { margin: 0; overflow-wrap: anywhere; }
 .lib-ex { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
@@ -22,7 +22,7 @@
 /* ---- carnet de bord (panneau de l'écran du MJ, plan de session) */
 .lgb { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .lgb-clock { margin: 0; gap: 8px; align-items: baseline; }
-.lgb-st { min-width: 0; overflow-wrap: anywhere; }
+.lgb-st { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .lgb-time { font-size: 1.5rem; font-weight: 700; letter-spacing: .02em; }
 .lgb-form { display: flex; flex-direction: column; gap: 6px; }
 .lgb-form .field { margin: 0; }
@@ -63,7 +63,7 @@
 .brd-reads li > .ic { flex: none; margin-top: 2px; color: var(--muted); }
 .brd-scenes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .brd-scene { display: grid; gap: 6px; padding: 10px 12px; }
-.brd-st { overflow-wrap: anywhere; }
+.brd-st { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .brd-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0 0; }
 .brd-acts { gap: 8px; margin-top: 4px; }
 .brd-wait { display: flex; gap: 8px; align-items: center; }

@@ -246,8 +246,11 @@ const rollsPanel = (ctx) => panel(ctx, 'rolls', 'd20', 'rq.title', `${pollPanelH
 // 2.9 (M10) : scène en cours du plan de séance (fiches de la scène, gestes d'un toucher, scène suivante, glissement)
 const scenePanel = (ctx) => panel(ctx, 'scene', 'mjChecklist', 'scn.panel', scenePanelBody(ctx, { panel: true }));
 
+// 3.2 (MJ7) : carnet de bord de la session, dans la même carte que les autres panneaux (rien pour un joueur)
+const logPanel = (ctx) => { const body = logbookPanel(ctx); return body ? panel(ctx, 'log', 'mjLogbook', 'lgb.panel', body) : ''; };
+
 /** Panneaux de l'écran, par type (shared/layouts.js : ECRAN_MJ_PANELS). */
-const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, regie: regiePanel, srd: compendiumPanel, log: logbookPanel };
+const PANELS = { init: initiativePanel, party: partyPanel, scene: scenePanel, rolls: rollsPanel, tools: toolsPanel, time: timePanel, inbox: inboxPanel, reveals: revealsPanel, enc: encountersPanel, prep: prepPanel, tv: tvPanel, regie: regiePanel, srd: compendiumPanel, log: logPanel };
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'ecran-mj', title: 'nav.ecran-mj', icon: 'mjScreen', nav: true, order: 8, roles: ['gm'] };

@@ -127,7 +127,7 @@ const K = {
   'spot.absent': ['absent', 'absent'],
   'spot.shadow': ['dans l’ombre', 'in the shadows'],
   'spot.live': ['en cours', 'in progress'],
-  'spot.attended': [P('présent à {n} session', 'présent à {n} sessions'), P('at {n} session', 'at {n} sessions')],
+  'spot.attended': [P('{n} session jouée', '{n} sessions jouées'), P('played {n} session', 'played {n} sessions')],
   'spot.questsN': [P('{n} quête personnelle en attente', '{n} quêtes personnelles en attente'), P('{n} personal quest waiting', '{n} personal quests waiting')],
   'spot.noQuest': ['aucune quête personnelle en attente', 'no personal quest waiting'],
   'spot.howH': ['Comment c’est compté', 'How it is counted'],
