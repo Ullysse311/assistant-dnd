@@ -1,0 +1,58 @@
+/* 3.2 (lot 8, supervision-usage) : Réglages → Administration (serveur en direct, mesures d'usage, journal, santé des
+   comptes, limites, sonde). Couleurs et encres du thème (lisible en mode sombre), cibles de 44 px, une colonne sur
+   téléphone (390 px). Courbes SVG maison (_surveillance-logic.js) : une série par figure, sans légende. */
+
+/* tuiles de l'instantané */
+.sv-tiles { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(10.5rem, 100%), 1fr)); margin: 8px 0; }
+.sv-tile { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface2); min-width: 0; }
+.sv-tile.warn { border-color: var(--warn); background: var(--warn-soft); }
+.sv-tile-l { font-size: .82rem; font-weight: 700; color: var(--muted); }
+.sv-tile-v { font-size: 1.35rem; font-weight: 800; color: var(--ink); line-height: 1.15; overflow-wrap: anywhere; }
+.sv-tile-s { font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; }
+.sv-routes code { overflow-wrap: anywhere; font-size: .85rem; }
+
+/* courbes sur 30 jours */
+.sv-charts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); align-items: start; }
+.sv-fig { margin: 0; min-width: 0; }
+.sv-fig figcaption { font-weight: 800; margin: 0 0 4px; }
+.sv-chart { display: block; width: 100%; height: auto; overflow: visible; }
+.sv-chart text { font-family: var(--font-body); font-size: 11px; font-weight: 600; }
+.sv-ax { fill: var(--muted); }
+.sv-chart .sv-val { fill: var(--ink); font-weight: 800; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.sv-grid { stroke: var(--line); stroke-width: 1; }
+.sv-line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sv-area { fill: var(--brand); opacity: .12; }
+.sv-dot { fill: var(--brand); stroke: var(--surface); stroke-width: 1.5; }
+.sv-table summary, .sv-fig details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: .9rem; }
+.sv-table table, .sv-tmini { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.sv-table th, .sv-table td, .sv-tmini th, .sv-tmini td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.sv-table td, .sv-tmini td { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* écrans les plus ouverts : barres horizontales (une série, la valeur au bout) */
+.sv-bars { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 6px; }
+.sv-bars li { display: grid; grid-template-columns: minmax(6rem, 30%) 1fr auto; gap: 8px; align-items: center; min-height: 28px; }
+.sv-bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sv-bar { display: block; height: 12px; width: var(--w, 2%); background: var(--brand); border-radius: 0 4px 4px 0; }
+.sv-bar-v { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); }
+
+/* journal : filtres */
+.sv-audit-f, .sv-keep, .sv-place { margin: 8px 0; }
+.sv-audit-r .s code { font-size: .8rem; }
+
+/* santé des comptes */
+.sv-flags { flex-wrap: wrap; margin: 8px 0; }
+.sv-flags label span { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; }
+.sv-bulk { flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.sv-bulk .btn { min-height: 44px; }
+.sv-accounts .sv-acc { width: 100%; min-height: 44px; }
+.sv-pills { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* limites et sonde */
+.sv-limits li, .sv-steps li { display: flex; gap: 8px; align-items: center; min-height: 40px; }
+.sv-steps .s { font-variant-numeric: tabular-nums; color: var(--muted); }
+
+@media (max-width: 480px) {
+  .sv-tiles { grid-template-columns: 1fr 1fr; }
+  .sv-tile-v { font-size: 1.15rem; }
+  .sv-bars li { grid-template-columns: minmax(5rem, 38%) 1fr auto; }
+}

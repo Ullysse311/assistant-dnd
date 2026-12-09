@@ -18,7 +18,7 @@ import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, ca
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
-import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
+import { alertsPanel, errorsPanel, supervisionPanels, supervisionForms } from './_admin-surveillance.js'; // 3.2 (lot 8) : supervision et usage
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS, isClassic } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
 import { hiddenActions } from './_masquer.js';
@@ -184,6 +184,7 @@ function confidentialite(ctx) {
     ${sub(th('outils.share.title'), `<p class="hint">${th('outils.share.hint')}</p>${chars}`, 'c-chars')}
     ${sub(th('outils.dice.title'), check(ctx, 'diceStats', p.diceStats === true, t('outils.dice.on'), t('outils.dice.hint')), 'c-dice')}
     ${sub(th('outils.rp.title'), check(ctx, 'aiRpLines', p.aiRpLines === true, t('outils.rp.on'), t('outils.rp.hint')), 'c-rp')}
+    ${sub(th('sv.optout.title'), check(ctx, 'usageOptOut', p.usageOptOut === true, t('sv.optout.on'), t(ctx.features?.usage === false ? 'sv.optout.serverOff' : 'sv.optout.hint')), 'c-usage')}
     ${consentBlock(ctx)}
     ${tesDonnees(ctx)}
     ${deleteBlock(ctx)}`;
@@ -666,7 +667,8 @@ function admin(ctx) {
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
     ${sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health')}
     ${sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts')}
-    ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}`;
+    ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}
+    ${supervisionPanels(ctx, sub, { auditLine })}`;
 }
 
 /** Santé du serveur : bilan à la demande (GET /api/admin/health, textes déjà dans la langue du compte). */
@@ -1101,6 +1103,7 @@ export default {
     ...mailForms,
     ...annoncesForms,
     ...compteForms,
+    ...supervisionForms,
     async profile(form, ctx, v) {
       const displayName = String(v.displayName || '').trim();
       if (!displayName) { ctx.toast(ctx.t('ui.required', { label: ctx.t('invite.displayName') }), { type: 'warn' }); return; }
