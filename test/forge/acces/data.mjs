@@ -65,7 +65,9 @@ export default {
   // faux client IA (monde) avec la clé personnelle de chacun
   'POST /campaigns/:cid/ai': {
     attendu: 'membre', module: 'claude', corps: { mode: 'ask', input: 'Question de la Forge' },
-    variantes: [{ nom: 'question' }, { nom: 'générateur (MJ)', attendu: 'mj', sauf: { mjinv: 403 }, corps: { mode: 'generator', input: 'Une auberge' } }],
+    variantes: [{ nom: 'question' }, { nom: 'générateur (MJ)', attendu: 'mj', sauf: { mjinv: 403 }, corps: { mode: 'generator', input: 'Une auberge' } },
+      // 3.2 (MJ3) : brouillon de session ; la matière est relue par le serveur avec les droits du MJ, rien n'est créé
+      { nom: 'brouillon de session (MJ)', attendu: 'mj', sauf: { mjinv: 403 }, corps: { mode: 'plan', input: 'Une session courte' } }],
   },
   'GET /campaigns/:cid/export': {
     attendu: 'membre',

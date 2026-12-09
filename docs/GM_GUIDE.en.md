@@ -131,6 +131,17 @@ In an SRD 5.1, Level Up A5E or Black Flag campaign, players' **guided creation**
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
 
+### My library (3.2)
+<!-- aide: bibliotheque -->
+
+**GM → Library**: your homebrew monsters and items, your NPCs, homebrew traps and maps, kept **in your account**, outside any campaign. Nobody else sees it: not the other GMs, not the players, not the administrator from the app.
+
+- **Send to my library**: on an NPC, map or homebrew trap page in the wiki, or in **Settings → Campaign → Homebrew content** for a monster or an item. **Send from this campaign** (at the top of My library) lists everything you can send from here. A copy goes to your library, with the portrait or the map image; nothing changes in the campaign. Sending the same item again updates your copy (**Update**) instead of making a second one. An archived campaign can still send.
+- **Copy here**: copies the item into the open campaign. A monster or an item arrives as a draft in the homebrew content, an NPC or a map as “Only me”, a homebrew trap visible to GMs: publish them when you like. If the item comes from a campaign that plays another rules version, the app says so before copying: the copy keeps its values, review it.
+- **Rename** and **Delete** only touch your library, never the campaigns where you copied the item.
+
+Your library keeps at most 500 items and 64 MB of images. Deleting your account erases it.
+
 ### The campaign trash
 <!-- aide: corbeille -->
 
@@ -254,6 +265,35 @@ The **Session recap** also shows the GMs, and only them, the scenes played, the 
 - On an expedition card, **Session plan** opens the expedition's plans.
 
 The **Scene-by-scene session plan** module is turned off in **Settings → Modules**.
+
+### Session draft with Claude (3.2)
+<!-- aide: brouillon -->
+
+In **GM → Scenes**, **Draft with Claude** suggests the plan of the next session, in three to six scenes. The button is greyed out, with its reason, when AI is not available: no AI key (the administrator, or you in your settings, can add one) or Claude turned off in **Settings → Modules**.
+
+- The sheet first says **what Claude will read**, with your GM rights: the summary of the last finished session, the open quests, the clues not found yet, the logbook marks to follow up and the players left in the shadows. What a player keeps private is never in it. The server gathers all this: the app only sends your brief.
+- Write a **brief** if you like (“a short session around the harbour”), then **Suggest a plan**.
+- The draft shows each scene: title, hook, duration, linked place, NPCs and clues (only pages that exist), and your notes. Change the plan title if you like.
+- **Nothing is created until you choose Keep.** **Keep** creates the plan (“Only me”) and opens it: complete it like any other. **Another suggestion** asks again; **Cancel** closes without keeping anything.
+
+Each request counts in the AI usage tracking and quotas, like the other uses of Claude.
+
+### Live logbook (3.2)
+<!-- aide: carnet-de-bord -->
+
+The **Logbook** panel of the GM screen (add it from **Layout** if it is not there) notes the session while it is played. Only the campaign's GMs see it.
+
+- The **stopwatch** follows the session in progress (pauses do not count); each mark keeps the moment you took it.
+- Write a few words, pick **For whom** if needed (a player or their character), then a button: **Follow up**, **Idea**, **Promise** (made to a player), **Shone** (the chosen player had their moment; no text needed) or **Note**.
+- **Done** puts a mark away; **Reopen** brings it back; the bin deletes it.
+- **Follow up**, **Idea** and **Promise** marks still open come back in the next session's plan, under **From the logbook** (**GM → Scenes**, in the plan). **Add to plan** turns one into a scene of the plan; **Done** removes it.
+
+### Spotlight balance (3.2)
+<!-- aide: projecteurs -->
+
+**GM → Spotlight** shows, for each player and the last sessions played (2, 4 or 8), who got the spotlight: the times they **shone** (your logbook marks), their log lines, the rolls you asked of them and the ones they made, the time of their combat turns, and their personal quests waiting. Players are listed alphabetically: it is not a ranking, and players never see it.
+
+A player clearly below the average of those present is **in the shadows** for that session. In the shadows two sessions in a row, they trigger a **gentle alert** here and in the logbook: a reminder to think of a scene for their character. **How it is counted** details the calculation. What a player keeps private (private line, secret roll, private personal quest) does not count, and roll requests are cleared 12 hours after they close: for an older session, only the rolls made remain.
 
 ## 3. Combat
 <!-- aide: combat rencontres -->
