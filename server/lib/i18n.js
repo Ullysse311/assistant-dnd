@@ -35,6 +35,7 @@ const FIELDS = {
   'type de jet': 'roll type', 'DD': 'DC', // demander un jet
   'sauvegarde': 'saving throw', // dégâts de zone
   'réponse': 'answer', 'mot': 'comment', // bilan de fin de séance
+  'nom de la campagne': 'campaign name', 'joueurs': 'players', // demandes d'accès des MJ (3.2, AD7)
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
   'niveau': 'level', // message à tous (2.7, A7)
   'apparence': 'appearance', 'base': 'base item', 'catégorie': 'category', 'effets': 'effects', 'moyen': 'way', // objets non identifiés (3.1, JO11)
@@ -430,6 +431,20 @@ const EXACT = {
   'Au plus 12 morceaux.': 'At most 12 pieces.',
   'Trop de propositions : réessaie dans un moment.': 'Too many attempts: try again in a moment.',
   'Un document en morceaux reste un document.': 'A document in pieces stays a document.',
+  // 3.2 (lot 8, chantier administration-deleguee) : rôles délégués (AD4), demandes d'accès (AD7), restauration ciblée (AD3),
+  // données personnelles (AD8), identité de l'instance (AD10)
+  'Un co-administrateur ne modifie pas le compte d’un administrateur.': 'A co-administrator cannot change an administrator’s account.',
+  'Tu ne peux pas changer tes propres rôles.': 'You cannot change your own roles.',
+  'Ce compte est déjà administrateur : il a tous les droits.': 'This account is already an administrator: it has every right.',
+  'Rôles invalides.': 'Invalid roles.',
+  'Tu peux déjà créer tes campagnes.': 'You can already create your campaigns.',
+  'Ta demande est déjà en attente.': 'Your request is already waiting.',
+  'Trop de demandes ce mois-ci : attends la réponse de l’administrateur.': 'Too many requests this month: wait for the administrator’s answer.',
+  'Demande introuvable ou déjà traitée.': 'Request not found or already answered.',
+  'Demande introuvable.': 'Request not found.',
+  'Cette demande a déjà été traitée.': 'This request was already answered.',
+  'Ce compte est bloqué ou supprimé.': 'This account is blocked or deleted.',
+  'Tu ne réponds pas à ta propre demande.': 'You cannot answer your own request.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

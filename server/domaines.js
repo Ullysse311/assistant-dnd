@@ -29,6 +29,8 @@ export const DOMAINES = {
       'apitokens',
       // 3.1 (lot 7, IA6) : Claude voit l'écran (résumé projeté avec les droits du membre)
       'ai-ecran',
+      // 3.2 (lot 8, AD7, AD3, AD8) : demandes d'accès des MJ, restauration ciblée, données personnelles
+      'demandes-acces',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -63,7 +65,9 @@ export const DOMAINES = {
       // le cœur commun : chaque domaine range ses données de jeu dans des entrées, toujours lues avec les droits
       entries: ['autoLink', 'create', 'get', 'invalidateNames', 'list', 'notify', 'present', 'remove', 'update'],
       // quotas d'IA et de place, lus par l'administration et par l'IA dans l'appli
-      quotas: ['aiReserve', 'campaignDay', 'quotaOf', 'usage'],
+      quotas: ['aiReserve', 'campaignDay', 'quotaOf', 'usage',
+        // 3.2 (AD7) : une demande d'accès acceptée donne le droit de créer des campagnes, avec ses quotas
+        'grantOf', 'setGrant'],
       // contexte de l'IA dans l'appli
       search: ['search'],
     },
