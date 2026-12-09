@@ -446,6 +446,8 @@ const EXACT = {
   'Date invalide.': 'Invalid date.',
   // 3.2 (AD8) : données personnelles
   'Contact trop long (200 caractères au plus).': 'Contact too long (200 characters at most).',
+  // 3.2 (AD10) : identité de l'instance
+  'Identité de l’instance invalide.': 'Invalid instance identity.',
   'Tu ne peux pas changer tes propres rôles.': 'You cannot change your own roles.',
   'Ce compte est déjà administrateur : il a tous les droits.': 'This account is already an administrator: it has every right.',
   'Rôles invalides.': 'Invalid roles.',
@@ -548,6 +550,7 @@ const PATTERNS = [
   [/^Quota d’IA de la campagne atteint : (\d+) requêtes sur (\d+) aujourd’hui\. Réessaie demain, ajoute ta propre clé Anthropic ou demande à l’administrateur\.$/, (m) => `Campaign AI quota reached: ${m[1]} requests out of ${m[2]} today. Try again tomorrow, add your own Anthropic key or ask the administrator.`],
   [/^Quota d’IA de la campagne atteint : (\d+) requêtes sur (\d+) ce mois-ci\. Réessaie le mois prochain, ajoute ta propre clé Anthropic ou demande à l’administrateur\.$/, (m) => `Campaign AI quota reached: ${m[1]} requests out of ${m[2]} this month. Try again next month, add your own Anthropic key or ask the administrator.`],
   [/^(.+) est déjà MJ de cette campagne\.$/s, (m) => `${m[1]} is already a GM of this campaign.`],
+  [/^Présentation trop longue : (\d+) caractères au plus\.$/, (m) => `Pitch too long: ${m[1]} characters at most.`],
   [/^Délai de purge : de (\d+) à (\d+) jours\.$/, (m) => `Purge delay: from ${m[1]} to ${m[2]} days.`],
   [/^Sauvegarde illisible : (.*)$/s, (m) => `Unreadable backup: ${m[1]}`],
   [/^Restauration annulée : la sauvegarde automatique a échoué \((.*)\)\.$/s, (m) => `Restore cancelled: the automatic backup failed (${tr(m[1], 'en')}).`],

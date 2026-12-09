@@ -20,6 +20,7 @@ import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
 import { restoreSection } from './_admin-restauration.js';
 import { privacyPanel } from './_admin-donnees.js';
+import { identityPanel, vitrineBlock } from './_admin-identite.js';
 import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS, isClassic } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
@@ -494,6 +495,7 @@ function campagne(ctx) {
     ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
     ${sub(th('outils.gd.title'), dateForm, 'k-date')}
     ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}
+    ${(() => { const b = vitrineBlock(ctx); return b ? sub(th('adr.id.gmTitle'), b, 'k-vitrine') : ''; })()}
     ${vie.subs}`;
 }
 
@@ -671,6 +673,7 @@ function admin(ctx) {
     ${can('campagnes') ? annoncesAdminPanel(ctx) : ''}
     ${full ? sub(th('adr.title'), rolesPanel(ctx), 'ad-roles') : ''}
     ${full ? sub(th('adr.pv.title'), privacyPanel(ctx), 'ad-privacy') : ''}
+    ${full ? sub(th('adr.id.title'), identityPanel(ctx), 'ad-identity') : ''}
     ${can('surveillance') ? sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit') : ''}
     ${can('sauvegardes') ? sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups') : ''}
     ${can('sauvegardes') ? sub(th('adr.rs.section'), restoreSection(ctx), 'ad-restore') : ''}

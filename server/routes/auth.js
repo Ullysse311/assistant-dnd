@@ -7,6 +7,7 @@ import * as admin from '../services/admin.js';
 import { str } from '../lib/validate.js';
 import { langOf, tr } from '../lib/i18n.js';
 import { startStep, withMfa } from '../services/mfa.js';
+import { pourFonctions } from '../services/identite.js';
 
 export default function (router, ctx) {
   const { user } = ctx.mw;
@@ -90,5 +91,7 @@ export function features(ctx) {
     srd: true,
     baseUrl: ctx.config.baseUrl,
     version: ctx.version,
+    // 3.2 (AD10) : identité de l'instance (nom, emblème, couleurs) pour le titre et la marque de l'appli
+    identity: pourFonctions(ctx),
   };
 }

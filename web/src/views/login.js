@@ -23,6 +23,7 @@ const step = stepHandlers({
   restart: (ctx) => { ctx.set({ step: null, error: '', busy: false }); setTimeout(() => document.getElementById('f-username')?.focus(), 30); },
 });
 import { forgotLink } from './_courriels.js';
+import { enteteInstance, pageAccueil } from './_instance.js';
 
 export default {
   id: 'login', scope: 'global', auth: false, layout: 'bare', title: 'auth.login',
@@ -37,7 +38,8 @@ export default {
     const ui = ctx.ui;
     const m = methods(ctx);
     const fromClaude = !!authorizeTarget(ctx.route.params.get('authorize'));
-    const head = authHead(ctx.theme, t('app.name'), t(fromClaude ? 'mfa.fromClaude' : 'auth.tagline'));
+    // 3.2 (AD10) : nom, emblème et couleurs de l'instance quand l'administrateur les a réglés
+    const head = enteteInstance(ctx, t(fromClaude ? 'mfa.fromClaude' : 'auth.tagline'), authHead(ctx.theme, t('app.name'), t(fromClaude ? 'mfa.fromClaude' : 'auth.tagline')));
     if (ui.step) return `<div class="auth">${head}${stepHtml(ctx, ui.step, { rpId: m.rpId, busy: ui.busy, error: ui.error })}<div class="auth-f">${langSeg()}</div></div>`;
     const pk = m.passkeys && passkeyReady(m.rpId);
     return `<div class="auth">${head}
@@ -51,6 +53,7 @@ export default {
         ${ctx.api.mock.enabled ? `<p class="hint">${th('auth.demoHint', { password: ctx.api.mock.password })}</p>` : ''}
       </form>
       ${forgotLink(ctx)}
+      ${pageAccueil(ctx)}
       <p class="center small" style="color:var(--bg-muted)">${th('auth.noAccount')}</p>
       <div class="auth-f">${langSeg()}</div></div>`;
   },
