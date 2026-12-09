@@ -18,6 +18,7 @@ import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, ca
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
 import { SRD_STATS_MODES, srdStatsMode } from './_wikilib.js';
 import { backupsPanel, bytesText } from './_admin-backups.js';
+import { majPanel } from './_admin-maj.js';
 import { alertsPanel, errorsPanel } from './_admin-surveillance.js';
 import { RULESET_IDS, rulesetId, rulesetName, RULESETS, isClassic } from '../../../shared/rulesets.js';
 import { maisonPanel, maisonActions } from './_maison.js';
@@ -664,6 +665,7 @@ function admin(ctx) {
     ${annoncesAdminPanel(ctx)}
     ${sub(th('adm.audit.title'), adminAudit(ctx), 'ad-audit')}
     ${sub(th('adm.bk.title'), backupsPanel(ctx), 'ad-backups')}
+    ${sub(th('maj.title'), majPanel(ctx), 'ad-maj')}
     ${sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health')}
     ${sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts')}
     ${sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors')}`;

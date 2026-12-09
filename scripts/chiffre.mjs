@@ -82,7 +82,7 @@ export async function chiffrerFichier(src, dest, cle) {
   sortie.write(h);
   try {
     await pipeline(fs.createReadStream(src), c, sortie, { end: false });
-    await new Promise((ok, ko) => sortie.end(c.getAuthTag(), (e) => (e ? ko(e) : ok())));
+    await /** @type {Promise<void>} */ (new Promise((ok, ko) => { sortie.end(c.getAuthTag(), () => ok()); sortie.once('error', ko); }));
     fs.renameSync(part, dest);
   } catch (e) {
     sortie.destroy();

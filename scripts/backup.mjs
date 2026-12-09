@@ -136,11 +136,14 @@ async function main() {
     process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
     return;
   }
-  for (const [opt, write] of [['mark-hote', writeHote], ['mark-maj', writeMajEtat]]) {
-    if (values[opt] === undefined) continue;
+  /** @type {Array<[string, (cfg: any, m: any) => { file: string }]>} */
+  const reperes = [['mark-hote', writeHote], ['mark-maj', writeMajEtat]];
+  for (const [opt, write] of reperes) {
+    const texte = /** @type {string | undefined} */ (values[opt]);
+    if (texte === undefined) continue;
     // repères de deploy/durcir.sh et deploy/update.sh (3.2), écrits par l'application elle-même (jamais par root)
     let m;
-    try { m = JSON.parse(values[opt]); } catch { throw new Error('Repère illisible (JSON attendu).'); }
+    try { m = JSON.parse(texte); } catch { throw new Error('Repère illisible (JSON attendu).'); }
     const { file } = write(loadConfig(), m);
     process.stdout.write(JSON.stringify({ ok: true, file }) + '\n');
     return;

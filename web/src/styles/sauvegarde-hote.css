@@ -1,0 +1,13 @@
+/* 3.2 (chantier sauvegarde-hote, AD2) : Réglages → Administration → Mise à jour (views/_admin-maj.js). */
+.maj-etat { margin: 10px 0; }
+.maj-etapes { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0; counter-reset: maj; }
+.maj-etapes li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface2); color: var(--muted); font-size: .88rem; }
+.maj-etapes li.fait { color: var(--ink); }
+.maj-etapes li.encours { color: var(--ink); border-color: var(--accent); font-weight: 600; }
+.maj-etapes li .ic { width: 1em; height: 1em; }
+.maj-archives .t { font-weight: 600; margin: 0; }
+.maj-archives .s { margin: 2px 0 6px; }
+.maj-notes { margin: 6px 0; }
+.maj-notes-texte { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; font-size: .9rem; padding: 8px 10px; background: var(--surface2); border-radius: var(--radius); }
+.maj-deposer { margin: 10px 0; }
+@media (prefers-reduced-motion: no-preference) { .maj-etapes li.encours { transition: border-color .2s; } }
