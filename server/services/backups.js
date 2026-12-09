@@ -12,7 +12,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { AppError, bad, conflict, notFound } from '../lib/errors.js';
 import { logAdmin } from '../lib/audit.js';
-import { writeTarGz } from '../lib/tar.js';
+import zlib from 'node:zlib';
+import { pipeline } from 'node:stream/promises';
+import { writeTarGz, readTarGz } from '../lib/tar.js';
+import { SUFFIXE as SUFFIXE_CHIFFRE, dechiffrerFichier, lireCle } from '../../scripts/chiffre.mjs';
 import { backup as copyDatabase, stamp } from '../../scripts/backup.mjs';
 import { readOffsite } from './offsite.js';
 
@@ -136,4 +139,54 @@ export async function createBackup(ctx, admin) {
     ctx.log?.error?.('sauvegarde depuis l’appli', e?.message);
     throw bad(`La sauvegarde a échoué : ${e?.message || e}`, 'backup_failed');
   } finally { running = null; }
+}
+
+/**
+ * Ouvre une sauvegarde EN LECTURE SEULE, sans jamais toucher au fichier d'origine (3.2, SV2 ; point de contact pour la
+ * restauration ciblée AD3) : archive grimoire-*.tar.gz (deploy/backup.sh ou l'appli), base seule .db.gz / .db, ou l'un
+ * d'eux chiffré (suffixe .chiffre, copies sur le PC : clé de l'administrateur, base64 ou hex, ou Buffer de 32 octets).
+ * La base est extraite dans un dossier temporaire privé (0700), ouverte en lecture seule, et fermer() efface tout.
+ * Lève une erreur (message en français) si le fichier est illisible, la clé fausse ou grimoire.db absent.
+ * @param {string} fichier
+ * @param {{ cle?: string | Buffer, dossierTemp?: string }} [o]
+ * @returns {Promise<{ db: import('better-sqlite3').Database, fichier: string, fermer: () => void }>}
+ */
+export async function ouvrirSauvegarde(fichier, o = {}) {
+  const { default: Database } = await import('better-sqlite3');
+  const tmp = fs.mkdtempSync(path.join(o.dossierTemp || os.tmpdir(), 'grimoire-lecture-'));
+  fs.chmodSync(tmp, 0o700);
+  const nettoyer = () => fs.rmSync(tmp, { recursive: true, force: true });
+  try {
+    let src = fichier;
+    let nom = path.basename(fichier);
+    if (nom.endsWith(SUFFIXE_CHIFFRE)) {
+      if (!o.cle) throw new Error('Copie chiffrée : la clé de l’administrateur est nécessaire.');
+      nom = nom.slice(0, -SUFFIXE_CHIFFRE.length);
+      const clair = path.join(tmp, nom);
+      await dechiffrerFichier(src, clair, Buffer.isBuffer(o.cle) ? o.cle : lireCle(o.cle));
+      src = clair;
+    }
+    const base = path.join(tmp, 'grimoire.db');
+    if (nom.endsWith('.tar.gz')) {
+      let trouve = false;
+      await readTarGz(src, ({ name }) => {
+        if (name !== 'grimoire.db' && name !== './grimoire.db') return null;
+        trouve = true;
+        const fd = fs.openSync(base, 'w', 0o600);
+        return { push: (b) => { fs.writeSync(fd, b); }, done: () => fs.closeSync(fd) };
+      });
+      if (!trouve) throw new Error('Archive sans grimoire.db.');
+    } else if (nom.endsWith('.db.gz') || nom.endsWith('.gz')) {
+      await pipeline(fs.createReadStream(src), zlib.createGunzip(), fs.createWriteStream(base, { mode: 0o600 }));
+    } else {
+      fs.copyFileSync(src, base);
+    }
+    if (src !== fichier) fs.rmSync(src, { force: true });
+    const db = new Database(base, { readonly: true, fileMustExist: true });
+    try { db.prepare('SELECT count(*) FROM sqlite_master').get(); } catch (e) { db.close(); throw new Error(`Base illisible : ${e.message}`); }
+    return { db, fichier: base, fermer: () => { try { db.close(); } catch { /* déjà fermée */ } nettoyer(); } };
+  } catch (e) {
+    nettoyer();
+    throw e;
+  }
 }

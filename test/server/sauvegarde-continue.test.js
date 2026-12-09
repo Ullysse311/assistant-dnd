@@ -230,3 +230,38 @@ test('journal continu chiffré sur l’ordinateur : restauration avec la clé, r
     assert.equal(compter(vers), 6);
   } finally { a.fin(); }
 });
+
+test('ouvrirSauvegarde (point de contact AD3) : archive, base gzippée, copie chiffrée ; lecture seule, original intact, tout effacé à la fermeture', async () => {
+  const { ouvrirSauvegarde } = await import('../../server/services/backups.js');
+  const { writeTarGz } = await import('../../server/lib/tar.js');
+  const a = appli();
+  try {
+    a.ajouter(25, 'archive');
+    const b = await faireBase({ dbFile: a.dbFile, destDir: path.join(a.dir, 'backups') });
+    assert.ok(b.ok, JSON.stringify(b));
+    const tarGz = path.join(a.dir, 'grimoire-20261209-020000.tar.gz');
+    await writeTarGz(tarGz, [{ name: 'MANIFEST.txt', data: 'essai\n' }, { name: 'grimoire.db', file: b.file }, { name: 'secret', data: 'ne-pas-lire' }]);
+    const dbGz = path.join(a.dir, 'grimoire-20261209-020000.db.gz');
+    fs.writeFileSync(dbGz, zlib.gzipSync(fs.readFileSync(b.file)));
+    const cle = nouvelleCle();
+    await chiffrerFichier(tarGz, `${tarGz}.chiffre`, lireCle(cle));
+    const empreinte = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+    const avant = [tarGz, dbGz, `${tarGz}.chiffre`].map(empreinte);
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'grimoire-ouvrir-'));
+    for (const [f, o] of [[tarGz, {}], [dbGz, {}], [b.file, {}], [`${tarGz}.chiffre`, { cle }]]) {
+      const s = await ouvrirSauvegarde(f, { ...o, dossierTemp: tmp });
+      assert.equal(s.db.prepare('SELECT count(*) AS n FROM notes').get().n, 25, f);
+      assert.throws(() => s.db.prepare('DELETE FROM notes').run(), /readonly/i, 'lecture seule');
+      s.fermer();
+      assert.deepEqual(fs.readdirSync(tmp), [], 'rien ne reste après fermer()');
+    }
+    await assert.rejects(ouvrirSauvegarde(`${tarGz}.chiffre`, { dossierTemp: tmp }), /clé/);
+    await assert.rejects(ouvrirSauvegarde(`${tarGz}.chiffre`, { cle: nouvelleCle(), dossierTemp: tmp }));
+    const sansBase = path.join(a.dir, 'grimoire-20261209-030000.tar.gz');
+    await writeTarGz(sansBase, [{ name: 'MANIFEST.txt', data: 'x' }]);
+    await assert.rejects(ouvrirSauvegarde(sansBase, { dossierTemp: tmp }), /sans grimoire\.db/);
+    assert.deepEqual(fs.readdirSync(tmp), [], 'rien ne reste après un échec');
+    assert.deepEqual([tarGz, dbGz, `${tarGz}.chiffre`].map(empreinte), avant, 'fichiers d’origine intacts');
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } finally { a.fin(); }
+});
