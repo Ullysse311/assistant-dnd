@@ -8,6 +8,7 @@ import { str, oneOf, obj } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { cleanLook, validColor, cleanBox, activeSet } from '../../shared/dicelook.js';
 import { cleanPanneau } from '../../shared/panneau.js';
+import { cleanTopics } from '../../shared/notifs.js'; // 3.2 (UX8) : réglage des notifications par sujet
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
@@ -73,6 +74,8 @@ function cleanPrefs(p, patch = {}) {
   if (p.beginner !== undefined) p.beginner = p.beginner === true;
   // 3.0 (lot 3, UX17) : panneau latéral (onglets, largeur, ouvert) : forme fixe, valeur illisible remise à vide
   if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
+  // 3.2 (lot 10, UX8) : canal de chaque sujet de notification (dans l'appli, par courriel, coupé) : forme fixe
+  if (p.notifTopics !== undefined) p.notifTopics = cleanTopics(p.notifTopics);
   return p;
 }
 export function updateProfile(ctx, userId, input) {

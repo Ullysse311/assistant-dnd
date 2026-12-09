@@ -122,6 +122,20 @@ const T = {
         ]),
       ],
     }),
+    // 3.2 (lot 10, UX8) : notifications des sujets réglés « par courriel », non lues (au plus un courriel par heure)
+    notifs: (v) => ({
+      subject: v.total > 1 ? `${v.total} notifications t’attendent dans le Grimoire` : 'Une notification t’attend dans le Grimoire',
+      title: 'Tes notifications',
+      blocks: [
+        { p: `Bonjour ${v.name}, voici ce qui t’attend dans le Grimoire :` },
+        ...v.campaigns.flatMap((c) => [
+          { h: c.name },
+          { list: c.more ? [...c.lines, `… et ${c.more} autre(s)`] : c.lines },
+          { button: { url: c.url, label: 'Ouvrir le Grimoire' } },
+        ]),
+        { note: 'Ces notifications arrivent par courriel parce que tu l’as choisi dans Réglages → Notifications ; celles que tu as déjà lues n’y sont pas.' },
+      ],
+    }),
     reminder: (v) => ({
       subject: `${v.what === 'session' ? 'Session' : 'Expédition'} ${v.when === 'soon' ? 'bientôt' : v.when === 'today' ? 'aujourd’hui' : 'demain'}${v.time ? ` à ${v.time}` : ''} : ${v.title}`,
       title: v.title,
@@ -191,6 +205,20 @@ const T = {
           ...(c.upcoming.length ? [{ p: 'Coming up:' }, { list: c.upcoming }] : []),
           { button: { url: c.url, label: 'Open the campaign' } },
         ]),
+      ],
+    }),
+    // 3.2 (lot 10, UX8): notifications of the topics set to “by email”, still unread (at most one email an hour)
+    notifs: (v) => ({
+      subject: v.total > 1 ? `${v.total} notifications are waiting for you in the Grimoire` : 'A notification is waiting for you in the Grimoire',
+      title: 'Your notifications',
+      blocks: [
+        { p: `Hello ${v.name}, here is what is waiting for you in the Grimoire:` },
+        ...v.campaigns.flatMap((c) => [
+          { h: c.name },
+          { list: c.more ? [...c.lines, `… and ${c.more} more`] : c.lines },
+          { button: { url: c.url, label: 'Open the Grimoire' } },
+        ]),
+        { note: 'These notifications come by email because you chose it in Settings → Notifications; the ones you already read are not included.' },
       ],
     }),
     reminder: (v) => ({

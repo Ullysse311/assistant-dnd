@@ -120,7 +120,7 @@ docs/                 ARCHITECTURE.md, API.md, CHANGELOG.md (+ CHANGELOG.en.md :
 | `KEEP_APP_BACKUPS` | 5 | sauvegardes faites depuis l'appli (Réglages → Administration) gardées dans `DATA_DIR/backups` (1 à 50) |
 | `ALERTS` | 1 | `0` coupe le passage automatique des alertes aux administrateurs (2.2.1) ; « Vérifier maintenant » reste possible |
 | `ALERTS_EVERY_MIN` | 60 | minutes entre deux passages de surveillance (5 à 1440) |
-| `GRIMOIRE_ESSAI` | vide | `1` (ou `true`, `oui`, `yes`) : environnement d'essai (2.7, A5 ; posé par `scripts/serveur.mjs essai`) : aucune sortie (push, Slack, courriels, Claude avec la clé du serveur ou d'une campagne, rappels, alertes), bandeau dans l'appli, jamais indexé |
+| `GRIMOIRE_ESSAI` | vide | `1` (ou `true`, `oui`, `yes`) : environnement d'essai (2.7, A5 ; posé par `scripts/serveur.mjs essai`) : aucune sortie (push, Slack, Discord, courriels, Claude avec la clé du serveur ou d'une campagne, rappels, alertes), bandeau dans l'appli, jamais indexé |
 | `GRIMOIRE_ESSAI_COPIE` | vide | date ISO de la copie des données, affichée par le bandeau de l'essai |
 | `SMTP_URL` | vide | courriels facultatifs (2.7) : `smtp://utilisateur:motdepasse@hôte:587` (STARTTLS) ou `smtps://…:465` ; identifiants encodés comme une adresse web (`@` → `%40`) ; `?tls=off` seulement pour un relais local. Vide : aucune fonction de courriel (`features.mail` faux), aucune route n'envoie |
 | `MAIL_FROM` | l'utilisateur SMTP s'il a la forme d'une adresse, sinon `grimoire@<hôte de BASE_URL>` | expéditeur des courriels, `Nom <adresse>` ou l'adresse seule |

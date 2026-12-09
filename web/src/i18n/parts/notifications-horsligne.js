@@ -24,6 +24,8 @@ const fr = {
   'dc.send': 'Envoyer',
   'dc.sent': 'Annonce envoyée sur Discord.',
   'dc.changed': 'La soirée a changé : relis le nouveau texte avant de l’envoyer.',
+  // UX8 : notifications repensées
+  'mail.unsub.what.notifs': 'Les notifications ne te seront plus envoyées par courriel : elles restent dans la cloche du Grimoire.',
 };
 const en = {
   'mod.discord': 'Discord',
@@ -48,5 +50,7 @@ const en = {
   'dc.send': 'Send',
   'dc.sent': 'Announcement posted on Discord.',
   'dc.changed': 'The session changed: read the new text before sending it.',
+  // UX8: notifications rethought
+  'mail.unsub.what.notifs': 'Notifications will no longer be sent to you by email: they stay in the Grimoire’s bell.',
 };
 export default { fr, en };
