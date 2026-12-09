@@ -31,7 +31,8 @@ export function cleanMajEtat(m) {
     racine: chemin(m.racine),
     versionAvant: ver(m.versionAvant),
     versionNouvelle: ver(m.versionNouvelle),
-    fin: Number.isInteger(fin) && fin > 0 ? new Date(fin * 1000).toISOString() : null,
+    // fin de la fenêtre de retour : secondes depuis 1970 (update.sh) ou date ISO (repère déjà nettoyé, relu)
+    fin: Number.isInteger(fin) && fin > 0 ? new Date(fin * 1000).toISOString() : (isDate(m.fin) ? new Date(m.fin).toISOString() : null),
     sauvegarde: chemin(m.sauvegarde),
     archive: typeof m.archive === 'string' && ARCHIVE_MAJ_RE.test(path.posix.basename(m.archive)) ? path.posix.basename(m.archive) : null,
   };

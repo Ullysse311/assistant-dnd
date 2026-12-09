@@ -50,8 +50,10 @@ JOURS=$(env_get CONTINU_JOURS 3)
 [[ $JOURS =~ ^[0-9]+$ ]] && ((JOURS >= 1)) || JOURS=3
 DATA=$(data_dir)
 ETAT=$CONT/etat
+# verrous (réglable seulement pour les tests) : celui du relevé, et celui de restore.sh (relevé suspendu pendant ce temps)
+LOCKS=${GRIMOIRE_LOCK_DIR:-/run/lock}
 
-etat_get() { sed -n "s/^$1=//p" "$ETAT" 2>/dev/null | tail -n 1; }
+etat_get() { [[ -f $ETAT ]] || return 0; sed -n "s/^$1=//p" "$ETAT" | tail -n 1; }
 etat_ecrire() { # chaine sel fin mtime
   printf 'chaine=%s\nsel=%s\nfin=%s\nmtime=%s\ndernier=%s\n' "$1" "$2" "$3" "$4" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$ETAT.tmp" && mv -f "$ETAT.tmp" "$ETAT"
 }
@@ -71,6 +73,8 @@ nouvelle_base() {
   hote="$DATA/backups/$(basename "$fichier")"
   [[ -f $hote ]] || die "Copie introuvable sur le serveur : $hote"
   ch=$(date -u +%Y%m%d-%H%M%S)
+  # deux chaînes dans la même seconde (rupture juste après un départ) : jamais dans le même dossier
+  while [[ -e $CONT/$ch ]]; do sleep 1; ch=$(date -u +%Y%m%d-%H%M%S); done
   mkdir -p "$CONT/$ch"
   gzip -c -- "$hote" >"$CONT/$ch/base.db.gz.part" && mv -f -- "$CONT/$ch/base.db.gz.part" "$CONT/$ch/base.db.gz"
   rm -f -- "$hote"
@@ -80,14 +84,14 @@ nouvelle_base() {
 }
 
 passage() {
-  exec 8>"/run/lock/grimoire-continu.lock"
+  exec 8>"$LOCKS/grimoire-continu.lock"
   flock -n 8 || return 0 # relevé précédent encore en cours
   # pendant une restauration ou une mise à jour par redémarrage, on attend la minute suivante
-  if [[ -e /run/lock/grimoire-restore.lock ]] && ! flock -n /run/lock/grimoire-restore.lock true 2>/dev/null; then return 0; fi
+  if [[ -e $LOCKS/grimoire-restore.lock ]] && ! flock -n "$LOCKS/grimoire-restore.lock" true 2>/dev/null; then return 0; fi
   appli_en_marche || return 0
   mkdir -p "$CONT"
   chmod 700 "$CONT"
-  local ch sel fin mtime debut tmp rc meta n json
+  local ch sel fin mtime debut tmp rc meta n json seg i
   ch=$(etat_get chaine)
   sel=$(etat_get sel)
   fin=$(etat_get fin)
@@ -113,7 +117,10 @@ passage() {
       [[ $n =~ ^[0-9]+$ ]] || { rm -f -- "$tmp"; die "Relevé illisible : $(head -c 200 "$tmp")"; }
       if ((n > 0)); then
         chmod 600 "$tmp"
-        mv -f -- "$tmp" "$CONT/$ch/seg-$(date -u +%Y%m%d-%H%M%S).gdgw"
+        seg="$CONT/$ch/seg-$(date -u +%Y%m%d-%H%M%S)"
+        i=0
+        while [[ -e $seg$([[ $i == 0 ]] || echo "-$i").gdgw ]]; do i=$((i + 1)); done # deux relevés dans la même seconde
+        mv -f -- "$tmp" "$seg$([[ $i == 0 ]] || echo "-$i").gdgw"
       else
         rm -f -- "$tmp"
       fi
@@ -134,11 +141,18 @@ verifier() {
   der=$(etat_get dernier)
   echo "chaine=$ch"
   echo "dernier=$der"
-  nb=$(find "$CONT" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' 2>/dev/null | wc -l)
+  local seg=0 taille=0 debut=''
+  nb=0
+  if [[ -d $CONT ]]; then
+    nb=$(find "$CONT" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' | wc -l)
+    seg=$(find "$CONT" -mindepth 2 -maxdepth 2 -name 'seg-*.gdgw' | wc -l)
+    taille=$(du -sb "$CONT" | cut -f1)
+    debut=$(find "$CONT" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' -printf '%f\n' | sort | head -n 1)
+  fi
   echo "chaines=$nb"
-  echo "segments=$(find "$CONT" -mindepth 2 -maxdepth 2 -name 'seg-*.gdgw' 2>/dev/null | wc -l)"
-  echo "taille=$(du -sb "$CONT" 2>/dev/null | cut -f1)"
-  echo "debut=$(find "$CONT" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{8}-[0-9]{6}' -printf '%f\n' 2>/dev/null | sort | head -n 1)"
+  echo "segments=$seg"
+  echo "taille=$taille"
+  echo "debut=$debut"
   if [[ -f $CRON_FILE ]]; then
     ok "Sauvegarde continue ALLUMÉE : un relevé par minute dans $CONT ($nb chaîne(s), dernier relevé : ${der:-aucun})."
     printf '%s\n' "Restaurer à une minute précise : sudo $DEPLOY_DIR/restore.sh --a \"AAAA-MM-JJ HH:MM\" (--check pour essayer sans rien changer)."
@@ -152,7 +166,7 @@ appliquer() {
   mkdir -p "$CONT"
   chmod 700 "$CONT"
   info "Première copie de la base pour le journal continu…"
-  exec 8>"/run/lock/grimoire-continu.lock"
+  exec 8>"$LOCKS/grimoire-continu.lock"
   flock 8
   nouvelle_base
   exec 8>&-
@@ -174,7 +188,7 @@ appliquer() {
 retirer() {
   rm -f -- "$CRON_FILE" /etc/logrotate.d/grimoire-continu 2>/dev/null || true
   if ((EFFACER)); then
-    exec 8>"/run/lock/grimoire-continu.lock"
+    exec 8>"$LOCKS/grimoire-continu.lock"
     flock 8
     rm -rf -- "$CONT"
     ok "Sauvegarde continue éteinte et journal effacé ($CONT)."

@@ -15,6 +15,7 @@
 #   continu     RACINE --verifier|--appliquer|--retirer [--effacer]   (3.2) sauvegarde continue (deploy/continu.sh)
 #   continu-liste RACINE                   fichiers du journal continu (taille, empreinte, chemin relatif)
 #   lire-continu RACINE CHAINE/FICHIER     contenu brut d'un fichier du journal continu (rien d'autre n'est lisible)
+#   lire-continu-lot RACINE F1 F2…         (3.2) ces fichiers du journal continu dans un tar.gz (une connexion par lot)
 #   deposer     RACINE ARCHIVE             (3.2) range une archive envoyée dans les données (maj/), lisible par l'appli
 #   durcir      RACINE --verifier|--appliquer|--retirer [--image-hebdo]   (3.2) durcissement de l'hôte (deploy/durcir.sh)
 # Lignes repères pour serveur.mjs : @@ETAT, @@ESSAI_ETAT, @@JOURNAL <chemin>, @@FIN <code>|perdu,
@@ -352,6 +353,17 @@ case $mode in
     [[ $f =~ $FICHIER_CONTINU ]] || { echo "Fichier du journal continu refusé : $f" >&2; exit 2; }
     [[ -f $(continu_dir)/$f ]] || { echo "Fichier du journal continu introuvable : $f" >&2; exit 2; }
     exec cat -- "$(continu_dir)/$f"
+    ;;
+
+  lire-continu-lot)
+    C=$(continu_dir)
+    shift 2
+    (($#)) || { echo "Aucun fichier demandé." >&2; exit 2; }
+    for f in "$@"; do
+      [[ $f =~ $FICHIER_CONTINU ]] || { echo "Fichier du journal continu refusé : $f" >&2; exit 2; }
+      [[ -f $C/$f ]] || { echo "Fichier du journal continu introuvable : $f" >&2; exit 2; }
+    done
+    exec tar -czf - -C "$C" -- "$@"
     ;;
 
   deposer)

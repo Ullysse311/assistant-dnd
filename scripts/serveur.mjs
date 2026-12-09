@@ -630,6 +630,8 @@ export function cleCopies(ctx) {
 
 // ---------------------------------------------------------------- journal continu (3.2, SV2)
 export const DOSSIER_CONTINU = 'continu';
+/** Fichiers du journal continu demandés par connexion SSH (une archive tar.gz par lot). */
+export const CONTINU_LOT = 250;
 const FICHIER_CONTINU = /^(\d{8}-\d{6})\/(base\.db\.gz|seg-\d{8}-\d{6}(?:-\d{1,3})?\.gdgw)$/;
 export const CONTINU_JOURS_ICI = 7;
 
@@ -645,21 +647,42 @@ export async function copierContinu(ctx) {
   const cle = cleCopies(ctx);
   const racine = path.join(config.sauvegardes, DOSSIER_CONTINU);
   let copies = 0;
-  let deja = 0;
-  for (const f of fichiers) {
+  // une seule connexion SSH par lot (tar.gz) : le pare-feu de SV4 limite les connexions SSH (6 par 30 s)
+  const manquants = fichiers.filter((f) => {
     const dest = path.join(racine, ...f.rel.split('/'));
-    if (fs.existsSync(dest) || fs.existsSync(dest + SUFFIXE_CHIFFRE)) { deja++; continue; }
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    const part = `${dest}.part`;
-    const d = await ctx.ssh.lancer(commandeDistante(config, 'lire-continu', f.rel), { entree: ctx.script(), versFichier: part });
-    if (d.code !== 0 || d.sha256 !== f.sha256 || d.octets !== f.octets) { fs.rmSync(part, { force: true }); throw new Arret(`Copie du journal continu incomplète (${f.rel}) : relance la copie.`); }
-    if (cle) { try { await chiffrerFichier(part, dest + SUFFIXE_CHIFFRE, cle); } finally { fs.rmSync(part, { force: true }); } } else fs.renameSync(part, dest);
-    copies++;
+    return !(fs.existsSync(dest) || fs.existsSync(dest + SUFFIXE_CHIFFRE));
+  });
+  const deja = fichiers.length - manquants.length;
+  for (let i = 0; i < manquants.length; i += CONTINU_LOT) {
+    const lot = manquants.slice(i, i + CONTINU_LOT);
+    fs.mkdirSync(racine, { recursive: true });
+    const tmp = fs.mkdtempSync(path.join(racine, '.lot-'));
+    try {
+      const tgz = path.join(tmp, 'lot.tar.gz');
+      const d = await ctx.ssh.lancer(commandeDistante(config, 'lire-continu-lot', ...lot.map((f) => f.rel)), { entree: ctx.script(), versFichier: tgz });
+      if (d.code !== 0) throw new Arret(`Copie du journal continu impossible : ${erreurSsh(d)}`);
+      const x = path.join(tmp, 'x');
+      extraireTarGz(fs.readFileSync(tgz), x);
+      for (const f of lot) {
+        const recu = path.join(x, ...f.rel.split('/'));
+        let tampon;
+        try { tampon = fs.readFileSync(recu); } catch { tampon = null; }
+        if (!tampon || tampon.length !== f.octets || crypto.createHash('sha256').update(tampon).digest('hex') !== f.sha256) {
+          throw new Arret(`Copie du journal continu incomplète (${f.rel}) : relance la copie.`);
+        }
+        const dest = path.join(racine, ...f.rel.split('/'));
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        if (cle) await chiffrerFichier(recu, dest + SUFFIXE_CHIFFRE, cle);
+        else { fs.copyFileSync(recu, `${dest}.part`); fs.renameSync(`${dest}.part`, dest); }
+        copies++;
+      }
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   }
   const limite = ctx.maintenant() - CONTINU_JOURS_ICI * JOUR_MS;
   const retirees = [];
   if (fs.existsSync(racine)) {
     for (const n of fs.readdirSync(racine)) {
+      if (n.startsWith('.lot-')) { fs.rmSync(path.join(racine, n), { recursive: true, force: true }); continue; } // lot interrompu
       const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(n);
       if (!m || Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) >= limite) continue;
       fs.rmSync(path.join(racine, n), { recursive: true, force: true });

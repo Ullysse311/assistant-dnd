@@ -26,7 +26,7 @@ import { pathToFileURL } from 'node:url';
 
 export const MAGIE_SEGMENT = 'GDGW1\n';
 export const NOM_CHAINE = /^\d{8}-\d{6}$/;
-export const NOM_SEGMENT = /^seg-(\d{8}-\d{6})(?:-\d{1,3})?\.gdgw$/;
+export const NOM_SEGMENT = /^seg-(\d{8}-\d{6})(?:-(\d{1,3}))?\.gdgw$/;
 const MAGIE_WAL = [0x377f0682, 0x377f0683];
 
 /** Horodatage UTC compact d'un instant : AAAAMMJJ-HHMMSS (noms des chaînes et des segments). */
@@ -213,7 +213,8 @@ export function chaines(dossier) {
     const nom = path.basename(d);
     const base = ['base.db.gz', 'base.db.gz.chiffre'].map((b) => path.join(d, b)).find((f) => fs.existsSync(f));
     const segments = fs.readdirSync(d).map((n) => ({ n, m: NOM_SEGMENT.exec(n.replace(/\.chiffre$/, '')) })).filter((x) => x.m)
-      .map((x) => ({ nom: x.n, fichier: path.join(d, x.n), ms: instantDe(x.m[1]) })).sort((a, b) => a.nom.localeCompare(b.nom));
+      .map((x) => ({ nom: x.n, fichier: path.join(d, x.n), ms: instantDe(x.m[1]), rang: Number(x.m[2] || 0) }))
+      .sort((a, b) => a.ms - b.ms || a.rang - b.rang); // « seg-…-1 » : deuxième relevé de la même seconde
     return { nom, dossier: d, ms: instantDe(nom), base, segments };
   }).filter((c) => Number.isFinite(c.ms)).sort((a, b) => a.ms - b.ms);
 }
@@ -230,10 +231,11 @@ export function couverture(dossier) {
 /**
  * Reconstruit la base telle qu'elle était au relevé le plus proche avant `a` (ms) : dernière chaîne commencée avant
  * cette date, copie de départ, puis segments dans l'ordre tant qu'ils se suivent (position de départ = fin du
- * précédent). Écrit `vers` (journal classique, intégrité vérifiée). cle : Buffer (copies .chiffre de l'ordinateur).
+ * précédent). Écrit `vers` (journal classique, intégrité vérifiée). cle : Buffer ou texte base64/hex (copies .chiffre de l'ordinateur).
  */
 export async function restaurer({ dossier, a, vers, cle = null }) {
   if (cle && !CHIFFRE) CHIFFRE = await import('./chiffre.mjs');
+  if (typeof cle === 'string') cle = CHIFFRE.lireCle(cle); // texte de la clé (base64 ou hex)
   const cs = chaines(dossier).filter((c) => c.ms <= a);
   if (!cs.length) throw new Error(`Aucun journal continu ne commence avant le ${new Date(a).toISOString()} dans ${dossier}.`);
   const c = cs[cs.length - 1];
@@ -317,7 +319,8 @@ async function main() {
   throw new Error(`Commande inconnue : ${cmd} (base, trames, restaurer, liste).`);
 }
 
-const estPrincipal = !!process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+const reel = (f) => { try { return fs.realpathSync(f); } catch { return path.resolve(f); } }; // lancé par un lien : même script
+const estPrincipal = !!process.argv[1] && import.meta.url === pathToFileURL(reel(process.argv[1])).href;
 if (estPrincipal) {
   main().catch((e) => {
     process.stderr.write(`Sauvegarde continue : ${e?.message || e}\n`);
