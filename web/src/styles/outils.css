@@ -239,7 +239,9 @@ kbd { white-space: nowrap; }
   .view-livre h2, .view-livre h3 { break-after: avoid; }
   .view-livre .ou-feed li, .view-livre .ou-bpage { break-inside: avoid; }
   .view-livre a { color: inherit; text-decoration: none; }
-  @page { margin: 16mm 14mm; }
+  /* 3.2 (VP13) : export PDF du livre : numéro de page en bas (sauf la couverture) ; un chapitre par page (livre.css) */
+  @page { margin: 16mm 14mm 18mm; @bottom-center { content: counter(page); font-size: 9pt; color: #555; } }
+  @page :first { @bottom-center { content: none; } }
 }
 
 /* ------------------------------------------------------------ modules du tableau de bord */

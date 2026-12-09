@@ -35,8 +35,9 @@ def french_words():
 
 
 def french_left(p):
-    """Mots français dans l'interface (hors contenus écrits par les joueurs : .prose, .so-pre, champs de saisie)."""
-    txt = p.evaluate("""() => { const b = document.body.cloneNode(true); b.querySelectorAll('.prose, .so-pre, textarea, input, select, option, .so-fi, .so-hist .s, .so-hist .t, .list .s, .so-present, .pill .num').forEach((e) => e.remove());
+    """Mots français dans l'interface (hors contenus écrits par les joueurs : .prose, .so-pre, champs de saisie ; 3.2 : textes
+    des membres sur la couverture de l'accueil, .couv-m)."""
+    txt = p.evaluate("""() => { const b = document.body.cloneNode(true); b.querySelectorAll('.prose, .so-pre, textarea, input, select, option, .so-fi, .so-hist .s, .so-hist .t, .list .s, .so-present, .pill .num, .couv-m').forEach((e) => e.remove());
       return b.innerText + ' ' + Array.from(document.querySelectorAll('[aria-label],[title],[placeholder]')).map((e) => (e.getAttribute('aria-label') || '') + ' ' + (e.getAttribute('title') || '') + ' ' + (e.getAttribute('placeholder') || '')).join(' '); }""")
     return [w for w in french_words() if re.search(r'(?<![\wÀ-ÿ])' + re.escape(w) + r'(?![\wÀ-ÿ])', txt)]
 

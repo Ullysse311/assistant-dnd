@@ -1,0 +1,54 @@
+/* Livre de campagne feuilletable (3.2, lot 9, VP13, chantier couverture-livre ; views/livre.js, _livre-logic.js).
+   « Feuilleter » : les pages côte à côte, défilement accroché page par page (glisser au doigt, molette, clavier, boutons),
+   la page tourne en perspective pendant le défilement (animation liée au défilement : aucun JavaScript, rien quand les
+   animations sont réduites ou coupées) ; chaque page défile en hauteur si elle est longue. « Lire d'un trait » : le
+   document continu d'avant. Impression (export PDF) : toujours le document, une page par chapitre (outils.css, @page). */
+.lv-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); margin: var(--esp-3) 0 var(--esp-1); }
+.lv-pos { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--on-ink); text-align: center; }
+.lv-keys { margin: 0 0 var(--esp-2); color: var(--on-muted); font-size: var(--fs-0); }
+/* au doigt, l'aide du clavier reste lue (description des pages) sans prendre de place à l'écran */
+@media (pointer: coarse) { .lv-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; } }
+.lv-mode { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.lv-mode .btn { min-height: 44px; }
+.lv-mode .btn[aria-pressed="true"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+/* chapitre : numéro, titre, enluminure générée, date */
+.lv-chap-h { text-align: center; margin-bottom: var(--esp-3); }
+.lv-chap-n { margin: 0; font-variant: small-caps; letter-spacing: .12em; color: var(--muted); }
+.lv-chap-h h2 { margin: 2px 0; }
+.lv-enlu { display: block; width: min(100%, 320px); height: 32px; margin: 4px auto; fill: none; stroke: var(--ornament); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.lv-fin { text-align: center; font-variant: small-caps; letter-spacing: .14em; color: var(--muted); margin: 0 0 var(--esp-3); }
+/* mode Feuilleter */
+.lv-livre[data-mode="flip"] { padding: 0; gap: 0; overflow: hidden; }
+.lv-livre[data-mode="flip"] .lv-pages { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: thin; outline-offset: -3px; }
+.lv-livre[data-mode="flip"] .ou-bpart { display: contents; }
+.lv-livre[data-mode="flip"] .lv-page { flex: 0 0 100%; box-sizing: border-box; scroll-snap-align: start; scroll-snap-stop: always; height: min(76vh, 860px); overflow-x: hidden; overflow-y: auto; margin: 0;
+  padding: clamp(18px, 4vw, 48px); border-radius: 0; background: linear-gradient(90deg, color-mix(in oklch, var(--ink) 9%, transparent), transparent 28px) var(--surface); }
+.lv-livre[data-mode="flip"] .ou-cover.lv-page { background: var(--header-bg); }
+.lv-livre[data-mode="flip"] .lv-inter { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.lv-livre[data-mode="flip"] h2.lv-inter, .lv-livre[data-mode="flip"] .lv-inter .ou-bpart-h { border: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); padding: 0; }
+.lv-livre[data-mode="flip"] h2.lv-inter::after, .lv-livre[data-mode="flip"] .lv-inter .ou-bpart-h::after { content: ""; display: block; width: 4rem; height: 3px; margin: var(--esp-3) auto 0; background: var(--ornament); }
+.lv-livre[data-mode="flip"] .lv-page:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
+@supports (animation-timeline: view()) {
+  :root:not([data-motion="reduced"]):not([data-motion="none"]) .lv-livre[data-mode="flip"] .lv-page { animation: lv-tourne linear both; animation-timeline: view(inline); }
+  @keyframes lv-tourne {
+    entry 0% { transform: perspective(1600px) rotateY(-24deg) scale(.96); opacity: .55; }
+    entry 100% { transform: none; opacity: 1; }
+    exit 0% { transform: none; opacity: 1; }
+    exit 100% { transform: perspective(1600px) rotateY(24deg) scale(.96); opacity: .55; }
+  }
+}
+@media (prefers-reduced-motion: reduce) { .lv-livre .lv-page { animation: none !important; } }
+@media (max-width: 719.98px) {
+  .lv-nav .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .lv-livre[data-mode="flip"] .lv-page { height: min(72vh, 760px); }
+}
+@media print {
+  .lv-nav, .lv-keys, .lv-mode { display: none !important; }
+  .lv-livre .lv-pages, .lv-livre[data-mode="flip"] .lv-pages { display: block; overflow: visible; }
+  .lv-livre[data-mode="flip"] .ou-bpart { display: block; }
+  .lv-livre .lv-page, .lv-livre[data-mode="flip"] .lv-page { height: auto; overflow: visible; animation: none !important; background: none; padding: 0; }
+  .lv-livre .ou-cover.lv-page { background: var(--header-bg); }
+  .lv-livre .lv-inter { break-before: page; padding-top: 6mm; }
+  .lv-livre .lv-chap-h { break-after: avoid; }
+  .lv-enlu { stroke: #555; }
+}

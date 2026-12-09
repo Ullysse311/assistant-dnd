@@ -210,6 +210,7 @@ let scheduled = false;
 let deps = new Set();
 let lastHash = null;
 let lastViewId = null;
+let lastCid = null; // 3.2 (VP44) : campagne du dernier écran dessiné (transition de voyage)
 let booted = false;
 let focusAfter = null; // titre à refocaliser après une transition de vue
 let vtPending = false; // une transition de vue attend son rendu
@@ -393,10 +394,14 @@ function renderNow(noTransition = false) {
   // changement d'écran : transition de vue sobre (amélioration progressive), jamais sous une feuille ouverte. Le rendu
   // se fait DANS la transition (état le plus récent) ; les rendus demandés pendant qu'elle se prépare y sont absorbés.
   // 3.0 (VP5) : aussi dans un même écran quand on suit une carte marquée data-vt (liste du wiki → entrée)
-  const changing = lastViewId !== null && r.hash !== lastHash && (view.id !== lastViewId || heroPending());
+  // 3.2 (lot 9, VP44) : changer de campagne (ou entrer dans une campagne depuis le hall, ou en sortir) est un voyage :
+  // l'écran se replie comme une carte puis la suivante s'ouvre (styles/voyage.css), même quand l'écran garde son nom
+  const voyage = lastViewId !== null && r.hash !== lastHash && (r.cid || null) !== lastCid;
+  const changing = lastViewId !== null && r.hash !== lastHash && (view.id !== lastViewId || heroPending() || voyage);
   if (vtPending && !noTransition) return;
   if (changing && !noTransition && typeof document.startViewTransition === 'function' && motionLevel() !== 'none' && !document.querySelector('dialog[open]') && document.visibilityState === 'visible') {
     document.documentElement.dataset.vt = motionLevel();
+    if (voyage) document.documentElement.dataset.vtVoyage = '1';
     vtPending = true;
     // 3.0 (VP5) : transition nommée (carte → fiche, portrait qui vole) si l'on vient de suivre un lien marqué data-vt
     vtBefore();
@@ -411,11 +416,12 @@ function renderNow(noTransition = false) {
         vtPending = false;
         vtDone();
         delete document.documentElement.dataset.vt;
+        delete document.documentElement.dataset.vtVoyage;
         const el = focusAfter;
         if (el?.isConnected && (document.activeElement === document.body || !document.activeElement)) el.focus({ preventScroll: true });
       });
       return;
-    } catch (e) { vtPending = false; vtDone(); }
+    } catch (e) { vtPending = false; vtDone(); delete document.documentElement.dataset.vtVoyage; }
   }
   renderView(r, view);
 }
@@ -481,6 +487,7 @@ function renderView(r, view) {
       if (h1 && (!a || a === document.body || a === main)) { if (!h1.hasAttribute('tabindex')) h1.setAttribute('tabindex', '-1'); h1.focus({ preventScroll: true }); }
     }
     lastViewId = view.id;
+    lastCid = r.cid || null;
     // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
     try { app.onRendered?.(main); } catch (e) { console.error(e); }
     // première ouverture de la 2.0 : visite des nouveautés (trois écrans), une fois par compte
@@ -535,7 +542,7 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
 
   api.onUnauthorized(() => {
     if (!getMe()) return;
-    ls.del(SESSION_HINT);
+    ls.del(SESSION_HINT); ls.del('gdg.citation');
     clearDraftsOf(getMe().id); // session expirée : pas de saisie en clair laissée sur un appareil partagé
     setMe(null); store.clear(); api.events.disconnect();
     const r = currentRoute();
@@ -581,7 +588,7 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
     await signedIn(res.user, { navigate: false });
   } catch (e) {
     setMe(null);
-    if (!(e.code === 'offline' || e.status === 0)) ls.del(SESSION_HINT);
+    if (!(e.code === 'offline' || e.status === 0)) { ls.del(SESSION_HINT); ls.del('gdg.citation'); }
     // pas de réseau (et non « pas de session ») : on n'envoie pas vers la connexion, on attend le réseau
     if (e.code === 'offline' || e.status === 0) {
       offlineStart = true;
@@ -650,7 +657,7 @@ export async function signOut() {
   }
   if (me) api.queue.clearFor(me.id);
   if (me) clearDraftsOf(me.id);
-  ls.del(SESSION_HINT);
+  ls.del(SESSION_HINT); ls.del('gdg.citation'); // 3.2 (VP44) : la citation montrée au chargement part avec la session
   try { await api.post('/api/auth/logout', {}, { queue: false }); } catch (e) { /* hors ligne : on oublie quand même la session locale */ }
   setMe(null); store.clear(); api.events.disconnect();
   go('#/login', { replace: true });

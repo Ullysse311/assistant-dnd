@@ -307,6 +307,20 @@ export function manifesteHtml(html, manifeste) {
  *   fichiers : thème → ses feuilles (vide : dans app.css) ; rangs : rang de chaque feuille (core/paquets.js) ; auto : thèmes
  *   du mode « Automatique »
  */
+/* 3.2 (lot 9, VP44) : runes du chargement lent, dessinées dans le dépôt (traits de l'alphabet runique ancien, domaine
+   public) ; tracées trois fois (moins de 5 s) puis fixes ; fixes d'emblée avec les animations réduites ou coupées. */
+const RUNES = ['M12 2v28M12 9l8-6M12 16l8-6', 'M6 2v28M18 2v28M6 9l12 9', 'M12 2v28M4 9l8 8 8-8', 'M4 3l16 26M20 3L4 29', 'M12 2v28M12 9l7 6-7 6'];
+const RUNES_CSS = '.booting[data-runes] .skel{display:none}'
+  + '.gdg-runes{display:flex;justify-content:center;gap:14px;margin:28vh auto 14px;color:var(--brand,#2f4a6d)}'
+  + '.gdg-runes svg{width:24px;height:32px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+  + '[data-runes=anime] .gdg-runes path{stroke-dasharray:64;stroke-dashoffset:64;animation:gdg-rune 1.2s ease-in-out 3 alternate forwards}'
+  + '[data-runes=anime] .gdg-runes svg:nth-child(2) path{animation-delay:.15s}[data-runes=anime] .gdg-runes svg:nth-child(3) path{animation-delay:.3s}'
+  + '[data-runes=anime] .gdg-runes svg:nth-child(4) path{animation-delay:.45s}[data-runes=anime] .gdg-runes svg:nth-child(5) path{animation-delay:.6s}'
+  + '@keyframes gdg-rune{to{stroke-dashoffset:0}}'
+  + '.gdg-cit{max-width:30rem;margin:0 auto;padding:0 16px;text-align:center;font-style:italic;line-height:1.4;color:var(--ink,#222)}'
+  + '.gdg-cit small{display:block;font-style:normal;margin-top:4px}'
+  + '@media (prefers-reduced-motion:reduce){.gdg-runes path{animation:none!important;stroke-dashoffset:0!important}}';
+
 export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   const N = { js: noyau.js || [], css: noyau.css || [], textes: noyau.textes || {} };
   const publics = (noyau.publics || []).map((id) => id.replace(/[^\w-]/g, '')).filter(Boolean);
@@ -318,6 +332,7 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   };
   return `/* Grimoire de la Guilde : amorce (scripts/decoupage.mjs) */
 (function () {
+  var RUNES = ${JSON.stringify(RUNES)};
   var w = window, d = document, T = ${JSON.stringify(textesSocle)}, N = ${JSON.stringify(N)}, TH = ${JSON.stringify(TH)}, l = null, i, s, ls, h, sess = false;
   if (w.__gdgBoot || w.__gdgAmorce) return;
   try { theme(); } catch (e) { /* l'appli posera le thème */ }
@@ -346,6 +361,30 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
       if (ancre && ancre.parentNode) ancre.parentNode.insertBefore(e, ancre.nextSibling); else d.head.appendChild(e);
     }
     if (!reste) poser();
+  }
+  // 3.2 (lot 9, VP44) : chargement qui traîne (plus de 0,4 s) : runes qui se tracent et citation de la campagne (gardée
+  // par la couverture, seulement si une session est probable) ; rien si l'appli a déjà dessiné son premier écran
+  if (w.setTimeout) w.setTimeout(runes, 400);
+  function runes() {
+    try {
+      var b = d.querySelector('#view > .booting'), c = null, dv = null, fixe, st, p, q, sm, k, svg = '';
+      if (!b || b.getAttribute('data-runes')) return;
+      try { if (JSON.parse(localStorage.getItem('gdg.session'))) c = JSON.parse(localStorage.getItem('gdg.citation')); dv = JSON.parse(localStorage.getItem('gdg.device')); } catch (x) { /* stockage indisponible */ }
+      fixe = !!(dv && (dv.motion === 'none' || dv.motion === 'reduced')) || !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      b.setAttribute('data-runes', fixe ? 'fixe' : 'anime');
+      st = d.createElement('style');
+      st.textContent = ${JSON.stringify(RUNES_CSS)};
+      b.appendChild(st);
+      for (k = 0; k < RUNES.length; k++) svg += '<svg viewBox="0 0 24 32"><path d="' + RUNES[k] + '"/></svg>';
+      p = d.createElement('div'); p.className = 'gdg-runes'; p.setAttribute('aria-hidden', 'true'); p.innerHTML = svg;
+      b.appendChild(p);
+      if (c && c.q) {
+        q = d.createElement('p'); q.className = 'gdg-cit'; q.textContent = String(c.q).slice(0, 240);
+        if (c.author) { sm = d.createElement('small'); sm.textContent = String(c.author).slice(0, 80); q.appendChild(sm); }
+        b.appendChild(q);
+      }
+      w.__gdgRunes = { at: Date.now(), fixe: fixe, citation: !!(c && c.q) };
+    } catch (e) { /* l'appli arrive de toute façon */ }
   }
   if (/[?&]mock(=|&|$)/.test(location.search) || typeof fetch !== 'function') return;
   try { l = JSON.parse(localStorage.getItem('gdg.lang')); sess = !!JSON.parse(localStorage.getItem('gdg.session')); } catch (e) { /* stockage indisponible */ }

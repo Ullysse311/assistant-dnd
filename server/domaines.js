@@ -54,13 +54,15 @@ export const DOMAINES = {
     role: 'Campagnes, membres, invitations, réglages, quotas et cycle de vie (archive, transmission, clone, export et import '
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
-      + 'personnalisées, résumé des hubs de navigation, '
+      + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, '
       + 'succès du groupe, Slack.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
       // 3.1 (lot 6, BK8) : wiki écrit à plusieurs en direct (document partagé d'une entrée)
       'coedition',
+      // 3.2 (lot 9, VP10) : couverture de la campagne (ce qui est publié à toute la table)
+      'couverture',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage

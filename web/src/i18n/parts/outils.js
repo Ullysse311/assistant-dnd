@@ -496,8 +496,6 @@ const fr = {
   'outils.cmd.does': 'Effet',
 
   // livre de campagne
-  'outils.book.print': 'Imprimer / enregistrer en PDF',
-  'outils.book.printHint': 'Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » pour garder un fichier.',
   'outils.book.kicker': 'Livre de campagne',
   'outils.book.generated': 'Édité le {date}',
   'outils.book.countS': { one: '{n} session', other: '{n} sessions' },
@@ -1097,8 +1095,6 @@ const en = {
   'outils.cmd.example': 'Example',
   'outils.cmd.does': 'Effect',
 
-  'outils.book.print': 'Print / save as PDF',
-  'outils.book.printHint': 'In the print dialog, choose "Save as PDF" to keep a file.',
   'outils.book.kicker': 'Campaign book',
   'outils.book.generated': 'Printed on {date}',
   'outils.book.countS': { one: '{n} session', other: '{n} sessions' },
