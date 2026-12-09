@@ -5,6 +5,7 @@
 //  - campagnes : actives, en sommeil (ni soirée ni activité depuis 90 jours, création comprise), archivées ; le détail de chacune (MJ,
 //    membres, dernière soirée, dernière activité, place, IA du mois) complète « Campagnes du serveur » (campaignFacts) ;
 //  - tendances : soirées par mois, coût estimé de l'IA payée par les clés partagées par mois.
+import { sqlHorsBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 import fs from 'node:fs';
 import { dirSize } from './health.js';
 import { customPrices, campaignMonth, serverView } from './aiusage.js';
@@ -35,7 +36,8 @@ export function campaignFacts(ctx, nowMs = Date.now()) {
       UNION ALL SELECT id, created_at FROM campaigns
     ) GROUP BY cid`).all().map((r) => [r.cid, r.at]));
   const out = {};
-  for (const c of ctx.db.prepare('SELECT id FROM campaigns').all()) {
+  // 3.2 (lot 10, UX7) : les campagnes d'essai des comptes ne sont pas des campagnes du serveur
+  for (const c of ctx.db.prepare(`SELECT id FROM campaigns c WHERE ${sqlHorsBac('c')}`).all()) {
     const s = sessions.get(c.id);
     const at = acts.get(c.id) || null;
     out[c.id] = { lastSessionDay: s?.last || null, sessions: s?.n || 0, lastActivityAt: at, asleep: campaignAsleep(s?.last, at, nowMs), ai: campaignMonth(ctx, c.id, custom) };
@@ -61,7 +63,7 @@ export function dashboard(ctx, nowMs = Date.now()) {
     db: fileSize(cfg.dbFile), wal: fileSize(`${cfg.dbFile}-wal`), uploads: uploads.bytes, uploadsFiles: uploads.files, backups: backups.bytes, backupsFiles: backups.files,
   };
   const facts = campaignFacts(ctx, nowMs);
-  const camps = ctx.db.prepare('SELECT id, archived_at FROM campaigns').all();
+  const camps = ctx.db.prepare(`SELECT id, archived_at FROM campaigns c WHERE ${sqlHorsBac('c')}`).all();
   const live = camps.filter((c) => !c.archived_at);
   const campaigns = { total: camps.length, active: live.filter((c) => !facts[c.id].asleep).length, asleep: live.filter((c) => facts[c.id].asleep).length, archived: camps.length - live.length };
   // tendances sur 12 mois (mois en cours compris)

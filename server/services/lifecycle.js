@@ -17,6 +17,7 @@ import { revokeByCreator as revokeDisplays } from './display.js';
 import { forget as forgetAmbiance } from './ambiance.js';
 import { assertMayCreate, applyQuota, quotaOf, grantOf, activeCreated, usage, creationRights } from './quotas.js';
 import { clonePick, cloneSettings, cloneData, remapIds, remapJson, unlinkMissing } from '../../shared/campagnes.js';
+import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 
 const MB = 1024 * 1024;
 
@@ -46,6 +47,7 @@ const publish = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'campaign', id: cid,
 /** Archive : la campagne passe en lecture seule pour tous (lib/archived.js), sans notifications ni rappels. */
 export function archive(ctx, user, cid) {
   const { c } = manager(ctx, user, cid);
+  refuserSiBac(ctx, c.id); // 3.2 (UX7) : une campagne d'essai se supprime, elle ne s'archive pas
   if (c.archived_at) return state(ctx, c.id);
   ctx.db.prepare('UPDATE campaigns SET archived_at = ?, archived_by = ? WHERE id = ?').run(now(), user.id, c.id);
   forgetAmbiance(ctx, c.id); // 2.10 (revue) : l'ambiance en cours s'arrête ; désarchivée, la campagne repart en silence
@@ -90,6 +92,7 @@ export function state(ctx, cid) {
  */
 export function transfer(ctx, user, cid, { userId, keepGm = true, demoteOthers = false } = {}) {
   const { c, role } = manager(ctx, user, cid);
+  refuserSiBac(ctx, c.id); // 3.2 (UX7) : la campagne d'essai reste au compte qui l'a ouverte
   const target = ctx.db.prepare('SELECT u.id, u.username, u.display_name, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.user_id = ?').get(c.id, String(userId || ''));
   if (!target) throw notFound('Membre introuvable.');
   if (target.id === user.id) throw bad('Choisis un autre membre que toi.');
@@ -159,6 +162,7 @@ export function parentsFirst(list, ids) {
  */
 export function cloneCampaign(ctx, user, cid, { name } = {}) {
   manager(ctx, user, cid);
+  refuserSiBac(ctx, cid); // 3.2 (UX7) : rien ne sort de la campagne d'essai
   const grant = assertMayCreate(ctx, user);
   const plan = clonePlan(ctx, user, cid);
   const src = plan.c;

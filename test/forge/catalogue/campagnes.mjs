@@ -364,6 +364,31 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.essai',
+    titre: { fr: 'Premiers pas : campagne d’essai privée, guidée selon le rôle, supprimée d’un geste (3.2, UX7)' },
+    acteur: 'joueur',
+    etapes: [
+      'Depuis le hall, ouvrir une campagne d’essai en joueur ou en MJ (aucun droit de créer demandé)',
+      'Suivre le guide pas à pas (fiche, dés, combat, PNJ, carte ; ou PNJ, carte, combat, écran du MJ, fiche)',
+      'Supprimer l’essai d’un geste, puis en rouvrir un autre',
+    ],
+    attendu: 'Seul le compte la voit : ni invitation, ni transmission, ni copie, ni archive, ni vitrine (403 sandbox_private) ; '
+      + 'l’administration ne la compte pas comme campagne du serveur ; 5 Mo, aucune IA sur clé partagée, une à la fois (409), '
+      + 'quelques-unes par jour (429) ; supprimée, rien n’en reste (tables, index, fichiers sur le disque)',
+    elements: [
+      'route:GET /me/sandbox',
+      'route:POST /me/sandbox',
+      'route:DELETE /me/sandbox',
+      'route:PUT /campaigns/:cid/sandbox',
+      'ecran:campaigns',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/bacasable.test.js',
+    ],
+  },
+  {
     id: 'campagnes.fichiers',
     titre: { fr: 'Fichiers envoyés (images, PDF) de la campagne' },
     acteur: 'joueur',

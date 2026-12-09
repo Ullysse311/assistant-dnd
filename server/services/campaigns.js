@@ -21,6 +21,7 @@ import { cleanModules, cleanVocab, isOn } from '../../shared/modules.js';
 import { forget as forgetAmbiance } from './ambiance.js';
 import { cleanFollowerRules } from '../../shared/followers.js';
 import { onMemberGone as pretiresRendus } from './pretires.js'; // 3.2 (JO8)
+import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -65,6 +66,8 @@ export function checkSettings(settings, { creating = false } = {}) {
   if (s.classicFeats !== undefined && typeof s.classicFeats !== 'boolean') throw bad('Réglage « dons de la version » : oui ou non attendu.', 'bad_request');
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
+  // 3.2 (lot 10, UX7) : campagne d'essai : seulement par services/bacasable.js (jamais retirée ni posée par les réglages)
+  delete s.bac;
   return s;
 }
 /** Réglage « dés sur l'écran de table » : { show, combatOnly, duration (3 à 15 s), size: s|m|l } (remplace tout l'objet). */
@@ -186,6 +189,7 @@ export function createInvite(ctx, user, { campaignId = null, role = 'player', da
   // 3.2 (AD4) : un co-administrateur (user.delegue) ne crée jamais un administrateur
   if (makeAdmin && (!user.isAdmin || user.delegue)) throw forbidden('Réservé à l’administrateur.');
   if (campaignId && isArchived(ctx, campaignId)) throw archivedError();
+  refuserSiBac(ctx, campaignId); // 3.2 (lot 10, UX7) : la campagne d'essai n'a jamais d'autre membre
   const token = newToken(24);
   const t = now();
   ctx.db.prepare('INSERT INTO invites (token_hash, campaign_id, role, make_admin, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')

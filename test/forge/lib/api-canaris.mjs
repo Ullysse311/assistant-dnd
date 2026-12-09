@@ -222,6 +222,16 @@ export async function semer(m, f) {
     k.refs.entries = ok(await c.ancien.post(`/api/campaigns/${v.id}/entries`, { type: 'note', title: `Voisin ${k.jeton}`, body: k.jeton, visibility: 'group' }), k.lieu).id;
     k.refs.campagne = v.id;
   }
+  // 3.2 (lot 10, UX7) : campagne d'essai du joueur (bac à sable des premiers pas). Personne d'autre ne la lit, pas même
+  // l'administrateur (ni ses listes de campagnes et de comptes, ni son tableau de bord) ; la moisson de la campagne
+  // voisine (ci-dessous) y cherche aussi « canari » : rien d'une vraie campagne n'y remonte.
+  k = canari('essai', 'campagne d’essai du joueur (nom et note)', ['joueur']);
+  {
+    const b = ok(await c.joueur.post('/api/me/sandbox', { role: 'gm' }), k.lieu);
+    ok(await c.joueur.patch(`/api/campaigns/${b.campaignId}`, { name: `Essai ${k.jeton}` }), k.lieu);
+    k.refs.entries = ok(await c.joueur.post(`/api/campaigns/${b.campaignId}/entries`, { type: 'note', title: `Essai ${k.jeton}`, body: k.jeton, visibility: 'group' }), k.lieu).id;
+    k.refs.campagne = b.campaignId;
+  }
   // 3.1 (lot 6, BK8) : édition à plusieurs. Un passage écrit puis effacé (à plusieurs) pendant que la note du joueur
   // était privée, avant sa publication au groupe en page commune : personne ne doit jamais le relire (pierres tombales
   // sans texte), pas même son auteur (il l'a effacé). Une note des MJ écrite à plusieurs : les MJ seulement.
@@ -297,10 +307,10 @@ async function moissonGet(m, f, canaris, det, { routes, decl }) {
       }
     }
   }
-  // campagne voisine : son seul membre la lit ; les autres acteurs essaient ses adresses
+  // campagne voisine (et campagne d'essai, 3.2) : son seul membre la lit ; les autres acteurs essaient ses adresses
   for (const k of canaris.filter((x) => x.refs.campagne)) {
     for (const acteur of ACTEURS) {
-      for (const url of [`/api/campaigns/${k.refs.campagne}/entries`, `/api/campaigns/${k.refs.campagne}/entries/${k.refs.entries}`, `/api/campaigns/${k.refs.campagne}/search?q=${k.jeton}`, `/api/campaigns/${k.refs.campagne}/export?scope=readable`]) await lire(acteur, url, m.clients[acteur]);
+      for (const url of [`/api/campaigns/${k.refs.campagne}/entries`, `/api/campaigns/${k.refs.campagne}/entries/${k.refs.entries}`, `/api/campaigns/${k.refs.campagne}/search?q=${k.jeton}`, `/api/campaigns/${k.refs.campagne}/search?q=canari`, `/api/campaigns/${k.refs.campagne}/export?scope=readable`]) await lire(acteur, url, m.clients[acteur]);
     }
   }
   // recherche : chaque jeton, et le préfixe commun
