@@ -12,6 +12,7 @@ import { esc } from '../core/util.js';
 import { sheet as openSheet, fieldHtml } from '../core/dom.js';
 import { portraitHtml, lookDe, lookStyle, GRAVURES, glisser, touche } from '../core/portrait.js';
 import { patchCharMeta, uploadAsset, assetUrl } from './_espace.js';
+import { alleger } from '../core/alleger.js';
 
 const PAS_ZOOM = 0.1;
 
@@ -99,7 +100,8 @@ export async function portraitSheet(ctx, c) {
         const b = /** @type {HTMLButtonElement} */ (e.currentTarget); b.disabled = true;
         try {
           const patch = { portraitLook: look };
-          if (file) patch.portrait = (await uploadAsset(ctx, file, 'group')).id;
+          // 3.2 (SV8) : portrait réduit (768 px au plus) et réencodé en WebP dans le navigateur avant l'envoi
+          if (file) patch.portrait = (await uploadAsset(ctx, (await alleger(file, 'portrait')).file, 'group')).id;
           await patchCharMeta(ctx, c, patch, { label: t('espace.portrait.saved'), undoPatch: { portrait: c.portrait || null, portraitLook: c.portraitLook || null } });
           api.close(true);
         } finally { busy = false; b.disabled = false; }

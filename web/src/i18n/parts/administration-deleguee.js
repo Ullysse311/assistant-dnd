@@ -152,6 +152,9 @@ const fr = {
   'adm.log.account_exported': '{actor} a téléchargé ses données',
   'adm.log.accounts_purged': 'Traces de comptes supprimés purgées',
   'adm.log.privacy_settings': '{actor} a réglé les données personnelles',
+  // ---- SV8 images allégées
+  'adr.img.original': 'Garder l’image d’origine',
+  'adr.img.originalHint': 'Sinon la carte est réduite à 4096 px et envoyée en WebP, bien plus légère à charger pour tout le monde.',
 };
 
 const en = {
@@ -305,6 +308,9 @@ const en = {
   'adm.log.account_exported': '{actor} downloaded their data',
   'adm.log.accounts_purged': 'Traces of deleted accounts purged',
   'adm.log.privacy_settings': '{actor} changed the personal data settings',
+  // ---- SV8 lighter images
+  'adr.img.original': 'Keep the original image',
+  'adr.img.originalHint': 'Otherwise the map is scaled down to 4096 px and sent as WebP, much lighter to load for everyone.',
 };
 
 export default { fr, en };
