@@ -14,6 +14,9 @@
 //   curseur d'un joueur à qui lit la carte, l'écran précis du MJ jamais chez un joueur, la difficulté en direct au MJ seul ;
 // - wiki écrit à plusieurs (3.1, lot 6, BK8 ; lib/qa8-coedition.mjs) : convergence de trois éditeurs simultanés, rien
 //   vers qui n'a pas rejoint ou ne peut pas modifier, droits retirés en cours d'édition ;
+// - file d'envoi hors ligne (3.2, lot 10, UX10 ; lib/qa8-file-horsligne.mjs) : même opération envoyée en même temps
+//   (une écriture), file rejouée après une coupure (ordre, sans doublon, versions rebasées), conflit avec les deux
+//   versions, rien d'une page devenue réservée au MJ au rejeu (QA5) ;
 // - scénarios de navigateur (test/e2e/scenarios/test_temps_reel.py, cinq contextes d'un même Chrome) : la soirée courte
 //   au niveau chantier (et version), la courte et la longue la nuit.
 // Niveau chantier : une version courte (moins de 4 minutes) ; nuit : courses répétées, gros écart (> REPLAY_MAX), soirée longue.
@@ -26,6 +29,7 @@ import { ecouterSse } from '../lib/api-client.mjs';
 import { regieDiffusion } from '../lib/qa8-ecran-cinema.mjs';
 import { niveauEcran } from '../lib/qa8-heros-prestige.mjs';
 import { coeditionDiffusion } from '../lib/qa8-coedition.mjs';
+import { fileHorsLigne } from '../lib/qa8-file-horsligne.mjs';
 
 export const couche = { code: 'QA8', nom: { fr: 'Temps réel et concurrence', en: 'Real time and concurrency' }, niveaux: ['chantier', 'version', 'nuit'] };
 
@@ -84,6 +88,9 @@ export async function lancer({ racine, niveau = 'chantier', journal = () => {}, 
     // 3.1 (lot 6, recherche-wiki-direct, BK8) : wiki écrit à plusieurs (opérations relayées aux seuls éditeurs)
     await coeditionDiffusion(m, f, v, chiffres, { flux, attendre, fermer, pause });
     journal(`QA8 wiki écrit à plusieurs : ${v.n} vérifications, ${v.problemes.length} problème(s)`);
+    // 3.2 (lot 10, notifications-horsligne, UX10) : file d'envoi hors ligne rejouée (sans doublon, ordre, conflit, QA5)
+    await fileHorsLigne(m, f, v, chiffres, { flux, attendre, fermer, pause });
+    journal(`QA8 file hors ligne : ${chiffres.file_rejouees} opérations rejouées, ${v.problemes.length} problème(s)`);
     await courses(m, f, v, chiffres, nuit ? 15 : 2);
     journal(`QA8 courses : ${chiffres.courses} courses, ${chiffres.perdants} perdants`);
     await coupure(m, f, v, chiffres, nuit);
