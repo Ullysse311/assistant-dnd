@@ -99,7 +99,7 @@ export const SCHEMAS_DONNEES = Object.freeze({
   clock: type({ segments: entier(1, 24), filled: entier(0, 24), faction: lien(), quest: lien(), pace: objet({ per: parmi(['session', 'days']), n: entier(1, 8), every: entier(1, 365) }), consequence: texte() }),
   downtime: type({ characterId: id(), activity: parmi(STATUTS.activite), status: parmi(STATUTS.downtime), log: listeBrute() }),
   trap: type({ fx: objetBrut(), tiers: listeBrute(), checks: listeBrute(), conds: listeBrute() }),
-  poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant() }),
+  poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant(), between: bool() }), // 3.2 (JO10) : between, sondage entre deux soirées
   plan: type({ v: nombre(), status: parmi(STATUTS.plan), sessionId: id(), expeditionId: id(), current: id(), scenes: listeBrute(), clues: listeBrute(), found: listeBrute() }),
   ambiance: type({ tracks: listeBrute(), trigger: parmi(['opening', 'combat']) }),
   follower: type({ role: texte(), status: texte(), cr: objetBrut(), dues: listeBrute(), past: listeBrute(), shares: listeBrute() }),

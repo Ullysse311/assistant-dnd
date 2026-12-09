@@ -23,6 +23,35 @@ export const POLL_LIMITS = Object.freeze({
 export const DURATIONS = Object.freeze([30, 60, 120, 0]);
 export const DEFAULT_DURATION = 60;
 
+/* 3.2 (lot 9, JO10) : sondage entre deux soirées (« Où va-t-on la prochaine fois ? »). Même entrée `poll`, publiée au
+   groupe, mais rattachée à aucune soirée (session_id NULL) : data.between = true, data.duration = null et data.endsAt =
+   la date de fin choisie, de 10 minutes à 30 jours plus tard ; fermé par la tâche durable « sondage.fermer » à cette
+   date. Au plus maxOpen sondages entre deux soirées ouverts à la fois par campagne ; un sondage fermé reste sur
+   l'accueil recentDays jours. */
+export const BETWEEN = Object.freeze({ minMin: 10, maxDays: 30, maxOpen: 5, recentDays: 3, defaultDays: 3 });
+
+/**
+ * Date de fin d'un sondage entre deux soirées : { endsAt } (ISO, à la seconde) ou { error: 'poll_ends' } (date illisible,
+ * moins de 10 minutes ou plus de 30 jours plus tard).
+ * @param {unknown} value
+ * @param {number} [nowMs]
+ * @returns {{ endsAt: string, error?: undefined } | { error: string, endsAt?: undefined }}
+ */
+export function cleanEndsAt(value, nowMs = Date.now()) {
+  const t = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value.slice(0, 40)) : NaN;
+  if (!Number.isFinite(t)) return { error: 'poll_ends' };
+  if (t < nowMs + BETWEEN.minMin * 60000 - 1000 || t > nowMs + BETWEEN.maxDays * 86400000) return { error: 'poll_ends' };
+  return { endsAt: new Date(Math.floor(t / 1000) * 1000).toISOString() };
+}
+
+/** Un sondage entre deux soirées encore ouvert, ou fermé il y a moins de recentDays jours (montré sur l'accueil) ? */
+export function betweenRecent(data, nowMs = Date.now()) {
+  const st = pollStatus(data, nowMs);
+  if (st.open) return true;
+  const c = Date.parse(st.closedAt || '');
+  return Number.isFinite(c) && nowMs - c < BETWEEN.recentDays * 86400000;
+}
+
 // eslint-disable-next-line no-control-regex
 const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const line = (v) => String(v ?? '').replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim();

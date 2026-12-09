@@ -78,6 +78,10 @@ const TEXT = {
     // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte (hors campagne)
     access_request: (p) => ({ title: `Demande d’accès : ${p.by || ''}`, body: `Veut héberger « ${p.campaign || ''} » sur ce Grimoire.` }),
     access_answer: (p) => ({ title: p.accepted ? 'Ta demande d’accès est acceptée' : 'Ta demande d’accès est refusée', body: p.reply || (p.accepted ? `Tu peux créer ${p.max || 1} campagne(s).` : '') }),
+    // 3.2 (JO10) : sondage entre deux soirées posé, puis son résultat (services/polls.js ; jamais de nom de votant)
+    poll: (p) => (p.action === 'closed'
+      ? { title: `Sondage clos : ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Égalité : ${p.winners.join(', ')}` : `« ${p.winners?.[0] || ''} » l’emporte`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'Aucun vote.' }
+      : { title: `Sondage de ${p.by || '?'} : ${p.title || ''}`, body: 'À voter avant la prochaine session.' }),
     mfa_reset: (p) => ({ title: 'Double authentification réinitialisée', body: `${p.by ? `${p.by} a retiré` : 'L’administrateur a retiré'} ton appli d’authentification, tes codes de secours et tes clés d’accès. Réactive-les dans Réglages → Connexion et sécurité.` }),
   },
   en: {
@@ -108,6 +112,9 @@ const TEXT = {
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
     access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),
     access_answer: (p) => ({ title: p.accepted ? 'Your access request was accepted' : 'Your access request was declined', body: p.reply || (p.accepted ? `You can create ${p.max || 1} campaign(s).` : '') }),
+    poll: (p) => (p.action === 'closed'
+      ? { title: `Poll closed: ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Tie: ${p.winners.join(', ')}` : `“${p.winners?.[0] || ''}” wins`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'No votes.' }
+      : { title: `Poll from ${p.by || '?'}: ${p.title || ''}`, body: 'Vote before the next session.' }),
     mfa_reset: (p) => ({ title: 'Two-step verification reset', body: `${p.by || 'The administrator'} removed your authenticator app, backup codes and passkeys. Set them up again in Settings → Sign-in security.` }),
   },
 };
