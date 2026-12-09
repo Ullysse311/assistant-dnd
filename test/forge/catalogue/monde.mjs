@@ -318,6 +318,24 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.carte-clavier',
+    titre: { fr: 'La carte au clavier : jeton, règle et gabarit aux flèches (3.2, UX9)' },
+    acteur: 'mj',
+    etapes: [
+      'Tab jusqu’à un jeton, Entrée, flèches : le jeton avance d’une case',
+      'Règle : flèches depuis le jeton choisi, distance lue ; Entrée repart du bout',
+      'Gabarit : flèches pour l’origine, R pour tourner de 15°, Échap pour l’effacer',
+    ],
+    attendu: 'Mêmes états que le pointeur (règle, brouillon de gabarit), annoncés au lecteur d’écran ; carrés et hexagones ; rendu de la carte vivante inchangé (jetons, scène et couches identiques avec les grandes cibles)',
+    elements: [
+      'ecran:carte',
+    ],
+    verifie_par: [
+      'unit:test/web/accessibilite.test.js',
+      'e2e:test_accessibilite.py',
+    ],
+  },
+  {
     id: 'monde.carte-vivante-sorts',
     titre: { fr: 'Carte vivante : effets de sorts sur le plateau (3.1, VP8, VP29, VP31)' },
     acteur: 'mj',

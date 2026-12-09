@@ -199,6 +199,25 @@ export const cas = [
     ],
   },
   {
+    id: 'soiree.annonces-combat',
+    titre: { fr: 'Annonces du combat pour les lecteurs d’écran : « C’est ton tour », rounds, PV (3.2, UX9)' },
+    acteur: 'joueur',
+    etapes: [
+      'Le MJ lance un combat avec un combattant caché ; le joueur y entre',
+      'Tour suivant jusqu’au joueur : « C’est ton tour, … » annoncé poliment',
+      'Dégâts, soins, créature à terre, fin du combat',
+    ],
+    attendu: 'Région polie à part (role="log"), rien d’assertif ; jamais le nom ni le tour d’un combattant caché ; FR et EN',
+    elements: [
+      'route:POST /campaigns/:cid/combats/:id/ops',
+      'ecran:combat',
+    ],
+    verifie_par: [
+      'unit:test/web/accessibilite.test.js',
+      'e2e:test_accessibilite.py',
+    ],
+  },
+  {
     id: 'soiree.sondages',
     titre: { fr: 'Sondage éclair à la table' },
     acteur: 'mj',
