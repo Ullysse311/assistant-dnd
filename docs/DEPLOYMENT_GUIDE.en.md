@@ -368,7 +368,7 @@ To revoke Claude's access for an account (lost device, or any doubt): `sudo /opt
 The Grimoire's built-in AI features use an Anthropic API key, in this order of priority:
 
 1. a player's **personal key**, entered in **Settings → In-app AI → My Anthropic key** (stored encrypted on the server);
-2. the **campaign key**, entered by the GM in **Settings → Campaign → Campaign Slack and AI → Campaign Anthropic key**;
+2. the **campaign key**, entered by the GM in **Settings → Campaign → Campaign Slack, Discord and AI → Campaign Anthropic key**;
 3. the **server key**, `ANTHROPIC_API_KEY` in `deploy/.env`.
 
 With no key at all, these features are simply hidden. The Claude connector (§ 6) needs no key: it uses each player's own Claude subscription.
