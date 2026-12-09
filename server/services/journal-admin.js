@@ -39,7 +39,7 @@ export function auditCsv(ctx, filtres, { lang = 'fr' } = {}) {
   const head = lang === 'en' ? ['date', 'by', 'action', 'target', 'campaign', 'detail'] : ['date', 'auteur', 'action', 'personne visée', 'campagne', 'détail'];
   const { items } = listAdmin(ctx, { ...filtres, limit: MAX_CSV, max: MAX_CSV });
   const lignes = items.map((a) => [a.createdAt, nomDe(a.actorName, a.actorUsername, a.cli, lang), a.action, nomDe(a.targetName, a.targetUsername, false, lang), a.campaignName || '', a.detail ? JSON.stringify(a.detail) : '']);
-  return `﻿${[head, ...lignes].map((l) => l.map((c) => celluleCsv(c, sep)).join(sep)).join('\r\n')}\r\n`;
+  return `\ufeff${[head, ...lignes].map((l) => l.map((c) => celluleCsv(c, sep)).join(sep)).join('\r\n')}\r\n`;
 }
 
 /** Durée de conservation du journal (jours) ou null (tout garder). @param {any} ctx */

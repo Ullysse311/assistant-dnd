@@ -292,4 +292,131 @@ export const cas = [
       'e2e:test_api_v1.py',
     ],
   },
+  // 3.2 (lot 8, chantier supervision-usage)
+  {
+    id: 'administration.serveur-direct',
+    titre: { fr: 'Voir le serveur en direct et ses courbes sur 30 jours ; mesures pour Prometheus (3.2, SV3 + AD1)' },
+    acteur: 'admin',
+    etapes: [
+      'Ouvrir Réglages → Administration → Serveur en direct (connectés, soirées, temps de réponse, erreurs, disque, base, mémoire)',
+      'Lire les six courbes sur 30 jours (SVG maison), ouvrir « Voir en tableau », au téléphone et en mode sombre',
+      'Lire /api/metrics en local, avec une session d’administrateur ou le jeton d’API d’un administrateur',
+    ],
+    attendu: 'Réservé à l’administrateur (403 sinon, /metrics refusé derrière un mandataire sans session ni jeton d’administrateur) ; routes nommées par leur motif, jamais d’identifiant ni de contenu',
+    elements: [
+      'route:GET /metrics',
+      'route:GET /admin/metrics',
+      'route:GET /admin/metrics/history',
+      'aide:surveillance',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+      'unit:test/web/supervision.test.js',
+      'e2e:test_supervision_usage.py',
+    ],
+  },
+  {
+    id: 'administration.mesures-usage',
+    titre: { fr: 'Mesures d’usage anonymes : écrans, chargements réels, erreurs par version ; coupure et refus (3.2, AD9)' },
+    acteur: 'admin',
+    etapes: [
+      'Le navigateur d’un membre envoie ses lots (écran et temps de chargement seulement)',
+      'L’administrateur lit Réglages → Administration → Mesures d’usage, puis les coupe (confirmation)',
+      'Un membre coche « Ne pas compter mes visites » dans Réglages → Confidentialité et partage',
+    ],
+    attendu: 'Agrégées par jour sur le serveur : ni compte, ni campagne, ni contenu ; rien gardé quand l’administrateur les coupe ou quand le membre refuse ; changement journalisé (usage_policy)',
+    elements: [
+      'route:POST /usage',
+      'route:GET /admin/usage',
+      'route:PUT /admin/usage/policy',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+      'unit:test/web/supervision.test.js',
+      'e2e:test_supervision_usage.py',
+    ],
+  },
+  {
+    id: 'administration.journal-filtre',
+    titre: { fr: 'Chercher dans le journal d’administration, l’exporter en CSV, régler sa conservation (3.2, AD5)' },
+    acteur: 'admin',
+    etapes: [
+      'Filtrer par qui, quoi (groupe d’actions), du, au, texte',
+      'Exporter en CSV les mêmes lignes',
+      'Régler la conservation (confirmation) : les lignes plus anciennes sont oubliées',
+    ],
+    attendu: 'CSV échappé (guillemets, formules neutralisées) ; jamais de contenu privé ; purge comptée au journal (audit_purged), conservation journalisée (audit_retention)',
+    elements: [
+      'route:GET /admin/audit/search',
+      'route:GET /admin/audit/csv',
+      'route:PUT /admin/audit/retention',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+      'e2e:test_supervision_usage.py',
+    ],
+  },
+  {
+    id: 'administration.sante-comptes',
+    titre: { fr: 'Santé des comptes et gestes groupés confirmés (3.2, AD6)' },
+    acteur: 'admin',
+    etapes: [
+      'Filtrer les comptes inactifs, sans double authentification, à l’adresse non vérifiée ou aux vieilles connexions',
+      'Cocher des comptes, « Déconnecter » (confirmation)',
+      'Avec les courriels réglés : « Envoyer un rappel » aux adresses vérifiées',
+    ],
+    attendu: 'Comptes déconnectés de partout (site et Claude) ; rappel refusé sans courriels (409 mail_off) ; compte de la sonde jamais listé ; chaque geste journalisé',
+    elements: [
+      'route:GET /admin/accounts/health',
+      'route:POST /admin/accounts/bulk',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+      'e2e:test_supervision_usage.py',
+    ],
+  },
+  {
+    id: 'administration.limites',
+    titre: { fr: 'Limites par compte, réponse bornée, lecture massive signalée, place maximale par membre (3.2, SV10)' },
+    acteur: 'admin',
+    etapes: [
+      'Lire les seuils par minute, la taille maximale d’une réponse et le seuil de lecture massive',
+      'Fixer la place maximale par membre (confirmation)',
+    ],
+    attendu: '429 rate_limited avec Retry-After au-delà du seuil (le rejeu Idempotency-Key ne contourne rien) ; 413 response_too_large ; lecture massive : alerte à l’administrateur, rien de bloqué ; envoi au-delà de la place : 413 quota_user_storage ; QA10 reste vert',
+    elements: [
+      'route:GET /admin/limits',
+      'route:PUT /admin/limits',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+    ],
+  },
+  {
+    id: 'administration.sonde',
+    titre: { fr: 'Sonde de production : éteinte par défaut, allumée, passage, résultat (3.2, QA11)' },
+    acteur: 'admin',
+    etapes: [
+      'Allumer la sonde (confirmation) : compte et campagne cachée créés',
+      '« Passer maintenant » : connexion, fiche, temps réel, dés, connecteur, déconnexion',
+      'Lire le résultat dans le panneau, dans le bilan de santé et dans /api/health en local ; éteindre la sonde',
+    ],
+    attendu: 'Éteinte par défaut (aucun compte, aucun passage) ; la sonde n’ouvre que sa campagne et ne change rien chez les joueurs ; éteinte : compte bloqué ; probe_enabled / probe_disabled au journal ; 409 probe_off pour un passage demandé sonde éteinte',
+    elements: [
+      'route:GET /admin/probe',
+      'route:POST /admin/probe/enable',
+      'route:POST /admin/probe/disable',
+      'route:POST /admin/probe/run',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/supervision.test.js',
+      'e2e:test_supervision_usage.py',
+    ],
+  },
 ];

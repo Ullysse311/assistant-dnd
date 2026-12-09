@@ -173,7 +173,7 @@ export const VIEW_OF_KEY = {
   tv: 'ecran-mj', bonus: 'ecran-mj', xp: 'ecran-mj',
   versions: 'settings/campagne', maison: 'settings/campagne', jalons: 'settings/campagne',
   'objets-maison': 'wiki', creation: 'fiche', niveau: 'fiche',
-  sauvegardes: 'settings/admin', 'premier-demarrage': 'settings/admin', 'deploiement-campagne': 'settings/admin', restauration: 'settings/admin',
+  sauvegardes: 'settings/admin', 'premier-demarrage': 'settings/admin', 'deploiement-campagne': 'settings/admin', restauration: 'settings/admin', surveillance: 'settings/admin',
   connecteur: 'settings/claude',
 };
 const NO_CHIP = new Set(['e', 'accueil', 'aide', 'raccourcis', 'visibilite', 'commande', 'recherche', 'imprimer']);

@@ -1,7 +1,7 @@
 // Supervision détaillée (3.2, lot 8, SV3) et historique du tableau de bord du serveur (AD1).
 //  - Mesures internes, en mémoire du processus : temps de réponse de chaque route de l'API (histogramme à tranches
 //    fixes : percentiles p50, p95, p99 sans garder chaque mesure), réponses en erreur (5xx), fenêtre glissante des 60
-//    dernières minutes (alerte « lenteur »), connexions temps réel, comptes connectés, soirées en cours, mémoire,
+//    dernières minutes (alerte « lenteur »), connexions temps réel, comptes connectés, sessions en cours, mémoire,
 //    file des tâches, taille de la base, place disque. Clé d'une route = méthode + motif Express (« GET
 //    /campaigns/:cid/entries ») : jamais un identifiant, jamais un paramètre, jamais un contenu.
 //  - Exposées au tableau de bord de l'administrateur (GET /api/admin/metrics) et au format Prometheus (GET /api/metrics)
@@ -163,7 +163,7 @@ export function recentes(ctx, min = 15) {
   return { min, n: h.n, p50: percentile(h, 0.5), p95: percentile(h, 0.95), erreurs };
 }
 
-/** Connexions temps réel, comptes connectés en direct, campagnes ouvertes, soirées en cours. @param {any} ctx */
+/** Connexions temps réel, comptes connectés en direct, campagnes ouvertes, sessions en cours. @param {any} ctx */
 export function enDirect(ctx) {
   const st = ctx.hub?.stats ? ctx.hub.stats() : { connections: ctx.hub?.count?.() || 0, users: 0, campaigns: 0 };
   let sessions = 0;
@@ -301,7 +301,7 @@ export function prometheus(ctx) {
   g('grimoire_http_errors_total', 'Réponses en erreur du serveur (5xx) par route.', 'counter', [...m.routes].map(([route, r]) => `grimoire_http_errors_total{route="${etiquette(route)}"} ${r.erreurs}`));
   g('grimoire_sse_connections', 'Connexions temps réel ouvertes.', 'gauge', [`grimoire_sse_connections ${s.live.connections || 0}`]);
   g('grimoire_live_users', 'Comptes connectés en direct (au moins un flux temps réel).', 'gauge', [`grimoire_live_users ${s.live.users || 0}`]);
-  g('grimoire_live_sessions', 'Soirées en cours.', 'gauge', [`grimoire_live_sessions ${s.live.sessions || 0}`]);
+  g('grimoire_live_sessions', 'Sessions en cours.', 'gauge', [`grimoire_live_sessions ${s.live.sessions || 0}`]);
   g('grimoire_process_resident_memory_bytes', 'Mémoire du processus.', 'gauge', [`grimoire_process_resident_memory_bytes ${s.memoire.rss}`]);
   g('grimoire_process_uptime_seconds', 'Durée depuis le démarrage.', 'gauge', [`grimoire_process_uptime_seconds ${s.uptimeSec}`]);
   if (s.taches) {

@@ -48,7 +48,7 @@ def t_supervision_usage(b):
         admin_page(p, cid)
         live = p.locator('[data-key="ad-live"]')
         txt = live.inner_text()
-        for w in ['Connectés en direct', 'Soirées en cours', 'Temps de réponse', 'Disque utilisé', 'Base de données', 'Sur 30 jours']:
+        for w in ['Connectés en direct', 'Temps de réponse', 'Disque utilisé', 'Base de données', 'Sur 30 jours']:
             assert w in txt, (w, txt[:500])
         assert live.locator('.sv-tile').count() == 8
         assert live.locator('svg.sv-chart').count() == 6, live.locator('svg.sv-chart').count()

@@ -6,7 +6,7 @@
    Rien ne part hors du serveur : ni courriel ni service de suivi d'erreurs.
    3.2 (lot 8, supervision-usage) : six panneaux de plus, tous lus et écrits par des routes gardées par la garde
    d'administration du serveur (server/routes/supervision.js) ; chaque écriture est confirmée et journalisée :
-   - Serveur en direct (AD1) : connectés, soirées, temps de réponse, erreurs, disque, base, mémoire ; courbes sur 30 jours
+   - Serveur en direct (AD1) : connectés, sessions, temps de réponse, erreurs, disque, base, mémoire ; courbes sur 30 jours
      dessinées à la main en SVG (_surveillance-logic.js), chacune avec son tableau ;
    - Mesures d'usage (AD9) : écrans les plus ouverts, temps de chargement réels, erreurs par version ; agrégées par jour,
      sans contenu ni compte ; l'administrateur les coupe ici, chaque membre les refuse dans Confidentialité ;
