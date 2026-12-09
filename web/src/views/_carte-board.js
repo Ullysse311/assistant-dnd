@@ -35,6 +35,7 @@ import { DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
 import { useRefData } from './_outils.js';
 import { refKey } from '../core/ruleset.js';
 import { SOLS } from './_carte-render.js';
+import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -285,7 +286,7 @@ function tplPanel(ctx, map, bd, m) {
   const sizeF = `<div class="field ct-tplsize"><label for="bt-size">${th(shape === 'sphere' ? 'plateau.tpl.radius' : 'plateau.tpl.size')}</label><input id="bt-size" type="number" min="5" max="${BOARD_LIMITS.tplFt}" step="5" value="${size}" inputmode="numeric" data-bind="bt-size"></div>`;
   const shared = (bd.b.templates || []).length ? `<ul class="list ct-tpllist">${bd.b.templates.map((tp) => `<li data-key="tp-${esc(tp.id)}"><span class="grow">${icon('ctTpl')} ${esc(tplLabel(ctx, tp))}</span>${tplZoneBtn(ctx, m, bd, tp)}${bd.canEdit ? `<button type="button" class="iconbtn sm" data-a="tpl-del" data-id="${esc(tp.id)}" aria-label="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}" title="${th('plateau.tpl.remove', { name: tplLabel(ctx, tp) })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>` : '';
   const acts = draft ? `<div class="row">${bd.canEdit ? `<button type="button" class="btn sm primary" data-a="tpl-share">${icon('users')}<span>${th('plateau.tpl.share')}</span></button>` : ''}<button type="button" class="btn sm ghost" data-a="tpl-clear">${icon('x')}<span>${th('plateau.tpl.clear')}</span></button></div>` : '';
-  return `<div class="ct-tplbox" data-key="tplbox">${tplSpellBox(ctx, shape)}${seg}${sizeF}<p class="hint small">${th(shape === 'sphere' ? 'plateau.tpl.hintSphere' : 'plateau.tpl.hint')}${bd.canEdit ? '' : ' ' + th('plateau.tpl.hintMine')}</p>${acts}${shared ? `<h3 class="mj-h4">${th('plateau.tpl.sharedList')}</h3>${shared}` : ''}</div>`;
+  return `<div class="ct-tplbox" data-key="tplbox">${tplSpellBox(ctx, shape)}${seg}${sizeF}<p class="hint small">${th(shape === 'sphere' ? 'plateau.tpl.hintSphere' : 'plateau.tpl.hint')} ${th(shape === 'sphere' ? 'a11y.map.tplKeysSphere' : 'a11y.map.tplKeys')}${bd.canEdit ? '' : ' ' + th('plateau.tpl.hintMine')}</p>${acts}${shared ? `<h3 class="mj-h4">${th('plateau.tpl.sharedList')}</h3>${shared}` : ''}</div>`;
 }
 
 /**
@@ -365,7 +366,7 @@ export function panel(ctx, map, m, bd) {
   if (ctx.ui.tok && !sel) ctx.ui.tok = null;
   const tool = ctx.ui.bt || '';
   const ruler = ctx.ui.ruler && ctx.ui.ruler.map === map.id ? ctx.ui.ruler : null;
-  const rulerBox = tool === 'ruler' ? `<p class="ct-rulerout" aria-live="polite" data-key="rule">${ruler && ruler.a >= 0 && ruler.z >= 0 ? `${icon('ctRuler')} <b>${esc(rulerText(ctx, m, b, ruler.a, ruler.z, true))}</b>` : th('plateau.rule.hint')}</p>` : '';
+  const rulerBox = tool === 'ruler' ? `<p class="ct-rulerout" aria-live="polite" data-key="rule">${ruler && ruler.a >= 0 && ruler.z >= 0 ? `${icon('ctRuler')} <b>${esc(rulerText(ctx, m, b, ruler.a, ruler.z, true))}</b>` : `${th('plateau.rule.hint')} ${th('a11y.map.ruleKeys')}`}</p>` : ''; // 3.2 (UX9) : touches
   const list = b.tokens.length ? `<details class="ct-toklist" data-key="toklist"><summary>${th('plateau.list', { n: b.tokens.length })}</summary><ul class="list">${b.tokens.map((t) => `<li data-key="tl-${esc(t.id)}"${t.id === ctx.ui.tok ? ' class="on"' : ''}><button type="button" class="mj-linkbtn" data-a="tok-focus" data-id="${esc(t.id)}">${icon(KIND_ICON[t.k] || 'pin')} ${esc(t.name || th('plateau.k.' + t.k))}${t.hidden ? ` <span class="small muted">(${th('plateau.hiddenShort')})</span>` : ''}</button></li>`).join('')}</ul></details>`
     : `<p class="muted small">${th(bd.canEdit ? 'plateau.emptyGm' : 'plateau.empty')}</p>`;
   return `<section class="card inner ct-board" data-key="board" aria-labelledby="ct-board-h"><h2 id="ct-board-h" class="mj-h3">${icon('ctToken')} ${th('plateau.title')}</h2>
@@ -526,6 +527,8 @@ export function onKey(ctx, map, m, bd, ev) {
   if (!bd?.b || !m) return false;
   const k = ev.key;
   if (k === 'Escape' && (ctx.ui.tok || ctx.ui.bt || ctx.ui.ruler || ctx.ui.tplDraft)) { ctx.set({ tok: null, bt: '', ruler: null, tplDraft: null }); return true; }
+  // 3.2 (lot 10, UX9) : règle et gabarit au clavier (mêmes états que les gestes : le rendu de la carte ne change pas)
+  if ((ctx.ui.bt === 'ruler' || ctx.ui.bt === 'tpl') && !ev.altKey && !ev.ctrlKey && !ev.metaKey && outilClavier(ctx, map, m, bd, ev)) return true;
   const t = tokenById(bd, ctx.ui.tok);
   if (!t) return false;
   const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -539,6 +542,37 @@ export function onKey(ctx, map, m, bd, ev) {
   }
   if ((k === 'Delete' || k === 'Backspace') && bd.canEdit) { removeToken(ctx, map, t); return true; }
   return false;
+}
+
+/** Case de départ au clavier : le jeton choisi, sinon son propre jeton, sinon la case choisie ou le centre de la vue. */
+function departClavier(ctx, map, m, bd) {
+  const t = tokenById(bd, ctx.ui.tok) || (bd.b.tokens || []).find((x) => x.ctrl && x.ctrl === ctx.me?.id && !x.hidden);
+  const i = t ? cellAt(m, t.x, t.y) : -1;
+  return i >= 0 ? i : anchorCell(ctx, map, m);
+}
+/** 3.2 (lot 10, UX9) : flèches, Entrée et R pour la règle et le gabarit (voir _carte-clavier-logic.js). */
+function outilClavier(ctx, map, m, bd, ev) {
+  const k = ev.key;
+  const garder = (x, y) => stKeepVisible(`map-${map.id}`, x / m.width, y / m.height);
+  if (ctx.ui.bt === 'ruler') {
+    const prev = ctx.ui.ruler && ctx.ui.ruler.map === map.id && ctx.ui.ruler.a >= 0 ? ctx.ui.ruler : null;
+    const r = regleClavier(m, prev, departClavier(ctx, map, m, bd), k, ev.shiftKey);
+    if (!r) return false;
+    ctx.set({ ruler: { map: map.id, a: r.a, z: r.z } });
+    garder(...cellCenter(m, r.z));
+    ctx.announce?.(r.a === r.z ? ctx.t('a11y.map.ruleFrom', { cell: cellName(m, r.a) }) : rulerText(ctx, m, bd.b, r.a, r.z, true));
+    return true;
+  }
+  const shape = SHAPES.includes(ctx.ui.tplShape) ? ctx.ui.tplShape : 'sphere';
+  const prev = ctx.ui.tplDraft && ctx.ui.tplDraft.map === map.id ? ctx.ui.tplDraft : null;
+  const origine = prev ? null : cellCenter(m, departClavier(ctx, map, m, bd));
+  const d = gabaritClavier(m, prev, origine, k, ev.shiftKey, { shape, size: Number(ctx.ui.tplSize) || TPL_FT[shape] });
+  if (!d) return false;
+  ctx.set({ tplDraft: { ...d, map: map.id } });
+  garder(d.x, d.y);
+  const i = cellAt(m, d.x, d.y);
+  ctx.announce?.(ctx.t(d.shape === 'sphere' ? 'a11y.map.tplAt' : 'a11y.map.tplDir', { tpl: tplLabel(ctx, d), cell: i >= 0 ? cellName(m, i) : '', dir: num(ctx, d.dir) }));
+  return true;
 }
 
 // ------------------------------------------------------------ ajout de jetons (MJ ou auteur de la carte)

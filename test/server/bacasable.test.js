@@ -248,3 +248,16 @@ test('un compte désactivé ou anonyme n’ouvre rien', async () => {
   assert.equal((await anon.post('/api/me/sandbox', { role: 'player' })).status, 401);
   assert.equal((await anon.del('/api/me/sandbox')).status, 401);
 });
+
+// 3.2 (lot 10, UX9 et UX14) : réglages d'accessibilité et commandes vocales, coupés par défaut, des booléens stricts
+test('préférences d’accessibilité : grandes cibles, motifs, commandes vocales — booléens stricts, rien par défaut', async () => {
+  const c = await srv.userClient('prefs-acces');
+  const r0 = await c.get('/api/me');
+  for (const k of ['bigTargets', 'colorblind', 'voiceCommands']) assert.notEqual(r0.body.user.prefs?.[k], true, `${k} coupé par défaut`);
+  const r1 = await c.patch('/api/me', { prefs: { bigTargets: true, colorblind: true, voiceCommands: true } });
+  assert.equal(r1.status, 200);
+  assert.deepEqual([r1.body.user.prefs.bigTargets, r1.body.user.prefs.colorblind, r1.body.user.prefs.voiceCommands], [true, true, true]);
+  const r2 = await c.patch('/api/me', { prefs: { bigTargets: 'oui', colorblind: 1, voiceCommands: { on: true } } });
+  assert.equal(r2.status, 200);
+  assert.deepEqual([r2.body.user.prefs.bigTargets, r2.body.user.prefs.colorblind, r2.body.user.prefs.voiceCommands], [false, false, false]);
+});

@@ -71,6 +71,9 @@ function cleanPrefs(p, patch = {}) {
   if (p.oneHandSide !== undefined) p.oneHandSide = p.oneHandSide === 'left' ? 'left' : 'right';
   // 3.1 (JO6) : mode débutant (booléen) : explications en langage simple, « Que puis-je faire ? », glossaire au toucher
   if (p.beginner !== undefined) p.beginner = p.beginner === true;
+  // 3.2 (lot 10, UX9) : cibles de 56 px, couleurs doublées de motifs (daltonisme) ; UX14 : commandes vocales (coupées
+  // par défaut). Des booléens : toute autre valeur vaut « non »
+  for (const k of ['bigTargets', 'colorblind', 'voiceCommands']) if (p[k] !== undefined) p[k] = p[k] === true;
   // 3.0 (lot 3, UX17) : panneau latéral (onglets, largeur, ouvert) : forme fixe, valeur illisible remise à vide
   if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
   return p;

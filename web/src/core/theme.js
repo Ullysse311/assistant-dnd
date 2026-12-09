@@ -134,11 +134,14 @@ export function setPreview(id) { preview = id && isTheme(id) ? id : null; if (!p
 export const onTheme = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /** Taille du texte (s|m|l|xl), densité (comfy|compact) et animations (normal|reduced|none) sur <html>. */
-export function applyDisplay({ textSize = 'm', density = 'comfy', motion = 'normal' } = {}) {
+export function applyDisplay({ textSize = 'm', density = 'comfy', motion = 'normal', bigTargets = false, colorblind = false } = {}) {
   const root = document.documentElement;
   if (textSize === 'm') delete root.dataset.text; else root.dataset.text = textSize;
   if (density === 'compact') root.dataset.density = 'compact'; else delete root.dataset.density;
   root.dataset.motion = MOTIONS.includes(motion) ? motion : 'normal';
+  // 3.2 (lot 10, UX9) : cibles de 56 px partout ; jauges et dés lisibles sans les couleurs (motifs et formes en plus)
+  if (bigTargets === true) root.dataset.cibles = '56'; else delete root.dataset.cibles;
+  if (colorblind === true) root.dataset.daltonien = '1'; else delete root.dataset.daltonien;
 }
 /** Réglage « Animations » ; la préférence « réduire les animations » de l'appareil l'emporte toujours (CSS). */
 export const MOTIONS = ['normal', 'reduced', 'none'];

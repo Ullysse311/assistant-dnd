@@ -14,6 +14,7 @@ import { t, th, term, termText, fmtRel, DICTS } from '../core/i18n.js';
 import { CONDITIONS } from '../../../shared/i18n-terms.js';
 import { P, icon } from '../core/icons.js';
 import { toast, sheet, copy, announce, confirm } from '../core/dom.js';
+import { annoncerCombat } from './_combat-annonces.js'; // 3.2 (lot 10, UX9)
 import { route, go, href } from '../core/router.js';
 import { play } from '../core/sound.js';
 import { userPrefs } from '../core/prefs.js';
@@ -79,7 +80,8 @@ export function yourTurnAlert({ key, name, round, toastIt = false } = {}) {
       action: r.cid ? { label: t('soiree.turn.open'), run: () => go(href({ cid: r.cid, view: 'combat' })) } : undefined,
     });
   }
-  announce(t('soiree.turn.banner'), { urgent: true });
+  // 3.2 (UX9) : « C'est ton tour, <nom> » dans la région polie des annonces du combat (views/_combat-annonces.js)
+  annoncerCombat(name ? t('a11y.cb.mine', { name }) : t('a11y.cb.mineAnon'));
   return true;
 }
 /** Alerte douce « Tu es le prochain » (une fois par tour). */

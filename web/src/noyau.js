@@ -24,6 +24,9 @@ import { userPrefs, onPrefs } from './core/prefs.js';
 import { loadView } from './core/app.js';
 // 3.2 (lot 10, UX7) : bandeau du guide de la campagne d'essai, chaîné devant le bandeau de tour
 import { installerGuideBac } from './views/_bac.js';
+// 3.2 (lot 10, UX9) : annonces du combat pour les lecteurs d'écran (région polie), à chaque rendu d'un écran de campagne
+import { installerAnnoncesCombat } from './views/_combat-annonces.js';
+import { useCombat } from './views/_soiree.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
@@ -33,6 +36,7 @@ installerCinema();
 installerPortes();
 installerLumiere();
 installerGuideBac();
+installerAnnoncesCombat(useCombat);
 // 3.1 (lot 5, heros-prestige, JO6) : mode débutant, son écran (views/debutant.js, code, styles et textes) chargé à la
 // demande quand la préférence du compte est active ; une fois là, il suit lui-même les réglages (et la coupure)
 const debutant = () => { if (userPrefs().beginner) loadView('debutant').then((v) => v?.sync?.()).catch(console.error); };

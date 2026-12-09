@@ -189,6 +189,10 @@ PARCOURS = [
     ('fiche', '/fiche', 'joueur'),
     ('wiki', '/wiki', 'joueur'),
     ('des', '/des', 'joueur'),
+    # 3.2 (lot 10, UX9) : parcours clés de l'accessibilité (combat, carte, réglages d'apparence)
+    ('combat', '/combat', 'joueur'),
+    ('carte', '/carte', 'joueur'),
+    ('apparence', '/settings/apparence', 'joueur'),
 ]
 
 

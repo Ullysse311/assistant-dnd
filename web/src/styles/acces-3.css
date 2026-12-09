@@ -1,0 +1,38 @@
+/* Accessibilité 3.2 (lot 10, UX9) : deux réglages d'apparence, coupés par défaut (Réglages › Apparence › Accessibilité),
+   posés sur <html> par core/theme.js (applyDisplay) et gardés par l'appareil pour l'écran de connexion.
+
+   « Grandes cibles » ([data-cibles="56"]) : toutes les commandes font au moins 56 px, au doigt comme à la souris. Le
+   réglage l'emporte sur les variantes resserrées des écrans (d'où !important : c'est un choix de la personne). Le dessin
+   de la carte (jetons, gabarits, règle : tout ce qui est dans .ct-pz) ne change pas : rendu de la carte vivante intact. */
+:root[data-cibles="56"] :is(button, a.btn, [role="button"], select, .chip, details > summary, .seg span, label.check, .tab,
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"])):not(.ct-pz *) {
+  min-height: 56px !important;
+}
+:root[data-cibles="56"] :is(button, a.btn, [role="button"], .chip, .seg span):not(.ct-pz *) { min-width: 56px !important; }
+:root[data-cibles="56"] :is(.iconbtn, .iconbtn.sm):not(.ct-pz *) { width: 56px; height: 56px; }
+:root[data-cibles="56"] .seg span { justify-content: center; }
+:root[data-cibles="56"] label.check { align-items: center; }
+
+/* « Couleurs doublées de motifs » ([data-daltonien="1"]) : ce que la couleur seule disait se lit aussi par une forme.
+   Jauges : rayures à mi-chemin (warn), quadrillage au plus bas (bad), plein sinon ; deux tons (sombre et clair) pour
+   rester visibles sur toutes les couleurs de remplissage, dans les thèmes clairs comme sombres. */
+:root[data-daltonien="1"] .bar.warn > i {
+  background-image: repeating-linear-gradient(135deg, rgb(0 0 0 / .45) 0 2px, rgb(255 255 255 / .4) 2px 3px, transparent 3px 7px);
+}
+:root[data-daltonien="1"] .bar.bad > i {
+  background-image: repeating-linear-gradient(45deg, rgb(0 0 0 / .45) 0 2px, rgb(255 255 255 / .4) 2px 3px, transparent 3px 6px),
+    repeating-linear-gradient(135deg, rgb(0 0 0 / .45) 0 2px, rgb(255 255 255 / .4) 2px 3px, transparent 3px 6px);
+}
+:root[data-daltonien="1"] .bar { outline: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); outline-offset: 1px; }
+
+/* Dés : réussite critique = trait plein et étoile ; échec critique = trait tireté et croix (la forme n'est pas lue par
+   les lecteurs d'écran : le texte « Critique » / « Échec critique » l'est déjà). */
+:root[data-daltonien="1"] :is(.roll.crit, .so-result.crit) { box-shadow: none; outline: 3px solid var(--ok); outline-offset: -3px; }
+:root[data-daltonien="1"] :is(.roll.fumble, .so-result.fumble) { box-shadow: none; outline: 3px dashed var(--bad); outline-offset: -3px; }
+:root[data-daltonien="1"] :is(.roll.crit .roll-n, .so-result.crit .so-total, .so-htotal.ok, .tvd-h.crit .tvd-ht)::after { content: "\2605" / ""; margin-left: .15em; font-size: .7em; vertical-align: super; }
+:root[data-daltonien="1"] :is(.roll.fumble .roll-n, .so-result.fumble .so-total, .so-htotal.bad, .tvd-h.fumble .tvd-ht)::after { content: "\2715" / ""; margin-left: .15em; font-size: .7em; vertical-align: super; }
+:root[data-daltonien="1"] .dz-die.dz-hi { outline: 3px solid #c9a227; outline-offset: 1px; border-radius: 22%; }
+:root[data-daltonien="1"] .dz-die.dz-lo { outline: 3px dashed var(--bad, #b3261e); outline-offset: 1px; border-radius: 22%; }
+@media (forced-colors: active) {
+  :root[data-daltonien="1"] :is(.roll.crit, .so-result.crit, .roll.fumble, .so-result.fumble, .dz-die.dz-hi, .dz-die.dz-lo) { outline-color: CanvasText; }
+}
