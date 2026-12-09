@@ -58,13 +58,15 @@ async function extraire(file, dest, garder) {
 
 /**
  * Ouvre la base d'une sauvegarde de l'appli (lecture seule par défaut) : { db, dir, file, name, at, close() }.
- * Fonction d'ouverture propre au chantier : quand sauvegarde-hote publiera la sienne (archives chiffrées comprises,
- * SV2), elle la remplacera ici.
+ * Lecture locale propre au chantier (archives de l'appli en clair). À l'intégration du lot 8, le corps passera par
+ * `ouvrirSauvegarde(fichier, { cle, dossierTemp })` de `backups.js` (chantier sauvegarde-hote : .tar.gz, .db.gz, .db et
+ * copies `.chiffre`, base en lecture seule, `fermer()`) ; `ecriture` copiera alors `s.db` (`db.backup(cible)`) avant
+ * `fermer()`. Nom distinct pour que les deux puissent cohabiter dans ce fichier.
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {string} name
  * @param {{ ecriture?: boolean }} [o]
  */
-export async function ouvrirSauvegarde(ctx, name, { ecriture = false } = {}) {
+export async function ouvrirBaseSauvegarde(ctx, name, { ecriture = false } = {}) {
   const { file, mtime } = archivePath(ctx.config, name);
   purgerExtraits(ctx.config);
   const dir = path.join(cacheDir(ctx.config), `${name.replace(/\.tar\.gz$/, '')}-${Math.round(mtime.getTime() / 1000)}`);
@@ -105,7 +107,7 @@ const tableExiste = (db, t) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE t
  * @param {{ campaignId?: string }} [q]
  */
 export async function inventaire(ctx, name, { campaignId } = {}) {
-  const s = await ouvrirSauvegarde(ctx, name);
+  const s = await ouvrirBaseSauvegarde(ctx, name);
   try {
     const b = s.db;
     const campaigns = b.prepare('SELECT id, name, created_at AS createdAt, archived_at AS archivedAt, (SELECT COUNT(*) FROM entries e WHERE e.campaign_id = c.id) AS entries, (SELECT COUNT(*) FROM characters h WHERE h.campaign_id = c.id) AS characters FROM campaigns c ORDER BY name COLLATE NOCASE').all()
@@ -273,7 +275,7 @@ function appliquerFiche(ctx, b, plan, admin) {
  * @param {{ avantEcriture?: null | (() => Promise<string | null>), nom?: any }} [o]
  */
 async function campagneDepuis(ctx, admin, name, cid, { avantEcriture = null, nom } = {}) {
-  const s = await ouvrirSauvegarde(ctx, name, { ecriture: true });
+  const s = await ouvrirBaseSauvegarde(ctx, name, { ecriture: true });
   let archive = null, token = null;
   try {
     const c = s.db.prepare('SELECT id, name FROM campaigns WHERE id = ?').get(String(cid || ''));
@@ -327,7 +329,7 @@ export async function apercu(ctx, admin, input = {}) {
     const p = planFiche(ctx, null, input.id, { source, at: input.at });
     return { kind, source, id: p.actuelle.id, title: p.actuelle.name, at: p.quand, exists: true, changes: p.changes, changed: p.total };
   }
-  const s = await ouvrirSauvegarde(ctx, input.name);
+  const s = await ouvrirBaseSauvegarde(ctx, input.name);
   try {
     if (kind === 'entry') {
       const p = planEntree(ctx, s.db, input.id);
@@ -369,7 +371,7 @@ export async function restaurer(ctx, admin, input = {}) {
     return { ok: true, kind, source, backupBefore: avant, ...out };
   }
   // la base de la sauvegarde est extraite AVANT la sauvegarde automatique : la rotation peut effacer l'archive source
-  const s = await ouvrirSauvegarde(ctx, input.name);
+  const s = await ouvrirBaseSauvegarde(ctx, input.name);
   try {
     if (kind === 'entry') {
       planEntree(ctx, s.db, input.id); // erreurs (absente, campagne disparue) avant toute sauvegarde automatique
