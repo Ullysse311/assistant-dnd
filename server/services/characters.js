@@ -17,6 +17,7 @@ import * as journal from './journal-fiche.js'; // 3.1 (lot 5, BK4) : journal d'�
 import { garderInconnus } from './objets-inconnus.js'; // 3.1 (JO11) : un geste du MJ sur un objet inconnu ne s'annule pas
 import { lookAGarder } from '../../shared/portrait.js'; // 3.1 (VP3) : recadrage et gravure d'une photo de portrait
 import { lireVitrine } from '../../shared/prestige.js';
+import { pretireOf, isFree as pretireLibre, keepPretire, playedBy } from '../../shared/pretires.js'; // 3.2 (JO8) : prétirés
 
 let rules = null;
 /** Moteur de règles partagé (chargé à la demande). */
@@ -52,9 +53,15 @@ function classSummary(sheet) {
  * @returns {Record<string, any>}
  */
 export function project(actor, row) {
-  const level = characterLevelFor(actor, row);
+  let level = characterLevelFor(actor, row);
   const sheet = monterFiche(parseJson(row.sheet)); // BK3 : fiche sans version (PV en un seul nombre) mise à niveau à la lecture
-  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, portraitLook: sheet.portrait ? lookAGarder(sheet.portraitLook) : null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level };
+  // 3.2 (JO8) : un prétiré se montre en résumé à qui n'est ni MJ ni celui qui le joue (de quoi le choisir, rien de plus) ;
+  // un invité ne voit donc en entier que le prétiré qu'il a pris
+  const pre = pretireOf(sheet);
+  if (pre && level !== 'owner' && !actor.isGm) level = 'status';
+  const free = pre ? pretireLibre(row.owner_id, pre) : false;
+  const pregen = pre ? { free, pitch: String(pre.pitch || ''), gmId: pre.gm, since: free ? null : pre.since || null, ...(actor.isGm || row.owner_id === actor.userId ? { played: playedBy(pre) } : {}) } : null;
+  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, portraitLook: sheet.portrait ? lookAGarder(sheet.portraitLook) : null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level, ...(pregen ? { pregen } : {}) };
   if (level === 'name') return base;
   /** @type {Record<string, any>} */
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
@@ -102,7 +109,9 @@ export function list(ctx, actor, { owner, status } = {}) {
     if (id) chosen.set(m.user_id, String(id));
   }
   return ctx.db.prepare(`SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE ${where.join(' AND ')} ORDER BY c.status, c.name COLLATE NOCASE`).all(...p)
-    .map((r) => { const o = project(actor, r); return r.status === 'active' && chosen.get(r.owner_id) === r.id ? { ...o, active: true } : o; });
+    .map((r) => { const o = project(actor, r); return r.status === 'active' && chosen.get(r.owner_id) === r.id ? { ...o, active: true } : o; })
+    // 3.2 (JO8) : un prétiré libre (chez son MJ) n'est pas dans la compagnie : seuls les MJ le voient ici (GET …/pregens pour choisir)
+    .filter((o) => actor.isGm || !o.pregen?.free);
 }
 export function get(ctx, actor, id) { const row = rowOf(ctx, id); mustRead(actor, row); return project(actor, row); }
 
@@ -133,6 +142,7 @@ export function createSync(ctx, actor, input, built = null, { importe = false } 
   // fiche fournie par le client : l'instantané des règles d'une version de 2014 est recalculé par le serveur (T4)
   const sheet = fichePrete(built || classic.refreshRules(ctx, actor, stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' })), { mode: importe ? 'import' : 'ecriture' });
   sheet.name = name;
+  delete sheet.pretire; // 3.2 (JO8) : on ne crée pas un prétiré, on le marque ensuite (services/pretires.js)
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`).run(id, actor.campaignId, actor.userId, name, toJson(sheet),
@@ -166,6 +176,7 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   if (stored?.rules) { next.rules = stored.rules; next.ruleset = stored.ruleset; }
   // 3.1 (VP39) : la vitrine (cosmétiques gagnés) ne s'écrit que par services/prestige.js, jamais avec la fiche
   delete next.vitrine; if (stored?.vitrine) next.vitrine = stored.vitrine;
+  keepPretire(stored, next); // 3.2 (JO8) : l'état du prétiré ne s'écrit que par services/pretires.js
   if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
   if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
@@ -175,6 +186,11 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
 /** Réglages hors fiche : nom, statut, partage, thème ; épitaphe, portrait et son réglage d'affichage (dans la fiche). */
 export function updateMeta(ctx, actor, id, input) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
+  // 3.2 (JO8) : qui joue un prétiré ne change ni son statut ni son partage (réglages du MJ qui l'a préparé)
+  const pre = pretireOf(parseJson(row.sheet));
+  if (pre && pre.gm !== actor.userId && ((input.status !== undefined && input.status !== row.status) || (input.shareGroup !== undefined && input.shareGroup !== row.share_group) || (input.shareGm !== undefined && input.shareGm !== row.share_gm))) {
+    throw new AppError(403, 'pregen_locked', 'Ce prétiré appartient au MJ : son statut et son partage restent les siens.');
+  }
   const next = {
     name: input.name !== undefined ? str(input.name, { name: 'nom', min: 1, max: 80 }) : row.name,
     status: input.status !== undefined ? oneOf(input.status, ['active', 'retired', 'dead'], { name: 'statut' }) : row.status,
@@ -270,6 +286,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
 export function saveSheetAs(ctx, actor, row, sheet, meta) { save(ctx, actor, row, sheet, { kind: 'gm', ...(meta || {}) }); }
 
 function save(ctx, actor, row, sheet, { q, d, i18n, kind }) {
+  keepPretire(parseJson(row.sheet), sheet); // 3.2 (JO8) : état du prétiré gardé (actions, rétablir, retour dans la frise)
   sheet = fichePrete(sheet, { avant: parseJson(row.sheet) }); // BK3 : ce qui était déjà enregistré n'est jamais refusé
   const t = now();
   const rev = ctx.db.prepare('INSERT INTO character_revisions (character_id, sheet, label, detail, actor_id, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(row.id, row.sheet, q || null, d || null, actor.userId, t);
@@ -301,6 +318,7 @@ export function undo(ctx, actor, id) {
     const merged = undoCreatures(back.creatures, parseJson(next.sheet).creatures, cur.creatures);
     if (merged !== undefined) back.creatures = merged;
   }
+  keepPretire(cur, back); // 3.2 (JO8) : une révision restaurée ne rend ni ne reprend un prétiré
   const restored = toJson(back);
   const i18n = { fr: { q: `Annulé : ${rev.label || 'modification'}` }, en: { q: `Undone: ${LABEL_EN[rev.label] || rev.label || 'change'}` } };
   ctx.db.transaction(() => {
@@ -367,6 +385,8 @@ export function history(ctx, actor, id, { limit = 50 } = {}) {
 }
 export function remove(ctx, actor, id) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
+  const pre = pretireOf(parseJson(row.sheet));
+  if (pre && pre.gm !== actor.userId) throw new AppError(403, 'pregen_locked', 'Ce prétiré appartient au MJ : rends-le plutôt.');
   ctx.db.prepare('DELETE FROM characters WHERE id = ?').run(id);
   publish(ctx, row.campaign_id, id, 'deleted');
   return { ok: true };
@@ -381,6 +401,8 @@ function publish(ctx, campaignId, id, action) {
   ctx.hub?.publish(campaignId, { kind: 'character', id, action }, undefined, action === 'deleted' ? undefined : { project: (a) => (a.display ? null : rtItem(ctx, a, id)) });
   for (const fn of onCharacterPublished.hooks || []) { try { fn(ctx, campaignId, id, action); } catch (e) { ctx.log?.warn?.('temps réel', e?.message); } }
 }
+/** Annonce un personnage changé par un autre service (3.2, JO8 : prétiré pris, repris, donné). */
+export function publishCharacter(ctx, campaignId, id, action) { publish(ctx, campaignId, id, action); }
 /**
  * Abonne un module à l'avis d'un personnage : fn(ctx, campaignId, characterId, action). Une déclaration de fonction
  * (et non une constante) : combat.js l'appelle à son chargement, parfois avant la fin de celui-ci (imports croisés).

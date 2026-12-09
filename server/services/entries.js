@@ -332,6 +332,8 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   if (v.type === 'trap' && !trusted) throw forbidden('Un piège maison se crée depuis la carte (Salles et pièges).');
   // sondage éclair (2.8, J8) : seulement par services/polls.js (soirée en cours, durée, un seul ouvert à la fois)
   if (v.type === 'poll' && !trusted) throw forbidden('Un sondage se pose depuis la session en cours.');
+  // note vocale (3.2, JO9) : seulement par services/notesvocales.js (son vérifié, fichier privé, session, partage au MJ)
+  if (v.type === 'note' && v.data?.kind === 'voice' && !trusted && !importe) throw forbidden('Une note vocale s’enregistre pendant la session.');
   // plan de séance (2.9, M10) : seulement par services/scenes.js (scènes, fiches reliées et gestes validés par shared/scenes.js)
   if (v.type === 'plan' && !trusted) throw forbidden('Un plan de session se prépare depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : seulement par services/ambiance.js (pistes validées, fichiers audio de la campagne, MJ)
@@ -419,6 +421,12 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   if (row.type === 'poll' || v.type === 'poll') throw forbidden('Un sondage ne se modifie pas : retire-le et pose-en un autre.');
   // document en morceaux et ses morceaux (3.1, MJ10) : restent des documents (l'énigme et les morceaux sont tenus par services/morceaux.js)
   if (row.type === 'handout' && v.type && v.type !== 'handout' && (parseJson(row.data)?.pieces || parseJson(row.data)?.piece)) throw forbidden('Un document en morceaux reste un document.');
+  // note vocale (3.2, JO9) : son, fichier, nature et partage tenus par services/notesvocales.js ; le titre et le corps restent libres
+  const voix = (d) => d && typeof d === 'object' && d.kind === 'voice';
+  if (row.type === 'note' && voix(parseJson(row.data))) {
+    if ((v.type !== undefined && v.type !== row.type) || (v.visibility !== undefined && v.visibility !== row.visibility)) throw forbidden('Une note vocale se partage depuis la session (Mes notes vocales).');
+    if (v.data !== undefined) v.data = parseJson(row.data); // son et fichier gardés tels quels
+  } else if (voix(v.data)) throw forbidden('Une note vocale s’enregistre pendant la session.');
   // plan de séance (2.9, M10) : titre, notes, visibilité (moi seul / tous les MJ) et scènes tenus par services/scenes.js
   if (row.type === 'plan' || v.type === 'plan') throw forbidden('Un plan de session se modifie depuis l’écran Scènes.');
   // ambiance sonore (2.9, M11) : nom et pistes tenus par services/ambiance.js

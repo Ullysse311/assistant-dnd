@@ -572,4 +572,47 @@ export const cas = [
       'e2e:test_visite.py',
     ],
   },
+  {
+    id: 'soiree.notes-vocales',
+    titre: { fr: 'Notes vocales de session : enregistrer un mémo, l’écouter, le partager au MJ, le supprimer' },
+    acteur: 'joueur',
+    etapes: [
+      'Pendant la session, enregistrer une note vocale (micro du navigateur)',
+      'L’écouter, la partager au MJ, reprendre le partage',
+      'La supprimer (corbeille)',
+    ],
+    attendu: 'Privée à son auteur : aucun autre membre, MJ compris, ne la liste ni ne l’écoute tant qu’elle n’est pas partagée ; partagée, les MJ seuls ; jamais dans l’ambiance ni sur l’écran de table ; bornes de taille, de durée et de nombre',
+    elements: [
+      'route:GET /campaigns/:cid/voice-notes',
+      'route:POST /campaigns/:cid/voice-notes',
+      'route:POST /campaigns/:cid/voice-notes/:id/share',
+      'route:DELETE /campaigns/:cid/voice-notes/:id',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/notes-vocales.test.js',
+      'e2e:test_joueurs_ponctuels.py',
+    ],
+  },
+  {
+    id: 'soiree.sondage-entre-sessions',
+    titre: { fr: 'Sondage entre deux sessions, avec une date de fin' },
+    acteur: 'joueur',
+    etapes: [
+      'Sans session en cours, poser un sondage depuis l’accueil avec une date de fin',
+      'La table vote depuis son accueil',
+      'Le sondage se ferme seul à la date (ou à la main) ; le résultat arrive dans les notifications',
+    ],
+    attendu: 'Même vote secret ou à main levée que le sondage éclair ; 5 ouverts au plus ; l’invité voit sans voter',
+    elements: [
+      'route:GET /campaigns/:cid/polls',
+      'route:POST /campaigns/:cid/polls',
+      'outil:ask_poll',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/sondages-entre-soirees.test.js',
+      'e2e:test_joueurs_ponctuels.py',
+    ],
+  },
 ];

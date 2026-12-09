@@ -6,9 +6,13 @@
      jusqu'à la fin, résultats en direct (temps réel des entrées), compte à rebours.
    - Fermer avant l'heure, retirer : l'auteur ou le MJ. Le sondage fermé reste dans le fil de la séance.
    Le serveur décide de tout (services/polls.js, services/pollview.js) : droits, durée, vote unique, fermeture, et
-   aucun nom pour un vote secret. Fichier « _ » : pas une vue. */
+   aucun nom pour un vote secret. Fichier « _ » : pas une vue.
+   3.2 (lot 9, JO10) : sondage entre deux soirées (« Où va-t-on la prochaine fois ? ») : la même feuille, avec une date de
+   fin au lieu d'une durée (seul choix sans soirée en cours) ; carte « Sondages entre deux sessions » de l'accueil
+   (betweenCardHtml), ligne « Poser un sondage » de la carte « Avant / Après la session » ; date de fin au lieu du compte
+   à rebours. */
 import { esc } from '../core/util.js';
-import { t, th } from '../core/i18n.js';
+import { t, th, fmtDate } from '../core/i18n.js';
 import { sheet, toast, announce, confirm } from '../core/dom.js';
 import { icon, P } from '../core/icons.js';
 import { registerGlobalActions } from '../core/actions.js';
@@ -17,7 +21,7 @@ import { app } from '../core/app.js';
 import { store } from '../core/store.js';
 import { play } from '../core/sound.js';
 import { pickLive } from './_soiree-logic.js';
-import { POLL_LIMITS, DURATIONS, DEFAULT_DURATION, remainingS, clockText } from '../../../shared/polls.js';
+import { POLL_LIMITS, DURATIONS, DEFAULT_DURATION, remainingS, clockText, BETWEEN } from '../../../shared/polls.js';
 import { pollSummary, presetOptions, POLL_ICONS } from './_sondage-logic.js';
 
 Object.assign(P, POLL_ICONS); // barres d'un sondage, QR code d'une invitation
@@ -109,6 +113,8 @@ function optionsHtml(ctx, p, { key }) {
 /** En-tête : vote secret ou à main levée, compte à rebours ou « fermé ». */
 function tagsHtml(ctx, p, storeKey) {
   const mode = `<span class="pill line">${icon(p.secret ? 'eyeoff' : 'users')}${th(p.secret ? 'pl.tag.secret' : 'pl.tag.hands')}</span>`;
+  // entre deux soirées (JO10) : la date de fin, pas un compte à rebours de plusieurs jours
+  if (p.between) return `<span class="row pl-tags">${mode}<span class="pill${p.open ? ' brand' : ''}" data-key="pl-until">${p.open ? th('jp.pl.until', { date: fmtDate(p.endsAt, { dateStyle: 'medium', timeStyle: 'short' }) }) : th('pl.closed')}</span></span>`;
   const clock = p.open
     ? (p.endsAt ? `<span class="pill brand pl-clock num" role="timer" aria-label="${th('pl.timeLeft')}"${timerAttrs(p, storeKey)}>${esc(clockNow(p))}</span>` : `<span class="pill line">${th('pl.tag.manual')}</span>`)
     : `<span class="pill" data-key="pl-closed"${timerAttrs(p, storeKey)}>${th('pl.closed')}</span>`;
@@ -140,6 +146,26 @@ export function pollSlotHtml(ctx, o = {}) {
 export function askButton(ctx, { cls = 'btn', short = false } = {}) {
   if (!canAsk(ctx) || usePoll(ctx)?.open) return ''; // un seul sondage ouvert à la fois par soirée
   return `<button type="button" class="${cls}" data-a="pl-ask">${icon('plPoll')}<span>${th(short ? 'pl.askShort' : 'pl.ask')}</span></button>`;
+}
+
+// ------------------------------------------------------------ entre deux soirées (3.2, JO10)
+/** Clé des sondages entre deux soirées de l'accueil (ouverts, puis fermés depuis moins de 3 jours). */
+export const betweenKey = (ctx) => ctx.path('/polls?scope=between');
+/** Peut-on poser un sondage entre deux soirées ? (pas un invité, campagne non archivée) */
+export const canAskBetween = (ctx) => !isGuest(ctx) && !ctx.campaign?.archivedAt;
+/** Bouton « Poser un sondage » pour la prochaine fois ('' pour un invité). */
+export function askBetweenButton(ctx, { cls = 'btn sm' } = {}) {
+  return canAskBetween(ctx) ? `<button type="button" class="${cls}" data-a="pl-ask-between">${icon('plPoll')}<span>${th('jp.pl.ask')}</span></button>` : '';
+}
+/** Carte « Sondages entre deux sessions » de l'accueil ('' sans sondage ouvert ni tout juste clos). */
+export function betweenCardHtml(ctx) {
+  const items = ctx.use(betweenKey(ctx)).data?.items || [];
+  if (!items.length) return '';
+  const open = items.filter((p) => p.open).length;
+  const ask = open < BETWEEN.maxOpen ? askBetweenButton(ctx) : '';
+  return `<section class="card sv-card pl-between" data-key="pl-between" aria-labelledby="pl-between-h">
+    <div class="card-h"><h2 id="pl-between-h">${icon('plPoll')}<span>${th('jp.pl.title')}</span></h2>${ask}</div>
+    ${items.map((p) => pollCardHtml(ctx, p, { key: `plb-${p.id}`, card: false })).join('')}</section>`;
 }
 
 /** Bloc « Sondage » du panneau des demandes de jet de l'écran du MJ ('' sans soirée en cours). */
@@ -180,24 +206,42 @@ function optionRow(i, value = '') {
     <input id="pl-o-${i}" name="pl-opt" maxlength="${POLL_LIMITS.option}" value="${esc(value)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="next">
     <button type="button" class="iconbtn" data-pl-del="${i}" aria-label="${th('pl.removeOption', { n: i + 1 })}"${i < POLL_LIMITS.minOptions ? ' hidden' : ''}>${icon('x')}</button></li>`;
 }
-/** Feuille « Poser un sondage » ; o = { question, options } pour préremplir. Renvoie le sondage posé (ou null). */
+/** Valeur d'un champ datetime-local (heure de l'appareil) pour un instant donné. */
+function localInput(ms) {
+  const d = new Date(ms);
+  const z = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+/** Date de fin proposée : dans BETWEEN.defaultDays jours, à l'heure pile. */
+function defaultEnd() { const d = new Date(Date.now() + BETWEEN.defaultDays * 86400000); d.setMinutes(0, 0, 0); return d.getTime(); }
+/**
+ * Feuille « Poser un sondage » ; o = { question, options } pour préremplir ; o.between (3.2, JO10) : entre deux soirées,
+ * avec une date de fin (seul choix sans soirée en cours). Renvoie le sondage posé (ou null).
+ */
 export function openAsk(ctx, o = {}) {
   const opts = (o.options && o.options.length >= 2 ? o.options : ['', '']).slice(0, POLL_LIMITS.maxOptions);
+  const live = !!liveOf(ctx);
+  const between = !!o.between || !live;
   const seg = (name, values, cur, label) => `<span class="seg" role="radiogroup" aria-label="${esc(label)}">${values.map(([v, txt]) => `<label><input type="radio" name="${name}" value="${esc(v)}"${String(v) === String(cur) ? ' checked' : ''}><span>${esc(txt)}</span></label>`).join('')}</span>`;
+  const now = Date.now();
+  const endField = `<div class="field pl-endf" data-key="pl-endf"${between ? '' : ' hidden'}><label for="pl-end">${th('jp.pl.ends')}</label>
+      <input id="pl-end" name="endsAt" type="datetime-local" value="${esc(localInput(defaultEnd()))}" min="${esc(localInput(now + BETWEEN.minMin * 60000))}" max="${esc(localInput(now + BETWEEN.maxDays * 86400000))}" required>
+      <p class="hint">${th('jp.pl.endsHint', { days: BETWEEN.maxDays })}</p></div>`;
+  const durField = between ? '' : `<div class="field pl-durf"><span class="lbl" id="pl-dur-l">${th('pl.duration')}</span>${seg('duration', [...DURATIONS.map((d) => [d, t('pl.dur.' + d)]), ['date', t('jp.pl.durDate')]], DEFAULT_DURATION, t('pl.duration'))}<p class="hint">${th('pl.durHint')}</p></div>`;
   const body = `<form class="stack pl-form" novalidate data-key="plf">
-    <p class="hint">${th('pl.askHint')}</p>
+    <p class="hint">${th(between ? 'jp.pl.askHint' : 'pl.askHint')}</p>
     <div class="field"><label for="pl-q">${th('pl.question')}</label><input id="pl-q" name="question" maxlength="${POLL_LIMITS.question}" value="${esc(o.question || '')}" placeholder="${th('pl.questionPh')}" autocomplete="off" autofocus enterkeyhint="next"></div>
     <fieldset class="field pl-optset"><legend>${th('pl.options')}</legend>
       <div class="chips pl-presets" role="group" aria-label="${th('pl.presets')}"><button type="button" class="chip" data-pl-preset="yesno">${th('pl.yesNo')}</button></div>
       <ol class="pl-optlist">${opts.map((v, i) => optionRow(i, v)).join('')}</ol>
       <button type="button" class="btn sm ghost" data-pl-add${opts.length >= POLL_LIMITS.maxOptions ? ' hidden' : ''}>${icon('plus')}<span>${th('pl.addOption')}</span></button></fieldset>
-    <div class="field"><span class="lbl" id="pl-dur-l">${th('pl.duration')}</span>${seg('duration', DURATIONS.map((d) => [d, t('pl.dur.' + d)]), DEFAULT_DURATION, t('pl.duration'))}<p class="hint">${th('pl.durHint')}</p></div>
+    ${durField}${endField}
     <div class="field"><span class="lbl">${th('pl.mode')}</span>${seg('mode', [['secret', t('pl.secret')], ['hands', t('pl.hands')]], 'secret', t('pl.mode'))}<p class="hint">${th('pl.modeHint')}</p></div>
     <div class="form-err" role="alert"></div></form>`;
   return new Promise((res) => {
     let result = null;
     const s = sheet({
-      title: `${icon('plPoll')} ${th('pl.ask')}`, body, cls: 'pl-sheet',
+      title: `${icon('plPoll')} ${th(between ? 'jp.pl.ask' : 'pl.ask')}`, body, cls: 'pl-sheet',
       foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${icon('send')}<span>${th('pl.send')}</span></button>`,
       onClose: () => res(result),
     });
@@ -228,6 +272,9 @@ export function openAsk(ctx, o = {}) {
     });
     s.el.querySelector('#pl-q').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); list.querySelector('#pl-o-0')?.focus(); } });
     s.el.querySelector('[data-pl-preset="yesno"]').addEventListener('click', () => redraw(presetOptions('yesno', t)));
+    // « Jusqu'à une date » pendant la soirée : la date de fin remplace la durée (sondage entre deux soirées)
+    const endf = s.el.querySelector('.pl-endf');
+    s.el.querySelectorAll('[name="duration"]').forEach((r) => r.addEventListener('change', () => { endf.hidden = s.el.querySelector('[name="duration"]:checked')?.value !== 'date'; }));
     const ok = s.el.querySelector('[data-ok]');
     ok.onclick = async () => {
       const err = (m) => { s.el.querySelector('.form-err').textContent = m; };
@@ -235,13 +282,20 @@ export function openAsk(ctx, o = {}) {
       const options = values().map((v) => v.trim()).filter(Boolean);
       if (!question) { err(t('pl.needQuestion')); s.el.querySelector('#pl-q').focus(); return; }
       if (new Set(options.map((v) => v.toLowerCase())).size < POLL_LIMITS.minOptions) { err(t('pl.needOptions')); return; }
-      const duration = Number(s.el.querySelector('[name="duration"]:checked')?.value ?? DEFAULT_DURATION);
+      const dur = s.el.querySelector('[name="duration"]:checked')?.value ?? String(DEFAULT_DURATION);
       const secret = s.el.querySelector('[name="mode"]:checked')?.value !== 'hands';
+      const byDate = between || dur === 'date';
+      let payload = { question, options, duration: Number(dur), secret };
+      if (byDate) {
+        const end = Date.parse(s.el.querySelector('#pl-end').value || ''); // heure de l'appareil
+        if (!Number.isFinite(end) || end < Date.now() + BETWEEN.minMin * 60000 || end > Date.now() + BETWEEN.maxDays * 86400000) { err(t('jp.pl.badEnd', { days: BETWEEN.maxDays })); s.el.querySelector('#pl-end').focus(); return; }
+        payload = { question, options, secret, endsAt: new Date(end).toISOString() };
+      }
       ok.disabled = true;
       try {
-        const r = await ctx.api.post(ctx.path('/polls'), { question, options, duration, secret }, { queue: false, label: 'poll' });
+        const r = await ctx.api.post(ctx.path('/polls'), payload, { queue: false, label: 'poll' });
         result = r;
-        putPoll(ctx.cid, r);
+        if (r.between) store.invalidate(pollsBase(ctx.cid)); else putPoll(ctx.cid, r);
         s.close(true);
         play('ok');
         toast(t('pl.sent', { q: r.question }), { type: 'ok' });
@@ -259,6 +313,7 @@ function putPoll(cid, p) {
 }
 registerGlobalActions({
   'pl-ask': (el, ctx) => openAsk(ctx),
+  'pl-ask-between': (el, ctx) => openAsk(ctx, { between: true }), // 3.2 (JO10)
   'pl-vote': async (el, ctx) => {
     if (el.getAttribute('aria-pressed') === 'true' || el.disabled) return;
     const id = el.dataset.id;
@@ -267,7 +322,7 @@ registerGlobalActions({
     el.disabled = true;
     try {
       const r = await ctx.api.post(ctx.path(`/polls/${encodeURIComponent(id)}/vote`), { choice: n }, { queue: false, label: 'poll' });
-      putPoll(ctx.cid, r);
+      if (r.between) store.invalidate(pollsBase(ctx.cid)); else putPoll(ctx.cid, r);
       play('tap');
       announce(t('pl.voted', { label }));
     } catch (e) {
@@ -279,7 +334,7 @@ registerGlobalActions({
     el.disabled = true;
     try {
       const r = await ctx.api.post(ctx.path(`/polls/${encodeURIComponent(el.dataset.id)}/close`), {}, { queue: false });
-      putPoll(ctx.cid, r);
+      if (r.between) store.invalidate(pollsBase(ctx.cid)); else putPoll(ctx.cid, r);
       toast(t('pl.closedToast'), { type: 'ok' });
     } finally { if (el.isConnected) el.disabled = false; }
   },

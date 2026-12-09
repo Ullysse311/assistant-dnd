@@ -9,6 +9,10 @@
 //   - fermer avant l'heure : l'auteur ou un MJ ; retirer (corbeille de l'auteur) : l'auteur ou un MJ ;
 //   - vote secret : aucun nom ne sort, pour personne (services/pollview.js).
 // Toujours allumé (aucun module) : c'est un geste du mode Soirée, comme le fil commun.
+// 3.2 (lot 9, JO10) : sondage entre deux soirées (« Où va-t-on la prochaine fois ? ») : même entrée `poll`, sans soirée
+// (session_id NULL), data.between = true et une date de fin choisie (shared/polls.js cleanEndsAt) ; posé à tout moment
+// par un membre qui n'est pas invité, au plus BETWEEN.maxOpen ouverts par campagne ; annoncé dans les notifications
+// (ouverture, puis résultat à la fermeture), montré sur l'accueil ; fermé par la même tâche durable « sondage.fermer ».
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { int } from '../lib/validate.js';
 import { now, addSeconds } from '../lib/ids.js';
@@ -16,8 +20,9 @@ import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
 import * as entries from './entries.js';
 import { pollView } from './pollview.js';
-import { cleanPoll, pollStatus, recentlyClosed } from '../../shared/polls.js';
+import { cleanPoll, pollStatus, recentlyClosed, cleanEndsAt, betweenRecent, BETWEEN, tally } from '../../shared/polls.js';
 import { definirTache, planifier, annuler } from '../lib/taches.js';
+import { notifyMembers } from './notifications.js';
 
 const MSG = {
   poll_question: 'Écris la question du sondage.',
@@ -25,6 +30,7 @@ const MSG = {
   poll_options: 'Un sondage propose de 2 à 6 réponses différentes.',
   poll_option_long: 'Réponse trop longue (80 caractères au plus).',
   poll_duration: 'Durée invalide : 30 s, 1 min, 2 min ou fermé à la main.',
+  poll_ends: 'Date de fin invalide : entre 10 minutes et 30 jours à partir de maintenant.',
 };
 
 const rowOf = (ctx, id) => ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
@@ -72,7 +78,44 @@ function settle(ctx, row) {
   const d = parseJson(row.data);
   const st = pollStatus(d, Date.now());
   if (st.open || d.closedAt) return row;
-  return writeData(ctx, row, { ...d, closedAt: st.closedAt });
+  const after = writeData(ctx, row, { ...d, closedAt: st.closedAt });
+  announceClosed(ctx, after);
+  return after;
+}
+
+// ------------------------------------------------------------ entre deux soirées (3.2, JO10)
+/** Membres prévenus d'un sondage entre deux soirées : tous sauf les invités (ils ne votent pas) et l'auteur. */
+const voters = (m) => m.role !== 'guest';
+/** Nom affiché d'un compte. */
+const nameOf = (ctx, id) => ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(id)?.display_name || '?';
+/**
+ * Résultat d'un sondage entre deux soirées tout juste fermé (à l'heure ou à la main), dans les notifications des membres
+ * (jamais de nom : seulement la ou les réponses en tête et le nombre de votes). Un sondage de soirée ou retiré : rien.
+ */
+function announceClosed(ctx, row) {
+  const d = parseJson(row.data);
+  if (!d.between || d.withdrawn || row.deleted_at) return;
+  try {
+    const options = Array.isArray(d.options) ? d.options.map(String) : [];
+    const t = tally(options.length, ctx.db.prepare('SELECT value FROM votes WHERE entry_id = ?').all(row.id));
+    notifyMembers(ctx, row.campaign_id, 'poll', { action: 'closed', title: row.title, entryId: row.id, type: 'poll', total: t.total, winners: t.winners.map((n) => options[n - 1]).filter(Boolean) }, { filter: voters });
+  } catch (e) { ctx.log?.warn?.('sondage', e?.message); }
+}
+/** Sondages entre deux soirées de la campagne (du plus récent au plus ancien), fermés à l'heure au passage. */
+const betweenRows = (ctx, campaignId, limit = 40) => ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'poll' AND session_id IS NULL AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT ?").all(campaignId, limit);
+/** Pose un sondage entre deux soirées : { question, options, secret?, endsAt }. */
+function createBetween(ctx, actor, body) {
+  const p = cleanPoll({ ...body, duration: 0 });
+  if (p.error) throw bad(MSG[p.error], p.error);
+  const end = cleanEndsAt(body.endsAt);
+  if (end.error) throw bad(MSG.poll_ends, 'poll_ends');
+  const open = betweenRows(ctx, actor.campaignId, 60).filter((r) => pollStatus(parseJson(settle(ctx, r).data)).open);
+  if (open.length >= BETWEEN.maxOpen) throw new AppError(409, 'poll_limit', `Déjà ${BETWEEN.maxOpen} sondages ouverts entre deux sessions : attends la fin de l’un d’eux ou ferme-le.`, { max: BETWEEN.maxOpen });
+  const data = { options: p.options, secret: p.secret, duration: null, between: true, openedAt: now(), endsAt: end.endsAt, closedAt: null };
+  const e = entries.create(ctx, actor, { type: 'poll', title: p.question, visibility: 'group', data }, { trusted: true });
+  schedule(ctx, e.id, data.endsAt);
+  notifyMembers(ctx, actor.campaignId, 'poll', { action: 'opened', title: p.question, by: nameOf(ctx, actor.userId), entryId: e.id, type: 'poll', endsAt: data.endsAt }, { except: [actor.userId], filter: voters });
+  return pollView(ctx, actor, rowOf(ctx, e.id));
 }
 
 // ------------------------------------------------------------ fermeture à l'heure (tâche durable, 2.13 BK2)
@@ -96,9 +139,13 @@ function schedule(ctx, id, endsAt) {
 function unschedule(ctx, id) { annuler(ctx, cleOf(id)); }
 
 // ------------------------------------------------------------ gestes
-/** Pose un sondage : { question, options: [2 à 6], duration?: 30|60|120|0, secret?: true|false, sessionId? }. */
+/**
+ * Pose un sondage : { question, options: [2 à 6], duration?: 30|60|120|0, secret?: true|false, sessionId? } pendant la
+ * soirée en cours ; avec endsAt (3.2, JO10) : sondage entre deux soirées, à tout moment, jusqu'à cette date.
+ */
 export function create(ctx, actor, body = {}) {
   if (actor.role === 'guest') throw forbidden('Un invité ne pose pas de sondage.');
+  if (body.endsAt !== undefined && body.endsAt !== null && body.endsAt !== '') return createBetween(ctx, actor, body);
   const p = cleanPoll(body);
   if (p.error) throw bad(MSG[p.error], p.error);
   const s = liveSession(ctx, actor, body.sessionId);
@@ -130,7 +177,7 @@ export function close(ctx, actor, id) {
   let row = settle(ctx, pollRow(ctx, actor, id));
   if (row.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seuls l’auteur du sondage et le MJ le ferment.');
   const d = parseJson(row.data);
-  if (pollStatus(d).open) { row = writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId }); unschedule(ctx, row.id); }
+  if (pollStatus(d).open) { row = writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId }); unschedule(ctx, row.id); announceClosed(ctx, row); }
   return pollView(ctx, actor, row);
 }
 
@@ -165,17 +212,32 @@ export function current(ctx, actor, { sessionId } = {}) {
 }
 
 /**
- * Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours.
+ * Sondages d'une soirée (du plus récent au plus ancien) ; sans soirée donnée : ceux de la soirée en cours ;
+ * `scope: 'between'` : les sondages entre deux sessions (3.2, JO10).
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {import('../lib/types.js').Actor} actor
- * @param {{ sessionId?: string }} [options]
+ * @param {{ sessionId?: string, scope?: string }} [options]
  */
-export function list(ctx, actor, { sessionId } = {}) {
+export function list(ctx, actor, { sessionId, scope } = {}) {
+  if (scope === 'between') return listBetween(ctx, actor);
   let sid = sessionId ? String(sessionId) : null;
   if (sid) { const s = rowOf(ctx, sid); if (!s || s.type !== 'session' || s.deleted_at || !canReadEntry(ctx, actor, s)) throw notFound('Session introuvable.'); }
   else sid = liveSession(ctx, actor)?.id || null;
   if (!sid) return [];
   return pollsOfSession(ctx, sid).filter((r) => canReadEntry(ctx, actor, r)).map((r) => pollView(ctx, actor, settle(ctx, r)));
+}
+
+/**
+ * Sondages entre deux soirées montrés sur l'accueil (3.2, JO10) : les ouverts, puis ceux fermés depuis moins de
+ * BETWEEN.recentDays jours, du plus récent au plus ancien.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ */
+export function listBetween(ctx, actor) {
+  const t = Date.now();
+  const rows = betweenRows(ctx, actor.campaignId).filter((r) => canReadEntry(ctx, actor, r)).map((r) => settle(ctx, r)).filter((r) => betweenRecent(parseJson(r.data), t));
+  const views = rows.map((r) => pollView(ctx, actor, r, t));
+  return [...views.filter((p) => p.open), ...views.filter((p) => !p.open)];
 }
 
 /** Fin de la soirée (services/sessions.js end) : ses sondages encore ouverts se ferment. */

@@ -20,6 +20,7 @@ import { assertMayCreate, applyQuota } from './quotas.js';
 import { cleanModules, cleanVocab, isOn } from '../../shared/modules.js';
 import { forget as forgetAmbiance } from './ambiance.js';
 import { cleanFollowerRules } from '../../shared/followers.js';
+import { onMemberGone as pretiresRendus } from './pretires.js'; // 3.2 (JO8)
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -152,6 +153,7 @@ export function removeMember(ctx, actor, userId) {
   ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
   // ses lignes et voiles (sécurité de la table, 2.3) partent avec lui ; les réponses anonymes aux bilans restent
   ctx.db.prepare('DELETE FROM safety_limits WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
+  pretiresRendus(ctx, actor.campaignId, userId); // 3.2 (JO8) : les prétirés qu'il jouait reviennent à leur MJ
   ctx.hub?.dropUser(actor.campaignId, userId);
   ctx.hub?.publish(actor.campaignId, { kind: 'member', id: userId, action: 'deleted' });
   return { ok: true };

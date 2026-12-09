@@ -16,7 +16,9 @@ import { gmRequestsHtml } from './_jets.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7)
 import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « pendant ce temps… » publié avant la session
 import { xCardButton } from './_securite.js';
-import { pollSlotHtml, askButton, usePoll } from './_sondage.js'; // sondage éclair (2.8, J8)
+import { pollSlotHtml, askButton, usePoll, betweenCardHtml, canAskBetween } from './_sondage.js'; // sondage éclair (2.8, J8) ; entre deux soirées (3.2, JO10)
+import { pretiresCardHtml } from './_pretires.js'; // 3.2 (JO8) : personnages prétirés
+import { voiceCardHtml } from './_notes-vocales.js'; // 3.2 (JO9) : notes vocales de session
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th } from '../core/i18n.js';
@@ -71,7 +73,11 @@ const card = (key, title, iconName, body, extra = '') => `<section class="card s
 
 /** Carte « Avant la soirée » / « Après la soirée » en tête du tableau de bord. */
 export function momentHtml(ctx, m) {
-  if (!m || ctx.role === 'guest') return '';
+  if (!m) return '';
+  // 3.2 (JO10) : sondages entre deux sessions (ouverts ou tout juste clos), pour tous les membres, invité compris (sans vote)
+  // 3.2 (JO8) : prétirés (le choisir, le rendre ; pour le MJ : les reprendre, les donner)
+  const between = betweenCardHtml(ctx) + pretiresCardHtml(ctx);
+  if (ctx.role === 'guest') return between;
   if (m.moment === 'live') {
     // une soirée est en cours : y entrer (« Je suis là ») ou revenir au mode Soirée
     const s = m.live;
@@ -80,7 +86,7 @@ export function momentHtml(ctx, m) {
     const gest = gm ? `<button type="button" class="btn" data-a="sv-pause" data-on="${p ? '0' : '1'}">${icon(p ? 'flame' : 'clock')}<span>${th(p ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : '';
     const body = `<p>${gm ? esc(s.title) : th('soir.mo.liveText', { title: s.title })}</p><div class="row sv-gmbtns">${m.here || gm ? '' : `<button type="button" class="btn primary" data-a="sv-join">${icon('user')}<span>${th('soiree.session.join')}</span></button>`}
       ${gest}${askButton(ctx)}<button type="button" class="btn${m.here && !gm ? ' primary' : ''}" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button></div>`;
-    return card('sv-moment', th('soir.mo.live'), 'campfire', body) + pollSlotHtml(ctx, { key: 'mo-poll' });
+    return card('sv-moment', th('soir.mo.live'), 'campfire', body) + pollSlotHtml(ctx, { key: 'mo-poll' }) + voiceCardHtml(ctx, { sessionId: s.id }) + between;
   }
   const { esc: e } = ctx;
   const items = [];
@@ -109,8 +115,12 @@ export function momentHtml(ctx, m) {
   }
   if (m.moment === 'before') items.push(`<li data-key="mo-news"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'activite' }))}"><span class="t">${icon('bell')} ${th('soir.mo.news')}</span><span class="s">${th('soir.mo.newsHint')}</span></a></li>`);
   if (loots.length) items.push(`<li data-key="mo-loot"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'butin' }))}"><span class="t">${icon('coin')} ${th('soir.mo.loot', { n: loots.length })}</span><span class="s">${e(loots.slice(0, 3).map((l) => l.title).join(' · '))}</span></a></li>`);
-  if (!items.length) return '';
-  return card('sv-moment', th(m.moment === 'after' ? 'soir.mo.after' : 'soir.mo.before'), m.moment === 'after' ? 'scroll' : 'spCompass', `<ul class="list sv-molist">${items.join('')}</ul>`);
+  // 3.2 (JO10) : « Où va-t-on la prochaine fois ? » : un sondage entre deux sessions, d'un geste
+  if (canAskBetween(ctx) && !between.includes('data-key="pl-between"')) items.push(`<li data-key="mo-poll"><button type="button" class="li-link" data-a="pl-ask-between"><span class="t">${icon('plPoll')} ${th('jp.pl.ask')}</span><span class="s">${th('jp.pl.askLine')}</span></button></li>`);
+  // notes vocales de la dernière session, à réécouter (rien quand il n'y en a pas)
+  const voices = m.moment === 'after' && m.last ? voiceCardHtml(ctx, { sessionId: m.last.id, record: false, title: 'jp.vn.lastTitle' }) : '';
+  if (!items.length) return voices + between;
+  return card('sv-moment', th(m.moment === 'after' ? 'soir.mo.after' : 'soir.mo.before'), m.moment === 'after' ? 'scroll' : 'spCompass', `<ul class="list sv-molist">${items.join('')}</ul>`) + voices + between;
 }
 
 // ------------------------------------------------------------ mode Soirée
@@ -191,7 +201,8 @@ export function soireeModeHtml(ctx, s) {
   const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
   const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' }) + pendantCardHtml(ctx);
   const whispers = chuchoCardHtml(ctx, s, { key: 'sv-ch' });
-  const col2 = fighting ? `${feedHtml(ctx, s)}${whispers}${clocks}` : `${turn}${fx}${whispers}${clocks}`;
+  const voices = voiceCardHtml(ctx, { sessionId: s.id }); // 3.2 (JO9) : notes vocales (privées)
+  const col2 = fighting ? `${feedHtml(ctx, s)}${whispers}${voices}${clocks}` : `${turn}${fx}${whispers}${voices}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;
 }
 

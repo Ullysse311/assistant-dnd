@@ -594,4 +594,27 @@ export const cas = [
       'e2e:test_heros_prestige.py',
     ],
   },
+  {
+    id: 'personnages.pretires',
+    titre: { fr: 'Prétirés : le MJ en propose, un invité ou un joueur sans personnage en prend un, le MJ le reprend ou le donne' },
+    acteur: 'mj',
+    etapes: [
+      'Le MJ propose un de ses personnages comme prétiré, avec une phrase d’accroche',
+      'L’invité le voit sur son accueil, le prend et joue sa fiche',
+      'Le MJ le reprend (ou le remet à neuf, ou le donne pour de bon à un joueur)',
+    ],
+    attendu: 'Un seul preneur ; l’invité qui joue un prétiré reste invité (rien d’autre ne s’ouvre) ; un prétiré libre n’est pas dans la compagnie ; la frise garde qui l’a joué ; jamais donné à un invité',
+    elements: [
+      'route:GET /campaigns/:cid/pregens',
+      'route:POST /campaigns/:cid/pregens/:id/mark',
+      'route:POST /campaigns/:cid/pregens/:id/take',
+      'route:POST /campaigns/:cid/pregens/:id/release',
+      'route:POST /campaigns/:cid/pregens/:id/give',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/pretires.test.js',
+      'e2e:test_joueurs_ponctuels.py',
+    ],
+  },
 ];

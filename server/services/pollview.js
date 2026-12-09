@@ -27,7 +27,8 @@ export function pollView(ctx, actor, row, nowMs = Date.now()) {
   const display = !!actor.display;
   const name = row.owner_name ?? ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(row.owner_id)?.display_name ?? '?';
   const out = {
-    id: row.id, sessionId: row.session_id || null, question: row.title, secret, duration: Number.isFinite(Number(d.duration)) ? Number(d.duration) : null,
+    id: row.id, sessionId: row.session_id || null, question: row.title, secret, duration: d.duration != null && Number.isFinite(Number(d.duration)) ? Number(d.duration) : null,
+    between: !!d.between, // 3.2 (JO10) : sondage entre deux soirées (aucune soirée, date de fin choisie)
     openedAt: d.openedAt || row.created_at, endsAt: st.endsAt, closedAt: open ? null : (st.closedAt || row.deleted_at), open, withdrawn: !!d.withdrawn || !!row.deleted_at,
     options: options.map((label, i) => ({ n: i + 1, label, count: t.counts[i], pct: t.pct[i], ...(t.voters ? { voters: t.voters[i] } : {}) })),
     total: t.total, winners: t.winners,

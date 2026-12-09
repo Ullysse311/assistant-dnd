@@ -297,6 +297,13 @@ export function notifText(n, t) {
   if (n?.kind === 'access_answer') return { title: t(p.accepted ? 'adr.notif.accepted' : 'adr.notif.refused'), body: String(p.reply || '') || (p.accepted ? t('adr.notif.acceptedBody', { n: p.max || 1 }) : '') };
   // 2.6 (A8) : campagne transmise, le destinataire en devient MJ
   if (n?.kind === 'campaign_transferred') return { title: t('cv.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('cv.notif.by', { by: p.by }) : t('cv.notif.body') };
+  // 3.2 (JO8) : prétiré pris ou rendu (aux MJ)
+  if (n?.kind === 'pregen') return p.action === 'returned' ? { title: t('jp.pt.notifReturned', { by: p.by || '', name: p.name || '' }), body: t('jp.pt.notifBodyBack') } : { title: t('jp.pt.notifTaken', { by: p.by || '', name: p.name || '' }), body: t('jp.pt.notifBody') };
+  // 3.2 (JO10) : sondage entre deux sessions posé, puis son résultat (jamais de nom de votant)
+  if (n?.kind === 'poll') {
+    if (p.action === 'closed') return { title: t('jp.pl.notifClosed', { q: p.title || '' }), body: !p.total ? t('pl.noVotes') : (p.winners || []).length > 1 ? t('pl.tie', { list: p.winners.join(', ') }) : t('pl.won', { label: p.winners?.[0] || '' }) };
+    return { title: t('jp.pl.notifOpened', { by: p.by || '', q: p.title || '' }), body: t('jp.pl.notifBody') };
+  }
   // 2.4 (M7) : événement programmé atteint par le temps de jeu
   if (n?.kind === 'game_event') return { title: t('ge.notif', { title: p.title || '' }), body: t('ge.notifBody') };
   // 2.4 (J4) : « Donner à… » (ce qui est donné, déjà écrit dans les deux langues par le serveur)
@@ -337,6 +344,7 @@ export function notifTarget(n) {
   if (n?.kind === 'access_answer') return { view: 'campaigns', id: null, global: true }; // 3.2 (AD7) : écran des campagnes
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'gift') return { view: 'sac', id: null }; // 2.4 (J4) : la carte « Dons » du sac
+  if (n?.kind === 'pregen') return { view: 'dashboard', id: null }; // 3.2 (JO8) : la carte « Prétirés » de l'accueil
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges
   if (n?.kind === 'campaign_transferred') return { view: 'settings', id: 'campagne' }; // 2.6 (A8) : Réglages → Campagne
   if (n?.kind === 'downtime') return { view: 'intermedes', id: null }; // 2.4 (J1)

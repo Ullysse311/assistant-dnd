@@ -319,6 +319,30 @@ const EXACT = {
   'Seuls l’auteur du sondage et le MJ le ferment.': 'Only the poll’s author and the GM can close it.', 'Seuls l’auteur du sondage et le MJ le retirent.': 'Only the poll’s author and the GM can remove it.',
   'Un sondage se pose depuis la session en cours.': 'Polls are asked from the session in progress.', 'Un sondage ne se modifie pas : retire-le et pose-en un autre.': 'A poll cannot be edited: remove it and ask another one.',
   'Un sondage se vote depuis la session en cours.': 'Polls are answered from the session in progress.',
+  // 3.2 (lot 9, JO8 à JO10) : prétirés, notes vocales de session, sondages entre deux sessions
+  'Seul le MJ prépare des prétirés.': 'Only the GM prepares pregenerated characters.',
+  'Seul le MJ qui a préparé ce personnage le marque prétiré.': 'Only the GM who prepared this character can mark it as pregenerated.',
+  'Le MJ ne prend pas de prétiré : il les prépare.': 'The GM does not take a pregenerated character: they prepare them.',
+  'Seuls le MJ et celui qui le joue rendent ce prétiré.': 'Only the GM and the person playing it can hand this pregenerated character back.',
+  'Seul le MJ donne un prétiré pour de bon.': 'Only the GM can give a pregenerated character for good.',
+  'Ce personnage n’est pas un prétiré.': 'This character is not a pregenerated character.',
+  'Ce prétiré vient de changer (quelqu’un l’a pris ?) : recharge la liste.': 'This pregenerated character just changed (did someone take it?): reload the list.',
+  'Ce prétiré est déjà pris.': 'This pregenerated character is already taken.',
+  'Tu joues déjà un prétiré : rends-le avant d’en prendre un autre.': 'You already play a pregenerated character: hand it back before taking another one.',
+  'Ce prétiré est déjà libre.': 'This pregenerated character is already free.',
+  'Personne ne joue ce prétiré : il faut qu’un joueur le prenne avant de le lui donner.': 'Nobody plays this pregenerated character: a player must take it before you can give it to them.',
+  'Un invité ne garde pas de personnage : fais-en d’abord un joueur (Réglages → Membres), ou reprends le prétiré.': 'A guest does not keep a character: make them a player first (Settings → Members), or take the pregenerated character back.',
+  'Ce prétiré appartient au MJ : son statut et son partage restent les siens.': 'This pregenerated character belongs to the GM: its status and sharing stay theirs.',
+  'Ce prétiré appartient au MJ : rends-le plutôt.': 'This pregenerated character belongs to the GM: hand it back instead.',
+  'Un invité n’enregistre pas de note vocale.': 'Guests cannot record voice notes.', 'Enregistrement vide.': 'Empty recording.',
+  'Son non reconnu (WebM/Opus, OGG/Opus, M4A, MP3 ou WAV).': 'Unrecognised sound (WebM/Opus, OGG/Opus, M4A, MP3 or WAV).',
+  'Note vocale introuvable.': 'Voice note not found.', 'Seul l’auteur partage sa note vocale.': 'Only its author can share a voice note.',
+  'Partage : « gm » ou « private ».': 'Sharing: “gm” or “private”.', 'Seul l’auteur supprime sa note vocale.': 'Only its author can delete a voice note.',
+  'Aucune session en cours : une note vocale se rattache à une session.': 'No session in progress: a voice note belongs to a session.',
+  'Une note vocale s’enregistre pendant la session.': 'Voice notes are recorded during the session.',
+  'Une note vocale se partage depuis la session (Mes notes vocales).': 'A voice note is shared from the session (My voice notes).',
+  'Le fichier d’une note vocale suit sa note : partage-la ou supprime-la depuis tes notes vocales.': 'A voice note’s file follows its note: share or delete it from your voice notes.',
+  'Date de fin invalide : entre 10 minutes et 30 jours à partir de maintenant.': 'Invalid end date: between 10 minutes and 30 days from now.',
   // 2.9 (M10) : plan de séance en scènes
   'Scène introuvable dans ce plan.': 'Scene not found in this plan.', 'Indice introuvable dans ce plan.': 'Clue not found in this plan.',
   'Ordre des scènes invalide.': 'Invalid scene order.', 'Ce plan est clos : rouvre-le d’abord.': 'This plan is closed: reopen it first.', 'Geste inconnu.': 'Unknown action.',
@@ -489,6 +513,12 @@ const SMTP_EN = [
 ];
 const smtpEn = (s) => { for (const [re, fn] of SMTP_EN) { const m = String(s).match(re); if (m) return fn(m); } return s; };
 const PATTERNS = [
+  // 3.2 (lot 9, JO8 à JO10) : prétirés, notes vocales de session, sondages entre deux sessions
+  [/^Note vocale trop lourde \((\d+) Mo au plus\)\.$/, (m) => `Voice note too large (at most ${m[1]} MB).`],
+  [/^Durée invalide : (\d+) minutes au plus\.$/, (m) => `Invalid duration: at most ${m[1]} minutes.`],
+  [/^Déjà (\d+) notes vocales pour cette session : supprimes-en une\.$/, (m) => `Already ${m[1]} voice notes for this session: delete one.`],
+  [/^(.+) joue ce prétiré : reprends-le d’abord\.$/s, (m) => `${m[1]} plays this pregenerated character: take it back first.`],
+  [/^Déjà (\d+) sondages ouverts entre deux sessions : attends la fin de l’un d’eux ou ferme-le\.$/, (m) => `Already ${m[1]} polls open between sessions: wait for one to end or close it.`],
   // 3.2 (lot 8, SV10) : place maximale par membre
   [/^Ta place pour les fichiers est épuisée : ([\d,]+) Mo utilisés sur (\d+) Mo\. .+$/s, (m) => `Your file storage is full: ${m[1].replace(',', '.')} MB used of ${m[2]} MB. Delete files or ask the administrator for more space.`],
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)

@@ -46,7 +46,8 @@ const STATUTS = {
 
 /** Un schéma par type d'entrée. */
 export const SCHEMAS_DONNEES = Object.freeze({
-  note: type({ kind: texte(), sessionId: id(), expeditionId: id(), testimony: bool(), snapshot: objetBrut(), bodyHash: texte(), threads: liste(), secrets: liste() }),
+  note: type({ kind: texte(), sessionId: id(), expeditionId: id(), testimony: bool(), snapshot: objetBrut(), bodyHash: texte(), threads: liste(), secrets: liste(),
+    asset: id(), durationS: nombre(0, 600), mime: texte(), size: entier(0) }), // asset…size : note vocale (3.2, JO9)
   // attitude : texte libre documenté (« amical, neutre, hostile… ») ; un mot reconnu est rangé sous son identifiant (NPC_ATTITUDES)
   npc: type({ role: texte(), place: lien(), attitude: texte(), alive: bool(), faction: lien() }),
   place: type({ region: texte(), map: objet({ mapId: id(), x: nombre(), y: nombre() }) }),
@@ -99,7 +100,7 @@ export const SCHEMAS_DONNEES = Object.freeze({
   clock: type({ segments: entier(1, 24), filled: entier(0, 24), faction: lien(), quest: lien(), pace: objet({ per: parmi(['session', 'days']), n: entier(1, 8), every: entier(1, 365) }), consequence: texte() }),
   downtime: type({ characterId: id(), activity: parmi(STATUTS.activite), status: parmi(STATUTS.downtime), log: listeBrute() }),
   trap: type({ fx: objetBrut(), tiers: listeBrute(), checks: listeBrute(), conds: listeBrute() }),
-  poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant() }),
+  poll: type({ options: liste(texte()), secret: bool(), duration: entier(0), openedAt: instant(), endsAt: instant(), closedAt: instant(), between: bool() }), // 3.2 (JO10) : between, sondage entre deux soirées
   plan: type({ v: nombre(), status: parmi(STATUTS.plan), sessionId: id(), expeditionId: id(), current: id(), scenes: listeBrute(), clues: listeBrute(), found: listeBrute() }),
   ambiance: type({ tracks: listeBrute(), trigger: parmi(['opening', 'combat']) }),
   follower: type({ role: texte(), status: texte(), cr: objetBrut(), dues: listeBrute(), past: listeBrute(), shares: listeBrute() }),
