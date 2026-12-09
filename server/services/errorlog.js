@@ -4,6 +4,7 @@
 // (point « errors ») et les alertes automatiques (services/alerts.js) préviennent les administrateurs.
 // Aucune donnée de jeu n'y entre : message et pile tronqués, endroit sans identifiant, version, navigateur.
 import { newId, now, sha256 } from '../lib/ids.js';
+import { noterErreur } from './usage.js'; // 3.2 (lot 8, AD9) : erreurs par version, agrégées par jour
 
 export const KEEP_DAYS = 30;
 export const MAX_ROWS = 500;
@@ -54,6 +55,7 @@ export function record(ctx, e = {}) {
     const version = clip(e.version || ctx.version || '', 40) || null;
     const ua = clip(e.ua, 300) || null;
     const userId = e.userId ? String(e.userId).slice(0, 40) : null;
+    noterErreur(ctx, source, version, userId);
     const hit = ctx.db.prepare('SELECT id FROM error_log WHERE fingerprint = ?').get(fingerprint);
     if (hit) {
       ctx.db.prepare('UPDATE error_log SET count = count + 1, last_at = ?, seen_at = NULL, stack = COALESCE(?, stack), version = COALESCE(?, version), ua = COALESCE(?, ua), user_id = COALESCE(?, user_id) WHERE id = ?')

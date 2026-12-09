@@ -65,5 +65,26 @@ const s = sessions.start(ctx, A(noah), { title: 'Session 2 — La plage' });
 sessions.join(ctx, A(julien), s.id, {});
 sessions.post(ctx, A(remy), s.id, { body: 'Mass Baf’ gifle un crabe géant. Le crabe est vexé.', kind: 'note' });
 
+// 3.2 (lot 8, supervision-usage) : 30 jours de mesures du serveur (tableau de bord de l'administration : courbes) et de
+// mesures d'usage anonymes (écrans, chargements, erreurs par version), valeurs régulières sans hasard ; un jour sans
+// mesure (serveur arrêté) coupe les courbes
+{
+  const jour = (i) => new Date(Date.now() - i * 86400e3).toISOString().slice(0, 10);
+  const srv = ctx.db.prepare(`INSERT OR REPLACE INTO server_days (day, requests, errors, buckets, p50_ms, p95_ms, live_max, users_max, sessions_max, db_bytes, disk_free, disk_total, mem_rss, updated_at)
+    VALUES (?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const use = ctx.db.prepare("INSERT OR REPLACE INTO usage_days (day, kind, key, version, n, sum_ms, buckets) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  for (let i = 30; i >= 1; i--) {
+    if (i === 12) continue;
+    const soir = i % 7 === 2; // un soir de jeu par semaine : plus de monde et de requêtes
+    srv.run(jour(i), 1800 + (30 - i) * 40 + (soir ? 5200 : 0), i % 9 === 0 ? 3 : i % 4 === 0 ? 1 : 0, 18 + (i % 5), 120 + (i % 6) * 15 + (soir ? 90 : 0), soir ? 5 : 1 + (i % 3), soir ? 5 : 1 + (i % 3), soir ? 1 : 0,
+      24e6 + (30 - i) * 180e3, 61e9 - (30 - i) * 40e6, 100e9, 140e6 + (i % 4) * 6e6, new Date().toISOString());
+    const v = i > 15 ? '3.1.0' : '3.2.0';
+    for (const [k, n] of [['dashboard', 30], ['fiche', 22], ['wiki', 14], ['session', soir ? 25 : 2], ['carnet', 6], ['settings', 2]]) use.run(jour(i), 'screen', k, v, n, 0, null);
+    use.run(jour(i), 'load', 'boot', v, 4, 4 * (900 + (i % 5) * 80), JSON.stringify([0, 0, 3, 1, 0, 0, 0]));
+    use.run(jour(i), 'load', 'view', v, 20, 20 * 180, JSON.stringify([16, 3, 1, 0, 0, 0, 0]));
+    if (i % 6 === 0) use.run(jour(i), 'error', 'client', v, 1, 0, null);
+  }
+}
+
 console.log(JSON.stringify({ dataDir: config.dataDir, campaignId: cid, users: ['julien (admin)', 'noah (MJ)', 'remy', 'sarah', 'visiteur (invité)'], password: PW, imported: imp }, null, 2));
 ctx.db.close();

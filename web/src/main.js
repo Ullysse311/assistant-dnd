@@ -15,6 +15,8 @@ import { reportError } from './core/errors.js';
 import { installEssai } from './core/essai.js';
 import { installPrelecture } from './core/prelecture.js';
 import { installFlou } from './core/flou.js';
+import { installerMesures, mesurer } from './core/mesures.js'; // 3.2 (lot 8, AD9) : mesures d'usage anonymes
+import { route as routeActuelle, onRoute } from './core/router.js';
 // page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
 import './views/_modules.js';
 // 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte, sur tous les écrans
@@ -52,6 +54,11 @@ const noyau = () => import('./noyau.js');
 const booted = mockReady ? mockReady.then(() => boot({ viewsList, noyau })) : boot({ viewsList, noyau });
 // environnement d'essai (2.7, A5) : bandeau en haut de chaque écran (balise posée par le serveur, core/essai.js)
 booted.catch(() => {}).then(installEssai);
+// 3.2 (lot 8, AD9) : mesures d'usage anonymes (écrans ouverts, temps de chargement), sauf refus du membre ou de l'administrateur
+booted.catch(() => {}).then(() => installerMesures({
+  version: BUILD, mock: !!mockReady || api.mock.enabled, route: routeActuelle, onRoute,
+  autorise: () => mesurer({ features: app.features, prefs: userPrefs(), me: getMe() }),
+}));
 
 // service worker : coquille, client complet (tous les morceaux) et données SRD hors ligne (jamais les réponses /api
 // authentifiées). 2.7 : enregistré après le premier affichage, quand la page est au calme : son installation télécharge

@@ -18,6 +18,8 @@ import { installTestHooks } from './lib/hasard.js';
 import { langOf, tr } from './lib/i18n.js';
 import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
 import { estEssai, metaEssai, pageEssai } from './lib/essai.js';
+import { mesurerRequetes } from './services/mesures.js';
+import { limiterCompte, bornerReponses } from './services/limites.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -108,11 +110,15 @@ export async function createApp(ctx) {
   (await import('./api-v1/index.js')).mountApiV1(app, ctx);
 
   const api = express.Router();
+  // 3.2 (lot 8, SV3) : temps de réponse de chaque route (motif, jamais d'identifiant), pour le tableau de bord et Prometheus
+  api.use(mesurerRequetes(ctx));
   api.use(express.json({ limit: '2mb' }));
   api.use(rateLimit({ windowMs: 60_000, limit: ctx.config.apiRateLimit ?? 1200, standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (req, res) => res.status(429).json({ error: { code: 'rate_limited', message: tr('Trop de requêtes. Patiente un instant.', langOf(req)) } }) }));
   api.use(csrfGuard);
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  // 3.2 (lot 8, SV10) : réponses JSON bornées (avant formerNames, qui enveloppe res.json à son tour)
+  api.use(bornerReponses(ctx));
   api.use(formerNames(ctx)); // 2.8 (A10) : « Ancien membre » traduit pour un lecteur anglophone
   // rejeu des écritures (Idempotency-Key) pour les utilisateurs connectés
   const idem = idempotency(ctx);
@@ -120,6 +126,17 @@ export async function createApp(ctx) {
     if (req.method === 'GET' || !req.get('idempotency-key')) return next();
     ctx.mw.user(req, res, (err) => { if (err) req.user = null; idem(req, res, next); });
   });
+  // 3.2 (lot 8, SV10) : limites par compte et par genre de route, et détection d'une lecture massive, une fois le
+  // compte connu : les gardes d'identification (compte, administrateur) sont enveloppées avant le chargement des routes
+  const limite = limiterCompte(ctx);
+  for (const k of ['user', 'admin']) {
+    const garde = ctx.mw[k];
+    if (garde && !garde.limite) {
+      const g = (/** @type {any} */ req, /** @type {any} */ res, /** @type {any} */ next) => garde(req, res, (/** @type {any} */ err) => (err ? next(err) : limite(req, res, next)));
+      g.limite = true;
+      ctx.mw[k] = g;
+    }
+  }
   const routesDir = path.join(ctx.config.root, 'server', 'routes');
   for (const f of fs.readdirSync(routesDir).filter((x) => x.endsWith('.js')).sort()) {
     const mod = await import(pathToFileURL(path.join(routesDir, f)).href);

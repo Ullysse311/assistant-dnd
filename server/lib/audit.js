@@ -21,6 +21,9 @@ export const AUDIT_ACTIONS = [
   'ai_price', 'ai_price_reset', 'user_deleted', 'user_deleted_self',
   // 3.1 (lot 7, BK6) : jeton d'API d'un membre révoqué par l'administrateur, jetons d'API coupés ou permis sur le serveur
   'api_token_revoked', 'api_tokens_policy',
+  // 3.2 (lot 8, supervision-usage) : mesures d'usage permises ou coupées, conservation du journal, place par membre,
+  // rappel groupé aux comptes, sonde de production allumée ou éteinte
+  'usage_policy', 'audit_retention', 'audit_purged', 'limits_changed', 'accounts_reminded', 'probe_enabled', 'probe_disabled',
 ];
 
 /**
@@ -48,15 +51,37 @@ export function notifyAdmins(ctx) {
   } catch (e) { ctx.log?.warn?.('avis aux administrateurs', e?.message); }
 }
 
+/** Échappe les jokers d'un LIKE (% et _) ; le caractère d'échappement est « \\ ». */
+const likeOf = (x) => `%${String(x).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
 /**
- * Lignes du journal, les plus récentes d'abord ; filtre facultatif sur la personne visée.
+ * Lignes du journal, les plus récentes d'abord ; filtres facultatifs (3.2, lot 8, AD5 : journal consultable) :
+ *  - user : la personne visée ou l'auteur (identifiant de compte) ;
+ *  - who : texte cherché dans le nom ou l'identifiant de l'auteur ou de la personne visée (« qui ») ;
+ *  - action : code exact, ou préfixe terminé par « _ » (« user_ », « campaign_ », « backup_ ») (« quoi ») ;
+ *  - from, to : jours AAAA-MM-JJ compris (« quand ») ;
+ *  - q : texte cherché partout (action, noms, campagne, détail).
  * @param {import('./types.js').Ctx} ctx
- * @param {{ limit?: number|string, before?: number|string, user?: string }} [options]
+ * @param {{ limit?: number|string, before?: number|string, user?: string, who?: string, action?: string, from?: string, to?: string, q?: string, max?: number }} [options]
  */
-export function listAdmin(ctx, { limit = 50, before, user } = {}) {
-  const n = int(limit, { min: 1, max: 200, name: 'limite' });
+export function listAdmin(ctx, { limit = 50, before, user, who, action, from, to, q, max = 200 } = {}) {
+  const n = int(limit, { min: 1, max, name: 'limite' });
   const where = ['a.id < @before']; const p = { before: before ? Number(before) || 1e15 : 1e15 };
   if (user) { where.push('(a.target_user_id = @user OR a.actor_id = @user)'); p.user = String(user); }
+  if (who && String(who).trim()) {
+    where.push("(ua.username LIKE @who ESCAPE '\\' OR ua.display_name LIKE @who ESCAPE '\\' OR ut.username LIKE @who ESCAPE '\\' OR ut.display_name LIKE @who ESCAPE '\\' OR a.detail LIKE @who ESCAPE '\\')");
+    p.who = likeOf(String(who).trim().replace(/^@/, '').slice(0, 80));
+  }
+  if (action && /^[a-z0-9_]{2,40}$/.test(String(action))) {
+    if (String(action).endsWith('_')) { where.push("a.action LIKE @action ESCAPE '\\'"); p.action = `${String(action).replace(/_/g, '\\_')}%`; }
+    else { where.push('a.action = @action'); p.action = String(action); }
+  }
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(String(from))) { where.push('a.created_at >= @from'); p.from = `${from}T00:00:00`; }
+  if (to && /^\d{4}-\d{2}-\d{2}$/.test(String(to))) { where.push('a.created_at <= @to'); p.to = `${to}T23:59:59.999Z`; }
+  if (q && String(q).trim()) {
+    where.push("(a.action LIKE @q ESCAPE '\\' OR a.detail LIKE @q ESCAPE '\\' OR ua.username LIKE @q ESCAPE '\\' OR ua.display_name LIKE @q ESCAPE '\\' OR ut.username LIKE @q ESCAPE '\\' OR ut.display_name LIKE @q ESCAPE '\\' OR c.name LIKE @q ESCAPE '\\')");
+    p.q = likeOf(String(q).trim().slice(0, 120));
+  }
   const rows = ctx.db.prepare(`SELECT a.id, a.action, a.actor_id AS actorId, ua.display_name AS actorName, ua.username AS actorUsername, ua.deleted_at AS actorGone,
       a.target_user_id AS targetUserId, ut.display_name AS targetName, ut.username AS targetUsername, ut.deleted_at AS targetGone,
       a.campaign_id AS campaignId, c.name AS campaignName, a.detail, a.created_at AS createdAt

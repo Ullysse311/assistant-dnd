@@ -31,6 +31,9 @@ export const DOMAINES = {
       'ai-ecran',
       // 3.2 (lot 8, SV4 / AD2) : état de l'hôte (durcir --verifier) et mise à jour vue depuis l'appli
       'hote', 'maj',
+      // 3.2 (lot 8, supervision-usage) : mesures du serveur, limites, mesures d'usage, journal filtré, santé des comptes,
+      // sonde de production, certificat HTTPS
+      'mesures', 'limites', 'usage', 'journal-admin', 'comptes-sante', 'sonde', 'certificat',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -39,6 +42,8 @@ export const DOMAINES = {
       secrets: ['getSecret'],
       // compte créé à l'acceptation d'une invitation ou à l'import d'une campagne
       users: ['createUser'],
+      // 3.2 (lot 8, SV10) : place maximale par membre, vérifiée à l'envoi d'un fichier (campagne/assets)
+      limites: ['verifierPlaceMembre'],
     },
   },
 

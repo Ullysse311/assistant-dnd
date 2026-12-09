@@ -44,6 +44,13 @@ const FIELDS = {
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 3.2 (lot 8, supervision-usage) : limites, journal d'audit, santé des comptes, mesures d'usage, sonde
+  'Réponse trop grande : affine la demande (filtre, page suivante).': 'Response too large: narrow the request (filter, next page).',
+  'Place par membre : un nombre entier de Mo (0 = sans limite).': 'Storage per member: a whole number of MB (0 = no limit).',
+  'Conservation du journal : de 30 à 3650 jours (0 = tout garder).': 'Log retention: from 30 to 3650 days (0 = keep everything).',
+  'Geste inconnu : déconnexion ou rappel.': 'Unknown action: sign out or reminder.',
+  'Liste de comptes invalide (200 au plus).': 'Invalid list of accounts (200 at most).',
+  'Les courriels ne sont pas réglés sur ce serveur : aucun rappel ne peut partir.': 'Email is not set up on this server: no reminder can be sent.',
   // 3.1 (lot 7, BK6) : jetons d'API personnels et /api/v1
   'Les jetons d’API sont coupés sur ce serveur par l’administrateur.': 'API tokens are turned off on this server by the administrator.',
   'Portée inconnue.': 'Unknown scope.',
@@ -453,6 +460,8 @@ const SMTP_EN = [
 ];
 const smtpEn = (s) => { for (const [re, fn] of SMTP_EN) { const m = String(s).match(re); if (m) return fn(m); } return s; };
 const PATTERNS = [
+  // 3.2 (lot 8, SV10) : place maximale par membre
+  [/^Ta place pour les fichiers est épuisée : ([\d,]+) Mo utilisés sur (\d+) Mo\. .+$/s, (m) => `Your file storage is full: ${m[1].replace(',', '.')} MB used of ${m[2]} MB. Delete files or ask the administrator for more space.`],
   // modules activables (2.6, A14) : nom du module traduit d'après le catalogue (shared/modules.js)
   [/^Module « (.+) » désactivé dans cette campagne : le MJ peut le réactiver dans Réglages → Modules\.$/, (m) => offMessageEn(m[1])],
   // pièges (2.5, M8)
