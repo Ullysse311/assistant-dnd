@@ -23,6 +23,18 @@ const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;
 const escS = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 const r1 = (v) => Math.round(v * 10) / 10;
 
+/**
+ * Nom lisible d'un écran des mesures d'usage (logique pure) : le titre de sa vue (navTitle, sinon title), sinon
+ * nav.<écran>, sinon l'identifiant lui-même. Ne demande jamais une clé absente (has avant t) : un identifiant reçu par
+ * POST /api/usage n'a pas forcément de vue ni de clé. o : { views (Map des vues), has(clé), t(clé) }.
+ */
+export function nomEcran(id, { views, has, t }) {
+  const v = views?.get?.(id);
+  const k = v?.navTitle || v?.title;
+  if (k && has(k)) return t(k);
+  return has(`nav.${id}`) ? t(`nav.${id}`) : String(id ?? '');
+}
+
 /** Dimensions d'une courbe (viewBox ; le SVG prend la largeur de sa carte). */
 export const COURBE = { w: 320, h: 120, l: 44, r: 10, t: 12, b: 22 };
 

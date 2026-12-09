@@ -16,17 +16,18 @@
    - Limites (SV10) : seuils par minute et taille des réponses (lus), place maximale par membre (réglable) ;
    - Sonde de production (QA11) : éteinte par défaut ; allumée, elle passe après chaque démarrage puis chaque heure. */
 import { registerGlobalActions } from '../core/actions.js';
-import { t, th, fmtDate, fmtRel } from '../core/i18n.js';
+import { t, th, has, fmtDate, fmtRel } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import { esc } from '../core/util.js';
 import { toast } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
+import { views } from '../core/app.js';
 import { skel, loadError, copyBtn } from './_outils.js';
 import { fieldHtml } from '../core/dom.js';
 import { bytesText } from './_q2-logic.js';
 import {
-  errorReport, courbe, seriesServeur, jourCourt, dureeTexte, adresseJournal, GROUPES_JOURNAL, comptesFiltres, selectionValide,
+  errorReport, courbe, seriesServeur, jourCourt, dureeTexte, adresseJournal, GROUPES_JOURNAL, comptesFiltres, selectionValide, nomEcran,
 } from './_surveillance-logic.js';
 
 export const ALERTS = '/api/admin/alerts';
@@ -185,7 +186,7 @@ export function usagePanel(ctx) {
   const screens = (u.screens || []).slice(0, 10);
   const top = screens.length ? Math.max(...screens.map((s) => s.n)) : 1;
   const ecrans = screens.length
-    ? `<ol class="sv-bars" data-key="sv-screens">${screens.map((s) => `<li><span class="sv-bar-l">${esc(t('nav.' + s.key) === 'nav.' + s.key ? s.key : t('nav.' + s.key))}</span><span class="sv-bar" style="--w:${Math.max(2, Math.round((s.n / top) * 100))}%" aria-hidden="true"></span><span class="sv-bar-v">${esc(nombre(ctx, s.n))}</span></li>`).join('')}</ol>`
+    ? `<ol class="sv-bars" data-key="sv-screens">${screens.map((s) => `<li><span class="sv-bar-l">${esc(nomEcran(s.key, { views, has, t }))}</span><span class="sv-bar" style="--w:${Math.max(2, Math.round((s.n / top) * 100))}%" aria-hidden="true"></span><span class="sv-bar-v">${esc(nombre(ctx, s.n))}</span></li>`).join('')}</ol>`
     : `<p class="small muted" data-key="sv-screens">${th('sv.usage.none')}</p>`;
   const lo = u.loads || {};
   const ligne = (k) => (lo[k]?.n ? th('sv.usage.load', { p50: dureeTexte(lo[k].p50, L), p95: dureeTexte(lo[k].p95, L), n: lo[k].n }) : th('sv.usage.noLoad'));

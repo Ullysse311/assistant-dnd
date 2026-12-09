@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  courbe, plafond, jourCourt, seriesServeur, dureeTexte, adresseJournal, comptesFiltres, selectionValide, GROUPES_JOURNAL,
+  courbe, plafond, jourCourt, seriesServeur, dureeTexte, adresseJournal, comptesFiltres, selectionValide, GROUPES_JOURNAL, nomEcran,
 } from '../../web/src/views/_surveillance-logic.js';
 import { ecranDe, lotNeuf, noterEcran, noterChargement, mesurer } from '../../web/src/core/mesures.js';
 import parts from '../../web/src/i18n/parts/supervision-usage.js';
@@ -94,4 +94,20 @@ test('textes de la supervision : mêmes clés en français et en anglais, anglai
   assert.deepEqual(Object.keys(parts.fr).sort(), Object.keys(parts.en).sort());
   const FR = /[éèêàùçôîœ]|\b(le|la|les|des|une|ton|ta|tes|et|pour|avec)\b/i;
   for (const [k, v] of Object.entries(parts.en)) for (const s of typeof v === 'string' ? [v] : Object.values(v)) assert.doesNotMatch(s, FR, `${k} : ${s}`);
+});
+
+test('mesures d\'usage : nom d\'un écran par le titre de sa vue, jamais une clé absente demandée', () => {
+  const dict = { 'espace.nav.fiche': 'Character sheet', 'nav.wiki': 'Campaign wiki', 'nav.campaigns': 'Campaigns' };
+  const demandees = [];
+  const o = {
+    views: new Map([['fiche', { title: 'x.fiche', navTitle: 'espace.nav.fiche' }], ['wiki', { title: 'nav.wiki' }], ['vide', { title: 'cle.absente' }]]),
+    has: (k) => k in dict,
+    t: (k) => { demandees.push(k); return dict[k] ?? k; },
+  };
+  assert.equal(nomEcran('fiche', o), 'Character sheet'); // navTitle d'abord
+  assert.equal(nomEcran('wiki', o), 'Campaign wiki');
+  assert.equal(nomEcran('campaigns', o), 'Campaigns'); // sans vue : nav.<écran>
+  assert.equal(nomEcran('vide', o), 'vide'); // titre sans clé : l'identifiant
+  assert.equal(nomEcran('zzz', o), 'zzz');
+  assert.deepEqual(demandees, ['espace.nav.fiche', 'nav.wiki', 'nav.campaigns'], 'aucune clé absente demandée');
 });
