@@ -97,7 +97,9 @@ export const DOMAINES = {
     services: ['characters', 'classic', 'creatures', 'gmmarks', 'bonuses', 'xp', 'gifts', 'sheetsummary', 'chronicle', 'downtime', 'journal-fiche',
       'objets-inconnus', 'prestige', 'tableaubord',
       // 3.2 (lot 9, JO8) : personnages prétirés (pris, repris, donnés)
-      'pretires'],
+      'pretires',
+      // 4.0 (atelier-import) : sous-classes maison de la campagne sur les fiches (rattachement, instantané, sorts associés)
+      'maison-fiche'],
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       // 3.1 (VP3) : portrait selon le partage (écran de table)

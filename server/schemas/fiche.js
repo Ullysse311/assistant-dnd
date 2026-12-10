@@ -40,6 +40,8 @@ export const SCHEMA_FICHE = z.looseObject({
   inventory: liste(objet({ id: id(), name: ou(texte(), nombre()), qty: nombre(), cat: texte(), note: texte(), value: nombre() })),
   masteries: objetBrut(), combat: objetBrut(), session: objetBrut(),
   bonuses: listeBrute(), xpLog: listeBrute(), armorTraining: liste(texte()), featureUses: objetBrut(),
+  // 4.0 (atelier-import) : instantané des sous-classes maison de la campagne (shared/rules/maison.js), recalculé par le serveur
+  maison: objetBrut(),
 }, { error: 'objet attendu' });
 
 /** Version d'une fiche (0 sans numéro). */

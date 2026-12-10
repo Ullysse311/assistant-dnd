@@ -16,6 +16,7 @@ import { TOOLS, toolEntry, toolsOf } from './tools.js';
 import { WEAPONS, training, weaponProficient, srdWeapon } from './items.js';
 import { DAMAGE_TYPES } from '../i18n-terms.js';
 import { classicLevelUpOptions, classicFeaturesAt, tableCantrips, tablePact, featLevel, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4)
+import { maisonSubclass, isMaisonId } from './maison.js'; // 4.0 (atelier-import) : sous-classes maison de la campagne
 
 // ------------------------------------------------------------ noms français des aptitudes (VF 2024, AideDD)
 /** Nom anglais du SRD → nom français (VF 2024). Les sous-classes sont dans classes.js. */
@@ -161,15 +162,23 @@ export function featuresAt(classId, level, subclass) {
   if (c.classic) return classicFeaturesAt(c, Number(level), subclass); // 2.10 (T4) : aptitudes lues dans les données de la version
   const row = CLASS_TABLE[c.id][clamp(Math.trunc(Number(level) || 0), 1, 20) - 1];
   const out = [];
-  const subs = SUBCLASS_FEATURES[subclass] || null;
+  // 4.0 (atelier-import) : sous-classe maison inscrite par la fiche : ses aptitudes (nom, nom français) à leur niveau
+  const hb = maisonSubclass(subclass);
+  const mine = hb && hb.cls === c.id ? hb.f : null;
+  const subs = mine || SUBCLASS_FEATURES[subclass] || null;
+  const subFeat = (lv, n, fr) => ({ id: `${c.id}-${slug(n)}`, en: n, fr: mine ? fr || n : featureFr(n), level: Number(level), sub: subclass, ...(mine ? { homebrew: true } : {}) });
+  let placed = false;
   for (const raw of row === '—' ? [] : row.split(', ')) {
     if (raw === SUB && subs) {
-      for (const [lv, n] of subs) if (lv === Number(level)) out.push({ id: `${c.id}-${slug(n)}`, en: n, fr: featureFr(n), level: Number(level), sub: subclass });
+      for (const [lv, n, fr] of subs) if (lv === Number(level)) out.push(subFeat(lv, n, fr));
+      placed = true;
       continue;
     }
     out.push({ id: `${c.id}-${slug(raw.replace(/ \((one use|two uses|three uses|level \d spell)\)$/, ''))}`, en: raw, fr: featureFr(raw), level: Number(level) });
-    if (isSubclassRow(raw) && subs) for (const [lv, n] of subs) if (lv === Number(level)) out.push({ id: `${c.id}-${slug(n)}`, en: n, fr: featureFr(n), level: Number(level), sub: subclass });
+    if (isSubclassRow(raw) && subs) { for (const [lv, n, fr] of subs) if (lv === Number(level)) out.push(subFeat(lv, n, fr)); placed = true; }
   }
+  // une aptitude maison à un niveau sans ligne de sous-classe dans la table : ajoutée à la fin du niveau
+  if (mine && !placed) for (const [lv, n, fr] of mine) if (lv === Number(level)) out.push(subFeat(lv, n, fr));
   return out;
 }
 
@@ -457,10 +466,13 @@ export function levelUpOptions(sheet, classId, o = {}) {
     .filter((g) => g.abilities.length) : [];
   const missing = [...new Set(groups.flatMap((g) => g.abilities))];
   // sous-classe : celle de la fiche, ou celle choisie dans la même montée de niveau (o.subclass, N4)
-  const subFree = cl >= 3 && !e?.subclass && o.subclass ? (Object.keys(c.subclasses).find((id) => id === slug(o.subclass) || norm(c.subclasses[id].en) === norm(o.subclass) || norm(c.subclasses[id].fr) === norm(o.subclass)) || '') : '';
+  // 4.0 (atelier-import) : o.homebrew = sous-classes maison de la campagne (définitions de maison.js) proposées avec celles du SRD
+  const hbOpts = (Array.isArray(o.homebrew) ? o.homebrew : []).filter((x) => x && x.cls === c.id && isMaisonId(x.id));
+  const hbPick = isMaisonId(o.subclass) && (hbOpts.some((x) => x.id === o.subclass) || maisonSubclass(o.subclass)?.cls === c.id) ? o.subclass : '';
+  const subFree = cl >= 3 && !e?.subclass && o.subclass ? (hbPick || Object.keys(c.subclasses).find((id) => id === slug(o.subclass) || norm(c.subclasses[id].en) === norm(o.subclass) || norm(c.subclasses[id].fr) === norm(o.subclass)) || '') : '';
   const sub = e?.subclass || subFree;
   const choices = [];
-  if (cl === 3 && !e?.subclass) choices.push({ kind: 'subclass', options: Object.entries(c.subclasses).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), free: true });
+  if (cl === 3 && !e?.subclass) choices.push({ kind: 'subclass', options: [...Object.entries(c.subclasses).map(([id, x]) => ({ id, en: x.en, fr: x.fr })), ...hbOpts.map((x) => ({ id: x.id, en: x.en, fr: x.fr || x.en, homebrew: true }))], free: true });
   if (c.asi.includes(cl)) choices.push({ kind: 'feat', default: 'ability-score-improvement' });
   if (cl === 19) choices.push({ kind: 'epic-boon' });
   const maxAfter = maxSpellLevel(c.id, cl, sub), maxBefore = cl > 1 ? maxSpellLevel(c.id, cl - 1, sub) : 0;

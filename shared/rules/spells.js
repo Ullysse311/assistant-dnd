@@ -20,6 +20,7 @@
    Une ancienne liste libre (chaînes ou { name, level }) reste lisible : normSpells() la convertit. */
 import { fail, norm, clamp, mod as abilityMod } from './util.js';
 import { getClass, casterType, spellAbility, profBonus, FULL_CASTER_SLOTS, PACT_SLOTS } from './classes.js';
+import { maisonSubclass } from './maison.js'; // 4.0 (atelier-import) : sorts toujours préparés d'une sous-classe maison
 import { incapacitated, hasEffect } from './effects.js';
 
 // ------------------------------------------------------------ tables de classe (SRD 5.2.1, tables « … Features »)
@@ -288,6 +289,9 @@ export function alwaysPrepared(sheet) {
     if (!e || !getClass(e.id)) continue;
     push(e.id, e, 'class');
     if (e.subclass) push(`${e.id}:${e.subclass}`, e, 'subclass');
+    // 4.0 (atelier-import) : sous-classe maison inscrite par la fiche : sa table de sorts par niveau de classe
+    const hb = maisonSubclass(e.subclass);
+    if (hb && hb.cls === e.id) for (const [from, ids] of hb.spells) if (e.level >= from) for (const id of ids) if (!out.some((x) => x.id === id && x.classId === e.id)) out.push({ id, classId: e.id, from, source: 'subclass' });
     if (e.id === 'druid' && e.subclass === 'circle-of-the-land' && opt.land) push(`druid:circle-of-the-land:${opt.land}`, e, 'subclass');
   }
   for (const s of normSpells(sheet?.spells)) if (s.always && !out.some((x) => x.id === s.id && x.classId === (s.classId || null))) out.push({ id: s.id, classId: s.classId || null, from: 1, source: s.source || 'other', ...(s.free ? { free: s.free } : {}) });

@@ -8,6 +8,7 @@
            | 'none' (manuel) ; ou paliers { 1: 'long', 5: 'short' }
    - from : niveau minimal (de classe ; de personnage pour une espèce) ; déduit des paliers sinon. */
 import { norm } from './util.js';
+import { registerMaison, maisonSubclass } from './maison.js'; // 4.0 (atelier-import) : sous-classes maison de la campagne
 
 // ------------------------------------------------------------ emplacements de sorts
 /**
@@ -215,8 +216,9 @@ export function registerClassic(rules) {
   if (rules.species && rules.species.classic && rules.species.id) CLASSIC.species.set(rules.species.id, rules.species);
   return true;
 }
-/** Inscrit les règles d'une fiche (raccourci des modules qui reçoivent une fiche sans passer par derive). */
-export const useRules = (sheet) => registerClassic(sheet?.rules);
+/** Inscrit les règles d'une fiche (raccourci des modules qui reçoivent une fiche sans passer par derive) ; 4.0 : et ses
+ *  sous-classes maison (sheet.maison, maison.js). */
+export const useRules = (sheet) => { registerMaison(sheet?.maison); return registerClassic(sheet?.rules); };
 /** Classe par identifiant ou nom (FR/EN) ; identifiant qualifié : définition classique inscrite. */
 export const getClass = (q) => (q && typeof q === 'string' && q.includes('/') ? CLASSIC.classes.get(q) || null : byName(CLASSES, q));
 /** Espèce par identifiant ou nom (FR/EN) ; identifiant qualifié : définition classique inscrite. */
@@ -234,7 +236,11 @@ export function subclassId(classId, q) {
   if (c) for (const [id, s] of Object.entries(c.subclasses)) if ([id.replace(/-/g, ' '), norm(s.en), norm(s.fr)].includes(n)) return id;
   return String(q).replace(/\s+/g, ' ').trim().slice(0, 60);
 }
-const subOf = (c, sub) => (c && sub ? c.subclasses[sub] || null : null);
+// 4.0 (atelier-import) : une sous-classe maison inscrite par la fiche (« hb-… », maison.js) vaut une sous-classe du SRD pour
+// sa classe : ressources, type de lanceur et caractéristique d'incantation.
+const subOf = (c, sub) => (c && sub ? c.subclasses[sub] || (maisonSubclass(sub)?.cls === c.id ? maisonSubclass(sub) : null) : null);
+/** Sous-classe d'une classe (SRD, classique ou maison inscrite) : { en, fr, resources?, … } ou null. */
+export const getSubclass = (classId, sub) => subOf(getClass(classId), sub);
 
 // ------------------------------------------------------------ calculs
 /** Bonus de maîtrise selon le niveau de personnage. */

@@ -4,6 +4,17 @@ import * as hb from '../services/homebrew.js';
 import { notFound } from '../lib/errors.js';
 import { parseJson } from '../db/index.js';
 import { srdStatsRule } from '../mcp/v2.js';
+import { rattacher } from '../services/maison-fiche.js';
+
+// 4.0 (atelier-import) : une sous-classe ou un sort maison créé, modifié ou importé : les personnages qui portaient déjà son
+// nom s'y rattachent, et les sorts toujours préparés arrivent sur les fiches (services/maison-fiche.js) ; `linked` = fiches
+// mises à jour
+const LIES = new Set(['sousclasse', 'sort']);
+async function lier(ctx, actor, kinds) {
+  if (!actor.isGm && !actor.user?.isAdmin) return 0;
+  if (!kinds.some((k) => LIES.has(k))) return 0;
+  return (await rattacher(ctx, actor)).characters;
+}
 
 /**
  * Monstres maison et réglage du MJ « statistiques des monstres pour les joueurs » (settings.srdStats) : comme pour les
@@ -34,10 +45,20 @@ export default function (router, ctx) {
     res.set('Content-Disposition', 'attachment; filename="contenu-maison.json"');
     res.json(hb.exportAll(ctx, req.actor));
   });
-  router.post(`${base}/homebrew/import`, user, actor, (req, res) => res.json(hb.importItems(ctx, req.actor, req.body || {})));
+  router.post(`${base}/homebrew/import`, user, actor, async (req, res) => {
+    const out = hb.importItems(ctx, req.actor, req.body || {});
+    const items = Array.isArray(req.body) ? req.body : Array.isArray(req.body?.items) ? req.body.items : [];
+    res.json({ ...out, linked: await lier(ctx, req.actor, items.map((x) => x?.kind)) });
+  });
   router.get(`${base}/homebrew/:id`, user, actor, (req, res) => { const x = hb.get(ctx, req.actor, req.params.id); res.json({ ...x, data: gate(ctx, req.actor)(x.kind, x.data) }); });
-  router.post(`${base}/homebrew`, user, actor, (req, res) => res.status(201).json(hb.create(ctx, req.actor, req.body || {})));
-  router.patch(`${base}/homebrew/:id`, user, actor, (req, res) => res.json(hb.update(ctx, req.actor, req.params.id, req.body || {})));
+  router.post(`${base}/homebrew`, user, actor, async (req, res) => {
+    const x = hb.create(ctx, req.actor, req.body || {});
+    res.status(201).json({ ...x, linked: await lier(ctx, req.actor, [x.kind]) });
+  });
+  router.patch(`${base}/homebrew/:id`, user, actor, async (req, res) => {
+    const x = hb.update(ctx, req.actor, req.params.id, req.body || {});
+    res.json({ ...x, linked: await lier(ctx, req.actor, [x.kind]) });
+  });
   router.delete(`${base}/homebrew/:id`, user, actor, (req, res) => res.json(hb.remove(ctx, req.actor, req.params.id)));
   // référence de la campagne : recherche et fiche (version de règles de la campagne + contenu maison)
   router.get(`${base}/reference/search`, user, actor, (req, res) => res.json({ items: hb.search(ctx, req.actor, req.query.q || '', { kind: req.query.kind, limit: req.query.limit }) }));
