@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """SRD 5.2.1 officiel en français (4.0, chantier srd-francais) contre le VRAI serveur (run.py --real) : Rémy (joueur,
 français, PC 1366) lit « Métal brûlant » (nom officiel) dans les Règles avec son texte français et la mention française
-de la licence ; l'ancien nom « Chauffer le métal » écrit dans une note y mène encore, et l'aperçu au survol est en
+de la licence, puis un objet, un monstre, un chapitre de règles et un don ; l'ancien nom « Chauffer le métal » écrit dans une note y mène encore, et l'aperçu au survol est en
 français. Noah (MJ, anglais) lit la même fiche en anglais, sans un mot de français. Noah passé en français lance un
 combat : bloc de statistiques et suivi du dragon (actions légendaires, Recharge) en français, feuille « Agir » du gobelin
 avec « Cimeterre ». Captures « srd_fr_* » ; console propre."""
@@ -65,6 +65,11 @@ def t_regles(b):
         assert 'Fée (Gobelinoïde) de taille P' in txt, txt[:600]
         no_overflow(pr, 'monstre FR 1366')
         shot(pr, 'srd_fr_monstre_1366')
+        # chapitre de règles et don (textes du livre français)
+        txt = detail(pr, cid, 'regle', 'r-advantage-disadvantage-disadvantage')
+        assert 'Avantage et Désavantage' in txt and 'Il arrive qu’un Test d20 soit modifié' in txt, txt[:1200]
+        txt = detail(pr, cid, 'don', 'grappler')
+        assert 'Empoigneur' in txt and 'Don général (prérequis : niveau 4 ou supérieur' in txt and 'Vous recevez les bénéfices suivants' in txt, txt[:1200]
         # l'ancien nom (alias) et le nom officiel dans une note : liens vers la fiche, aperçu en français
         body = 'Le forgeron lance [[Chauffer le métal]] puis [[Boule de feu]].'
         r = api(pr, 'POST', f'/api/campaigns/{cid}/entries', {'type': 'note', 'title': 'Notes de forge', 'visibility': 'private', 'body': body})

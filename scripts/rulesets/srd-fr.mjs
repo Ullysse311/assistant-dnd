@@ -439,7 +439,8 @@ export function parseRegles(lignes) {
   }
   // chaque table rendue à la section qui la cite, sinon à la plus petite section qui la contient
   for (const t of new Set(tables.values())) {
-    const cite = Object.keys(out).find((id) => out[id].d.includes(`« ${t.titre} »`));
+    // « la table « Compétences » » (un renvoi à une section, « cf. « Actions » », ne compte pas)
+    const cite = Object.keys(out).find((id) => out[id].d.includes(`table « ${t.titre} »`));
     const dedans = ranges.filter(([, a, b]) => t.debut > a && t.debut < b).sort((x, y) => (x[2] - x[1]) - (y[2] - y[1]))[0]?.[0];
     const id = cite || dedans;
     if (id) out[id].d = `${out[id].d}\n${texteMixte(t.lignes)}`;
