@@ -12,3 +12,6 @@ __pycache__/
 
 # rapport de la Forge (scripts/forge.mjs) : rapport, traces, couvertures
 /forge-rapport/
+
+# captures des scénarios (test_ecran_cinema…) : jamais dans git
+/captures/
