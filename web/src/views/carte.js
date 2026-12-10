@@ -11,6 +11,7 @@
 import { isGm, canCreate, head, skel, errBox, emptyBox, byline, assetUrl, uploadFile, imageSize, MAX_MB, refreshEntries, patchData, confirmPublish, visPill,
   WIKI_TYPES, datalist, findByTitle, entryHref } from './_mj.js';
 import { esc, ls } from '../core/util.js';
+import { syncState } from '../core/api.js';
 import { sheet } from '../core/dom.js';
 import { P } from '../core/icons.js';
 import { app } from '../core/app.js';
@@ -1018,7 +1019,12 @@ function renderView(ctx) {
   // salles de donjon et pièges (2.5, M6 + M8) : en mode « Voir », MJ, carte quadrillée, en ligne
   const dj = !offline && s.m && !ctx.ui.ct && s.view === 'full' ? DJ.useDungeon(ctx, map, s.m) : null;
   const picker = maps.length > 1 ? `<label class="sr" for="map-pick">${th('mj.map.choose')}</label><select id="map-pick" data-a="map-pick" class="mj-map-pick">${maps.map((m) => `<option value="${esc(m.id)}"${m.id === map.id ? ' selected' : ''}>${esc(m.title)}</option>`).join('')}</select>` : '';
-  const offBanner = offline ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(offline.at) })}</span></div>` : '';
+  // 4.0 (finitions-b) : liste rendue par la copie du service worker (lectures gardées hors ligne, 3.2 UX10) plutôt que par
+  // la copie de l'appareil : même bandeau, avec la date de cette copie (le scénario « lecture hors ligne » ne dépend plus de
+  // la vitesse à laquelle le service worker prend la page en main)
+  const sw = !offline && q.data ? syncState() : null;
+  const copie = offline || (sw?.copyAt && sw.state !== 'online' ? { at: sw.copyAt } : null);
+  const offBanner = copie ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(copie.at) })}</span></div>` : '';
   const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>${s.view === 'full' && fullView(ctx, map) && !offline ? `<button type="button" class="btn sm ghost" data-a="ct-png" data-for="players" title="${th('plateau.export.playersHint')}">${icon('users')}<span>${th('plateau.export.players')}</span></button>` : ''}` : '';
   const editing = !!ctx.ui.ct && !offline;
   const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline, !ctx.ui.ct && bd ? BD.toolsRow(ctx, map, bd) : '');
