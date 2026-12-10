@@ -92,11 +92,11 @@ function expiredHtml(ctx, combat) {
 /** 4.0 (finitions-b) : vignette d'un monstre : pour le meneur (référence du bloc de stats c.srd), visuel de la campagne
     sinon son icône ; pour un joueur, le visuel que la projection du serveur lui donne (c.visual), sinon l'icône générique. */
 function monsterThumb(ctx, c) {
-  if (!c.srd?.id && c.visual?.url) return `<span class="vis-thumb vis-img so-vis" aria-hidden="true"><img src="${ctx.esc(c.visual.url)}?v=${ctx.esc(c.visual.v || '')}" alt="" loading="lazy" decoding="async"></span>`;
+  if (!c.srd?.id && c.visual?.url) return `<span class="vis-thumb vis-img cb-vis" aria-hidden="true"><img src="${ctx.esc(c.visual.url)}?v=${ctx.esc(c.visual.v || '')}" alt="" loading="lazy" decoding="async"></span>`;
   if (!c.srd?.id || !ctx.cid || !ctx.role) return '';
   const ic = ctx.use(ctx.path('/visuels/icones'), { ttl: 24 * 3600 * 1000 }).data;
   if (!ic) return '';
-  return vignetteHtml(ic, visuelsParFiche(ctx.use(ctx.path('/visuels')).data), c.srd.kind || 'monstre', c.srd.id, 'so-vis');
+  return vignetteHtml(ic, visuelsParFiche(ctx.use(ctx.path('/visuels')).data), c.srd.kind || 'monstre', c.srd.id, 'cb-vis');
 }
 function kindIcon(ctx, c) {
   const k = c.kind === 'pc' ? 'user' : c.kind === 'ally' ? 'shield' : c.kind === 'lair' ? 'castle' : 'skull';

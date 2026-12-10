@@ -93,10 +93,10 @@ def t_srd_visuels(b):
         for p, who in ((pr, 'remy'), (pn, 'noah')):
             go(p, f'#/c/{cid}/combat')
             p.wait_for_selector('.view-combat', timeout=10000)
-            p.wait_for_selector(f'.view-combat .so-kindic .so-vis img[src*="/visuels/{vid}/image"]', timeout=10000)
+            p.wait_for_selector(f'.view-combat .so-kindic .cb-vis img[src*="/visuels/{vid}/image"]', timeout=10000)
             settle(p, 500)
             no_overflow(p, f'combat {who}')
-        assert pn.locator('.view-combat .so-kindic .so-vis').count() >= 2, 'le MJ voit aussi l’icône de l’ogre'
+        assert pn.locator('.view-combat .so-kindic .cb-vis').count() >= 2, 'le MJ voit aussi l’icône de l’ogre'
         shot(pr, 'finitions_b_combat_remy_1366')
         # écran de table : l'image passe par la route du jeton, sans session
         tok = api(pn, 'POST', f'{B}/display-tokens', {'label': 'TV'})['body']

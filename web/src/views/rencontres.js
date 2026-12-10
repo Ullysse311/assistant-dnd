@@ -55,7 +55,7 @@ function card(ctx, e, byId, table) {
   const used = e.data?.status === 'used';
   return `<article class="card mj-enc${used ? ' used' : ''}" data-key="e-${esc(e.id)}" aria-labelledby="et-${esc(e.id)}">
     <div class="row between"><h3 id="et-${esc(e.id)}">${esc(e.title)}</h3><span class="pill ${used ? 'line' : 'ok'}">${th(used ? 'mj.enc.used' : 'mj.enc.ready')}</span></div>
-    <ul class="mj-comp">${(e.data?.monsters || []).map((l) => { const m = l.srd ? byId.get(l.srd) : null; return `<li>${m && ic ? vignetteHtml(ic, vis, 'monstre', m.id, 'mj-vis sm') : ''}<b>${Number(l.count) || 0}×</b> ${m ? srdRef(ctx, 'monstre', m.id, ctx.srdTerm(m)) : esc(l.name)}${m ? ` <span class="small muted">${th('mj.cr')} ${esc(crText(m.cr))}</span>` : ''}</li>`; }).join('')}</ul>
+    <ul class="mj-comp">${(e.data?.monsters || []).map((l) => { const m = l.srd ? byId.get(l.srd) : null; return `<li>${m && ic ? vignetteHtml(ic, vis, 'monstre', m.id, 'rc-vis sm') : ''}<b>${Number(l.count) || 0}×</b> ${m ? srdRef(ctx, 'monstre', m.id, ctx.srdTerm(m)) : esc(l.name)}${m ? ` <span class="small muted">${th('mj.cr')} ${esc(crText(m.cr))}</span>` : ''}</li>`; }).join('')}</ul>
     <div class="row"><span class="pill brand">${ctx.fmtNum(s.xp)} XP</span>${s.perChar != null ? `<span class="small muted">${th('mj.enc.perChar', { n: ctx.fmtNum(s.perChar), size: e.data?.party?.size, level: e.data?.party?.level })}</span>` : ''}${diffHtml(ctx, s)}</div>
     ${e.data?.notes ? `<p class="small mj-clamp">${esc(e.data.notes)}</p>` : ''}
     <div class="row end"><button type="button" class="iconbtn sm" data-a="enc-del" data-id="${esc(e.id)}" aria-label="${th('mj.enc.delete', { title: e.title })}">${icon('trash')}</button>
@@ -85,7 +85,7 @@ function builder(ctx, e, monsters, table, party) {
   const vis = visuelsParFiche(ctx.store.get(ctx.path('/visuels')));
   const lineRow = (l, i) => {
     const m = l.srd ? byId.get(l.srd) : null;
-    return `<li data-key="l-${i}">${m && ic ? vignetteHtml(ic, vis, 'monstre', m.id, 'mj-vis') : ''}<span class="grow"><b>${m ? srdRef(ctx, 'monstre', m.id, ctx.srdTerm(m), { link: false }) : esc(l.name)}</b><br><span class="small muted">${ctx.th('mj.enc.hpAc', { hp: l.hp ?? m?.hp ?? '?', ac: l.ac ?? m?.ac ?? '?' })}${m ? ` · ${ctx.th('mj.cr')} ${esc(crText(m.cr))} · ${ctx.fmtNum(m.xp)} XP` : l.xp ? ` · ${ctx.fmtNum(l.xp)} XP` : ''}</span></span>
+    return `<li data-key="l-${i}">${m && ic ? vignetteHtml(ic, vis, 'monstre', m.id, 'rc-vis') : ''}<span class="grow"><b>${m ? srdRef(ctx, 'monstre', m.id, ctx.srdTerm(m), { link: false }) : esc(l.name)}</b><br><span class="small muted">${ctx.th('mj.enc.hpAc', { hp: l.hp ?? m?.hp ?? '?', ac: l.ac ?? m?.ac ?? '?' })}${m ? ` · ${ctx.th('mj.cr')} ${esc(crText(m.cr))} · ${ctx.fmtNum(m.xp)} XP` : l.xp ? ` · ${ctx.fmtNum(l.xp)} XP` : ''}</span></span>
       <span class="mj-stepper" role="group" aria-label="${ctx.th('mj.enc.count', { name: l.name })}"><button type="button" class="iconbtn sm bordered" data-step="-1" data-i="${i}" aria-label="${ctx.th('mj.enc.less')}">${ctx.icon('minus')}</button><b class="num" aria-live="polite">${l.count}</b><button type="button" class="iconbtn sm bordered" data-step="1" data-i="${i}" aria-label="${ctx.th('mj.enc.more')}">${ctx.icon('plus')}</button></span>
       <button type="button" class="iconbtn sm" data-rm="${i}" aria-label="${ctx.th('mj.enc.remove', { name: l.name })}">${ctx.icon('x')}</button></li>`;
   };

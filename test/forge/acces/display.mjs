@@ -18,5 +18,7 @@ export default {
   'GET /display/:token/dice': { attendu: 'ecran', params: { token: jeton } },
   // l'image de la carte montrée sur l'écran (publiée au groupe)
   'GET /display/:token/assets/:id': { attendu: 'ecran', params: { token: jeton, id: 'image' } },
+  // 4.0 (finitions-b) : visuel d'un monstre du combat en cours (aucun ici : introuvable, jamais refusé à l'écran)
+  'GET /display/:token/visuels/:vid/image': { attendu: 'ecran', params: { token: jeton, vid: 'image' } },
   'GET /display/:token/events': { attendu: 'ecran', params: { token: jeton }, flux: true },
 };
