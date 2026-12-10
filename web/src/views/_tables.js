@@ -6,6 +6,7 @@ import { parseRows, formatRows, ranges, dieOf, rollTable, exportTables, readTabl
 import { refreshEntries } from './_mj.js';
 import { useLive, confirmGroupOnce } from './_soiree.js';
 import { esc } from '../core/util.js';
+import { trinketCard } from './_babioles.js'; // 4.0 (atelier-import) : babioles du SRD et du MJ
 
 const KEY = (ctx) => ctx.path('/entries?type=table&owner=me&limit=200&full=1');
 const results = new Map(); // id de table → dernier tirage (pendant la session)
@@ -60,6 +61,7 @@ export function tablesPanel(ctx) {
       <label class="btn"><input type="file" accept="application/json,.json" data-a="tbl-import" class="sr">${icon('mjUpload')}<span>${th('tbl.import')}</span></label>
       ${items.length ? `<button type="button" class="btn ghost" data-a="tbl-export">${icon('mjDownload')}<span>${th('tbl.export')}</span></button>` : ''}</div></div>
     <p class="hint">${th('tbl.hint')}</p>
+    ${trinketCard(ctx)}
     ${body}
   </section>`;
 }

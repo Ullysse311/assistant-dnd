@@ -115,3 +115,20 @@ test('brouillon du MJ : sur aucune fiche ; sous-classe retirée : la fiche garde
   assert.ok(edit.body.sheet.maison?.sousclasses?.['hb-circle-of-dusk-lanterns'], 'instantané gardé');
   assert.equal(R.derive(edit.body.sheet).resources.find((x) => x.id === 'dusk-glow')?.max, 2);
 });
+
+test('babioles du MJ (settings.babioles) : écrites par le MJ seul, validées, lisibles des membres', async () => {
+  const cur = `/api/campaigns/${P.cid}`;
+  const own = { add: ['  Une plume de hibou en verre ', 'une plume de hibou en verre', 'Un bouton qui fredonne'], only: false };
+  const r = await P.gm.patch(cur, { settings: { babioles: own } });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(r.body.settings.babioles, { add: ['Une plume de hibou en verre', 'Un bouton qui fredonne'], only: false });
+  const seen = await P.julien.get(cur);
+  assert.deepEqual(seen.body.settings.babioles.add, ['Une plume de hibou en verre', 'Un bouton qui fredonne'], 'les joueurs les tirent à la création');
+  assert.equal((await P.julien.patch(cur, { settings: { babioles: { add: ['Triche'] } } })).status, 403);
+  const bad = await P.gm.patch(cur, { settings: { babioles: { add: 'pas une liste' } } });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.error.message, /Babioles du MJ invalides/);
+  assert.equal((await P.gm.patch(cur, { settings: { babioles: { add: Array.from({ length: 101 }, (_, i) => `Babiole ${i}`) } } })).status, 400);
+  const reset = await P.gm.patch(cur, { settings: { babioles: null } });
+  assert.equal(reset.body.settings.babioles, null);
+});

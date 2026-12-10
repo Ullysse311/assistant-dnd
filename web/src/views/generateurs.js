@@ -9,6 +9,7 @@ import { KINDS, ENTRY_TYPE, generateMany } from './_mj-tables.js';
 import { esc } from '../core/util.js';
 import { tresorPanel, tresorActions } from './_tresor.js';
 import { tablesPanel, tablesActions } from './_tables.js';
+import { trinketActions } from './_babioles.js'; // 4.0 (atelier-import)
 import { marchandPanel, marchandActions } from './_marchand.js';
 import { moduleOn } from '../core/modules.js';
 
@@ -62,6 +63,7 @@ export default {
   actions: {
     ...tresorActions,
     ...tablesActions,
+    ...trinketActions,
     ...marchandActions,
     'gen-kind': (el, ctx) => ctx.set({ kind: el.dataset.kind }),
     'gen-roll': (el, ctx) => {

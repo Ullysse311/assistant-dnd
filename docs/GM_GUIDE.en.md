@@ -27,6 +27,8 @@ Tapping the **GM** space opens its **hub** (3.0): one card per screen (GM screen
 
 **My tables** (Generators): your own random tables, visible to you only. **New table**, then one line per result: "1-3 | A patrol of 2d4 guards" sets a range (without numbers, every line has the same chance), dice written in a result are rolled when you roll, and "[[Weather]]" also rolls on your "Weather" table. **Roll** shows the roll and the result; during a session, **Post to the shared log** shows it to the table, and **Keep as a private page** saves it to your pages. **Export** and **Import** move your tables from one campaign to another (JSON file).
 
+**Trinkets** (4.0, at the top of **My tables**): the SRD 5.2.1 trinket table (1d100 small, slightly mysterious items, in English and French), to fill a dungeon room or a creature's pockets. **Roll**, then **Post to the shared log** or **Keep as a private page**, like your tables. **My trinkets**: write your own, one per line (100 at most); they are added to the table (the die grows accordingly: 1d103 with three trinkets of yours), or replace it with **Only my trinkets**. Players can roll one when creating their character, so your trinkets can be read by the table.
+
 **Settings → Campaign** (visible to the GM only):
 
 - **Game settings**: **Character advancement** (**Experience Points** or **Milestones**) and **Monster stats for players** (**Never shown**, **Once revealed** — the default —, **Always shown**). "Revealed" means: the monster is linked to a creature page you shared with the group, or marked "Show the stats to the players". The same rule applies in Rules, search, the bestiary and for Claude; you always see everything.
