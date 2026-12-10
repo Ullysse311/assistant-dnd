@@ -2,6 +2,24 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 3.2.1 (10 December 2026) — continuous backup and hardening turn on from your computer
+
+**No migration, nothing more for the administrator to do**: `node scripts/serveur.mjs continu` and `node scripts/serveur.mjs durcir` now work, even with a server still on 3.2.0. The app itself is the same as 3.2.0.
+
+In short:
+
+- **Your sessions protected to the minute** [players, GM]: once the administrator turns on continuous backup, which this version makes possible, a mistake or a breakdown costs at most one minute of writing instead of a day. Nothing changes on screen.
+- **Continuous backup turns on** [admin]: `node scripts/serveur.mjs continu --appliquer` answered that `deploy/continu.sh` was missing on a 3.2.0 server; it now turns it on, and a capture runs every minute.
+- **Hardening can be checked** [admin]: `node scripts/serveur.mjs durcir --verifier` had the same flaw; it now gives its report.
+- **Direct commands on the server work** [admin]: `sudo /opt/grimoire/deploy/continu.sh` and `sudo /opt/grimoire/deploy/durcir.sh`, given in the deployment guide, run after the update to 3.2.1.
+
+In detail:
+
+- **Cause** (first real attempt, 10 December 2026): `deploy/continu.sh` and `deploy/durcir.sh` were recorded without the execute bit in git (100644), so the 3.2.0 archive shipped them as `rw-rw-r--`. `scripts/serveur-distant.sh` required that bit (`[[ -x ]]`) and reported the script as missing; the every-minute job of the continuous backup (`/etc/cron.d/grimoire-continu`) also runs the script directly. The tests made the script executable before running it, so the flaw only showed with the archive.
+- **Fix**: both scripts are recorded as executable in git (100755); `serveur-distant.sh`, sent by your computer with each command, makes a script that is present without that bit executable before running it. A server still on 3.2.0 is therefore repaired without an update.
+- **For developers**: a test checks that every `deploy/` script run directly (sudo, cron) is recorded as `100755` in git, and `lib.sh` (read by the other scripts) as `100644`.
+- **Tests**: the 10 December attempt replayed on a fake host with the file modes of the 3.2.0 archive (refused by the old `serveur-distant.sh`, accepted by the new one): continuous backup turned on, then the cron job's capture run directly; `durcir --verifier` likewise; a script that is really missing is still reported.
+
 ## 3.2.0 (9 December 2026) — server, memories, comfort
 
 **Four migrations, additive, applied on their own at start-up**: 025 (delegated admin roles, `admin_roles` table), 026 (GM access requests, `access_requests` table), 027 (daily usage and server metrics, `usage_days` and `server_days` tables), 028 (the GM's library and logbook: `gm_library`, `gm_library_files`, `gm_logbook` tables). No existing data is rewritten. **Nothing required from the administrator** except deploying the archive: everything that would write on the host without an action of theirs (continuous backup, hardening, probe, public home page, nightly staging) is **off by default**, and the update turns nothing on. Recommended (commands in the deployment guide): turn on continuous backup, create the key for encrypted copies and keep a copy of it elsewhere, run the hardening check and then decide whether to apply it. If you host other people: **Settings → Administration → Personal data**, fill in the contact, then review and complete the template record and policy. Optional: a co-admin (Delegated roles), the instance identity, the production probe, a Prometheus on `/api/metrics` (an administrator's API token). Two nightly tasks start on their own: purging deleted accounts after 30 days (4 am) and tidying voice notes (3 am). Notification emails are only offered if the mail server is already set up.

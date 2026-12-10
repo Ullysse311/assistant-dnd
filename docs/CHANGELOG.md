@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 3.2.1 (10 décembre 2026) — la sauvegarde continue et le durcissement s'allument depuis ton ordinateur
+
+**Aucune migration, rien à faire de plus pour l'administrateur** : `node scripts/serveur.mjs continu` et `node scripts/serveur.mjs durcir` fonctionnent maintenant, même avec un serveur encore en 3.2.0. Le contenu de l'appli est celui de la 3.2.0.
+
+En bref :
+
+- **Vos sessions protégées à la minute près** [joueurs, MJ] : une fois la sauvegarde continue allumée par l'administrateur, ce que cette version rend possible, une erreur ou une panne ne coûte plus qu'une minute d'écritures au lieu d'une journée. Rien ne change à l'écran.
+- **La sauvegarde continue s'allume** [administrateur] : `node scripts/serveur.mjs continu --appliquer` répondait « deploy/continu.sh absent » sur un serveur en 3.2.0 ; il l'allume maintenant, et un relevé part chaque minute.
+- **Le durcissement se vérifie** [administrateur] : `node scripts/serveur.mjs durcir --verifier` avait le même défaut ; il donne maintenant son rapport.
+- **Les commandes directes sur le serveur marchent** [administrateur] : `sudo /opt/grimoire/deploy/continu.sh` et `sudo /opt/grimoire/deploy/durcir.sh`, que donne le guide de déploiement, se lancent après la mise à jour en 3.2.1.
+
+En détail :
+
+- **Cause** (premier essai réel, 10 décembre 2026) : `deploy/continu.sh` et `deploy/durcir.sh` étaient notés sans droit d'exécution dans git (100644), donc livrés `rw-rw-r--` par l'archive de la 3.2.0. `scripts/serveur-distant.sh` exigeait ce droit (`[[ -x ]]`) et répondait « absent » ; la tâche de chaque minute de la sauvegarde continue (`/etc/cron.d/grimoire-continu`) lance aussi le script directement. Les tests rendaient le script exécutable avant de le jouer : le défaut ne se voyait qu'avec l'archive.
+- **Correctif** : les deux scripts sont notés exécutables dans git (100755) ; `serveur-distant.sh`, envoyé par ton ordinateur à chaque commande, rend exécutable un script présent sans ce droit avant de le lancer. Un serveur encore en 3.2.0 est donc réparé sans mise à jour.
+- **Pour les développeurs** : un test vérifie que chaque script de `deploy/` lancé directement (sudo, cron) est noté `100755` dans git, et `lib.sh` (lu par les autres scripts) `100644`.
+- **Tests** : l'essai du 10 décembre rejoué sur un faux hôte avec les droits de l'archive 3.2.0 (refusé par l'ancien `serveur-distant.sh`, accepté par le nouveau) : sauvegarde continue allumée, puis relevé de la tâche cron lancé directement ; `durcir --verifier` de même ; un script vraiment absent reste signalé.
+
 ## 3.2.0 (9 décembre 2026) — serveur, souvenirs, confort
 
 **Quatre migrations, additives, appliquées seules au démarrage** : 025 (rôles délégués de l'administration, table `admin_roles`), 026 (demandes d'accès des MJ, table `access_requests`), 027 (mesures d'usage et du serveur par jour, tables `usage_days` et `server_days`), 028 (bibliothèque et carnet de bord du MJ : tables `gm_library`, `gm_library_files`, `gm_logbook`). Aucune donnée existante n'est réécrite. **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive : tout ce qui écrirait sur le serveur sans geste de sa part (sauvegarde continue, durcissement, sonde, page d'accueil publique, préproduction de nuit) est **coupé par défaut**, et la mise à jour n'allume rien. Conseillé : allumer la sauvegarde continue (`node scripts/serveur.mjs continu --appliquer`), créer la clé des copies (`node scripts/serveur.mjs cle --creer`, déclarée dans `"chiffrement"` de `~/.grimoire-deploy.json`) et en garder une copie ailleurs, lancer `node scripts/serveur.mjs durcir --verifier` puis décider de `--appliquer`. Si tu héberges d'autres personnes : **Réglages → Administration → Données personnelles**, renseigner le contact puis relire et compléter le registre et la politique types. Facultatif : un co-administrateur (Rôles délégués), l'identité de l'instance, la sonde de production, un Prometheus sur `/api/metrics` (jeton d'API d'un administrateur). Deux tâches de nuit démarrent seules : `comptes.purger` (4 h, comptes supprimés depuis 30 jours) et `notesvocales.menage` (3 h). Le courriel des notifications n'est proposé que si le serveur de courriel est déjà réglé.
