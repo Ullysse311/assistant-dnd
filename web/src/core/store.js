@@ -316,7 +316,7 @@ export function onEvent(evt) {
     case 'followers': invalidate(`${base}/followers`); invalidate(`${base}/expeditions/`); break;
     case 'member': invalidate(`${base}/members`); invalidate(base, { exact: true }); break;
     // réglages : le temps qui passe éteint les torches et change la lumière du dehors (vision du plateau, 2.5)
-    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); invalidate(`${base}/classic`); break;
+    case 'campaign': invalidate(base, { exact: true }); invalidate('/api/campaigns', { exact: true }); invalidateBoards(base); invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/layouts`); invalidate(`${base}/classic`); invalidate(`${base}/visuels`, { exact: true }); break;
     case 'dice': if (hasItem) applyDice(base, evt); else invalidate(`${base}/dice`); break;
     // 3.0 (lot 4, JO4) : réactions d'une ligne du fil (l'objet porte celles que ce compte voit) ; chuchotements : rangés
     // par views/_soiree-chuchotements.js (l'avis ne part qu'aux participants), relus ici sans objet
@@ -331,7 +331,9 @@ export function onEvent(evt) {
     // 3.2 (lot 10, MJ7 + MJ8) : carnet de bord du MJ (l'avis ne part qu'aux MJ) et projecteurs qui en dépendent
     case 'logbook': invalidate(`${base}/logbook`); invalidate(`${base}/spotlight`); break;
     // contenu maison (version de règles personnalisée) : liste, index du compendium, référence et monstres fusionnés
-    case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); break;
+    case 'homebrew': invalidate(`${base}/homebrew`); invalidate(`${base}/reference`); invalidate(`${base}/classic`); invalidate(`${base}/visuels`); break;
+    // 4.0 (visuels) : visuel d'une fiche posé, proposé, accepté, refusé ou retiré : visuels affichés et propositions
+    case 'visual': invalidate(`${base}/visuels`, { exact: true }); invalidate(`${base}/visuels/propositions`, { exact: true }); break;
     case 'notification': invalidate('/api/notifications'); break;
     // administration (QA MJ-25) : une action arrivée d'ailleurs (autre administrateur, lien de réinitialisation utilisé,
     // compte créé par invitation, sauvegarde) : comptes, invitations, journal et sauvegardes relus

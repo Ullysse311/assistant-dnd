@@ -18,7 +18,7 @@ export const NOTIF_CHANNELS = Object.freeze(['app', 'mail', 'off']);
 /** Sujets, dans l'ordre des réglages ; kinds : genres du serveur (services/notifications.js TEXT). */
 export const NOTIF_TOPICS = Object.freeze([
   { id: 'table', kinds: ['your_turn', 'on_deck', 'init_call', 'pause', 'revealed', 'roll_request', 'safety_x'], noMail: true },
-  { id: 'mj', kinds: ['gm_answer', 'gm_bonus', 'xp_award', 'milestone'] },
+  { id: 'mj', kinds: ['gm_answer', 'gm_bonus', 'xp_award', 'milestone', 'visual'] },
   { id: 'dons', kinds: ['gift', 'follower'] },
   { id: 'sondages', kinds: ['poll'] },
   { id: 'discussions', kinds: ['comment', 'mention'] },

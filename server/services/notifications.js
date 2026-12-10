@@ -87,6 +87,8 @@ const TEXT = {
     poll: (p) => (p.action === 'closed'
       ? { title: `Sondage clos : ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Égalité : ${p.winners.join(', ')}` : `« ${p.winners?.[0] || ''} » l’emporte`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'Aucun vote.' }
       : { title: `Sondage de ${p.by || '?'} : ${p.title || ''}`, body: 'À voter avant la prochaine session.' }),
+    // 4.0 (chantier visuels) : visuel d'une fiche proposé par un joueur (aux MJ), accepté ou refusé (au joueur)
+    visual: (p) => { const n = p.name?.fr || p.name?.en || ''; return { title: { proposed: `Visuel proposé par ${p.by || '?'} : ${n}`, auto: `Visuel ajouté par ${p.by || '?'} : ${n}`, accepted: `Ton visuel est accepté : ${n}`, refused: `Ton visuel est refusé : ${n}` }[p.action] || 'Visuel', body: p.action === 'refused' ? (p.reason ? `Motif : ${p.reason}` : '') : p.action === 'proposed' ? 'À accepter ou refuser dans les Règles.' : '' }; },
     mfa_reset: (p) => ({ title: 'Double authentification réinitialisée', body: `${p.by ? `${p.by} a retiré` : 'L’administrateur a retiré'} ton appli d’authentification, tes codes de secours et tes clés d’accès. Réactive-les dans Réglages → Connexion et sécurité.` }),
   },
   en: {
@@ -122,6 +124,7 @@ const TEXT = {
     poll: (p) => (p.action === 'closed'
       ? { title: `Poll closed: ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Tie: ${p.winners.join(', ')}` : `“${p.winners?.[0] || ''}” wins`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'No votes.' }
       : { title: `Poll from ${p.by || '?'}: ${p.title || ''}`, body: 'Vote before the next session.' }),
+    visual: (p) => { const n = p.name?.en || ''; return { title: { proposed: `Picture suggested by ${p.by || '?'}: ${n}`, auto: `Picture added by ${p.by || '?'}: ${n}`, accepted: `Your picture was accepted: ${n}`, refused: `Your picture was declined: ${n}` }[p.action] || 'Picture', body: p.action === 'refused' ? (p.reason ? `Reason: ${p.reason}` : '') : p.action === 'proposed' ? 'Accept or decline it in Rules.' : '' }; },
     mfa_reset: (p) => ({ title: 'Two-step verification reset', body: `${p.by || 'The administrator'} removed your authenticator app, backup codes and passkeys. Set them up again in Settings → Sign-in security.` }),
   },
 };

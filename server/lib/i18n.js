@@ -527,6 +527,19 @@ const EXACT = {
   'Ta bibliothèque est pleine (images) : retires-en une carte ou un portrait d’abord.': 'Your library is full (images): remove a map or a portrait first.',
   // 4.0 (chantier atelier-import) : babioles du MJ
   'Babioles du MJ invalides : une liste de textes (100 au plus) attendue.': 'Invalid GM trinkets: a list of texts (at most 100) is expected.',
+  // 4.0 (chantier visuels) : visuels des fiches de règles
+  'Identifiant de fiche invalide.': 'Invalid entry id.',
+  'Source : une adresse https:// est attendue.': 'Source: an https:// address is expected.',
+  'Une source demande un crédit (auteur ou ayant droit).': 'A source needs a credit (author or rights holder).',
+  'Licence inconnue.': 'Unknown license.',
+  'Un visuel est une image (PNG, JPEG, WebP, GIF ou AVIF).': 'A picture must be an image (PNG, JPEG, WebP, GIF or AVIF).',
+  'Cette fiche a déjà un visuel.': 'This entry already has a picture.',
+  'Tu as déjà 20 propositions en attente : attends la réponse du MJ.': 'You already have 20 suggestions waiting: wait for the GM’s answer.',
+  'Seul le MJ gère les visuels des fiches.': 'Only the GM manages entry pictures.',
+  'Visuel introuvable.': 'Picture not found.',
+  'Ce visuel n’est plus affiché.': 'This picture is no longer shown.',
+  'Cette proposition a déjà reçu une réponse.': 'This suggestion has already been answered.',
+  'Réglage « visuels acceptés d’office » : oui ou non attendu.': 'Setting “accept pictures automatically”: yes or no expected.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

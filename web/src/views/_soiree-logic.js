@@ -304,6 +304,12 @@ export function notifText(n, t) {
     if (p.action === 'closed') return { title: t('jp.pl.notifClosed', { q: p.title || '' }), body: !p.total ? t('pl.noVotes') : (p.winners || []).length > 1 ? t('pl.tie', { list: p.winners.join(', ') }) : t('pl.won', { label: p.winners?.[0] || '' }) };
     return { title: t('jp.pl.notifOpened', { by: p.by || '', q: p.title || '' }), body: t('jp.pl.notifBody') };
   }
+  // 4.0 (visuels) : visuel d'une fiche proposé (aux MJ), ajouté d'office, accepté ou refusé (au joueur, avec le motif)
+  if (n?.kind === 'visual') {
+    const act = ['proposed', 'auto', 'accepted', 'refused'].includes(p.action) ? p.action : 'proposed';
+    const name = (t('visu.lang') === 'en' ? p.name?.en : p.name?.fr || p.name?.en) || '';
+    return { title: t(`visu.notif.${act}`, { by: p.by || '', name }), body: act === 'refused' ? (p.reason ? t('visu.reasonIs', { reason: String(p.reason) }) : '') : act === 'proposed' ? t('visu.notif.toReview') : '' };
+  }
   // 2.4 (M7) : événement programmé atteint par le temps de jeu
   if (n?.kind === 'game_event') return { title: t('ge.notif', { title: p.title || '' }), body: t('ge.notifBody') };
   // 2.4 (J4) : « Donner à… » (ce qui est donné, déjà écrit dans les deux langues par le serveur)
@@ -350,6 +356,7 @@ export function notifTarget(n) {
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges
   if (n?.kind === 'campaign_transferred') return { view: 'settings', id: 'campagne' }; // 2.6 (A8) : Réglages → Campagne
   if (n?.kind === 'downtime') return { view: 'intermedes', id: null }; // 2.4 (J1)
+  if (n?.kind === 'visual' && p.kind && p.ref) return { view: 'regles', id: String(p.kind), rest: [String(p.ref)] }; // 4.0 : la fiche du visuel
   if (n?.kind === 'follower') return { view: 'suivants', id: null }; // 2.9 (M12) : paiement à accepter, suivant confié
   if (n?.kind === 'session') return { view: 'session', id: null };
   if (n?.kind === 'recap') return { view: 'bilan', id: p.sessionId || null }; // bilan de la soirée publié par le MJ

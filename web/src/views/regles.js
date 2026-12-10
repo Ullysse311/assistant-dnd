@@ -21,6 +21,7 @@ import { crText } from './_mj-scale.js';
 import { listsPanel, addToListBtn, listActions, useLists } from './_listes.js';
 import { toggleHidden } from './_masquer.js';
 import { printBtn } from './_imprimer-logic.js';
+import { figureVisuel, vignette, useIcones, useVisuels, visuelsActions, visuelsBouton, creditsPage } from './_visuels.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 import { rulesetName } from '../../../shared/rulesets.js';
@@ -182,7 +183,7 @@ function detail(ctx, kind, id) {
     <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}${kind === 'sort' ? printBtn(ctx, 'sort', id, ctx.t('pr.btn.card')) : kind === 'monstre' && !x.statsHidden && W.useSrdStats(ctx).canSee(id) ? printBtn(ctx, 'monstre', id, ctx.t('pr.btn.block')) : ''}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
-    ${hid.banner}${body}
+    ${hid.banner}${figureVisuel(ctx, kind, id, x)}${body}
     ${q.data?.homebrew ? `<p class="ou-attrib hb-src" data-key="hb-src">${th('hb.source')}${W.isGm(ctx) ? ` <a href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'campagne' }))}">${th('hb.manage')}</a>` : ''}</p>` : attributionHtml()}</article>`;
 }
 
@@ -255,6 +256,8 @@ function results(ctx, idx) {
   const chips = `<div class="chips ou-filters" role="group" aria-label="${th('outils.srd.filters')}" data-key="filters">${[...SRD_FILTERS.map(([k]) => k), 'favs', ...(ctx.cid && ctx.role ? ['lists'] : [])].map((k) => { const n = k === 'favs' ? favs.length : k === 'lists' ? useLists(ctx).items.length : 0; return `<button type="button" class="chip${k === filter ? ' on' : ''}" data-a="ou-srd-filter" data-f="${k}" aria-pressed="${k === filter}">${k === 'favs' ? icon('star') : k === 'lists' ? icon('note') : ''}${th('outils.srd.f.' + k)}${n ? ` <span class="ou-count">${ctx.fmtNum(n)}</span>` : ''}</button>`; }).join('')}</div>`;
   let body;
   if (filter === 'lists') return `${chips}${listsPanel(ctx, idx)}`;
+  // 4.0 (visuels) : vignette de chaque fiche (visuel de la campagne, sinon icône par défaut)
+  const vv = { icones: useIcones(ctx), vis: useVisuels(ctx) };
   if (!q && filter === 'all') {
     // exemples de recherche : vrais noms du SRD, dans la langue et le style de termes du joueur (QA B-29)
     const byKey = new Map(idx.list.map((r) => [favKey(r.kind, r.id), r]));
@@ -263,7 +266,7 @@ function results(ctx, idx) {
   }
   else if (!list.length && total != null && !q) body = `<div class="empty" data-key="none"><p>${th('flt.none')}</p></div>`;
   else if (!list.length) body = `<div class="empty" data-key="none"><p>${th(filter === 'favs' && !(favs.length && q) ? 'outils.srd.noFavs' : 'outils.srd.none', { q })}</p></div>`;
-  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link" href="${esc(entryHref(ctx, r))}"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}${r.hidden ? ` <span class="pill warn hid-pill">${icon('eyeoff')}${th('hid.pill')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
+  else body = `<ul class="list ou-results" data-key="res" aria-label="${th('outils.srd.results', { n: list.length })}">${list.map((r) => `<li data-key="r-${esc(r.kind)}-${esc(r.id)}"><a class="li-link vis-li" href="${esc(entryHref(ctx, r))}">${vignette(ctx, r.kind, r.id, vv)}<span class="vis-li-t"><span class="t">${ctx.srdTerm({ n: r.en, fr: r.fr })}${r.hb ? ` <span class="pill line hb-pill">${th('hb.pill')}</span>` : ''}${r.draft ? ` <span class="pill warn">${th('hb.draft')}</span>` : ''}${r.hidden ? ` <span class="pill warn hid-pill">${icon('eyeoff')}${th('hid.pill')}</span>` : ''}</span><span class="s">${esc(ctx.t('outils.srd.k.' + r.kind))} · ${esc(srdSub(r, ctx.lang))}</span></span></a>${favs.includes(favKey(r.kind, r.id)) ? `<span class="ou-star" aria-label="${th('outils.srd.faved')}" role="img">${icon('star')}</span>` : ''}</li>`).join('')}</ul>
     ${total != null ? (total > list.length ? `<button type="button" class="btn sm reg-flt-more" data-a="reg-flt-more" data-key="flt-more">${th('flt.more', { n: Math.min(FLT_PAGE, total - list.length) })}</button>` : '')
     : list.length >= 60 ? `<p class="small muted">${th('outils.srd.more')}</p>` : ''}`;
   const count = total != null && (q || Object.keys(crit).length) ? `<p class="small muted reg-flt-n" data-key="flt-n" role="status">${th('outils.srd.results', { n: total })}</p>` : '';
@@ -284,7 +287,7 @@ function compendium(ctx) {
   if (idx.loading) left = `${search}${skel(5)}`;
   else if (idx.error) left = `${search}<p class="bad">${th('outils.loadError')}</p>`;
   else left = `${search}${results(ctx, idx)}`;
-  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list">${rulesetBadge(ctx)}${left}${kind ? '' : attributionHtml()}</section>
+  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list"><div class="row wrap between vis-head">${rulesetBadge(ctx)}${visuelsBouton(ctx)}</div>${left}${kind ? '' : attributionHtml()}${kind ? '' : `<p class="small ou-attrib vis-attrib" data-key="vis-attrib"><a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}?tab=credits">${th('visu.credits')}</a> · <span lang="en">game-icons.net, CC BY 3.0</span></p>`}</section>
     ${kind ? detail(ctx, kind, id) : ''}</div>`;
 }
 
@@ -368,7 +371,7 @@ export default {
   id: 'regles', scope: 'campaign', title: 'nav.regles', icon: 'book', nav: true, order: 65,
   onEnter(ctx) {
     const tab = ctx.route.params.get('tab');
-    if (tab === 'lexique' || tab === 'commandes') ctx.ui.tab = tab === 'lexique' ? 'lexique' : 'commandes';
+    if (tab === 'lexique' || tab === 'commandes' || tab === 'credits') ctx.ui.tab = tab;
     const q = ctx.route.params.get('q');
     if (q) { ctx.ui.q = q; ctx.ui.tab = 'srd'; }
     const list = ctx.route.params.get('list');
@@ -377,11 +380,13 @@ export default {
   render(ctx) {
     const { th, icon } = ctx;
     const detailOpen = !!(ctx.route.id && ctx.route.rest?.[0]);
-    const tab = detailOpen ? 'srd' : (TABS.includes(ctx.ui.tab) ? ctx.ui.tab : 'srd');
+    // 4.0 (visuels) : lien « Crédits des icônes » suivi depuis les Règles mêmes (onEnter ne repasse pas) : une fois par adresse
+    if (ctx.route.params.get('tab') === 'credits' && ctx.ui.tabParam !== ctx.route.hash) { ctx.ui.tab = 'credits'; ctx.ui.tabParam = ctx.route.hash; }
+    const tab = detailOpen ? 'srd' : (TABS.includes(ctx.ui.tab) || ctx.ui.tab === 'credits' ? ctx.ui.tab : 'srd');
     // une fiche ouverte : le titre prend le focus (navigation au clavier et lecteurs d'écran)
     if (detailOpen && ctx.ui.focused !== ctx.route.hash) { ctx.ui.focused = ctx.route.hash; setTimeout(() => document.getElementById('ou-det-h')?.focus({ preventScroll: matchMedia('(min-width: 1100px)').matches }), 120); }
-    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('outils.rules.tabs')}" data-key="tabs">${TABS.map((x) => `<button type="button" role="tab" class="ptab" id="ou-tab-${x}" aria-controls="ou-panel" data-a="ou-rtab" data-t="${x}" aria-selected="${x === tab}" data-key="t-${x}">${icon(x === 'srd' ? 'book' : x === 'lexique' ? 'chat' : 'bolt')} ${th('outils.rules.tab.' + x)}</button>`).join('')}</div>`;
-    const panel = tab === 'srd' ? compendium(ctx) : tab === 'lexique' ? lexique(ctx) : commandsHtml(ctx);
+    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('outils.rules.tabs')}" data-key="tabs">${[...TABS, ...(tab === 'credits' ? ['credits'] : [])].map((x) => `<button type="button" role="tab" class="ptab" id="ou-tab-${x}" aria-controls="ou-panel" data-a="ou-rtab" data-t="${x}" aria-selected="${x === tab}" data-key="t-${x}">${icon(x === 'srd' ? 'book' : x === 'lexique' ? 'chat' : x === 'credits' ? 'feather' : 'bolt')} ${x === 'credits' ? th('visu.creditsTab') : th('outils.rules.tab.' + x)}</button>`).join('')}</div>`;
+    const panel = tab === 'srd' ? compendium(ctx) : tab === 'lexique' ? lexique(ctx) : tab === 'credits' ? creditsPage(ctx) : commandsHtml(ctx);
     return `<header class="view-h" data-key="head"><div><h1>${th('outils.rules.title')}</h1><p>${currentRuleset() === 'srd52' ? th('outils.rules.intro') : th('outils.rules.introOther', { name: rulesetName(currentRuleset(), ctx.lang) })}</p></div></header>
       ${tabs}<div id="ou-panel" role="tabpanel" aria-labelledby="ou-tab-${tab}" data-key="panel-${tab}">${panel}</div>`;
   },
@@ -389,6 +394,7 @@ export default {
     ...W.SHARED_ACTIONS,
     ...scaleActions,
     ...listActions(useIndex),
+    ...visuelsActions,
     'ou-rtab': (el, ctx) => {
       ctx.ui.tab = el.dataset.t;
       if (ctx.route.id) ctx.go(ctx.href({ cid: ctx.cid, view: 'regles' })); else ctx.render();

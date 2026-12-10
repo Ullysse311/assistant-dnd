@@ -101,7 +101,7 @@ function gmGestureToast(cid, n) {
   buzz([90, 60, 90]);
   toast(x.body ? `${x.title} — ${x.body}` : x.title, {
     type: 'ok', ms: 12000,
-    action: { label: t('table.notif.open'), run: () => go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id })) },
+    action: { label: t('table.notif.open'), run: () => go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id, ...(tg.rest ? { rest: tg.rest } : {}) })) },
   });
 }
 api.events.on((evt) => {
@@ -505,7 +505,7 @@ registerGlobalActions({
     notifSheet?.close(null);
     const tg = notifTarget(n);
     // hors campagne (alertes d'administration) : dans la campagne ouverte s'il y en a une, sinon les réglages généraux
-    if (cid) go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id }));
+    if (cid) go(href({ cid, view: tg.view === 'dashboard' ? '' : tg.view, id: tg.id, ...(tg.rest ? { rest: tg.rest } : {}) }));
     else if (tg.global) go(href({ view: tg.view, id: tg.id }));
   },
 });

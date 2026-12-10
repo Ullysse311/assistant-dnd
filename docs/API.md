@@ -561,6 +561,26 @@ Combat : `POST …/combats/:id/ops` `followerJoin { followerId, init? }` (meneur
 
 Effet d'une fiche masquée pour un **joueur** ou un **invité** : absente de `/reference/search` et de la recherche de campagne (`srd`), `/reference/:kind/:id` répond **404 `ref_hidden`** (« Fiche masquée par le MJ pour cette campagne. »), absente du connecteur (`srd_lookup`, `srd_get`, `search`) et du contexte de l'IA intégrée. Le **MJ** la reçoit partout, marquée `hidden: true` (connecteur : « masquée pour les joueurs »). Les routes hors campagne (`/api/srd/…`) ne sont pas concernées. Les fiches des personnages ne sont jamais modifiées.
 
+### Visuels des fiches (4.0, chantier visuels, migration 029)
+
+Chaque fiche de règles ou maison (genres `sort`, `monstre`, `objet`, `equipement`, `espece`, `classe`, `don`, `etat`, `aptitude`, `sousclasse`, `historique`, `glossaire`, `action`, `regle`, `outil`, `maitrise`, `propriete`, `poison`) a une **icône par défaut** (game-icons.net, CC BY 3.0) : icône précise de la fiche, sinon celle de son type de monstre, de sa catégorie d'objet, de son école de magie ou de son type de dégâts, sinon celle du genre. Les fichiers sont servis tels quels sous `/icones/<nom>.svg` (SVG sans couleur, teinté par `currentColor` à l'affichage via `<use href="/icones/<nom>.svg#i">`) ; `/icones/credits.json` donne l'auteur de chaque icône (`{ "<nom>": "<dossier de l'auteur>" }`). Un **visuel** (table `ref_visuals`) remplace l'icône pour la campagne : image de la bibliothèque de la campagne (table `assets`), avec texte alternatif, crédit, source et licence comme les portraits du wiki.
+
+Visibilité : un visuel suit celle de sa fiche (fiche masquée par `hiddenRefs` ou `homebrewOnly`, statistiques de monstre cachées, brouillon maison : le joueur ne le voit pas) ; `showPlayers: false` le garde pour le MJ. Écriture : le MJ (ou un administrateur) ; un joueur **propose** un visuel pour une fiche qui n'en a pas (20 propositions en attente au plus) ; le MJ accepte ou refuse avec un motif, le joueur est notifié (notification `visual`). `settings.visualsAuto: true` accepte les propositions d'office (le MJ est prévenu). Une image distante n'est jamais acceptée : le fichier est envoyé dans la bibliothèque (`POST /campaigns/:cid/assets`, limites de taille et de type des fichiers), puis rattaché.
+
+| Méthode | Chemin | Rôle |
+|---|---|---|
+| GET | `/campaigns/:cid/visuels/icones` | membres : carte des icônes de la version de règles de la campagne et du contenu maison → `{ ruleset, icons: [noms], by: [dossier de l'auteur par icône], authors: { dossier: nom }, cc0: [dossiers CC0], genres: { genre: icône par défaut }, map: { genre: { id: index dans icons } } }` (brouillons maison : MJ seulement) |
+| GET | `/campaigns/:cid/visuels` | membres : visuels actifs visibles → `{ items: [{ id, kind, ref, url, v, alt, credit, source, license, showPlayers, status }], autoAccept, pending (MJ : propositions en attente), canManage }` |
+| POST | `/campaigns/:cid/visuels` | `{ kind, ref, assetId, alt?, credit?, source? (https), license?, showPlayers? }` → 201 visuel ; **MJ** : remplace le visuel actif de la fiche ; **joueur** : proposition (`status: 'pending'`, ou `active` si `settings.visualsAuto`) ; fiche masquée ou brouillon : 404 ; la fiche a déjà un visuel visible : 409 `visual_exists` ; 20 propositions en attente : 429 `too_many_pending` ; le fichier doit appartenir à la campagne et être une image |
+| PATCH | `/campaigns/:cid/visuels/:vid` | MJ (ou administrateur) : `{ alt?, credit?, source?, license?, showPlayers? }` d'un visuel actif → visuel |
+| DELETE | `/campaigns/:cid/visuels/:vid` | MJ (ou administrateur) : retire le visuel (`status: 'removed'`, l'icône revient) → `{ ok: true }` |
+| POST | `/campaigns/:cid/visuels/:vid/decision` | MJ (ou administrateur) : `{ accept: true\|false, reason? }` sur une proposition → visuel (`active` ou `refused`) ; déjà décidée : 409 `already_decided` ; accepter rend le fichier au MJ (visibilité `gm` s'il était privé) et remplace le visuel actif |
+| GET | `/campaigns/:cid/visuels/propositions` | historique des propositions (MJ : toutes ; joueur : les siennes) → `{ items: [{ …visuel, proposedBy, proposedByName, reason, decidedAt, createdAt, updatedAt, name: { en, fr } }] }` |
+| PUT | `/campaigns/:cid/visuels/reglage` | MJ (ou administrateur) : `{ autoAccept: true\|false }` → `{ autoAccept }` (écrit `settings.visualsAuto` ; événement `campaign`) |
+| GET | `/campaigns/:cid/visuels/:vid/image` | le fichier du visuel, avec les droits du visuel (MJ : tous ; joueur : visuel actif visible ou sa propre proposition) ; `ETag`, `Cache-Control: private, no-cache`, CSP `sandbox` |
+
+Événement temps réel `visual` (`{ kind: 'visual', id, action: created|proposed|updated|deleted|refused }`) : le client recharge les visuels et les propositions. Le connecteur MCP renvoie l'adresse du visuel (ou de l'icône) dans `srd_get` (champ `visual`).
+
 
 ### Journal de la fiche, frise et objets inconnus (3.1, lot 5 : BK4, JO5, JO11)
 

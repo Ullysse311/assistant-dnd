@@ -31,6 +31,7 @@ import * as W from './_wiki.js';
 import { gpIcon } from '../core/gestes.js';
 import { enPanneau } from '../core/fenetres.js';
 import { cibleDeLien, PANNEAU } from '../../../shared/panneau.js';
+import { vignetteHtml, visuelsParFiche } from './_visuels-icones.js'; // 4.0 (chantier visuels)
 
 const EMPTY = Object.freeze([]);
 const SHOW_DELAY = 300;
@@ -179,6 +180,17 @@ function indexReady(ctx) {
   return store.fetch(refKey(file), { loader: () => loadJson(refUrl(file)) }).catch(() => null);
 }
 
+/** 4.0 (chantier visuels) : icône ou visuel de la fiche, lus du cache (chargés une fois à l'ouverture d'un aperçu). */
+const visKeys = (ctx) => [ctx.path('/visuels/icones'), ctx.path('/visuels')];
+function visReady(ctx) {
+  return Promise.all(visKeys(ctx).map((k) => (store.get(k) ? null : store.fetch(k).catch(() => null))));
+}
+function peekVis(ctx, ref) {
+  const [ki, kv] = visKeys(ctx);
+  const ic = store.get(ki);
+  return ic ? vignetteHtml(ic, visuelsParFiche(store.get(kv)), ref.kind, ref.id, 'peek-vis') : '';
+}
+
 // ------------------------------------------------------------ contenu de l'aperçu
 const L = () => (getLang() === 'en' ? 'en' : 'fr');
 const coin = (u) => { const c = COINS.find((x) => x.id === String(u || '').toLowerCase()); return c ? c[L()] : String(u || ''); };
@@ -280,7 +292,7 @@ function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
     }
   }
   const href = hidden ? '' : ctx.href({ cid: ctx.cid, view: 'regles', id: ref.kind, rest: [String(ref.id)] });
-  return `${headHtml(th('outils.srd.k.' + ref.kind), sub, extra, pinned, name)}${body}${footHtml(href, hint, pinned)}`;
+  return `${headHtml(th('outils.srd.k.' + ref.kind), sub, extra, pinned, `${hidden ? '' : peekVis(ctx, ref)}${name}`)}${body}${footHtml(href, hint, pinned)}`;
 }
 /** Carte locale (objet personnalisé, trait d'espèce) : textes déjà traduits par l'écran. */
 function localHtml(ctx, c, { pinned = false } = {}) {
@@ -393,7 +405,7 @@ async function show(el, { pin: pinNow = false } = {}) {
   render(lastRender());
   el.setAttribute('aria-describedby', POP_ID);
   if (card || hiddenFor(ctx, ref)) return;
-  const [res] = await Promise.all([fetchRef(ref.kind, ref.id), row ? null : indexReady(ctx)]);
+  const [res] = await Promise.all([fetchRef(ref.kind, ref.id), row ? null : indexReady(ctx), visReady(ctx)]);
   if (my !== seq || anchor !== el) return;
   const row2 = row || indexRow(ctx, ref);
   lastRender = () => cardHtml(ctx, ref, row2, res || { item: null }, { hint, pinned });
