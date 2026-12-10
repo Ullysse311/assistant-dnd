@@ -10,6 +10,7 @@ import { sheet } from '../core/dom.js';
 import { revealHandout, launchEncounter } from './_mj-flows.js';
 import { skelLines, errBox, refreshEntries } from './_mj.js';
 import { plansKey, planKey, currentKey, cluesKey, refreshScenes, planHref, refChip, clockHtml, startClock, spentTxt } from './_scenes-ui.js';
+import { sceneMusicButton } from './_musique.js'; // 4.0 (musique) : musique de la scène d'un toucher
 
 const post = (ctx, path, body) => ctx.api.post(ctx.path(path), body, { queue: false, label: 'scenes' });
 /** Geste de conduite (services/scenes.js op) ; le plan renvoyé remplace celui du cache, le reste est relu. */
@@ -92,6 +93,7 @@ export function planLive(ctx, plan, { panel = false } = {}) {
   const btns = closed ? '' : `<div class="row wrap sc-live-btns" data-key="lb">
       ${cur || todo.length ? `<button type="button" class="btn primary sc-next" data-a="sc-op" data-op="next" data-plan="${esc(plan.id)}">${ctx.icon('mjNext')}<span>${cur ? (nextTitle ? th('scn.live.next') : th('scn.live.finish')) : th('scn.live.start')}</span></button>` : ''}
       ${cur ? `<button type="button" class="btn" data-a="sc-op" data-op="skip" data-plan="${esc(plan.id)}" data-scene="${esc(cur.id)}">${ctx.icon('right')}<span>${th('scn.live.skip')}</span></button>` : ''}
+      ${cur ? sceneMusicButton(ctx, cur) : ''}
     </div>${cur && nextTitle ? `<p class="small muted sc-then">${th('scn.live.then', { title: nextTitle })}</p>` : ''}`;
   // les scènes à venir (jouer tout de suite une autre scène que la suivante : un toucher)
   const rest = todo.filter((s) => s !== cur).slice(0, panel ? 3 : 6);

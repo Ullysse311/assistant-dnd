@@ -428,6 +428,40 @@ To turn email off: empty `SMTP_URL` and restart (`docker compose up -d`). Addres
 
 ---
 
+### 8.3 Music: Spotify (optional, 4.0)
+<!-- aide: spotify -->
+
+Without any setting, nothing changes: the table's music stays the ambient sound (the GM's files) and YouTube videos on the table screen, which need nothing from the host. With a **Spotify app** of your own, each member can link **their own** Spotify account (Settings → Music); a GM then controls playback on their TV or speaker (Spotify Connect devices) from the director panel, creates their campaign's playlist and adds tracks to it. The Grimoire never plays the music itself: it controls each person's Spotify app.
+
+What to know first (Spotify's rules, checked in February 2026):
+
+- the app is in **development mode**: it belongs to a **Premium** account (yours), and only the accounts you add by hand in its dashboard can link to it (**5 at most**). An account that was not added gets “Spotify refuses this account”;
+- playback controls (play, pause, next, volume, device choice) need a **Premium** account; creating and filling a playlist works with a free account;
+- **each host** of the Grimoire creates their own app (never another server's);
+- when Spotify plays, the Grimoire's ambient sound stops (Spotify forbids mixing its music with another sound).
+
+Step by step:
+
+1. Go to the Spotify developer dashboard (`developer.spotify.com/dashboard`) with your Premium account and accept the terms.
+2. **Create app**: a name (“My table's Grimoire”), a description; **Redirect URI**: the Grimoire's return address, exactly `https://<your domain>/api/spotify/retour` (the same as `BASE_URL`, followed by `/api/spotify/retour`; the administrator also reads it in **Settings → Music**, with a button to copy it). Spotify only accepts `http://` for the loopback address (`http://127.0.0.1:<port>/api/spotify/retour`, never `localhost`). Tick **Web API**, save.
+3. In the app's **Settings**, copy the **Client ID** (the “Client secret” is not used: the Grimoire uses PKCE).
+4. In **User Management**, add the name and email of the Spotify account of each member who wants to link (5 at most, yours included if you want to link too).
+5. On the server:
+
+```bash
+sudo nano /opt/grimoire/deploy/.env
+# SPOTIFY_CLIENT_ID=the_copied_client_id
+cd /opt/grimoire/deploy && sudo docker compose up -d
+```
+
+6. Check: **Settings → Music** → **Link my Spotify account**: Spotify asks for consent, then brings you back to the Grimoire with “Linked to the Spotify account…”. Open Spotify on the TV or speaker, then in the GM screen, **Director** panel, **Music** block: the device shows in the list.
+
+What the Grimoire keeps: for each linked account, the Spotify account's id and name, and its access tokens **encrypted** with the server secret (like API keys), never shown nor written to the log; for each GM and each campaign, the id and name of the chosen playlist. **Unlink** erases all of it; deleting an account too. The rights asked from Spotify: read and control playback, read and change playlists (nothing else: no email, no subscription). In a test environment, nothing is sent to Spotify.
+
+To turn Spotify off: empty `SPOTIFY_CLIENT_ID` and restart; linked accounts stay in the database unused (each person can unlink) and the feature disappears. For a member to also remove access on Spotify's side: the “Apps” page of their Spotify account.
+
+YouTube on the table screen needs no setting: the player comes from `youtube-nocookie.com` (the only outside frame the pages' security policy lets through), always visible, controlled without any Google script in the Grimoire's pages.
+
 ## 9. Backups and restore
 <!-- aide: restauration -->
 
@@ -1338,6 +1372,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | created on first start | push notification keys (§ 8.1); never change them afterwards |
 | `VAPID_SUBJECT` | `mailto:admin@example.com` | contact given to push services: `mailto:` followed by a real address |
 | `SMTP_URL` / `MAIL_FROM` | empty | optional email (2.7, § 8.2); empty: no email feature at all |
+| `SPOTIFY_CLIENT_ID` | empty | client ID of your Spotify app (4.0, § 8.3); empty: no Spotify feature |
 | `OAUTH_EXTRA_REDIRECT_URIS` | empty | OAuth redirect addresses besides claude.ai, claude.com and `http://localhost:*`, separated by commas |
 | `KEEP_APP_BACKUPS` | 5 | backups made from the app kept in `deploy/data/backups` (1 to 50, § 9.1) |
 | `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` turns off the automatic alerts to administrators; minutes between two runs (5 to 1440, § 11) |
@@ -1351,7 +1386,7 @@ Every server setting, with the value used when the line is missing or empty. `de
 | `UPDATE_MODE` | `bascule` | `classique`: `update.sh` restarts the application instead of the zero-downtime switch (2.13, § 10.8) |
 | `UPDATE_RETURN_MINUTES` | 10 | length of the return window after a zero-downtime switch (0: no window; 1440 at most) |
 
-Do not put these in `deploy/.env`: `PORT`, `DATA_DIR`, `TRUST_PROXY` and `NODE_ENV`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development; `GRIMOIRE_TEST_GRAINE` and `GRIMOIRE_TEST_HORLOGE` (2.13), test randomness and clock to replay a failure exactly, and `GRIMOIRE_TEST_DISCORD` (3.2), which accepts a fake local Discord webhook for end-to-end tests, all ignored when `NODE_ENV=production` (Docker image, `grimoire.service`).
+Do not put these in `deploy/.env`: `PORT`, `DATA_DIR`, `TRUST_PROXY` and `NODE_ENV`, set by `docker-compose.yml` (or `grimoire.service` without Docker); `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` and `VAPID_AUTO`, set by `scripts/serveur.mjs essai` for the trial environment only (§ 10.7); `DB_FILE`, `SRD_DIR`, `WEB_DIST` and `SOURCE_MAPS`, which are for development; `GRIMOIRE_TEST_GRAINE` and `GRIMOIRE_TEST_HORLOGE` (2.13), test randomness and clock to replay a failure exactly, `GRIMOIRE_TEST_DISCORD` (3.2), which accepts a fake local Discord webhook for end-to-end tests, and `GRIMOIRE_TEST_SPOTIFY` (4.0), which replaces Spotify with a local test double, all ignored when `NODE_ENV=production` (Docker image, `grimoire.service`).
 
 ---
 

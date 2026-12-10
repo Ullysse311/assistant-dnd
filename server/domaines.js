@@ -36,6 +36,8 @@ export const DOMAINES = {
       'mesures', 'limites', 'usage', 'journal-admin', 'comptes-sante', 'sonde', 'certificat',
       // 3.2 (lot 8, AD7, AD3, AD8) : demandes d'accès des MJ, restauration ciblée, données personnelles
       'demandes-acces', 'restauration', 'donnees-perso', 'identite',
+      // 4.0 (musique) : compte Spotify lié par chacun (PKCE, jetons chiffrés, rafraîchissement)
+      'spotify',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -46,6 +48,8 @@ export const DOMAINES = {
       users: ['createUser'],
       // 3.2 (lot 8, SV10) : place maximale par membre, vérifiée à l'envoi d'un fichier (campagne/assets)
       limites: ['verifierPlaceMembre'],
+      // 4.0 (musique) : la musique de la campagne (mj/musique) pilote le compte Spotify du MJ qui agit, et lui seul
+      spotify: ['appel', 'compteDe', 'disponible', 'erreur'],
     },
   },
 
@@ -184,7 +188,9 @@ export const DOMAINES = {
     services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux',
       // 3.2 (lot 10, mj-carnet) : bibliothèque personnelle du MJ (MJ6), carnet de bord (MJ7), équilibre des projecteurs (MJ8),
       // brouillon de session assisté (MJ3)
-      'bibliotheque', 'carnetbord', 'projecteurs', 'brouillon'],
+      'bibliotheque', 'carnetbord', 'projecteurs', 'brouillon',
+      // 4.0 (musique) : Spotify du MJ, playlists de campagne, musique des scènes, YouTube sur l'écran de table
+      'musique'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
       ambiance: ['forget', 'remove'],

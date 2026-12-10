@@ -98,6 +98,10 @@ class RealServer:
         self.env.setdefault('ALERTS', '0')
         # 3.2 (BK9) : les annonces Discord partent vers un FAUX webhook local (http://127.0.0.1:…), jamais le vrai Discord
         self.env.setdefault('GRIMOIRE_TEST_DISCORD', '1')
+        # 4.0 (musique) : Spotify remplacé par une doublure locale (server/lib/spotify-doublure.js), jamais le vrai Spotify ;
+        # identifiant client factice pour que la fonction existe
+        self.env.setdefault('GRIMOIRE_TEST_SPOTIFY', '1')
+        self.env.setdefault('SPOTIFY_CLIENT_ID', 'e2e-client')
         if DIST:
             self.env['WEB_DIST'] = DIST
         if not self.shared:

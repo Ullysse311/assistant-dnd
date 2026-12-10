@@ -17,6 +17,7 @@ import { LIMITS } from '../../../shared/scenes.js';
 import { moduleOn } from '../core/modules.js'; // 3.0 (lot 4, MJ11) : ambiance d'une scène
 import { carriedBlock, logbookKey, refreshLogbook } from './_carnet-bord.js'; // 3.2 (lot 10, MJ7) : carnet de bord
 import { draftButton } from './_brouillon.js'; // 3.2 (lot 10, MJ3) : brouillon de session avec Claude
+import { parseMusicLink, musicLink } from '../../../shared/musique.js'; // 4.0 (musique) : musique d'une scène
 
 const TABS = [['plans', 'scn.tab.plans', 'mjChecklist'], ['live', 'scn.tab.live', 'flame'], ['clues', 'scn.tab.clues', 'search']];
 const tabOf = (ctx) => (ctx.route.id === 'live' || ctx.route.id === 'clues' ? ctx.route.id : ctx.route.id ? 'plan' : 'plans');
@@ -159,7 +160,7 @@ function cluesPage(ctx) {
 
 // ------------------------------------------------------------ éditeurs
 /** Données d'entrée d'une scène (identifiants seulement) à partir de la scène lue. */
-const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes, ambiance: s.ambiance?.id || null });
+const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes, ambiance: s.ambiance?.id || null, music: s.music || null });
 const curPlan = (ctx) => ctx.store.get(planKey(ctx, ctx.route.id));
 async function savePlan(ctx, plan, body) {
   try {
@@ -223,15 +224,39 @@ async function createClues(ctx, plan, list) {
   return out;
 }
 async function sceneLists(ctx) {
-  const [people, encounters, handouts, clues, ambiances] = await Promise.all([
+  const [people, encounters, handouts, clues, ambiances, musique] = await Promise.all([
     listOf(ctx, '/entries?type=npc,place&limit=300&sort=title'),
     listOf(ctx, '/entries?type=encounter&limit=100'),
     listOf(ctx, '/entries?type=handout&limit=100'),
     listOf(ctx, '/entries?type=clue&limit=300&sort=title'),
     // 3.0 (lot 4, MJ11) : ambiances du MJ (module « Ambiance sonore » éteint : aucune)
     moduleOn('ambiance') ? ctx.api.get(ctx.path('/ambiance')).then((r) => r?.items || []).catch(() => []) : Promise.resolve([]),
+    // 4.0 (musique) : playlist de la campagne du MJ (proposée comme musique de scène) ; module éteint : rien
+    moduleOn('ambiance') ? ctx.api.get(ctx.path('/musique')).catch(() => null) : Promise.resolve(null),
   ]);
-  return { place: people.filter((e) => e.type === 'place'), npcs: people.filter((e) => e.type === 'npc'), encounters, handouts, clues, ambiances };
+  return { place: people.filter((e) => e.type === 'place'), npcs: people.filter((e) => e.type === 'npc'), encounters, handouts, clues, ambiances, musique };
+}
+
+/** 4.0 (musique) : champ « Musique de la scène » (lien Spotify ou YouTube, playlist de la campagne, lancement auto). */
+function musicField(ctx, s, mu) {
+  const { th } = ctx;
+  const pl = mu.spotify?.playlist;
+  return `<div class="field full sc-music" data-key="sc-music"><label for="sc-f-mu">${th('mu.scene.label')}</label>
+    <div class="row nowrap"><input id="sc-f-mu" name="music" type="url" inputmode="url" maxlength="500" value="${esc(musicLink(s.music))}" placeholder="${th('mu.scene.ph')}" autocomplete="off">
+    ${pl ? `<button type="button" class="btn sm" data-mu-pl="${esc(pl.url)}">${ctx.icon('volume')}<span>${th('mu.scene.usePl')}</span></button>` : ''}</div>
+    <span class="hint">${th('mu.scene.hint')}</span>
+    <label class="check"><input type="checkbox" name="musicAuto"${s.music?.auto ? ' checked' : ''}><span>${th('mu.scene.auto')}</span></label></div>`;
+}
+/** Musique lue dans le formulaire : null (aucune), false (lien invalide) ou { kind, …, title, auto }. */
+function readMusic(f, scene) {
+  const input = f.querySelector('[name="music"]');
+  if (!input) return scene?.music || null;
+  const v = input.value.trim();
+  if (!v) return null;
+  const m = parseMusicLink(v);
+  if (!m) return false;
+  const same = scene?.music && musicLink(scene.music) === musicLink({ ...m });
+  return { ...m, title: same ? scene.music.title || '' : '', auto: !!f.querySelector('[name="musicAuto"]')?.checked };
 }
 
 /** Éditeur d'une scène (nouvelle ou existante). */
@@ -248,6 +273,7 @@ async function sceneEditor(ctx, plan, scene = null) {
     ${pickerHtml(ctx, 'handouts', 'scn.f.handouts', lists.handouts, s.handouts)}
     ${pickerHtml(ctx, 'clues', 'scn.f.clues', lists.clues, s.clues, { create: true })}
     ${lists.ambiances.length ? `<div class="field"><label for="sc-f-amb">${th('cin.amb.scene')}</label><select id="sc-f-amb" name="ambiance"><option value="">${th('cin.amb.sceneNone')}</option>${lists.ambiances.map((a) => `<option value="${esc(a.id)}"${s.ambiance?.id === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><span class="hint">${th('cin.amb.sceneHint')}</span></div>` : ''}
+    ${lists.musique ? musicField(ctx, s, lists.musique) : ''}
     <div class="field"><label for="sc-f-min">${th('scn.f.minutes')}</label><input id="sc-f-min" name="minutes" type="number" inputmode="numeric" min="0" max="${LIMITS.minutes}" step="5" value="${s.minutes || ''}"></div>
     <div class="field full"><label for="sc-f-notes">${th('scn.f.notes')}</label><textarea id="sc-f-notes" name="notes" rows="5" maxlength="${LIMITS.notes}" placeholder="${th('scn.f.notesPh')}">${esc(s.notes)}</textarea><span class="hint">${th('scn.f.notesHint')}</span></div>
     <div class="form-err" role="alert"></div><button type="submit" hidden></button></form>`;
@@ -257,23 +283,29 @@ async function sceneEditor(ctx, plan, scene = null) {
   });
   const f = sh.el.querySelector('form');
   const read = wirePickers(ctx, f, lists);
+  f.querySelector('[data-mu-pl]')?.addEventListener('click', (ev) => { const i = f.querySelector('[name="music"]'); if (i) { i.value = ev.currentTarget.dataset.muPl; i.focus(); } });
   setTimeout(() => f.querySelector('[name="title"]')?.focus(), 40);
   const ok = sh.el.querySelector('[data-ok]');
   const save = async (ev) => {
     ev?.preventDefault();
     const err = f.querySelector('.form-err');
+    err.textContent = ''; // une erreur d'un essai précédent (titre, lien de musique) ne bloque pas le suivant
     const title = f.querySelector('[name="title"]').value.trim();
     if (!title) { err.textContent = ctx.t('ui.required', { label: ctx.t('scn.f.title') }); return; }
     // une saisie restée dans un champ de fiche compte (le MJ n'a pas forcément touché « + »)
     for (const box of f.querySelectorAll('[data-pick]')) if (box.querySelector('input').value.trim()) box.querySelector('[data-add]').click();
     if (err.textContent) return;
+    // 4.0 (musique) : lien Spotify ou YouTube de la scène
+    const mu = readMusic(f, scene);
+    if (mu === false) { err.textContent = ctx.t('mu.scene.bad'); return; }
     ok.disabled = true;
     try {
       const cur = ctx.store.get(planKey(ctx, plan.id)) || plan;
       const clueIds = await createClues(ctx, cur, read('clues'));
       const ids = (k) => read(k).map((x) => x.id).filter(Boolean);
       const next = { ...(scene ? { id: scene.id } : {}), title, hook: f.querySelector('[name="hook"]').value, place: ids('place')[0] || null, npcs: ids('npcs'), encounters: ids('encounters'), handouts: ids('handouts'), clues: clueIds, notes: f.querySelector('[name="notes"]').value, minutes: Number(f.querySelector('[name="minutes"]').value) || 0,
-        ambiance: f.querySelector('[name="ambiance"]') ? f.querySelector('[name="ambiance"]').value || null : scene?.ambiance?.id || null };
+        ambiance: f.querySelector('[name="ambiance"]') ? f.querySelector('[name="ambiance"]').value || null : scene?.ambiance?.id || null,
+        music: mu };
       const scenes = scene ? cur.scenes.map((x) => (x.id === scene.id ? next : rawScene(x))) : [...cur.scenes.map(rawScene), next];
       await savePlan(ctx, cur, { scenes });
       sh.close(true);

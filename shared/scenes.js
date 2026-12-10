@@ -18,11 +18,14 @@
 
    Une scène : { id, title, hook, place: id | null, npcs: [id], encounters: [id], handouts: [id], clues: [id],
      ambiance: id | null (3.0, lot 4, MJ11 : ambiance sonore lancée toute seule quand la scène commence),
+     music: musique de la scène | null (4.0, chantier musique : lien Spotify ou YouTube, shared/musique.js cleanMusic),
      notes, minutes (durée prévue), status: 'todo' | 'live' | 'played' | 'skipped' | 'slipped', startedAt,
      spent (secondes passées, scène en cours non comprise), playedAt, from, to }.
 
    Les fiches (lieu, PNJ, rencontres préparées, documents, indices) sont reliées par leur identifiant : rien n'est
    recopié ; le serveur résout chaque lien avec les droits du lecteur. */
+
+import { cleanMusic } from './musique.js';
 
 export const PLAN_STATUS = Object.freeze(['draft', 'live', 'closed']);
 export const SCENE_STATUS = Object.freeze(['todo', 'live', 'played', 'skipped', 'slipped']);
@@ -76,6 +79,7 @@ export function cleanScene(s) {
     npcs: cleanIds(s.npcs, LIMITS.npcs), encounters: cleanIds(s.encounters, LIMITS.encounters),
     handouts: cleanIds(s.handouts, LIMITS.handouts), clues: cleanIds(s.clues, LIMITS.clues),
     ambiance: isEntryId(s.ambiance) ? s.ambiance : null,
+    music: cleanMusic(s.music),
     notes: cleanText(s.notes, LIMITS.notes), minutes: cleanMinutes(s.minutes),
     status: SCENE_STATUS.includes(s.status) ? s.status : 'todo',
     startedAt: isIso(s.startedAt) ? s.startedAt : null,
@@ -163,6 +167,8 @@ export function mergeEdit(prev, input, { rng } = {}) {
     used.add(id);
     const edited = {};
     for (const k of EDIT_FIELDS) edited[k] = raw[k];
+    // 4.0 (musique) : une scène envoyée sans `music` (client d'avant) garde sa musique
+    if ('music' in raw) edited.music = raw.music;
     const c = cleanScene({ ...(old || { status: 'todo', spent: 0 }), ...edited, id });
     if (c) scenes.push(c);
     if (scenes.length >= LIMITS.scenes) break;

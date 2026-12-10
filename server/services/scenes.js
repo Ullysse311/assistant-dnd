@@ -22,6 +22,7 @@ import { str, oneOf } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { excerptOf } from '../../shared/excerpt.js';
 import { onSceneStart } from './regie.js';
+import { sceneCommence } from './musique.js'; // 4.0 (musique) : la musique d'une scène suit, si le MJ l'a voulu
 import {
   cleanPlan, mergeEdit, applyOp, slipPlan, totals, spentNow, unplayed, linksOf, allLinks, cluePlaces, foundClues, placeClue,
   LIMITS, LINKS, isEntryId, isSceneId, cleanLine,
@@ -414,6 +415,7 @@ export function op(ctx, actor, id, { op: name, args } = {}) {
   const nd = dataOf(after);
   if (['start', 'next'].includes(name) && nd.current && nd.current !== prev.current) {
     try { onSceneStart(ctx, actor, nd.scenes.find((x) => x.id === nd.current)); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
+    try { sceneCommence(ctx, actor, nd.scenes.find((x) => x.id === nd.current)); } catch (e) { ctx.log?.warn?.('musique', e?.message || String(e)); }
   }
   return view(ctx, actor, after);
 }
