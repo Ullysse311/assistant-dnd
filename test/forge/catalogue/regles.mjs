@@ -60,6 +60,33 @@ export const cas = [
     ],
   },
   {
+    id: 'regles.visuels',
+    titre: { fr: 'Visuels des fiches : icônes, visuels du MJ, propositions des joueurs' },
+    acteur: 'mj',
+    etapes: [
+      'Voir l’icône d’une fiche (créditée) et la page des crédits',
+      'Ajouter, cacher aux joueurs, remplacer ou retirer le visuel d’une fiche',
+      'Un joueur propose un visuel ; le MJ l’accepte ou le refuse avec un motif',
+    ],
+    attendu: 'Chaque fiche a une icône ; un visuel suit la visibilité de sa fiche ; seul le MJ écrit, le joueur propose',
+    elements: [
+      'route:GET /campaigns/:cid/visuels/icones',
+      'route:GET /campaigns/:cid/visuels',
+      'route:POST /campaigns/:cid/visuels',
+      'route:PATCH /campaigns/:cid/visuels/:vid',
+      'route:DELETE /campaigns/:cid/visuels/:vid',
+      'route:POST /campaigns/:cid/visuels/:vid/decision',
+      'route:GET /campaigns/:cid/visuels/propositions',
+      'route:PUT /campaigns/:cid/visuels/reglage',
+      'route:GET /campaigns/:cid/visuels/:vid/image',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/visuels.test.js',
+      'e2e:test_visuels.py',
+    ],
+  },
+  {
     id: 'regles.fiches-masquees',
     titre: { fr: 'Masquer des fiches de règles aux joueurs' },
     acteur: 'mj',

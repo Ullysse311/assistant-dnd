@@ -10,6 +10,7 @@ import { copy } from '../core/dom.js';
 import { has } from '../core/i18n.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { printBtn } from './_imprimer-logic.js';
+import { vignetteHtml, visuelsParFiche } from './_visuels-icones.js'; // 4.0 (chantier visuels) : vignettes
 
 export const LISTS_KEY = (ctx) => ctx.path('/entries?type=list&limit=200&sort=title');
 export function useLists(ctx) {
@@ -61,13 +62,15 @@ function listDetail(ctx, idx, l) {
   const q = String(ctx.ui.q || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
   const shown = q ? items.filter((it) => `${it.n} ${it.fr}`.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(q)) : items;
   const can = l.canWrite;
+  const ic = ctx.cid && ctx.role ? ctx.use(ctx.path('/visuels/icones'), { ttl: 24 * 3600 * 1000 }).data : null;
+  const vis = visuelsParFiche(ctx.cid && ctx.role ? ctx.use(ctx.path('/visuels')).data : null);
   const rows = shown.map((it) => {
     const sub = subOf(ctx, byKey, it);
     const missing = !byKey.has(`${it.k}:${it.id}`);
     // fiche masquée par le MJ (settings.hiddenRefs) : un joueur la garde dans sa liste, signalée comme telle
     const hid = missing && ctx.role !== 'gm' && isRefHidden(it.k, it.id);
-    return `<li data-key="lsi-${esc(it.k)}-${esc(it.id)}" class="ls-item"><a class="li-link" href="${esc(rulesHref(ctx, it.k, it.id))}"><span class="t">${name(ctx, it)}</span>
-      <span class="s">${esc(ctx.t('outils.srd.k.' + it.k))}${sub ? ` · ${esc(sub)}` : ''}${missing ? ` · <span class="warn-t">${th(hid ? 'hid.inList' : 'ls.missing')}</span>` : ''}</span>${it.note ? `<span class="ls-note">${esc(it.note)}</span>` : ''}</a>
+    return `<li data-key="lsi-${esc(it.k)}-${esc(it.id)}" class="ls-item"><a class="li-link vis-li" href="${esc(rulesHref(ctx, it.k, it.id))}">${vignetteHtml(ic, vis, it.k, it.id)}<span class="vis-li-t"><span class="t">${name(ctx, it)}</span>
+      <span class="s">${esc(ctx.t('outils.srd.k.' + it.k))}${sub ? ` · ${esc(sub)}` : ''}${missing ? ` · <span class="warn-t">${th(hid ? 'hid.inList' : 'ls.missing')}</span>` : ''}</span>${it.note ? `<span class="ls-note">${esc(it.note)}</span>` : ''}</span></a>
       ${can ? `<span class="ls-item-tools"><button type="button" class="iconbtn sm" data-a="ls-note" data-k="${esc(it.k)}" data-id="${esc(it.id)}" aria-label="${th('ls.noteOf', { name: it.fr && ctx.lang === 'fr' ? it.fr : it.n })}" title="${th('ls.note')}">${icon('edit')}</button><button type="button" class="iconbtn sm" data-a="ls-rm" data-k="${esc(it.k)}" data-id="${esc(it.id)}" aria-label="${th('ls.removeOf', { name: it.fr && ctx.lang === 'fr' ? it.fr : it.n })}" title="${th('ls.remove')}">${icon('x')}</button></span>` : ''}</li>`;
   }).join('');
   const owner = l.mine ? '' : `<p class="s ls-owner">${th('ls.by', { name: l.ownerName || '?' })}${l.collab ? ` · ${th('ls.collabOn')}` : ''}</p>`;

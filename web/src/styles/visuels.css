@@ -10,6 +10,8 @@
   background: var(--surface2); color: var(--brand); border: 1px solid var(--line); padding: 6px; box-sizing: border-box; }
 .vis-thumb.vis-img { padding: 0; }
 .vis-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.peek-name .peek-vis { display: inline-grid; width: 32px; height: 32px; padding: 4px; vertical-align: middle; margin-inline-end: 8px; }
+.peek-name .peek-vis.vis-img { padding: 0; }
 .list a.li-link.vis-li { flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; text-align: start; }
 .vis-li-t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 

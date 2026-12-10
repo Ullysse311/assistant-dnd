@@ -307,8 +307,8 @@ export function notifText(n, t) {
   // 4.0 (visuels) : visuel d'une fiche proposé (aux MJ), ajouté d'office, accepté ou refusé (au joueur, avec le motif)
   if (n?.kind === 'visual') {
     const act = ['proposed', 'auto', 'accepted', 'refused'].includes(p.action) ? p.action : 'proposed';
-    const name = (t('vis.lang') === 'en' ? p.name?.en : p.name?.fr || p.name?.en) || '';
-    return { title: t(`vis.notif.${act}`, { by: p.by || '', name }), body: act === 'refused' ? (p.reason ? t('vis.reasonIs', { reason: String(p.reason) }) : '') : act === 'proposed' ? t('vis.notif.toReview') : '' };
+    const name = (t('visu.lang') === 'en' ? p.name?.en : p.name?.fr || p.name?.en) || '';
+    return { title: t(`visu.notif.${act}`, { by: p.by || '', name }), body: act === 'refused' ? (p.reason ? t('visu.reasonIs', { reason: String(p.reason) }) : '') : act === 'proposed' ? t('visu.notif.toReview') : '' };
   }
   // 2.4 (M7) : événement programmé atteint par le temps de jeu
   if (n?.kind === 'game_event') return { title: t('ge.notif', { title: p.title || '' }), body: t('ge.notifBody') };

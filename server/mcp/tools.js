@@ -18,6 +18,7 @@ import * as srd from '../services/srd.js';
 import { rulesetId, rulesetName } from '../../shared/rulesets.js';
 import { moduleOfTool, isOn } from '../../shared/modules.js';
 import * as homebrew from '../services/homebrew.js';
+import { visuelMcp } from '../services/visuels.js'; // 4.0 (chantier visuels) : visuel ou icône de la fiche
 import * as dice from '../services/dice.js';
 import { listActivity } from '../services/activity.js';
 import * as combatSvc from '../services/combat.js';
@@ -823,17 +824,21 @@ export function buildServer(ctx, user, conn = {}) {
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
     // contenu maison de la campagne : pas de licence tierce, la fiche dit d'où elle vient
     const source = ref.homebrew ? `_${lang === 'en' ? 'Campaign homebrew content' : 'Contenu maison de la campagne'}_` : attribution;
+    // 4.0 (chantier visuels) : adresse du visuel de la campagne (s'il est visible du lecteur) ou de l'icône par défaut
+    const visual = rule.actor ? visuelMcp(ctx, rule.actor, kind, rec.id) : null;
+    const vis = visual ? { visual } : {};
+    const visLine = visual?.type === 'picture' ? `\n\n${lang === 'en' ? 'Picture' : 'Visuel'}${t.colon}${visual.url}${visual.credit ? ` (${visual.credit}${visual.license ? `, ${visual.license}` : ''})` : ''}` : '';
     // 2.0 : statistiques des monstres selon le réglage du MJ (settings.srdStats), comme dans l'appli (maison compris)
     if (kind === 'monstre') {
       if (!rule.canSee(rec.id)) {
         const name = lang === 'en' ? rec.n : rec.fr && rec.fr !== rec.n ? `${rec.n} (${rec.fr})` : rec.n;
         const why = rule.mode === 'never' ? t.srdStatsNever : t.srdStatsHidden;
-        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${source}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, ruleset: rule.ruleset, ...(ref.homebrew ? { homebrew: true } : { attribution }) });
+        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}${visLine}\n\n${source}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, ruleset: rule.ruleset, ...vis, ...(ref.homebrew ? { homebrew: true } : { attribution }) });
       }
     }
-    if (ref.homebrew) return ok(`${srdText(kind, rec, lang, rule.ruleset).replace(/\n_[^\n]*_$/, '')}\n\n${source}`, { kind, id, item: rec, homebrew: true, ruleset: rule.ruleset });
+    if (ref.homebrew) return ok(`${srdText(kind, rec, lang, rule.ruleset).replace(/\n_[^\n]*_$/, '')}${visLine}\n\n${source}`, { kind, id, item: rec, homebrew: true, ruleset: rule.ruleset, ...vis });
     const hid = ref.hidden ? `\n\n_${lang === 'en' ? 'Hidden from players by the GM for this campaign.' : 'Masquée pour les joueurs par le MJ dans cette campagne.'}_` : '';
-    return ok(`${srdText(kind, rec, lang, rule.ruleset)}${hid}\n\n${attribution}`, { kind, id, item: rec, ruleset: rule.ruleset, attribution, ...(ref.hidden ? { hidden: true } : {}) });
+    return ok(`${srdText(kind, rec, lang, rule.ruleset)}${hid}${visLine}\n\n${attribution}`, { kind, id, item: rec, ruleset: rule.ruleset, attribution, ...vis, ...(ref.hidden ? { hidden: true } : {}) });
   });
 
   // ============================================================ activité et récapitulatifs

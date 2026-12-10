@@ -275,7 +275,7 @@ function compendium(ctx) {
   if (idx.loading) left = `${search}${skel(5)}`;
   else if (idx.error) left = `${search}<p class="bad">${th('outils.loadError')}</p>`;
   else left = `${search}${results(ctx, idx)}`;
-  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list"><div class="row wrap between vis-head">${rulesetBadge(ctx)}${visuelsBouton(ctx)}</div>${left}${kind ? '' : attributionHtml()}${kind ? '' : `<p class="small ou-attrib vis-attrib" data-key="vis-attrib"><a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}?tab=credits">${th('vis.credits')}</a> · <span lang="en">game-icons.net, CC BY 3.0</span></p>`}</section>
+  return `<div class="ou-srd${kind ? ' has-detail' : ''}" data-key="srd"><section class="card ou-srd-list" aria-label="${th('outils.srd.title')}" data-key="list"><div class="row wrap between vis-head">${rulesetBadge(ctx)}${visuelsBouton(ctx)}</div>${left}${kind ? '' : attributionHtml()}${kind ? '' : `<p class="small ou-attrib vis-attrib" data-key="vis-attrib"><a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}?tab=credits">${th('visu.credits')}</a> · <span lang="en">game-icons.net, CC BY 3.0</span></p>`}</section>
     ${kind ? detail(ctx, kind, id) : ''}</div>`;
 }
 
@@ -373,7 +373,7 @@ export default {
     const tab = detailOpen ? 'srd' : (TABS.includes(ctx.ui.tab) || ctx.ui.tab === 'credits' ? ctx.ui.tab : 'srd');
     // une fiche ouverte : le titre prend le focus (navigation au clavier et lecteurs d'écran)
     if (detailOpen && ctx.ui.focused !== ctx.route.hash) { ctx.ui.focused = ctx.route.hash; setTimeout(() => document.getElementById('ou-det-h')?.focus({ preventScroll: matchMedia('(min-width: 1100px)').matches }), 120); }
-    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('outils.rules.tabs')}" data-key="tabs">${[...TABS, ...(tab === 'credits' ? ['credits'] : [])].map((x) => `<button type="button" role="tab" class="ptab" id="ou-tab-${x}" aria-controls="ou-panel" data-a="ou-rtab" data-t="${x}" aria-selected="${x === tab}" data-key="t-${x}">${icon(x === 'srd' ? 'book' : x === 'lexique' ? 'chat' : x === 'credits' ? 'feather' : 'bolt')} ${x === 'credits' ? th('vis.creditsTab') : th('outils.rules.tab.' + x)}</button>`).join('')}</div>`;
+    const tabs = `<div class="ptabs" role="tablist" aria-label="${th('outils.rules.tabs')}" data-key="tabs">${[...TABS, ...(tab === 'credits' ? ['credits'] : [])].map((x) => `<button type="button" role="tab" class="ptab" id="ou-tab-${x}" aria-controls="ou-panel" data-a="ou-rtab" data-t="${x}" aria-selected="${x === tab}" data-key="t-${x}">${icon(x === 'srd' ? 'book' : x === 'lexique' ? 'chat' : x === 'credits' ? 'feather' : 'bolt')} ${x === 'credits' ? th('visu.creditsTab') : th('outils.rules.tab.' + x)}</button>`).join('')}</div>`;
     const panel = tab === 'srd' ? compendium(ctx) : tab === 'lexique' ? lexique(ctx) : tab === 'credits' ? creditsPage(ctx) : commandsHtml(ctx);
     return `<header class="view-h" data-key="head"><div><h1>${th('outils.rules.title')}</h1><p>${currentRuleset() === 'srd52' ? th('outils.rules.intro') : th('outils.rules.introOther', { name: rulesetName(currentRuleset(), ctx.lang) })}</p></div></header>
       ${tabs}<div id="ou-panel" role="tabpanel" aria-labelledby="ou-tab-${tab}" data-key="panel-${tab}">${panel}</div>`;

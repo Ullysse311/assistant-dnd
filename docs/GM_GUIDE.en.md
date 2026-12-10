@@ -131,6 +131,16 @@ In an SRD 5.1, Level Up A5E or Black Flag campaign, players' **guided creation**
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
 
+### Entry pictures (4.0)
+<!-- aide: visuels -->
+
+Every entry in **Rules** (spell, monster, item, equipment, species, class, feat, condition, rule…) has an **icon** in the theme's colour: its own when it has one (Owlbear, Fireball, Bag of Holding…), otherwise the one for its monster type, item category, school of magic or damage type. It shows large at the top of the entry and as a thumbnail in the results. The icons come from [game-icons.net](https://game-icons.net) (CC BY 3.0 license): the caption under the icon names its author, and the **Credits** tab of Rules (**Icon credits** link at the top of the compendium) credits them all.
+
+- **Add a picture** (on the entry, homebrew included): choose an image (PNG, JPEG, WebP, GIF or AVIF) or **a file already uploaded** to the campaign, the **Frame** (**Whole image** or **Centered square**, with a preview), then the alt text, credit, source (`https://` address) and license, as for a wiki portrait. The image is cropped and scaled down (1024 px at most) in your browser before upload. The picture replaces the icon throughout the campaign; **Replace the picture** sets another one, **Remove the picture** brings the icon back (the image stays in the campaign files). Only images you own or under a free license, never artwork from a commercial book nor an image taken from another site by its address.
+- **Show to players** (checkbox under the picture): unchecked, the picture stays yours (**GM only** badge) and players see the icon. A picture also follows its entry: hidden entry, homebrew draft or monster whose stats are still hidden from players, they do not see the picture.
+- **Players' suggestions**: a player can suggest a picture for an entry that has none. The bell tells you (**GM** topic); on the entry, **Accept** shows it to everyone (the file becomes yours), **Decline** asks for an optional reason, shown to the player. **Suggested pictures** (at the top of the compendium) gathers the suggestions to review and the history; the **Accept suggestions automatically** box shows what players suggest at once (you are told and can still remove it).
+- The Claude connector gives the address of the picture (or icon) with the entry (`srd_get`).
+
 ### My library (3.2)
 <!-- aide: bibliotheque -->
 

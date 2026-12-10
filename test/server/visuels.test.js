@@ -9,6 +9,7 @@ import { startServer, party } from './helpers.js';
 import { iconeDe, iconesCitees, GENRES_VISUELS, recadrage, nettoyerCredit, visibleDuJoueur, AUTEURS, degatsDe } from '../../shared/visuels.js';
 import { RULESET_IDS, dataDir } from '../../shared/rulesets.js';
 import { render } from '../../server/services/notifications.js';
+import { connectAs, mcpClient, textOf } from './mcp-helpers.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ICONES = path.join(ROOT, 'web', 'icones');
@@ -208,4 +209,29 @@ test('contenu maison en brouillon : son visuel reste au MJ', async () => {
   assert.ok(!(await P.julien.get(C('/visuels'))).body.items.some((x) => x.ref === 'hb-lame-secrete'));
   assert.equal((await P.julien.post(C('/visuels'), { kind: 'objet', ref: 'hb-lame-secrete', assetId: await upload(P.julien) })).status, 404);
   assert.equal((await image(P.julien, v.body.url)).status, 404);
+});
+
+test('connecteur Claude : srd_get donne l’adresse du visuel visible, sinon de l’icône', async () => {
+  const v = await P.gm.post(C('/visuels'), { kind: 'sort', ref: 'shield', assetId: await upload(P.gm), credit: 'Atelier', license: 'own' });
+  assert.equal(v.status, 201, v.text);
+  const g = await P.gm.post(C('/visuels'), { kind: 'monstre', ref: 'goblin-warrior', assetId: await upload(P.gm) });
+  assert.equal(g.status, 201, g.text);
+  await P.gm.patch(C(''), { settings: { srdStats: 'never' } });
+  const j = await connectAs(srv, 'julien');
+  const m = await mcpClient(srv.base, j.tokens.access_token);
+  try {
+    const get = async (kind, id, campaign = P.cid) => m.callTool({ name: 'srd_get', arguments: { kind, id, ...(campaign ? { campaign } : {}) } });
+    const sh = await get('sort', 'shield');
+    assert.equal(sh.structuredContent.visual.type, 'picture', textOf(sh));
+    assert.ok(sh.structuredContent.visual.url.endsWith(`/api/campaigns/${P.cid}/visuels/${v.body.id}/image`));
+    assert.match(textOf(sh), /Atelier/);
+    const mm = await get('sort', 'magic-missile');
+    assert.deepEqual([mm.structuredContent.visual.type, mm.structuredContent.visual.license], ['icon', 'CC BY 3.0']);
+    assert.match(mm.structuredContent.visual.url, /\/icones\/[a-z-]+\.svg$/);
+    // statistiques cachées : pas le visuel du MJ, seulement l'icône
+    const gw = await get('monstre', 'goblin-warrior');
+    assert.equal(gw.structuredContent.statsHidden, true);
+    assert.equal(gw.structuredContent.visual.type, 'icon', textOf(gw));
+    assert.doesNotMatch(textOf(gw), new RegExp(g.body.id));
+  } finally { await m.close().catch(() => {}); await P.gm.patch(C(''), { settings: { srdStats: 'always' } }); }
 });

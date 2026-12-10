@@ -62,18 +62,18 @@ export async function envoyer(ctx, { kind, id, name }, { proposer = false } = {}
   const lib = proposer ? [] : ((await ctx.api.get(ctx.path('/assets')).catch(() => null))?.items || []).filter((a) => String(a.mime).startsWith('image/')).slice(0, 100);
   let file = null;
   const fields = [
-    { id: 'file', label: t('vis.file'), type: 'file', hint: t(proposer ? 'vis.fileHintPlayer' : 'vis.fileHint'), full: true },
-    ...(lib.length ? [{ id: 'asset', label: t('vis.fromLibrary'), type: 'select', value: '', options: [['', t('vis.fromLibraryNone')], ...lib.map((a) => [a.id, a.name || a.id])], full: true }] : []),
-    { id: 'cadre', label: t('vis.frame'), type: 'seg', value: 'entier', options: [['entier', t('vis.frame.entier')], ['carre', t('vis.frame.carre')]] },
+    { id: 'file', label: t('visu.file'), type: 'file', hint: t(proposer ? 'visu.fileHintPlayer' : 'visu.fileHint'), full: true },
+    ...(lib.length ? [{ id: 'asset', label: t('visu.fromLibrary'), type: 'select', value: '', options: [['', t('visu.fromLibraryNone')], ...lib.map((a) => [a.id, a.name || a.id])], full: true }] : []),
+    { id: 'cadre', label: t('visu.frame'), type: 'seg', value: 'entier', options: [['entier', t('visu.frame.entier')], ['carre', t('visu.frame.carre')]] },
     { id: 'alt', label: t('reg.img.alt'), value: name || '', maxlength: 300, full: true, hint: t('reg.img.altHint') },
     { id: 'credit', label: t('reg.img.creditLabel'), value: '', maxlength: 300, full: true, hint: t('reg.img.creditHint') },
     { id: 'source', label: t('reg.img.sourceLabel'), type: 'url', value: '', maxlength: 500, full: true, placeholder: 'https://', hint: t('reg.img.sourceHint') },
     { id: 'license', label: t('reg.img.license'), type: 'select', value: '', options: [['', '—'], ...IMAGE_LICENSES.map((x) => [x, t('reg.lic.' + x)])] },
-    ...(proposer ? [] : [{ id: 'showPlayers', label: t('vis.showPlayers'), type: 'checkbox', value: true, hint: t('vis.showPlayersHint') }]),
+    ...(proposer ? [] : [{ id: 'showPlayers', label: t('visu.showPlayers'), type: 'checkbox', value: true, hint: t('visu.showPlayersHint') }]),
   ];
   const v = await ctx.form({
-    title: t(proposer ? 'vis.proposeTitle' : 'vis.addTitle', { name: name || '' }), wide: true, ok: t(proposer ? 'vis.proposeOk' : 'vis.addOk'),
-    intro: `<p class="hint">${ctx.th(proposer ? 'vis.proposeIntro' : 'vis.addIntro')}</p><div class="vis-prev" aria-hidden="true"></div>`,
+    title: t(proposer ? 'visu.proposeTitle' : 'visu.addTitle', { name: name || '' }), wide: true, ok: t(proposer ? 'visu.proposeOk' : 'visu.addOk'),
+    intro: `<p class="hint">${ctx.th(proposer ? 'visu.proposeIntro' : 'visu.addIntro')}</p><div class="vis-prev" aria-hidden="true"></div>`,
     fields,
     onMount: (s) => {
       const root = s?.el || document.querySelector('dialog.sheet:last-of-type');
@@ -85,8 +85,8 @@ export async function envoyer(ctx, { kind, id, name }, { proposer = false } = {}
       root?.querySelectorAll('[name="cadre"]').forEach((r) => r.addEventListener('change', () => apercu(box, file, cadre())));
     },
     validate: (x) => {
-      if (!file && !x.asset) return t('vis.err.file');
-      if (file && !String(file.type).startsWith('image/')) return t('vis.err.type');
+      if (!file && !x.asset) return t('visu.err.file');
+      if (file && !String(file.type).startsWith('image/')) return t('visu.err.type');
       const r = nettoyerCredit(x);
       return r.error ? t('reg.img.err.' + r.error) : '';
     },
@@ -95,7 +95,7 @@ export async function envoyer(ctx, { kind, id, name }, { proposer = false } = {}
   const { data } = nettoyerCredit(v);
   let assetId = v.asset || null;
   if (file) {
-    ctx.toast(t('vis.uploading'));
+    ctx.toast(t('visu.uploading'));
     const ready = await preparer(file, v.cadre === 'carre' ? 'carre' : 'entier');
     const fd = new FormData();
     fd.append('file', ready);
@@ -106,7 +106,7 @@ export async function envoyer(ctx, { kind, id, name }, { proposer = false } = {}
   if (!assetId) return null;
   const res = await ctx.api.post(ctx.path('/visuels'), { kind, ref: id, assetId, ...data, ...(proposer ? {} : { showPlayers: !!v.showPlayers }) }, { queue: false });
   refresh(ctx);
-  ctx.toast(t(res?.status === 'pending' ? 'vis.proposed' : 'vis.saved', { name: name || '' }), { type: 'ok' });
+  ctx.toast(t(res?.status === 'pending' ? 'visu.proposed' : 'visu.saved', { name: name || '' }), { type: 'ok' });
   return res;
 }
 
@@ -136,29 +136,29 @@ export async function credit(ctx, vid) {
 export async function montrer(ctx, vid, on) {
   await ctx.api.patch(ctx.path(`/visuels/${encodeURIComponent(vid)}`), { showPlayers: !!on }, { queue: false });
   refresh(ctx);
-  ctx.toast(ctx.t(on ? 'vis.shown' : 'vis.hidden'), { type: 'ok' });
+  ctx.toast(ctx.t(on ? 'visu.shown' : 'visu.hidden'), { type: 'ok' });
 }
 
 /** Retirer le visuel (MJ) : l'icône revient. */
 export async function retirer(ctx, vid, name) {
-  if (!(await ctx.confirm(ctx.t('vis.removeQ', { name: name || '' }), { ok: ctx.t('vis.remove'), danger: true }))) return;
+  if (!(await ctx.confirm(ctx.t('visu.removeQ', { name: name || '' }), { ok: ctx.t('visu.remove'), danger: true }))) return;
   await ctx.api.del(ctx.path(`/visuels/${encodeURIComponent(vid)}`), { queue: false });
   refresh(ctx);
-  ctx.toast(ctx.t('vis.removed'), { type: 'ok' });
+  ctx.toast(ctx.t('visu.removed'), { type: 'ok' });
 }
 
 /** Accepter ou refuser (avec motif) une proposition (MJ). */
 export async function decider(ctx, vid, accept) {
   let reason = '';
   if (!accept) {
-    const v = await ctx.form({ title: ctx.t('vis.refuseTitle'), ok: ctx.t('vis.refuse'), fields: [{ id: 'reason', label: ctx.t('vis.reason'), type: 'textarea', maxlength: 500, full: true, hint: ctx.t('vis.reasonHint') }] });
+    const v = await ctx.form({ title: ctx.t('visu.refuseTitle'), ok: ctx.t('visu.refuse'), fields: [{ id: 'reason', label: ctx.t('visu.reason'), type: 'textarea', maxlength: 500, full: true, hint: ctx.t('visu.reasonHint') }] });
     if (!v) return null;
     reason = v.reason;
   }
   const res = await ctx.api.post(ctx.path(`/visuels/${encodeURIComponent(vid)}/decision`), { accept: !!accept, reason }, { queue: false });
   ctx.store.invalidate(ctx.path('/visuels'));
   ctx.render?.();
-  ctx.toast(ctx.t(accept ? 'vis.accepted' : 'vis.refused'), { type: 'ok' });
+  ctx.toast(ctx.t(accept ? 'visu.accepted' : 'visu.refused'), { type: 'ok' });
   return res;
 }
 
@@ -167,7 +167,7 @@ const nomDe = (ctx, p) => ctx.srdTerm({ n: p.name?.en || p.ref, fr: p.name?.fr |
 /** Feuille des propositions : à examiner et réglage « acceptées d'office » (MJ), historique (MJ : toutes ; joueur : les siennes). */
 export async function file(ctx) {
   const { th, t, esc, icon } = ctx;
-  const s = ctx.sheet({ title: `${icon('wkImage')} ${th('vis.queueTitle')}`, wide: true, body: `<p class="muted">${th('vis.loading')}</p>` });
+  const s = ctx.sheet({ title: `${icon('wkImage')} ${th('visu.queueTitle')}`, wide: true, body: `<p class="muted">${th('visu.loading')}</p>` });
   const draw = async () => {
     const [h, l] = await Promise.all([ctx.api.get(ctx.path('/visuels/propositions')), ctx.api.get(ctx.path('/visuels'))]);
     const gm = !!l?.canManage;
@@ -175,13 +175,13 @@ export async function file(ctx) {
     const pending = items.filter((p) => p.status === 'pending');
     const li = (p, tools) => `<li data-key="vq-${esc(p.id)}"><span class="vis-thumb vis-img" aria-hidden="true"><img src="${esc(p.url)}" alt="" loading="lazy"></span>
       <span class="grow"><a href="${esc(ficheHref(ctx, p))}" data-vq="go">${nomDe(ctx, p)}</a><br><span class="s">${esc(t('outils.srd.k.' + p.kind))}${gm && p.proposedByName ? ` · ${esc(p.proposedByName)}` : ''}${p.credit ? ` · ${esc(p.credit)}` : ''}</span>
-      ${p.status === 'refused' && p.reason ? `<br><span class="s">${th('vis.reasonIs', { reason: p.reason })}</span>` : ''}</span>${tools}</li>`;
-    const pill = (p) => `<span class="pill${p.status === 'refused' ? ' bad' : p.status === 'pending' ? ' warn' : p.status === 'active' ? ' ok' : ' line'}">${th('vis.st.' + p.status)}</span>`;
-    const body = `${gm ? `<label class="check vis-auto"><input type="checkbox" data-vq="auto"${l.autoAccept ? ' checked' : ''}><span>${th('vis.auto')}<small>${th('vis.autoHint')}</small></span></label>
-      <h3>${th('vis.pendingTitle', { n: pending.length })}</h3>
-      ${pending.length ? `<ul class="list vis-plist">${pending.map((p) => li(p, `<button type="button" class="btn sm primary" data-vq="accept" data-vid="${esc(p.id)}">${icon('check')}<span>${th('vis.accept')}</span></button><button type="button" class="btn sm ghost" data-vq="refuse" data-vid="${esc(p.id)}">${icon('x')}<span>${th('vis.refuse')}</span></button>`)).join('')}</ul>` : `<p class="muted">${th('vis.noPending')}</p>`}` : `<p class="hint">${th('vis.mineHint')}</p>`}
-      <h3>${th('vis.history')}</h3>
-      ${items.length ? `<ul class="list vis-plist">${items.filter((p) => gm ? p.status !== 'pending' : true).slice(0, 100).map((p) => li(p, pill(p))).join('')}</ul>` : `<p class="muted">${th('vis.noHistory')}</p>`}`;
+      ${p.status === 'refused' && p.reason ? `<br><span class="s">${th('visu.reasonIs', { reason: p.reason })}</span>` : ''}</span>${tools}</li>`;
+    const pill = (p) => `<span class="pill${p.status === 'refused' ? ' bad' : p.status === 'pending' ? ' warn' : p.status === 'active' ? ' ok' : ' line'}">${th('visu.st.' + p.status)}</span>`;
+    const body = `${gm ? `<label class="check vis-auto"><input type="checkbox" data-vq="auto"${l.autoAccept ? ' checked' : ''}><span>${th('visu.auto')}<small>${th('visu.autoHint')}</small></span></label>
+      <h3>${th('visu.pendingTitle', { n: pending.length })}</h3>
+      ${pending.length ? `<ul class="list vis-plist">${pending.map((p) => li(p, `<button type="button" class="btn sm primary" data-vq="accept" data-vid="${esc(p.id)}">${icon('check')}<span>${th('visu.accept')}</span></button><button type="button" class="btn sm ghost" data-vq="refuse" data-vid="${esc(p.id)}">${icon('x')}<span>${th('visu.refuse')}</span></button>`)).join('')}</ul>` : `<p class="muted">${th('visu.noPending')}</p>`}` : `<p class="hint">${th('visu.mineHint')}</p>`}
+      <h3>${th('visu.history')}</h3>
+      ${items.length ? `<ul class="list vis-plist">${items.filter((p) => gm ? p.status !== 'pending' : true).slice(0, 100).map((p) => li(p, pill(p))).join('')}</ul>` : `<p class="muted">${th('visu.noHistory')}</p>`}`;
     s.setBody(body);
   };
   s.el.addEventListener('click', async (ev) => {
@@ -195,7 +195,7 @@ export async function file(ctx) {
     if (!b) return;
     await ctx.api.put(ctx.path('/visuels/reglage'), { autoAccept: !!b.checked }, { queue: false });
     ctx.store.invalidate(ctx.path('/visuels'));
-    ctx.toast(t(b.checked ? 'vis.autoOn' : 'vis.autoOff'), { type: 'ok' });
+    ctx.toast(t(b.checked ? 'visu.autoOn' : 'visu.autoOff'), { type: 'ok' });
   });
   await draw().catch(() => s.setBody(`<p class="bad">${th('outils.loadError')}</p>`));
 }

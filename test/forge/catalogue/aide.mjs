@@ -166,6 +166,7 @@ export const cas = [
       'aide:settings/modules',
       'aide:versions',
       'aide:maison',
+      'aide:visuels',
       'aide:scenes',
       'aide:rencontres',
       'aide:xp',

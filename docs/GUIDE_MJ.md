@@ -131,6 +131,16 @@ Dans une campagne en SRD 5.1, Level Up A5E ou Black Flag, la **création guidée
 
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
 
+### Visuels des fiches (4.0)
+<!-- aide: visuels -->
+
+Chaque fiche des **Règles** (sort, monstre, objet, équipement, espèce, classe, don, état, règle…) a une **icône** à la couleur du thème : la sienne quand elle en a une (Ours-hibou, Boule de feu, Sac sans fond…), sinon celle de son type de monstre, de sa catégorie d'objet, de son école de magie ou de son type de dégâts. Elle s'affiche en grand en tête de la fiche et en vignette dans les résultats. Les icônes viennent de [game-icons.net](https://game-icons.net) (licence CC BY 3.0) : la légende sous l'icône nomme son auteur, et l'onglet **Crédits** des Règles (lien **Crédits des icônes** en haut du compendium) les crédite toutes.
+
+- **Ajouter un visuel** (sur la fiche, contenu maison compris) : choisis une image (PNG, JPEG, WebP, GIF ou AVIF) ou **un fichier déjà envoyé** à la campagne, le **Cadre** (**Image entière** ou **Carré centré**, avec l'aperçu), puis le texte alternatif, le crédit, la source (adresse `https://`) et la licence, comme pour un portrait du wiki. L'image est recadrée et réduite (1024 px au plus) dans ton navigateur avant l'envoi. Le visuel remplace l'icône pour toute la campagne ; **Remplacer le visuel** en pose un autre, **Retirer le visuel** rend l'icône (l'image reste dans les fichiers de la campagne). Seulement des images que tu possèdes ou sous licence libre, jamais d'illustration d'un livre du commerce ni d'image prise sur un autre site par son adresse.
+- **Montrer aux joueurs** (case sous le visuel) : décochée, le visuel reste pour toi (pastille **Visible du MJ seulement**) et les joueurs voient l'icône. Un visuel suit aussi sa fiche : fiche masquée, brouillon maison ou monstre dont les statistiques sont encore cachées aux joueurs, ils ne voient pas le visuel.
+- **Propositions des joueurs** : un joueur peut proposer un visuel pour une fiche qui n'en a pas. La cloche te prévient (sujet **MJ**) ; sur la fiche, **Accepter** l'affiche pour tous (le fichier te revient), **Refuser** demande un motif facultatif, montré au joueur. **Visuels proposés** (en haut du compendium) rassemble les propositions à examiner et l'historique ; la case **Propositions acceptées d'office** affiche tout de suite ce que proposent les joueurs (tu es prévenu et tu peux toujours retirer).
+- Le connecteur Claude donne l'adresse du visuel (ou de l'icône) avec la fiche (`srd_get`).
+
 ### Ma bibliothèque (3.2)
 <!-- aide: bibliotheque -->
 

@@ -21,7 +21,7 @@ import * as srd from './srd.js';
 import { HB_KINDS, isHiddenRef, onlyKinds } from './homebrew.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { srdStatsRule } from '../mcp/v2.js';
-import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS, AUTEURS_CC0, ICONES_GENRES } from '../../shared/visuels.js';
+import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS, AUTEURS_CC0, ICONES_GENRES, SOURCE_ICONES, LICENCE_ICONES } from '../../shared/visuels.js';
 
 const REF_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$/;
 /** Propositions en attente au plus, par joueur et par campagne (contre l'envoi en masse). */
@@ -128,6 +128,16 @@ export function list(ctx, actor) {
 export function visualFor(ctx, actor, kind, ref) {
   const v = ctx.db.prepare(`${ROW} WHERE v.campaign_id = ? AND v.kind = ? AND v.ref = ? AND v.status = 'active'`).get(actor.campaignId, String(kind), String(ref));
   return v && lecteur(ctx, actor)(v) ? out(v) : null;
+}
+
+/** Visuel d'une fiche pour le connecteur MCP (srd_get) : l'image de la campagne si le lecteur la voit, sinon l'icône
+ *  par défaut ; adresses absolues (l'image demande la session du membre, comme dans l'appli). */
+export function visuelMcp(ctx, actor, kind, ref) {
+  const base = ctx.config?.baseUrl || '';
+  const v = visualFor(ctx, actor, kind, ref);
+  if (v) return { type: 'picture', url: `${base}${v.url}`, alt: v.alt, credit: v.credit, source: v.source, license: v.license };
+  const ic = iconOf(ctx, actor, kind, ref);
+  return ic ? { type: 'icon', url: `${base}${ic.url}`, credit: ic.author, source: SOURCE_ICONES, license: LICENCE_ICONES } : null;
 }
 
 /** Historique des propositions : toutes pour le MJ, les siennes pour un joueur (les plus récentes d'abord, 200 au plus). */

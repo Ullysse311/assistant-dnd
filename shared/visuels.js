@@ -103,7 +103,7 @@ const CATS_EQUIPEMENT = [['Weapons', 'crossed-swords'], ['Armor', 'breastplate']
 /** Sorts d'après leur nom. */
 const SORTS = [
   [/fireball|fire|flame|burning|scorching|immolation|incendiary|meteor|sunburst|sunbeam/, 'fireball'], [/lightning|thunder|shocking|storm|call lightning|witch bolt/, 'lightning-arc'],
-  [/cold|ice|frost|freezing|snow|sleet|chill/, 'ice-bolt'], [/acid|melf/, 'acid-blob'], [/poison|cloudkill|stinking/, 'poison-bottle'], [/heal|cure|healing|regenerate|revivify|raise dead|resurrection|life/, 'healing'],
+  [/cold|ice|frost|freezing|snow|sleet|chill/, 'ice-bolt'], [/acid/, 'acid-blob'], [/poison|cloudkill|stinking/, 'poison-bottle'], [/heal|cure|healing|regenerate|revivify|raise dead|resurrection|life/, 'healing'],
   [/shield|protection|ward|sanctuary|armor/, 'shield-reflect'], [/teleport|dimension door|misty step|gate|plane shift|portal|blink/, 'portal'], [/invisib/, 'invisible'],
   [/light\b|daylight|dancing lights|continual flame/, 'sun'], [/charm|suggestion|command|dominate|geas|friends/, 'charm'], [/fear|cause fear|phantasmal/, 'terror'],
   [/sleep/, 'sleepy'], [/summon|conjure|find familiar|find steed|animate/, 'magic-swirl'], [/wall of/, 'stone-wall'], [/detect|identify|scry|clairvoyance|see|true seeing|locate/, 'crystal-eye'],
