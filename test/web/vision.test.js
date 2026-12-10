@@ -159,3 +159,22 @@ test('performance : voile d’une carte de 200 × 100 cases (carrés et hexagone
     }
   }
 });
+
+// 4.0 (plans-lieux) : la lueur des lumières s'arrête aussi aux murs fins, aux portes fermées et aux grands meubles
+test('plans de lieux : murs fins, portes fermées et grands meubles arrêtent la lueur ; porte ouverte en jeu : non', async () => {
+  const { mursPlan } = await import('../../web/src/views/_carte-veil.js');
+  const { polygoneVisibilite, mursConnus } = await import('../../web/src/core/carte-fx/logique.js');
+  const cols = 6, rows = 3;
+  const ev = Array.from({ length: rows * (cols + 1) }, (_, k) => (k % (cols + 1) === 3 ? (Math.floor(k / (cols + 1)) === 1 ? 'd' : 'w') : '_')).join('');
+  const data = { grid: { kind: 'square', cols, rows, cell: 10, ox: 0, oy: 0, cells: rleEncode('.'.repeat(cols * rows)) }, width: 60, height: 30,
+    plan: { v: 1, eh: rleEncode('_'.repeat((rows + 1) * cols)), ev: rleEncode(ev), items: [{ id: 'a', t: 'armoire', c: 0, r: 0 }] } };
+  const m = decodeMap(data);
+  const segs = mursPlan(m);
+  assert.deepEqual(segs.slice(0, 1), [[30, 0, 30, 30]], 'cloison x = 3 d’un seul tenant (porte fermée comprise)');
+  assert.ok(segs.length >= 5, 'pourtour de l’armoire');
+  const far = (poly) => Math.max(...poly.map(([x]) => x));
+  const bord = mursConnus(m);
+  assert.ok(far(polygoneVisibilite(15, 15, 40, bord.concat(segs))) <= 30.01, 'la lumière s’arrête à la cloison');
+  assert.ok(far(polygoneVisibilite(15, 15, 40, bord.concat(mursPlan(m, { v10: 'o' })))) > 40, 'porte ouverte en jeu : la lueur passe');
+  assert.deepEqual(mursPlan(decodeMap({ ...data, plan: undefined })), [], 'sans plan : rien');
+});
