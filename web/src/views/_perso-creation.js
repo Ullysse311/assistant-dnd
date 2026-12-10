@@ -104,7 +104,8 @@ export async function guidedCreation(ctx, o = {}) {
       return optRadio('species', 'species', s.id, st.species, term(s.en, s.fr), `${esc(facts)}<br>${(o2.traits || []).map(([en, fr]) => esc(termText(en, fr))).join(', ')}`, '', peekKnown(ctx, 'espece', s.id, [s.en]));
     }).join('');
     // 4.0 (finitions-b) : espèces maison de la campagne (référence « hb-… »)
-    const hbFacts = (d) => [d.spd ? t('g2.cr.speed', { n: ctx.lang === 'en' ? `${d.spd} ft` : `${String(d.spd * 0.3).replace('.', ',')} m` }) : '', d.sz || ''].filter(Boolean).join(' · ');
+    const hbSize = (sz) => (/\b(small|petite?)\b/i.test(sz) ? t('g2.cr.size.Small') : /\b(medium|moyenne?)\b/i.test(sz) ? t('g2.cr.size.Medium') : sz);
+    const hbFacts = (d) => [d.spd ? t('g2.cr.speed', { n: ctx.lang === 'en' ? `${d.spd} ft` : `${String(d.spd * 0.3).replace('.', ',')} m` }) : '', hbSize(String(d.sz || ''))].filter(Boolean).join(' · ');
     const hbCards = hbSpecies.map((x) => optRadio('species', 'species', x.ref, st.species, `${term(x.data.n, x.data.fr || x.data.n)} <span class="pill line">${th('ai.sheet.hb')}</span>`, esc(hbFacts(x.data)))).join('');
     let more = '';
     const hbSp = hbSpecies.find((x) => x.ref === st.species);
