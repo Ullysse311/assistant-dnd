@@ -1,5 +1,6 @@
 /* Visuels des fiches de règles (4.0, chantier visuels : _visuels.js, _visuels-gestion.js, regles.js, _soiree-logic.js). */
 const fr = {
+  'vis.lang': 'fr',
   'vis.add': 'Ajouter un visuel',
   'vis.replace': 'Remplacer le visuel',
   'vis.remove': 'Retirer le visuel',
@@ -71,6 +72,7 @@ const fr = {
   'vis.notif.toReview': 'À accepter ou refuser dans les Règles.',
 };
 const en = {
+  'vis.lang': 'en',
   'vis.add': 'Add a picture',
   'vis.replace': 'Replace the picture',
   'vis.remove': 'Remove the picture',
