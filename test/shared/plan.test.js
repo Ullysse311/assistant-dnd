@@ -248,3 +248,23 @@ test('temps de calcul : grande carte (200 × 100) quadrillée de murs fins et de
   assert.ok(r.level.some((x) => x > 0));
   assert.ok(ms < 1500, `${Math.round(ms)} ms`);
 });
+
+test('porte secrète : ouverte en jeu, le joueur la voit ; remise en secret, ou bord redessiné en mur : rien ne part', () => {
+  const key = 'v' + vIndex(G, 5, 2), k = vIndex(G, 5, 2);
+  const full = { full: true, userId: 'gm' };
+  const mapData = { grid: { kind: 'square', cols: 10, rows: 6, cell: 10, cells: rleEncode(FLOOR) }, plan: encodePlan(twoRooms('s')) };
+  let b = applyBoardOp(null, { op: 'door', edges: [key], state: 'o' }, full);
+  assert.deepEqual(projectBoard(b, { full: false, mapData }).doors, { [key]: 'o' });
+  // plan projeté du joueur : la porte secrète y est un mur ; l'état reçu l'ouvre (dessin et lueur côté joueur)
+  const seen = decodePlan(projectMapData(mapData).plan, G);
+  assert.equal(seen.ev[k], 'w');
+  assert.equal(effectiveEdges(seen, { [key]: 'o' }, true).ev[k], 'o');
+  assert.equal(effectiveEdges(seen, { [key]: 'o' }).ev[k], 'w', 'sans onWall (serveur, plan complet) : un mur reste un mur');
+  assert.equal(sightBlocking(G, seen, { [key]: 'o' }, true).v[k], 0);
+  b = applyBoardOp(b, { op: 'door', edges: [key], state: 's' }, full);
+  assert.equal(projectBoard(b, { full: false, mapData }).doors, undefined, 'remise en secret : rien');
+  assert.deepEqual(projectBoard(b, { full: true, mapData }).doors, { [key]: 's' });
+  b = applyBoardOp(b, { op: 'door', edges: [key], state: 'o' }, full);
+  const walled = { ...mapData, plan: encodePlan(twoRooms('w')) };
+  assert.equal(projectBoard(b, { full: false, mapData: walled }).doors, undefined, 'état resté sur un bord redessiné en mur');
+});

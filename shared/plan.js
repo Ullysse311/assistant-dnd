@@ -303,17 +303,21 @@ export function normalizeDoors(d) {
   }
   return n ? out : undefined;
 }
-/** Lettre en vigueur d'une arête : l'état en jeu d'une porte l'emporte sur l'état préparé (seulement sur une porte). */
-export const effectiveEdge = (planCode, override) => (isDoorCode(planCode) && isDoorCode(override) ? override : planCode);
-/** Arêtes en vigueur (état en jeu appliqué) : { eh, ev } en clair. */
-export function effectiveEdges(pl, doors) {
+/**
+ * Lettre en vigueur d'une arête : l'état en jeu d'une porte l'emporte sur l'état préparé (seulement sur une porte).
+ * onWall : aussi sur un mur — plan projeté d'un joueur, où une porte secrète est un mur ; le serveur ne lui envoie un état
+ * en jeu (projectDoors) que sur une vraie porte du plan complet.
+ */
+export const effectiveEdge = (planCode, override, onWall = false) => ((isDoorCode(planCode) || (onWall && planCode === EDGE.wall)) && isDoorCode(override) ? override : planCode);
+/** Arêtes en vigueur (état en jeu appliqué) : { eh, ev } en clair. onWall : voir effectiveEdge. */
+export function effectiveEdges(pl, doors, onWall = false) {
   if (!doors || !pl) return { eh: pl?.eh || '', ev: pl?.ev || '' };
   const eh = pl.eh.split(''), ev = pl.ev.split('');
   for (const [key, v] of Object.entries(doors)) {
     const e = parseEdgeKey(key);
     if (!e) continue;
     const arr = e.o === 'h' ? eh : ev;
-    if (e.k < arr.length) arr[e.k] = effectiveEdge(arr[e.k], v);
+    if (e.k < arr.length) arr[e.k] = effectiveEdge(arr[e.k], v, onWall);
   }
   return { eh: eh.join(''), ev: ev.join('') };
 }
@@ -330,9 +334,9 @@ export function doorsOf(g, pl, doors = null) {
  * Ce qui arrête la vue et la lumière dans un plan (portes en jeu appliquées) : { h, v } (Uint8Array, 1 = arête opaque)
  * et cells (cases couvertes par un objet qui bloque la vue), ou null sans plan.
  */
-export function sightBlocking(g, pl, doors = null) {
+export function sightBlocking(g, pl, doors = null, onWall = false) {
   if (!pl || g.kind !== 'square') return null;
-  const { eh, ev } = effectiveEdges(pl, doors);
+  const { eh, ev } = effectiveEdges(pl, doors, onWall);
   const { nh, nv } = edgeCounts(g);
   if (eh.length !== nh || ev.length !== nv) return null;
   const h = new Uint8Array(nh), v = new Uint8Array(nv);
@@ -379,18 +383,23 @@ export function projectPlan(p, grid, rev = null) {
   } catch { return undefined; }
 }
 /** États des portes en jeu tels qu'un joueur les reçoit (verrouillée ou secrète → fermée ; arêtes des cases révélées). */
-export function projectDoors(doors, grid, rev = null) {
+export function projectDoors(doors, grid, rev = null, plan = null) {
   if (!doors) return undefined;
   let g;
   try { g = gridInfo(grid); } catch { return undefined; }
+  let full = null;
+  try { full = plan ? decodePlan(plan, g) : null; } catch { return undefined; }
   const out = {};
   for (const [key, v] of Object.entries(doors)) {
     const e = parseEdgeKey(key);
     if (!e) continue;
+    // seulement une vraie porte du plan (un état resté sur un bord redessiné en mur ne dit rien au joueur)
+    if (full && !isDoorCode((e.o === 'h' ? full.eh : full.ev)[e.k])) continue;
     const [a, b] = edgeCells(g, e.o, e.k);
     if (rev && !((a >= 0 && rev[a] === 'r') || (b >= 0 && rev[b] === 'r'))) continue;
-    // une porte remise en « secrète » après avoir été montrée reste une porte fermée (le joueur l'a déjà vue)
-    out[key] = v === 'l' || v === 's' ? 'd' : v;
+    // remise en « secrète » : rien (le joueur garde le mur de son plan) ; verrouillée : une porte fermée
+    if (v === 's') continue;
+    out[key] = v === 'l' ? 'd' : v;
   }
   return Object.keys(out).length ? out : undefined;
 }

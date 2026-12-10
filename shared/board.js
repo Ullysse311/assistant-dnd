@@ -290,8 +290,9 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
     } catch { tplShown = () => false; }
   }
   const out = { tokens, templates: b.templates.filter(tplShown), playersMove: b.playersMove, ft: b.ft };
-  // 4.0 (plans-lieux) : portes en jeu des cases révélées (verrouillée ou secrète : fermée pour le joueur)
-  if (b.doors && mapData?.grid) { const d = projectDoors(b.doors, mapData.grid, rev); if (d) out.doors = d; }
+  // 4.0 (plans-lieux) : portes en jeu des cases révélées, vraies portes du plan seulement (verrouillée : fermée ; remise
+  // en secrète : rien, le joueur garde le mur de son plan)
+  if (b.doors && mapData?.grid) { const d = projectDoors(b.doors, mapData.grid, rev, mapData.plan || null); if (d) out.doors = d; }
   if (b.tv) out.tv = true;
   if (b.sol) out.sol = b.sol;
   if (b.vision?.on) {

@@ -117,8 +117,8 @@ function lightMarks(m, board, { gm = false, clock = {}, at = null } = {}) {
  * pourtour des cases des meubles qui arrêtent la vue. Le joueur reçoit un plan déjà projeté (brouillard, porte secrète
  * vue comme un mur) : rien de ce qu'il ne connaît pas ne fait d'ombre.
  */
-export function mursPlan(m, doors = null) {
-  const b = m?.plan ? sightBlocking(m, m.plan, doors || null) : null;
+export function mursPlan(m, doors = null, onWall = false) {
+  const b = m?.plan ? sightBlocking(m, m.plan, doors || null, onWall) : null;
   if (!b) return [];
   const segs = [], S = m.cell, X = (c) => m.ox + c * S, Y = (r) => m.oy + r * S;
   for (let r = 0; r <= m.rows; r++) for (let c = 0; c < m.cols;) {
@@ -164,7 +164,7 @@ function lueurs(m, board, { gm = false, clock = {}, at = null, key = 'v' } = {})
   const k = String(key).replace(/[^\w-]/g, '');
   // 4.0 (plans-lieux) : murs fins, portes fermées (état en jeu du plateau) et grands meubles du plan arrêtent aussi la lueur
   const planKey = m.plan ? hashStr(`${m.plan.eh}|${m.plan.ev}|${(m.plan.items || []).length}|${JSON.stringify(board?.doors || null)}`) : '';
-  const murs = memo(`w|${mkey(m)}|${typeof m.cells === 'string' ? hashStr(m.cells) : ''}|${planKey}`, () => mursConnus(m).concat(mursPlan(m, board?.doors)));
+  const murs = memo(`w|${mkey(m)}|${typeof m.cells === 'string' ? hashStr(m.cells) : ''}|${planKey}|${gm ? 1 : 0}`, () => mursConnus(m).concat(mursPlan(m, board?.doors, !gm)));
   const defs = [], glow = [], shade = [];
   const toks = (board.tokens || []).filter((t) => (gm || !t.hidden) && t.k !== 'marker' && t.k !== 'trap');
   lights.slice(0, 12).forEach((l, n) => {

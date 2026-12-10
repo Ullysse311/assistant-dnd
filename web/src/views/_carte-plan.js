@@ -100,7 +100,8 @@ export function planSvg(m, o = {}) {
     parts.push(`<g data-key="pli-${esc(it.id)}" data-pl-item="${esc(it.id)}">${shape}<svg class="pl-ico" x="${f(cx - k / 2)}" y="${f(cy - k / 2)}" width="${f(k)}" height="${f(k)}" viewBox="0 0 512 512"${rot}><use href="/icones/${esc(d.icone)}.svg#i"/></svg></g>`);
   }
   // arêtes en vigueur (portes en jeu appliquées)
-  const { eh, ev } = effectiveEdges(pl, o.doors || null);
+  // vue d'un joueur (ou « comme les joueurs ») : une porte secrète y est un mur ; ouverte ou montrée en jeu, elle apparaît
+  const { eh, ev } = effectiveEdges(pl, o.doors || null, !showGm);
   const walls = [], doors = [], leaves = [], arcs = [], wins = [], locks = [], secrets = [];
   const isW = (ch) => ch === 'w' || (ch === 's' && !showGm);
   // murs consécutifs sur une même ligne (horizontales) ou une même colonne (verticales) : un seul trait
