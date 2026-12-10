@@ -44,3 +44,18 @@
 .vis-cr-list span { overflow-wrap: anywhere; font-size: .8rem; color: var(--muted); }
 
 @media print { .vis-tools, .vis-props, .vis-queue-btn { display: none !important; } }
+
+/* ---- 4.0 (finitions-b) : vignettes des monstres au combat (liste des combattants), dans les rencontres, la recherche
+   globale et à l'impression */
+.so-kindic .cb-vis { width: 28px; height: 28px; padding: 3px; margin-right: 2px; }
+.so-kindic .cb-vis.vis-img { padding: 0; }
+.rc-vis { width: 36px; height: 36px; padding: 4px; margin-inline-end: 8px; }
+.rc-vis.sm { width: 24px; height: 24px; padding: 2px; display: inline-grid; vertical-align: middle; margin-inline-end: 6px; }
+.rc-vis.vis-img { padding: 0; }
+.pal-vis { width: 28px; height: 28px; padding: 3px; }
+.pal-vis.vis-img { padding: 0; }
+.pr-vis { width: 40px; height: 40px; padding: 4px; float: right; margin: 0 0 4px 8px; }
+.pr-vis.vis-img { padding: 0; }
+.pr-card .pr-vis { width: 9mm; height: 9mm; padding: 1mm; }
+@media print { .pr-vis { border-color: currentColor; } }
+.tv-vis { width: 1.6em; height: 1.6em; margin-inline-end: .4em; }

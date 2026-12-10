@@ -13,6 +13,7 @@
 // pas de sous-classe maison (son instantané `rules` décrit déjà tout). Une sous-classe maison retirée ou dépubliée : la
 // fiche garde l'instantané qu'elle avait (rien ne disparaît d'une fiche sans geste de son joueur).
 import { parseJson } from '../db/index.js';
+import { bad } from '../lib/errors.js';
 import * as hb from './homebrew.js';
 import * as srd from './srd.js';
 import { getClass } from '../../shared/rules/classes.js';
@@ -110,6 +111,26 @@ export function sortsManquants(ctx, actor, sheet) {
     }
   }
   return [...out.values()];
+}
+
+/**
+ * 4.0 (finitions-b) : don maison de la campagne (« hb-<slug> ») pris à la montée de niveau (advance : feat) ou avec « prendre
+ * un don » (featTake : feat) : son nom vient de la fiche maison publiée, lue ici (jamais celui envoyé par le client) ; une
+ * fiche introuvable ou non publiée est refusée. Renvoie les arguments complétés (homebrew ou featHomebrew pour le moteur).
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {string} action
+ * @param {any} args
+ */
+export function donMaison(ctx, actor, action, args) {
+  if (!args || typeof args !== 'object' || (action !== 'advance' && action !== 'featTake')) return args;
+  const { homebrew: _h, featHomebrew: _f, ...rest } = args;
+  const id = String((action === 'advance' ? rest.feat : rest.feat ?? rest.id) || '');
+  if (!id.startsWith('hb-')) return rest;
+  const r = hb.getRef(ctx, actor, 'don', id);
+  if (!r?.homebrew || !r.item?.n) throw bad('Don maison introuvable dans la campagne.', 'feat_unknown');
+  const h = { n: String(r.item.n), ...(r.item.fr ? { fr: String(r.item.fr) } : {}) };
+  return action === 'advance' ? { ...rest, featHomebrew: h } : { ...rest, homebrew: h };
 }
 
 /**

@@ -436,6 +436,13 @@ def t_shots(b):
 
 @test('cartes : lecture hors ligne (copie de la projection sur l’appareil), effacée à la déconnexion', real=True)
 def t_offline(b):
+    if not ST.get('hex'):
+        # 4.0 (finitions-b) : scénario relancé seul (filtre « lecture hors ligne ») : sa propre région, au lieu d'attendre
+        # celle du premier scénario du fichier (sinon .ct-pz n'apparaît jamais : aucune carte)
+        cn, pn = open_as(b, 'noah')
+        carte(pn)
+        ST['hex'] = new_map(pn, 'Région hors ligne', 'hex', fog=False)['id']
+        cn.close()
     cj, pj = open_as(b, 'julien', w=390, h=844)
     carte(pj, ST.get('hex'))
     pj.wait_for_selector('.ct-pz .ct-svg', timeout=8000)

@@ -291,6 +291,8 @@ export const cas = [
       'route:GET /display/:token',
       'route:GET /display/:token/dice',
       'route:GET /display/:token/assets/:id',
+      // 4.0 (finitions-b) : visuel d'un monstre de l'ordre du combat (même contrôle que pour un joueur)
+      'route:GET /display/:token/visuels/:vid/image',
       'route:GET /display/:token/events',
       'ecran:tv',
     ],
@@ -299,6 +301,7 @@ export const cas = [
       'QA5',
       'unit:test/server/des-tv.test.js',
       'unit:test/server/display.test.js',
+      'unit:test/server/finitions-b.test.js',
       'unit:test/server/sondages.test.js',
       'e2e:test_ambiance.py',
     ],

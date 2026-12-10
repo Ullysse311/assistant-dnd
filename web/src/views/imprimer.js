@@ -34,6 +34,7 @@ import { initials } from '../core/util.js';
 import { splitDistName } from '../core/units.js';
 import { chronicleKey, countsHtml, timelineHtml, classLineOf } from './_chronique.js';
 import { texte, vfOf } from '../core/srd-vf.js';
+import { vignetteHtml, visuelsParFiche } from './_visuels-icones.js'; // 4.0 (finitions-b) : visuel ou icône des fiches imprimées
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const AB_EN = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
@@ -70,6 +71,13 @@ function spellCards(ctx, list, { cont = true } = {}) {
   }
   return out;
 }
+/** 4.0 (finitions-b) : visuel de la campagne (ou icône) d'une fiche de règles imprimée ; rien tant que la carte des icônes
+    n'est pas arrivée, ni hors campagne. */
+function printVis(ctx, kind, id) {
+  if (!id || !ctx.cid || !ctx.role || !ctx.path) return '';
+  const ic = ctx.use(ctx.path('/visuels/icones'), { ttl: 24 * 3600 * 1000 }).data;
+  return ic ? vignetteHtml(ic, visuelsParFiche(ctx.use(ctx.path('/visuels')).data), kind, id, 'pr-vis') : '';
+}
 function cardHtml(ctx, c, i, foot) {
   const { esc, th } = ctx;
   const v = c.v;
@@ -84,7 +92,7 @@ function cardHtml(ctx, c, i, foot) {
   }
   const st = [['pr.card.ct', vf?.ct || castTimeText(v.ct, ctx.lang, ctx.termText)], ['pr.card.rng', vf?.rng || rangeText(v.rng, ctx.lang, ctx.termText)], ['pr.card.cmp', componentsText(v.cmp)], ['pr.card.dur', vf?.dur || durationText(v.dur, ctx.lang)]];
   return `<article class="pr-card t-${c.tier}" data-key="cd-${i}">
-    <header class="pr-card-h"><h3>${esc(main)}</h3>${sub ? `<p class="pr-card-fr">${esc(sub)}</p>` : ''}
+    <header class="pr-card-h">${printVis(ctx, 'sort', v.id)}<h3>${esc(main)}</h3>${sub ? `<p class="pr-card-fr">${esc(sub)}</p>` : ''}
       <p class="pr-card-meta">${esc(spellLevelText(v.level))}${v.school ? ` · ${esc(short(ctx, v.school, v.schoolFr))}` : ''}${tags}</p></header>
     <dl class="pr-card-st">${st.map(([k, x]) => `<div><dt>${th(k)}</dt><dd>${esc(x || '—')}</dd></div>`).join('')}</dl>
     ${body}${more}${footer}</article>`;
@@ -135,7 +143,7 @@ function statBlockHtml(ctx, x, { count = 0, key = '' } = {}) {
   const T = (k) => texte(ctx.lang, x, k);
   const sec = (en, fr, k) => { const arr = T(k); return Array.isArray(arr) && arr.length ? `<h4>${termL(ctx, en, fr)}</h4>${traitList(ctx, arr)}` : ''; };
   return `<article class="pr-sb" data-key="sb-${esc(key || x.id || main)}">
-    <h3>${esc(main)}${count > 1 ? ` <small>× ${count}</small>` : ''}</h3>${sub ? `<p class="pr-sb-fr">${esc(sub)}</p>` : ''}
+    ${printVis(ctx, 'monstre', x.id)}<h3>${esc(main)}${count > 1 ? ` <small>× ${count}</small>` : ''}</h3>${sub ? `<p class="pr-sb-fr">${esc(sub)}</p>` : ''}
     ${vf?.ty ? `<p class="pr-sb-sub" lang="fr">${esc(vf.ty)}</p>` : `<p class="pr-sb-sub" lang="en">${esc([x.sz, x.ty].filter(Boolean).join(' '))}${x.al ? `, ${esc(x.al)}` : ''}</p>`}
     ${kv([[termL(ctx, 'AC', 'CA'), esc(x.ac ?? '')], [termL(ctx, 'Initiative', 'Initiative'), init], [termL(ctx, 'HP', 'PV'), x.hp != null ? `${esc(x.hp)}${x.hd ? ` (${esc(x.hd)})` : ''}` : ''], [termL(ctx, 'Speed', 'Vitesse'), `<span lang="${vf?.spd ? 'fr' : 'en'}">${esc(T('spd') || '')}</span>`]])}
     ${ab}

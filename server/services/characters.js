@@ -261,6 +261,7 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   // 4.0 (atelier-import) : montée de niveau : sous-classe maison choisie (identifiant ou nom) posée sur la fiche avant le calcul
   const montee = ['advance', 'levelUp'].includes(action) && !ref;
   if (montee) ({ sheet: sheet0, args } = maisonFiche.avantMontee(ctx, actor, sheet0, args || {}));
+  if (!ref) args = maisonFiche.donMaison(ctx, actor, action, args); // 4.0 (finitions-b) : don maison, nom lu dans la campagne
   try { res = R.apply(sheet0, action, args || {}, { lang, rng, now: at, ...(ref ? { ref } : {}) }); } catch (e) {
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;

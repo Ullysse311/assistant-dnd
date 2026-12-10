@@ -135,7 +135,7 @@ function orderHtml(ctx, c) {
   const rows = c.order.map((x) => {
     const st = x.hpState && (x.kind === 'pc' || ['down', 'dead'].includes(x.hpState)) ? `<span class="tv-st tone-${hpTone(x.hpState)}">${x.kind !== 'pc' ? th('soiree.combat.defeated') : hpWord(x.hpState)}</span>` : '';
     const conds = (x.conditions || []).map((k) => `<span class="tv-cond">${icon(conditionIcon(k))}<span>${esc(condText(k, k === 'exhaustion' ? x.exhaustion : 0))}</span></span>`).join('');
-    return `<li class="tv-row${x.current ? ' tv-now' : ''} tv-k-${esc(x.kind)}" data-key="o-${esc(x.id)}"${x.current ? ' aria-current="true"' : ''}><span class="tv-init num">${x.init ?? '—'}</span><span class="tv-name">${x.kind === 'pc' && x.portrait ? portraitHtml(x.portrait, { taille: 's', src: x.portrait.image || '' }) : icon(x.kind === 'pc' ? 'user' : x.kind === 'ally' ? 'shield' : 'skull')}<b>${esc(x.name)}</b></span><span class="tv-meta">${st}${conds}</span></li>`;
+    return `<li class="tv-row${x.current ? ' tv-now' : ''} tv-k-${esc(x.kind)}" data-key="o-${esc(x.id)}"${x.current ? ' aria-current="true"' : ''}><span class="tv-init num">${x.init ?? '—'}</span><span class="tv-name">${x.kind === 'pc' && x.portrait ? portraitHtml(x.portrait, { taille: 's', src: x.portrait.image || '' }) : x.visual ? `<span class="vis-thumb vis-img tv-vis" aria-hidden="true"><img src="${esc(x.visual)}" alt="" decoding="async"></span>` : icon(x.kind === 'pc' ? 'user' : x.kind === 'ally' ? 'shield' : 'skull')}<b>${esc(x.name)}</b></span><span class="tv-meta">${st}${conds}</span></li>`;
   }).join('');
   return `<section class="tv-panel tv-order" aria-labelledby="tv-ord-h"><h2 id="tv-ord-h">${icon('sword')}${th('soir.tv.order')}</h2>${c.order.length ? `<ol style="--tv-rows:${Math.ceil(c.order.length / 2)}">${rows}</ol>` : `<p class="tv-muted">${th('soiree.combat.emptyOrder')}</p>`}</section>`;
 }
@@ -216,7 +216,7 @@ function boardHtml(ctx, bv, combat, s = {}) {
     const conds = c ? (c.conditions || []).length : 0;
     // noms sous les personnages des joueurs et sous la créature dont c'est le tour (les autres : initiales et numéro,
     // le nom complet est dans l'ordre d'initiative) : rien ne se chevauche, lisible à 3 m
-    return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 ? P[conditionIcon(c.conditions[0])] || '' : '', turn: !!c?.current, name: t.k === 'pc' || !!c?.current, nameSize: 26, etats: etatsAnimes(c), portrait: t.k === 'pc' && c?.portrait ? portraitJeton(c.portrait) : null, uid: `tv-${t.id}` };
+    return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 ? P[conditionIcon(c.conditions[0])] || '' : '', turn: !!c?.current, name: t.k === 'pc' || !!c?.current, nameSize: 26, etats: etatsAnimes(c), portrait: t.k === 'pc' && c?.portrait ? portraitJeton(c.portrait) : c?.visual ? { img: c.visual } : null, uid: `tv-${t.id}` }; // 4.0 (finitions-b) : visuel du monstre
   };
   const order = { marker: 0, trap: 1, treasure: 1, object: 1, npc: 2, monster: 2, pc: 3 };
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));

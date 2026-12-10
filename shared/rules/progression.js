@@ -25,64 +25,64 @@ export const FEATURE_FR = Object.freeze({
   'Extra Attack': 'Attaque supplémentaire', 'Weapon Mastery': 'Bottes d’arme', Spellcasting: 'Sorts', 'Unarmored Defense': 'Défense sans armure',
   Expertise: 'Expertise', Evasion: 'Esquive totale', 'Fighting Style': 'Style de combat', 'Channel Divinity': 'Conduit divin',
   // Barbare
-  Rage: 'Rage', 'Danger Sense': 'Sens du danger', 'Reckless Attack': 'Témérité', 'Barbarian Subclass': 'Sous-classe de barbare', 'Primal Knowledge': 'Savoir primal',
-  'Fast Movement': 'Déplacement rapide', 'Feral Instinct': 'Instinct sauvage', 'Instinctive Pounce': 'Bond agressif', 'Brutal Strike': 'Coup brutal',
+  Rage: 'Rage', 'Danger Sense': 'Sens du danger', 'Reckless Attack': 'Témérité', 'Barbarian Subclass': 'Sous-classe de Barbare', 'Primal Knowledge': 'Savoir primal',
+  'Fast Movement': 'Déplacement rapide', 'Feral Instinct': 'Instinct sauvage', 'Instinctive Pounce': 'Bond instinctif', 'Brutal Strike': 'Coup brutal',
   'Relentless Rage': 'Rage implacable', 'Improved Brutal Strike': 'Coup brutal amélioré', 'Persistent Rage': 'Rage persistante',
   'Indomitable Might': 'Puissance indomptable', 'Primal Champion': 'Champion primitif',
   Frenzy: 'Frénésie', 'Mindless Rage': 'Rage aveugle', Retaliation: 'Représailles', 'Intimidating Presence': 'Présence intimidante',
   // Barde
-  'Bardic Inspiration': 'Inspiration bardique', 'Jack of All Trades': 'Touche-à-tout', 'Bard Subclass': 'Sous-classe de barde', 'Font of Inspiration': 'Source d’inspiration',
+  'Bardic Inspiration': 'Inspiration bardique', 'Jack of All Trades': 'Touche-à-tout', 'Bard Subclass': 'Sous-classe de Barde', 'Font of Inspiration': 'Source d’inspiration',
   Countercharm: 'Contre-charme', 'Magical Secrets': 'Secrets magiques', 'Superior Inspiration': 'Inspiration supérieure', 'Words of Creation': 'Verbe de la création',
   'Bonus Proficiencies': 'Maîtrises supplémentaires', 'Cutting Words': 'Mots cinglants', 'Magical Discoveries': 'Découvertes magiques', 'Peerless Skill': 'Compétence hors pair',
   // Clerc
-  'Divine Order': 'Ordre divin', 'Cleric Subclass': 'Sous-classe de clerc', 'Sear Undead': 'Calcination de mort-vivant', 'Blessed Strikes': 'Frappes bénies',
+  'Divine Order': 'Ordre divin', 'Cleric Subclass': 'Sous-classe de Clerc', 'Sear Undead': 'Calcination de Mort-vivant', 'Blessed Strikes': 'Impacts bénis',
   'Divine Intervention': 'Intervention divine', 'Improved Blessed Strikes': 'Impacts bénis améliorés', 'Greater Divine Intervention': 'Intervention divine suprême',
   'Disciple of Life': 'Disciple de la Vie', 'Life Domain Spells': 'Sorts du Domaine de la Vie', 'Preserve Life': 'Survivance', 'Blessed Healer': 'Guérisseur béni',
   'Supreme Healing': 'Guérison suprême', Protector: 'Protecteur', Thaumaturge: 'Thaumaturge', 'Divine Spark': 'Étincelle divine', 'Turn Undead': 'Renvoi des morts-vivants',
   // Druide
-  Druidic: 'Druidique', 'Primal Order': 'Ordre primitif', 'Wild Shape': 'Forme sauvage', 'Wild Companion': 'Compagnon sauvage', 'Druid Subclass': 'Sous-classe de druide',
+  Druidic: 'Druidique', 'Primal Order': 'Ordre primitif', 'Wild Shape': 'Forme sauvage', 'Wild Companion': 'Compagnon sauvage', 'Druid Subclass': 'Sous-classe de Druide',
   'Wild Resurgence': 'Regain sauvage', 'Elemental Fury': 'Fureur élémentaire', 'Improved Elemental Fury': 'Fureur élémentaire améliorée', 'Beast Spells': 'Incantation animale',
   Archdruid: 'Archidruide', 'Circle of the Land Spells': 'Sorts du Cercle de la Terre', "Land's Aid": 'Aval de la terre', 'Natural Recovery': 'Ressourcement',
   "Nature's Ward": 'Protégé de dame Nature', "Nature's Sanctuary": 'Sanctuaire de dame Nature', Magician: 'Mage', Warden: 'Gardien',
   // Guerrier
-  'Second Wind': 'Second souffle', 'Action Surge': 'Fougue', 'Tactical Mind': 'Sens tactique', 'Fighter Subclass': 'Sous-classe de guerrier', 'Tactical Shift': 'Décalage tactique',
+  'Second Wind': 'Second souffle', 'Action Surge': 'Fougue', 'Tactical Mind': 'Sens tactique', 'Fighter Subclass': 'Sous-classe de Guerrier', 'Tactical Shift': 'Décalage tactique',
   Indomitable: 'Inflexible', 'Tactical Master': 'Botte tactique', 'Two Extra Attacks': 'Double attaque supplémentaire', 'Studied Attacks': 'Attaques avisées',
   'Three Extra Attacks': 'Triple attaque supplémentaire', 'Improved Critical': 'Critique amélioré', 'Remarkable Athlete': 'Athlète accompli',
   'Additional Fighting Style': 'Style de combat supplémentaire', 'Heroic Warrior': 'Héros du champ d’honneur', 'Superior Critical': 'Critique supérieur', Survivor: 'Survivant',
   // Moine
-  'Martial Arts': 'Arts martiaux', "Monk's Focus": 'Credo du moine', 'Unarmored Movement': 'Déplacement sans armure', 'Uncanny Metabolism': 'Métabolisme surnaturel',
-  'Deflect Attacks': 'Déviation d’assaut', 'Monk Subclass': 'Sous-classe de moine', 'Slow Fall': 'Chute ralentie', 'Stunning Strike': 'Frappe étourdissante',
-  'Empowered Strikes': 'Frappes renforcées', 'Acrobatic Movement': 'Déplacement acrobatique', 'Heightened Focus': 'Credo accru', 'Self-Restoration': 'Autosubsistance',
+  'Martial Arts': 'Arts martiaux', "Monk's Focus": 'Credo du Moine', 'Unarmored Movement': 'Déplacement sans armure', 'Uncanny Metabolism': 'Métabolisme surnaturel',
+  'Deflect Attacks': 'Déviation d’assaut', 'Monk Subclass': 'Sous-classe de Moine', 'Slow Fall': 'Chute ralentie', 'Stunning Strike': 'Frappe étourdissante',
+  'Empowered Strikes': 'Frappes renforcées', 'Acrobatic Movement': 'Mouvement acrobatique', 'Heightened Focus': 'Credo accru', 'Self-Restoration': 'Autosubsistance',
   'Deflect Energy': 'Parade énergétique', 'Disciplined Survivor': 'Survivant discipliné', 'Perfect Focus': 'Credo parachevé', 'Superior Defense': 'Défense supérieure',
   'Body and Mind': 'Esprit et corps', 'Open Hand Technique': 'Technique de la Paume', 'Wholeness of Body': 'Plénitude physique', 'Fleet Step': 'Foulée preste',
   'Quivering Palm': 'Paume vibratoire', 'Flurry of Blows': 'Déluge de coups', 'Patient Defense': 'Patience défensive', 'Step of the Wind': 'Porté par le vent',
   // Paladin
-  'Lay On Hands': 'Imposition des mains', "Paladin's Smite": 'Châtiment de paladin', 'Paladin Subclass': 'Sous-classe de paladin', 'Faithful Steed': 'Fidèle destrier',
+  'Lay On Hands': 'Imposition des mains', "Paladin's Smite": 'Châtiment de paladin', 'Paladin Subclass': 'Sous-classe de Paladin', 'Faithful Steed': 'Fidèle destrier',
   'Aura of Protection': 'Aura de protection', 'Abjure Foes': 'Abjuration d’ennemis', 'Aura of Courage': 'Aura de courage', 'Radiant Strikes': 'Frappes radiantes',
   'Restoring Touch': 'Toucher réparateur', 'Aura Expansion': 'Aura étendue', 'Oath of Devotion Spells': 'Sorts du Serment de Dévotion', 'Sacred Weapon': 'Arme sacrée',
   'Aura of Devotion': 'Aura de dévotion', 'Smite of Protection': 'Châtiment de protection', 'Holy Nimbus': 'Nimbe sacré',
   // Rôdeur
-  'Favored Enemy': 'Ennemi juré', 'Deft Explorer': 'Fin explorateur', 'Ranger Subclass': 'Sous-classe de rôdeur', Roving: 'Arpenteur', Tireless: 'Infatigable',
+  'Favored Enemy': 'Ennemi juré', 'Deft Explorer': 'Fin explorateur', 'Ranger Subclass': 'Sous-classe de Rôdeur', Roving: 'Arpenteur', Tireless: 'Infatigable',
   'Relentless Hunter': 'Chasseur implacable', "Nature's Veil": 'Voile de la nature', 'Precise Hunter': 'Chasseur précis', 'Feral Senses': 'Sens sauvages',
-  'Foe Slayer': 'Tueur implacable', "Hunter's Lore": 'Savoir du chasseur', "Hunter's Prey": 'Proie du chasseur', 'Defensive Tactics': 'Tactiques défensives',
+  'Foe Slayer': 'Tueur implacable', "Hunter's Lore": 'Savoir du Chasseur', "Hunter's Prey": 'Proie du chasseur', 'Defensive Tactics': 'Tactiques défensives',
   "Superior Hunter's Prey": 'Proie du chasseur supérieure', "Superior Hunter's Defense": 'Défense de chasseur supérieure',
   // Roublard
-  'Sneak Attack': 'Attaque sournoise', "Thieves' Cant": 'Argot des voleurs', 'Cunning Action': 'Ruse', 'Rogue Subclass': 'Sous-classe de roublard', 'Steady Aim': 'Visée appliquée',
+  'Sneak Attack': 'Attaque sournoise', "Thieves' Cant": 'Argot des voleurs', 'Cunning Action': 'Ruse', 'Rogue Subclass': 'Sous-classe de Roublard', 'Steady Aim': 'Visée appliquée',
   'Cunning Strike': 'Frappe malicieuse', 'Uncanny Dodge': 'Esquive instinctive', 'Reliable Talent': 'Savoir-faire', 'Improved Cunning Strike': 'Frappe malicieuse améliorée',
   'Devious Strikes': 'Coups vicieux', 'Slippery Mind': 'Esprit fuyant', Elusive: 'Insaisissable', 'Stroke of Luck': 'Coup de chance', 'Fast Hands': 'Mains lestes',
   'Second-Story Work': 'Monte-en-l’air', 'Supreme Sneak': 'Furtivité suprême', 'Use Magic Device': 'Utilisation d’objets magiques', "Thief's Reflexes": 'Réflexes de voleur',
   // Ensorceleur
-  'Innate Sorcery': 'Sorcellerie innée', 'Font of Magic': 'Réserve arcanique', Metamagic: 'Métamagie', 'Sorcerer Subclass': 'Sous-classe d’ensorceleur',
+  'Innate Sorcery': 'Sorcellerie innée', 'Font of Magic': 'Réserve arcanique', Metamagic: 'Métamagie', 'Sorcerer Subclass': 'Sous-classe d’Ensorceleur',
   'Sorcerous Restoration': 'Restauration ensorcelée', 'Sorcery Incarnate': 'Sorcellerie incarnée', 'Arcane Apotheosis': 'Apothéose arcanique',
   'Draconic Resilience': 'Résistance draconique', 'Draconic Spells': 'Sorts draconiques', 'Elemental Affinity': 'Affinité élémentaire', 'Dragon Wings': 'Ailes draconiques',
   'Dragon Companion': 'Compagnon draconique',
   // Occultiste
-  'Eldritch Invocations': 'Manifestations occultes', 'Pact Magic': 'Magie de pacte', 'Magical Cunning': 'Rouerie magique', 'Warlock Subclass': 'Sous-classe d’occultiste',
+  'Eldritch Invocations': 'Manifestations occultes', 'Pact Magic': 'Magie de pacte', 'Magical Cunning': 'Rouerie magique', 'Warlock Subclass': 'Sous-classe d’Occultiste',
   'Contact Patron': 'Communication avec le protecteur', 'Mystic Arcanum': 'Arcanum mystique', 'Eldritch Master': 'Maître de l’occulte',
-  "Dark One's Blessing": 'Bénédiction du Ténébreux', 'Fiend Spells': 'Sorts du Fiélon', "Dark One's Own Luck": 'Chance du Ténébreux', 'Fiendish Resilience': 'Résistance fiélonne',
+  "Dark One's Blessing": 'Bénédiction du ténébreux', 'Fiend Spells': 'Sorts du Fiélon', "Dark One's Own Luck": 'Chance du ténébreux', 'Fiendish Resilience': 'Résistance fiélonne',
   'Hurl Through Hell': 'Traversée des enfers',
   // Magicien
-  'Ritual Adept': 'Savoir rituel', 'Arcane Recovery': 'Restauration magique', Scholar: 'Érudition', 'Wizard Subclass': 'Sous-classe de magicien', 'Memorize Spell': 'Mémorisation de sort',
+  'Ritual Adept': 'Savoir rituel', 'Arcane Recovery': 'Restauration magique', Scholar: 'Érudition', 'Wizard Subclass': 'Sous-classe de Magicien', 'Memorize Spell': 'Mémorisation de sort',
   'Spell Mastery': 'Maîtrise des sorts', 'Signature Spells': 'Sorts de prédilection', 'Evocation Savant': 'Évocateur érudit', 'Potent Cantrip': 'Sort mineur appuyé',
   'Sculpt Spells': 'Façonneur de sorts', 'Empowered Evocation': 'Évocation améliorée', Overchannel: 'Surcharge magique',
 });
@@ -289,11 +289,23 @@ const hasSpellcasting = (s) => (s.classes || []).some((e) => spellAbility(e) && 
  * Vérifie qu'une fiche peut prendre un don et que l'augmentation de caractéristique choisie est valide.
  * choice : { asi: { car: points } }. Renvoie { ok, errors: [{ code, fr, en }], asi: { car: points } (normalisé) }.
  */
+/**
+ * 4.0 (finitions-b) : don maison de la campagne (« hb-<slug> ») : { id, n, fr } d'après le choix ({ homebrew: { n, fr } }),
+ * sans mécanique (aucune augmentation ni prérequis vérifiés par le moteur) ; son texte reste dans la fiche maison. null sinon.
+ */
+export function homebrewFeat(featId, choice = {}) {
+  const id = String(featId || '');
+  const h = choice?.homebrew;
+  if (!/^hb-[a-z0-9-]{1,80}$/.test(id) || !h || typeof h !== 'object' || !String(h.n || '').trim()) return null;
+  return { id, n: String(h.n).trim().slice(0, 80), fr: String(h.fr || '').trim().slice(0, 80) };
+}
+
 export function checkFeat(sheet, featId, choice = {}) {
   const id = slug(featId);
   const f = FEATS[id];
   const errors = [];
   const E = (code, fr, en) => errors.push({ code, fr, en });
+  if (!f && homebrewFeat(id, choice)) return { ok: true, errors, asi: {} };
   if (!f) { E('feat-unknown', `Don inconnu du SRD : « ${featId} ».`, `Not an SRD feat: "${featId}".`); return { ok: false, errors, asi: {} }; }
   const lvl = levelOf(sheet);
   if (f.level && lvl < f.level) E('feat-level', `${featLabel(f, 'fr')} : niveau ${f.level} ou plus.`, `${f.en}: level ${f.level}+ required.`);
@@ -624,6 +636,16 @@ function applyFeat(s, featId, choice, ctx, api) {
   }
   const f = FEATS[id];
   const msgs = [];
+  // 4.0 (finitions-b) : don maison : noté sur la fiche (nom gardé dans build.feats), texte dans la fiche maison
+  const hb = f ? null : homebrewFeat(id, choice);
+  if (hb) {
+    if (s.feats.includes(id)) fail(ctx.t(`Don déjà pris : ${hb.fr || hb.n}.`, `Feat already taken: ${hb.n}.`), 'feat-taken');
+    s.feats.push(id);
+    const b = ensureBuild(s);
+    b.feats[id] = [{ hb: { n: hb.n, ...(hb.fr ? { fr: hb.fr } : {}) } }];
+    msgs.push(M('info', ctx.t('Don maison : ses effets sont à appliquer à la main (texte de la fiche maison).', 'Homebrew feat: apply its effects by hand (homebrew entry text).'), 'feat-homebrew'));
+    return { label: lang === 'en' ? hb.n : hb.fr || hb.n, msgs };
+  }
   const conBefore = abilityMod(s.abilities.con);
   for (const [ab, n] of Object.entries(r.asi)) s.abilities[ab] = clamp(s.abilities[ab] + n, 1, f.asi.max);
   const conAfter = abilityMod(s.abilities.con);
@@ -685,7 +707,7 @@ function runFeatTake(s, a, ctx, api) {
   // 2.10 (T4) : fiche classique : les dons de 2024 n'ont pas cours ; ceux de sa version passent par la montée de niveau
   if (s.rules && id !== 'ability-score-improvement') fail(t('Fiche d’une autre version de règles : les dons de sa version se prennent à la montée de niveau.', 'This sheet follows another rules version: its feats are taken when levelling up.'), 'classic-feat');
   const before = api.derive(s);
-  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force }, ctx, api);
+  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force, homebrew: a.homebrew }, ctx, api);
   // don pris pour une amélioration de caractéristique reportée (« plus tard ») : compté par pendingFeats (vue)
   if (a.slot) { const b = ensureBuild(s); (b.feats[id] = Array.isArray(b.feats[id]) ? b.feats[id] : []).push({ slot: true }); }
   api.sync(s);
@@ -716,7 +738,7 @@ function runAdvance(s, a, ctx, api) {
   for (const [k, v] of Object.entries(a.options || {})) if (str(v)) { b.options[slug(k)] = slug(v); done.options = { ...(done.options || {}), [slug(k)]: slug(v) }; }
   // 3. amélioration de caractéristique ou don
   if (a.feat) {
-    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, spells: a.featSpells, force: !!a.force }, ctx, api);
+    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, spells: a.featSpells, force: !!a.force, homebrew: a.featHomebrew }, ctx, api);
     msgs.push(...fr.msgs); parts.push(t(`Don : ${fr.label}`, `Feat: ${fr.label}`)); done.feat = slug(a.feat);
     if (a.asi) done.asi = a.asi;
   } else if (opts && opts.choices.some((c) => c.kind === 'feat' || c.kind === 'epic-boon')) {

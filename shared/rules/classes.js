@@ -163,7 +163,7 @@ export const CLASSES = {
     subclasses: {
       'fiend-patron': { en: 'Fiend Patron', fr: 'Protecteur Fiélon',
         resources: [
-          R('dark-ones-own-luck', "Dark One's Own Luck", 'Chance du Ténébreux', { mod: 'cha', min: 1 }, 'long', { from: 6 }),
+          R('dark-ones-own-luck', "Dark One's Own Luck", 'Chance du ténébreux', { mod: 'cha', min: 1 }, 'long', { from: 6 }),
           R('hurl-through-hell', 'Hurl Through Hell', 'Traversée des enfers', { 14: 1 }, 'long'),
         ] },
     },

@@ -177,6 +177,8 @@ export const DOMAINES = {
       // 3.1 (BK7) : la recherche plein texte indexe les fiches de la version de règles de la campagne
       // 4.0 (srd-francais) : l'index plein texte prend aussi le texte français officiel et l'ancien nom (alias)
       srd: ['KINDS', 'aliases', 'all', 'available', 'get', 'rulesetFor', 'search', 'toText', 'withVf'],
+      // 4.0 (finitions-b) : visuel d'un monstre au combat (projection du lecteur) et image pour l'écran de table
+      visuels: ['imageOf', 'visualFor'],
     },
   },
 

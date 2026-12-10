@@ -8,7 +8,7 @@ import { getLang, onLang } from './i18n.js';
 import { store } from './store.js';
 import { frUrlOf, joinVf } from '../../../shared/srd-fr.js';
 
-export { texte, langue, vfOf, nomFr, SRD52_ATTRIBUTION_FR } from '../../../shared/srd-fr.js';
+export { texte, langue, vfOf, nomFr, sousListe, SRD52_ATTRIBUTION_FR } from '../../../shared/srd-fr.js';
 
 const getJson = async (url) => {
   const r = await fetch(url, { credentials: 'same-origin' });

@@ -20,6 +20,7 @@ import { inviteIssuerOk } from './campaigns.js';
 import { isArchived } from '../lib/archived.js';
 import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './regie.js';
 import { portraitOf } from './characters.js';
+import { imageOf as visuelImage } from './visuels.js'; // 4.0 (finitions-b) : visuel d'un monstre sur l'écran
 import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 import { lumiereDuMonde } from '../../shared/lumiere.js';
 import { pourEcran as morceauxPourEcran } from './morceaux.js';
@@ -148,13 +149,18 @@ function combatView(ctx, actor, assetUrl) {
     id: c.id, name: c.name, kind: c.kind, init: c.init ?? null, current: c.id === p.turnId,
     ...(c.hpState ? { hpState: c.hpState } : {}), conditions: Array.isArray(c.conditions) ? c.conditions : [], ...(c.exhaustion ? { exhaustion: c.exhaustion } : {}),
     ...(c.kind === 'pc' && c.characterId ? { portrait: portraitForDisplay(ctx, actor, c.characterId, assetUrl) } : {}),
+    // 4.0 (finitions-b) : visuel du monstre que voit un membre du groupe (projection d'un non-MJ), par la route de l'écran
+    ...(c.kind !== 'pc' && c.visual ? { visual: `${assetUrl.visuel ? assetUrl.visuel(c.visual.id) : c.visual.url}?v=${encodeURIComponent(c.visual.v || '')}` } : {}),
   }));
   const cur = order.find((c) => c.current) || null;
   return { id: p.id, name: p.name || '', round: p.round, started, turn: cur ? { id: cur.id, name: cur.name, kind: cur.kind } : null, order, updatedAt: p.updatedAt };
 }
 
 /** Adresse d'un fichier pour l'écran de table (jeton) ; l'aperçu du MJ (régie, 3.0) passe par les fichiers de la campagne. */
-const tokenAssets = (token) => (id) => `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(id)}`;
+const tokenAssets = (token) => Object.assign((id) => `/api/display/${encodeURIComponent(token)}/assets/${encodeURIComponent(id)}`, {
+  // 4.0 (finitions-b) : image d'un visuel de fiche (monstre de l'ordre du combat), route propre à l'écran
+  visuel: (vid) => `/api/display/${encodeURIComponent(token)}/visuels/${encodeURIComponent(vid)}/image`,
+});
 /** Dernier document ou dernière carte révélés au groupe (pendant la soirée si elle est en cours). */
 function revealedView(ctx, actor, assetUrl, session) {
   const p = { cid: actor.campaignId, since: session?.startedAt || '' };
@@ -327,6 +333,21 @@ export function asset(ctx, token, assetId) {
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
+}
+
+/**
+ * 4.0 (finitions-b) : image d'un visuel de fiche pour l'écran de table (sans session de membre) : seulement un visuel
+ * montré dans l'ordre du combat en cours, avec le même contrôle de visibilité que pour un joueur (acteur de l'écran :
+ * jamais MJ ; fiche masquée, statistiques cachées ou « montrer aux joueurs : non » : introuvable).
+ */
+export function visuel(ctx, token, vid) {
+  const row = resolve(ctx, token);
+  const actor = actorOf(row);
+  const urls = tokenAssets(token);
+  const want = urls.visuel(String(vid || ''));
+  const shown = (combatView(ctx, actor, urls)?.order || []).some((x) => String(x.visual || '').split('?')[0] === want);
+  if (!shown) throw notFound('Visuel introuvable.');
+  return visuelImage(ctx, actor, String(vid));
 }
 
 // ------------------------------------------------------------ aperçu de la régie (3.0, lot 4, MJ1)

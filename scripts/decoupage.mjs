@@ -36,12 +36,28 @@ export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
     if (!parVue.has(f)) parVue.set(f, new Set());
     parVue.get(f).add(l.id);
   }
+  // 4.0 (finitions-b) : un morceau chargé par import() (création guidée, montée de niveau ouvertes depuis la fiche) compte
+  // aussi pour le noyau, même quand une vue l'importe directement (Mes sorts) ; ses imports directs aussi. Sinon ses textes
+  // n'arrivaient qu'avec cette vue, et la feuille ouverte avant gardait une clé brute (titre « g2.cr.title » sur téléphone).
+  const vues = new Set((pk.lazy || []).map((l) => l.file));
+  const charges = new Set();
+  const pile = [];
+  for (const v of Object.values(metafile.outputs)) {
+    for (const im of v.imports || []) if (im.kind === 'dynamic-import' && !im.external && !vues.has(rel(im.path))) pile.push(rel(im.path));
+  }
+  const parRel = new Map(Object.entries(metafile.outputs).map(([k, v]) => [rel(k), v]));
+  while (pile.length) {
+    const r = pile.pop();
+    if (charges.has(r) || vues.has(r)) continue;
+    charges.add(r);
+    for (const im of parRel.get(r)?.imports || []) if (im.kind === 'import-statement' && !im.external) pile.push(rel(im.path));
+  }
   const zones = new Map();
   const add = (f, z) => { if (!zones.has(f)) zones.set(f, new Set()); zones.get(f).add(z); };
   for (const [k, v] of Object.entries(metafile.outputs)) {
     if (k.endsWith('.map')) continue;
     const r = rel(k);
-    const z = socle.has(r) ? [SOCLE] : noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r)] : [NOYAU];
+    const z = socle.has(r) ? [SOCLE] : noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r), ...(charges.has(r) ? [NOYAU] : [])] : [NOYAU];
     for (const input of Object.keys(v.inputs || {})) for (const x of z) add(src(input), x);
   }
   return zones;

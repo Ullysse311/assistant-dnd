@@ -137,6 +137,26 @@ test('zonesDesFichiers : socle, noyau, vues ; un morceau chargé par import() co
   assert.deepEqual([...z.get('web/src/views/_perso-niveau.js')], [NOYAU]);
 });
 
+test('zonesDesFichiers (4.0, finitions-b) : un morceau chargé par import() et importé par une vue compte aussi pour le noyau', () => {
+  const dist = path.join(ROOT, 'web', 'dist');
+  const meta = { outputs: {
+    'web/dist/app.js': { inputs: { 'web/src/main.js': {} }, imports: [{ path: 'web/dist/chunks/sorts-S.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/noyau-N.js': { inputs: { 'web/src/views/_perso-acces.js': {} }, imports: [{ path: 'web/dist/chunks/_perso-creation-C.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/sorts-S.js': { inputs: { 'web/src/views/sorts.js': {} }, imports: [{ path: 'web/dist/chunks/_perso-creation-C.js', kind: 'import-statement' }] },
+    'web/dist/chunks/_perso-creation-C.js': { inputs: { 'web/src/views/_perso-creation.js': {} }, imports: [{ path: 'web/dist/chunks/chunk-L.js', kind: 'import-statement' }] },
+    'web/dist/chunks/chunk-L.js': { inputs: { 'web/src/views/_perso-logic.js': {} }, imports: [] },
+    'web/dist/chunks/chunk-V.js': { inputs: { 'web/src/views/_seul.js': {} }, imports: [] },
+  } };
+  const pk = { entry: 'app.js', preload: [], noyau: { files: ['chunks/noyau-N.js'] },
+    lazy: [{ id: 'sorts', file: 'chunks/sorts-S.js', files: ['chunks/sorts-S.js', 'chunks/_perso-creation-C.js', 'chunks/chunk-L.js', 'chunks/chunk-V.js'] }] };
+  const z = zonesDesFichiers(meta, { dist, root: ROOT, pk });
+  assert.deepEqual([...z.get('web/src/views/sorts.js')], ['sorts'], 'la vue elle-même reste dans sa zone');
+  assert.deepEqual([...z.get('web/src/views/_perso-creation.js')].sort(), [NOYAU, 'sorts'].sort());
+  assert.deepEqual([...z.get('web/src/views/_perso-logic.js')].sort(), [NOYAU, 'sorts'].sort(), 'imports directs du morceau aussi');
+  assert.deepEqual([...z.get('web/src/views/_seul.js')], ['sorts']);
+  assert.equal(zoneRetenue(z.get('web/src/views/_perso-creation.js')), NOYAU);
+});
+
 test('client réel : les textes de chaque zone réunis redonnent tout le dictionnaire ; connexion et coquille dans le socle', async () => {
   const dist = process.env.GDG_DIST ? path.resolve(process.env.GDG_DIST) : path.join(ROOT, 'web', 'dist');
   const htmlFile = path.join(dist, 'index.html');

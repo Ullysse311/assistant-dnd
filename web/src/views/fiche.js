@@ -12,6 +12,7 @@
    Réorganiser la fiche, ou le chevron de chaque section) ; mémorisé par campagne (préférence `ficheSections`). */
 import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
 import { getClass } from '../../../shared/rules/classes.js';
+import { loadData, sousListe, texte, langue } from '../core/srd-vf.js';
 import {
   myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, saveSheet, offersHtml, patchChar, errorBox, charsKey, writable,
 } from './_espace.js';
@@ -67,8 +68,10 @@ registerGlobalActions({ 'pr-go': (el) => { if (el.dataset.href) go(el.dataset.hr
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const signA = (n) => (n >= 0 ? '+' : '-') + Math.abs(n);
-const SRD_KEY = 'srd:classes';
-const loadSrd = () => fetch('/data/srd-classes.json', { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+// finitions-b : même clé et même lecture que les autres écrans (loadData : textes officiels français joints, relus quand
+// la langue change)
+const SRD_KEY = 'data:/data/srd-classes.json';
+const loadSrd = () => loadData('/data/srd-classes.json');
 
 /** Portrait (photo recadrée ou portrait dessiné, cadre selon le niveau : core/portrait.js, 3.1 VP3) ; signature d'avant
     gardée pour les écrans qui l'importent (« esp-plg » : grand portrait de l'en-tête). */
@@ -334,11 +337,11 @@ function featuresCard(ctx, c, d) {
       // 4.0 (atelier-import) : sous-classe maison de la campagne : ses aptitudes jusqu'au niveau, avec leur texte (contenu maison)
       const hb = e.homebrew ? maisonFeats(ctx, c, e) : null;
       // classe et sous-classe mêlées, par niveau (les aptitudes du Voleur de niveau 3 avant celles de niveau 5)
-      const feats = [...(cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement'), ...(hb?.feats || [])]
+      const feats = [...sousListe(ctx.lang, cl, 'f').filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement'), ...(hb?.feats || [])]
         .map((f, i) => [f, i]).sort((a, b) => (a[0].lv - b[0].lv) || (a[1] - b[1])).map(([f]) => f);
       out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(subEn ? ctx.termText(subEn, e.subclassFr) : e.homebrew ? ctx.termText(e.subclassEn, e.subclassFr) : prettySlug(e.subclass))}` : ''}${hb ? ` <span class="pill line ai-hb-pill">${ctx.th('ai.sheet.hb')}</span>` : ''}</h3>`);
       out.push(feats.map((f) => (f.hb ? `<details class="esp-feat" data-key="ft-hb-${ctx.esc(f.n)}-${f.lv}"><summary>${ctx.esc(ctx.termText(f.n, f.fr || f.n))} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary>${f.d ? `<div class="prose">${ctx.md(f.d)}</div>` : `<p class="muted small">${ctx.th('ai.sheet.noText')}</p>`}</details>`
-        : `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary${peekKnown(ctx, 'aptitude', f.id)}>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`)).join(''));
+        : `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary${peekKnown(ctx, 'aptitude', f.id)}>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd') || '')}</div></details>`)).join(''));
       if (hb?.missing.length) out.push(`<p class="hint ai-missing" data-key="hb-miss-${ctx.esc(e.id)}">${ctx.th('ai.sheet.missing', { list: hb.missing.join(', ') })}</p>`);
     }
     const sp = (q.data.species || []).find((x) => x.id === d.species?.id);
@@ -347,11 +350,38 @@ function featuresCard(ctx, c, d) {
       // J-24 : « Darkvision (Vision dans le noir) · 36 m » (distance à part, dans l'unité du compte), pas de parenthèses imbriquées
       const trName = (f) => { const x = splitDistName(f.n, f.fr); return `${ctx.term(x.en, x.fr)}${x.ft ? ` <small class="muted">· ${ctx.esc(ctx.dist(x.ft))}</small>` : ''}`; };
       const spRef = knownRef(ctx, 'espece', sp.id, [sp.n]);
-      out.push((sp.tr || []).map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary${peekLocal({ kind: `${ctx.t('peek.trait')} · ${ctx.termText(sp.n, d.species.fr)}`, name: ctx.termText(f.n, f.fr), text: f.d || '', textEn: true, ref: spRef ? `${spRef.kind}:${spRef.id}` : '' })}>${trName(f)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+      out.push(sousListe(ctx.lang, sp, 'tr').map((f, i) => `<details class="esp-feat" data-key="sp-${i}"><summary${peekLocal({ kind: `${ctx.t('peek.trait')} · ${ctx.termText(sp.n, d.species.fr)}`, name: ctx.termText(f.n, f.fr), text: texte(ctx.lang, f, 'd') || '', textEn: langue(ctx.lang, f, 'd') === 'en', ref: spRef ? `${spRef.kind}:${spRef.id}` : '' })}>${trName(f)}</summary><div class="prose" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd') || '')}</div></details>`).join(''));
     }
+    out.push(maisonOrigine(ctx, c, d));
     body = out.join('') || `<p class="muted small">${ctx.th('espace.feat.none')}</p>`;
   }
   return `<section class="card esp-card esp-feats" data-key="feats" aria-labelledby="ft-h"><div class="card-h"><h2 id="ft-h">${ctx.icon('book')}${ctx.th('espace.feat.title')}</h2></div>${body}<p class="xsmall muted esp-srd">${ctx.th('espace.srd')}</p></section>`;
+}
+
+/** 4.0 (finitions-b) : espèce et dons maison de la campagne pris à la création ou à la montée de niveau : leur texte (fiche
+    maison publiée, lue par la référence fusionnée), à appliquer à la main ; le nom noté sur la fiche sert de repli. */
+function maisonOrigine(ctx, c, d) {
+  if (!ctx.path) return '';
+  const out = [];
+  const item = (kind, id) => ctx.use(ctx.path(`/reference/${kind}/${encodeURIComponent(id)}`))?.data?.item || null;
+  const pairs = (x) => (x?.tr || []).map((p) => (Array.isArray(p) ? { n: p[0], d: p[1] } : p || {}));
+  const block = (key, name, x) => `<details class="esp-feat" data-key="${key}"><summary>${ctx.esc(name)} <span class="pill line ai-hb-pill">${ctx.th('ai.sheet.hb')}</span></summary>${x?.d || x?.tr?.length || x?.pre
+    ? `<div class="prose">${x.pre ? `<p><b>${ctx.th('fb.lvl.hbPre')}</b> ${ctx.esc(x.pre)}</p>` : ''}${ctx.md(x.d || '')}${pairs(x).map((p) => `<p><b>${ctx.esc(ctx.termText(p.n || '', p.fr || p.n || ''))}.</b> ${ctx.esc(p.d || '')}</p>`).join('')}</div>`
+    : `<p class="muted small">${ctx.th('ai.sheet.noText')}</p>`}<p class="hint">${ctx.th('fb.sheet.hbManual')}</p></details>`;
+  if (d.species?.hb) {
+    out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(d.species.en, d.species.fr))}</h3>`);
+    out.push(block('sp-hb', ctx.termText(d.species.en, d.species.fr), item('espece', d.species.id)));
+  }
+  const feats = (c.sheet?.feats || []).filter((id) => String(id).startsWith('hb-'));
+  if (feats.length) {
+    out.push(`<h3 class="esp-feat-h">${ctx.th('fb.sheet.hbFeats')}</h3>`);
+    for (const id of feats) {
+      const hb = (c.sheet.build?.feats?.[id] || []).find((x) => x?.hb)?.hb;
+      const x = item('don', id);
+      out.push(block(`ft-hbd-${ctx.esc(id)}`, x ? ctx.termText(x.n, x.fr || x.n) : hb ? ctx.termText(hb.n, hb.fr || hb.n) : prettySlug(id), x));
+    }
+  }
+  return out.join('');
 }
 
 /** Terme connu (alignement, historique, langue, propriété ou botte d'arme, type de dégâts) au format de la langue :
@@ -373,6 +403,9 @@ function detailsCard(ctx, c, d) {
     // 2.10 (T4) : don d'une version de 2014 (« a5e-athletic ») : son nom, noté à la montée de niveau
     const cf = (s.build?.classicFeats || []).find((x) => `${s.ruleset}-${x.id}` === id);
     if (cf) return ctx.esc(ctx.termText(cf.en, cf.fr));
+    // 4.0 (finitions-b) : don maison de la campagne (nom noté par le moteur dans build.feats)
+    const hb = String(id).startsWith('hb-') ? (s.build?.feats?.[id] || []).find((x) => x?.hb)?.hb : null;
+    if (hb) return `${ctx.esc(ctx.termText(hb.n, hb.fr || hb.n))} <span class="pill line ai-hb-pill">${ctx.th('ai.sheet.hb')}</span>`;
     const f = (srd?.feats || []).find((x) => x.id === id || x.n?.toLowerCase() === String(id).toLowerCase());
     const label = ctx.esc(f ? ctx.termText(f.n, f.fr) : prettySlug(id));
     const r = knownRef(ctx, 'don', f?.id || id, [f?.n || String(id)]);

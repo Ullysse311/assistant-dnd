@@ -23,6 +23,7 @@ import { zoneCardHtml } from './_combat-zone.js';
 import { tourBtn, actsCardHtml, chipBar, groupSel, groupTargets, canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2)
 import { difficulteCardHtml } from './_combat-difficulte.js'; // 3.0 (lot 4, MJ9) : difficulté en direct (MJ)
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (lot 5, VP3)
+import { vignetteHtml, visuelsParFiche } from './_visuels-icones.js'; // 4.0 (finitions-b) : visuel du monstre
 
 const condLabel = (ctx, id, level) => S.condText(id, level);
 /** États proposés d'un toucher sur la carte « Mon personnage » (les autres : « Tous les états »). */
@@ -88,8 +89,19 @@ function expiredHtml(ctx, combat) {
       <span class="row nowrap"><button type="button" class="btn sm primary" data-a="cb-timer-drop" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${icon('x')}<span>${th('q2.cond.drop')}</span></button>
       <button type="button" class="btn sm ghost" data-a="cb-timer-keep" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${th('q2.cond.keep')}</button></span></li>`).join('')}</ul></div></section>`;
 }
+/** 4.0 (finitions-b) : vignette d'un monstre : pour le meneur (référence du bloc de stats c.srd), visuel de la campagne
+    sinon son icône ; pour un joueur, le visuel que la projection du serveur lui donne (c.visual), sinon l'icône générique. */
+function monsterThumb(ctx, c) {
+  if (!c.srd?.id && c.visual?.url) return `<span class="vis-thumb vis-img cb-vis" aria-hidden="true"><img src="${ctx.esc(c.visual.url)}?v=${ctx.esc(c.visual.v || '')}" alt="" loading="lazy" decoding="async"></span>`;
+  if (!c.srd?.id || !ctx.cid || !ctx.role) return '';
+  const ic = ctx.use(ctx.path('/visuels/icones'), { ttl: 24 * 3600 * 1000 }).data;
+  if (!ic) return '';
+  return vignetteHtml(ic, visuelsParFiche(ctx.use(ctx.path('/visuels')).data), c.srd.kind || 'monstre', c.srd.id, 'cb-vis');
+}
 function kindIcon(ctx, c) {
   const k = c.kind === 'pc' ? 'user' : c.kind === 'ally' ? 'shield' : c.kind === 'lair' ? 'castle' : 'skull';
+  const th = c.kind !== 'pc' ? monsterThumb(ctx, c) : '';
+  if (th) return `<span class="so-kindic" title="${ctx.th('soiree.combat.kind.' + c.kind)}">${th}<span class="sr">${ctx.th('soiree.combat.kind.' + c.kind)}</span></span>`;
   // 3.1 (VP3) : un personnage joueur montre son portrait (ce que l'on en voit selon son partage), plus l'icône générique
   const pc = c.kind === 'pc' && c.characterId ? (ctx.store.get(ctx.path('/characters'))?.items || []).find((x) => x.id === c.characterId) : null;
   return `<span class="so-kindic" title="${ctx.th('soiree.combat.kind.' + c.kind)}">${pc ? portraitHtml(pc, { taille: 'xs', cid: ctx.cid }) : ctx.icon(k)}<span class="sr">${ctx.th('soiree.combat.kind.' + c.kind)}</span></span>`;

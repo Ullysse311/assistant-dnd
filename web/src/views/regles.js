@@ -12,7 +12,7 @@ import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly, hiddenRefs, isRefHidden } from '../core/ruleset.js';
-import { texte, langue, vfOf } from '../core/srd-vf.js';
+import { texte, langue, vfOf, sousListe } from '../core/srd-vf.js';
 import { applyHidden } from './_masquer-logic.js';
 import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
@@ -96,9 +96,10 @@ function toBagHtml(ctx, kind, id, x) {
 }
 function classBody(ctx, x) {
   const { esc, th } = ctx;
-  const feats = (x.f || []).slice().sort((a, b) => (a.lv || 0) - (b.lv || 0));
+  // finitions-b : texte officiel français de chaque aptitude (vf, d'après sa place dans la classe)
+  const feats = sousListe(ctx.lang, x, 'f').slice().sort((a, b) => (a.lv || 0) - (b.lv || 0));
   return `<p class="ou-sub">${th('outils.srd.hitDie', { d: x.hd })}</p>
-    <div class="stack tight">${feats.map((f, i) => `<details class="ou-details" data-key="cf-${i}"><summary><span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ${ctx.term(f.n, f.fr)}${f.sub ? ` <span class="small muted" lang="en">(${esc(f.sub)})</span>` : ''}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join('')}</div>`;
+    <div class="stack tight">${feats.map((f, i) => `<details class="ou-details" data-key="cf-${i}"><summary><span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ${ctx.term(f.n, f.fr)}${f.sub ? ` <span class="small muted" lang="en">(${esc(f.sub)})</span>` : ''}</summary><div class="prose" lang="${LG(ctx, f, 'd')}">${ctx.md(T(ctx, f, 'd') || '')}</div></details>`).join('')}</div>`;
 }
 function genericBody(ctx, kind, x) {
   const { esc, th } = ctx;
@@ -113,8 +114,11 @@ function genericBody(ctx, kind, x) {
   if (kind === 'poison' && vty) meta.push(`<span lang="fr">${esc(vty)}</span>${x.cost ? ` · ${esc(x.cost)} po` : ''}`);
   else if (kind === 'poison') meta.push(`<span lang="en">${esc(x.ty || '')}${x.cost ? ` · ${esc(x.cost)} gp` : ''}</span>`);
   if (x.tag || x.src) meta.push(`<span lang="en">${esc([x.tag, x.src].filter(Boolean).join(' · '))}</span>`);
-  return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>${blocks(ctx, T(ctx, x, 'tr'))}
-    ${Array.isArray(x.f) && x.f.length ? `<div class="stack tight">${x.f.map((f, i) => `<details class="ou-details" data-key="sf-${i}"><summary>${f.lv ? `<span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ` : ''}${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join('')}</div>` : ''}`;
+  // traits d'espèce et aptitudes de sous-classe : texte officiel français d'après leur place (finitions-b) ; les traits
+  // d'un monstre (vf.tr déjà rangée) restent lus par T()
+  const tr = kind === 'espece' ? sousListe(ctx.lang, x, 'tr').map((t) => (Array.isArray(t) ? { n: t[0], d: t[1] } : t)).map((t) => (t && typeof t === 'object' && (t.n || t.d) ? `<div class="ou-trait"><div class="prose" lang="${LG(ctx, t, 'd')}">${ctx.md(`**${String(ctx.termText(t.n, t.fr)).replace(/\*/g, '')}.** ${T(ctx, t, 'd') || ''}`)}</div></div>` : '')).join('') : blocks(ctx, T(ctx, x, 'tr'));
+  return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>${tr}
+    ${Array.isArray(x.f) && x.f.length ? `<div class="stack tight">${sousListe(ctx.lang, x, 'f').map((f, i) => `<details class="ou-details" data-key="sf-${i}"><summary>${f.lv ? `<span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ` : ''}${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="${LG(ctx, f, 'd')}">${ctx.md(T(ctx, f, 'd') || '')}</div></details>`).join('')}</div>` : ''}`;
 }
 
 /**
