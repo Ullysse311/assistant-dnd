@@ -20,10 +20,13 @@ const rank = (k) => { const i = PRIORITY.indexOf(k); return i < 0 ? PRIORITY.len
 export const nameKey = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, ' ').trim();
 
-/** Ligne d'index (tableau [genre, id, en, fr, …] de srd-index.json ou objet { kind, id, en, fr }) → objet. */
-const rowOf = (r) => (Array.isArray(r) ? { kind: r[0], id: r[1], en: r[2], fr: r[3] || '' } : r);
-/** Noms d'une ligne : anglais, français, et chaque variante française « A / B ». */
-const namesOf = (r) => [r.en, r.n, ...String(r.fr || '').split(/\s+\/\s+/)].filter(Boolean);
+/** Ligne d'index (tableau [genre, id, en, fr, sous-titre, alias] de srd-index.json ou objet { kind, id, en, fr }) → objet. */
+const rowOf = (r) => (Array.isArray(r) ? { kind: r[0], id: r[1], en: r[2], fr: r[3] || '', ...(r[5] ? { alias: r[5] } : {}) } : r);
+/**
+ * Noms d'une ligne : anglais, français, chaque variante française « A / B », et (4.0) l'ancien nom français d'avant le SRD
+ * français officiel : un « [[Ancien nom]] » déjà écrit dans le wiki mène toujours à sa fiche.
+ */
+const namesOf = (r) => [r.en, r.n, ...String(r.fr || '').split(/\s+\/\s+/), ...String(r.alias || '').split(/\s+\/\s+/)].filter(Boolean);
 
 const memo = new WeakMap();
 const NONE = Object.freeze([]);

@@ -154,7 +154,8 @@ def t_peek_phone(b):
         d = pr.locator(TOP).last
         txt = d.inner_text()
         assert 'Fireball' in txt and 'Boule de feu' in txt, txt
-        assert 'Temps d’incantation' in txt and '150 feet' in txt and 'A bright streak flashes' in txt, txt
+        # 4.0 (srd-francais) : texte officiel français pour un joueur en français
+        assert 'Temps d’incantation' in txt and '45 m' in txt and 'Une zébrure éblouissante' in txt and 'A bright streak' not in txt, txt
         assert 'Ouvrir dans les Règles' in txt, txt
         assert not peek_visible(pr), 'pas d’aperçu au survol sur un écran tactile'
         assert '#/c/' in pr.evaluate('location.hash') and '/wiki/' in pr.evaluate('location.hash'), 'l’appui ne quitte pas la fiche'

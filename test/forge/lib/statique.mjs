@@ -72,7 +72,7 @@ export function verifierImportsClient(racine) {
 // ---------------------------------------------------------------- noms de la gamme de l'éditeur
 /**
  * Aucun nom de la liste noire (test/forge/donnees/noms-interdits.json) hors des exceptions justifiées. Les attributions
- * officielles des versions de règles (shared/rulesets.js), exigées par leur licence, sont retirées du texte avant la recherche.
+ * officielles des versions de règles (shared/rulesets.js, et leur version française), exigées par leur licence, sont retirées du texte avant la recherche.
  */
 /** @param {string} racine @param {{ donnees?: string, attributions?: string[] }} [opts] */
 export async function verifierNomsInterdits(racine, { donnees = path.join(racine, 'test', 'forge', 'donnees', 'noms-interdits.json'), attributions } = {}) {
@@ -81,7 +81,7 @@ export async function verifierNomsInterdits(racine, { donnees = path.join(racine
   if (!attributions) {
     try {
       const { RULESETS } = await import(pathToFileURL(path.join(racine, 'shared', 'rulesets.js')).href);
-      attributions = (Array.isArray(RULESETS) ? RULESETS : Object.values(RULESETS)).flatMap((r) => String(r.attribution || '').split(/\n\s*\n/)).map((s) => s.trim()).filter(Boolean);
+      attributions = (Array.isArray(RULESETS) ? RULESETS : Object.values(RULESETS)).flatMap((r) => [r.attribution, r.attributionFr].flatMap((a) => String(a || '').split(/\n\s*\n/))).map((s) => s.trim()).filter(Boolean);
     } catch { attributions = []; }
   }
   const motifs = liste.noms.map((n) => ({ nom: n, re: new RegExp(`(^|[^\\p{L}\\p{N}])${echap(n).replace(/'/g, "['’]")}(?=$|[^\\p{L}\\p{N}])`, 'giu') }));

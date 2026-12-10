@@ -10,7 +10,8 @@ import { parseSSE, mdCode } from './_outils-logic.js';
 
 /** Markdown du cœur (liens [[entry:ID]] compris) + code en ligne. */
 export const richMd = (ctx, text) => mdCode(ctx.md(text));
-import { t, th } from '../core/i18n.js';
+import { t, th, getLang } from '../core/i18n.js';
+import { loadData, SRD52_ATTRIBUTION_FR } from '../core/srd-vf.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { copy } from '../core/dom.js';
 import { store } from '../core/store.js';
@@ -45,11 +46,9 @@ Object.assign(P, {
 });
 
 // ------------------------------------------------------------ données statiques (web/data)
-/** Lit un fichier JSON servi par le site (données SRD, lexique). */
+/** Lit un fichier JSON servi par le site (données SRD, lexique) ; 4.0 : en français, avec les textes du SRD français (vf). */
 export async function loadJson(url) {
-  const r = await fetch(url, { credentials: 'same-origin' });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return r.json();
+  return loadData(url);
 }
 /** Lecture réactive d'un fichier de web/data (mis en cache par le magasin et le service worker). */
 export const useData = (ctx, file) => ctx.use(`data:/data/${file}`, { loader: () => loadJson(`/data/${file}`), ttl: 24 * 3600 * 1000 });
@@ -59,8 +58,14 @@ export const useRefData = (ctx, file) => ctx.use(refKey(file), { loader: () => l
 
 /** Attribution CC-BY-4.0 du SRD 5.2.1 (texte officiel, en anglais, tel que demandé par la licence). */
 export const SRD_ATTRIBUTION = RULESETS.srd52.attribution;
-/** Attribution de la version de règles de la campagne affichée (texte exigé par sa licence, en anglais). */
-export const attributionHtml = () => `<p class="ou-attrib" data-key="srd-attrib-${esc(currentRuleset())}">${th(currentRuleset() === 'srd52' ? 'outils.srd.attrib' : 'outils.srd.attribOther', { name: currentRulesetInfo().short })} <span lang="en">${currentRulesetInfo().attribution.split('\n\n').map(esc).join('<br>')}</span></p>`;
+/**
+ * Attribution de la version de règles de la campagne affichée (texte exigé par sa licence) : en anglais, sauf le SRD 5.2.1
+ * lu en français (4.0 : mention officielle du SRD français, page « Informations légales » du PDF français).
+ */
+export const attributionHtml = () => {
+  const fr = currentRuleset() === 'srd52' && getLang() !== 'en';
+  return `<p class="ou-attrib" data-key="srd-attrib-${esc(currentRuleset())}${fr ? '-fr' : ''}">${th(currentRuleset() === 'srd52' ? 'outils.srd.attrib' : 'outils.srd.attribOther', { name: currentRulesetInfo().short })} ${fr ? `<span lang="fr">${esc(SRD52_ATTRIBUTION_FR)}</span>` : `<span lang="en">${currentRulesetInfo().attribution.split('\n\n').map(esc).join('<br>')}</span>`}</p>`;
+};
 /** Pastille « version de règles » en tête du compendium (rien pour le SRD 5.2.1, la version historique). */
 export const rulesetBadge = (ctx) => (currentRuleset() === 'srd52' ? '' : `<p class="pill line ou-ruleset" data-key="ruleset">${ctx.icon('book')}${ctx.th('outils.srd.ruleset', { name: rulesetName(currentRuleset(), ctx.lang) })}</p>`);
 

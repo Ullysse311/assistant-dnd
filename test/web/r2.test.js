@@ -8,12 +8,15 @@ import {
 import { newSheet, apply, levelUpOptions, spellEntry, normSpells, terms } from '../../shared/rules/index.js';
 import fr from '../../web/src/i18n/fr.js';
 import en from '../../web/src/i18n/en.js';
+import { RULESETS } from '../../shared/rulesets.js';
 
 const SPELLS = JSON.parse(fs.readFileSync(new URL('../../web/data/srd-sorts.json', import.meta.url), 'utf8'));
 const S = (id) => SPELLS.find((r) => r.id === id);
 const read = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const part = async (name) => (await import(`../../web/src/i18n/parts/${name}.js`)).default;
 const OFFICIAL = 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
+// 4.0 (srd-francais) : mention officielle de la version française, montrée aux joueurs en français
+const OFFICIAL_FR = RULESETS.srd52.attributionFr;
 
 test('N3 (vue) : choix du niveau 1 transmis au moteur, langue du roublard rangée à l’étape « Finitions »', () => {
   const ch = choicesFromState({ classId: 'rogue', expertise: ['stealth', 'sleight-of-hand'], classLanguages: ['draconic'], masteries: ['dagger', 'shortbow'], invocation: '  Pact of the Tome ' });
@@ -98,15 +101,17 @@ test('A1 (accessibilité) : titre d’étape de la montée de niveau focalisable
 
 test('F3 : attribution CC-BY-4.0 officielle partout, aucune autre mention de l’éditeur', async () => {
   const mj = await part('mj'), espace = await part('espace'), g2 = await part('g2'), outils = await part('outils');
-  for (const [d, k] of [[mj.fr, 'mj.srdAttrib'], [mj.en, 'mj.srdAttrib'], [mj.fr, 'mj.srdAttribShort'], [mj.en, 'mj.srdAttribShort'], [espace.fr, 'espace.srd'], [espace.en, 'espace.srd'],
-    [g2.fr, 'g2.srd'], [g2.en, 'g2.srd'], [fr, 'settings.srd'], [en, 'settings.srd']]) assert.ok(String(d[k]).includes(OFFICIAL), `${k} : phrase officielle`);
+  // en anglais : la phrase officielle anglaise ; en français : la phrase officielle française (textes du SRD français),
+  // sauf les textes des aptitudes de la création, restés en anglais avec leur mention anglaise
+  for (const [d, k] of [[mj.en, 'mj.srdAttrib'], [mj.en, 'mj.srdAttribShort'], [espace.fr, 'espace.srd'], [espace.en, 'espace.srd'], [g2.en, 'g2.srd'], [en, 'settings.srd']]) assert.ok(String(d[k]).includes(OFFICIAL), `${k} : phrase officielle`);
+  for (const [d, k] of [[mj.fr, 'mj.srdAttrib'], [mj.fr, 'mj.srdAttribShort'], [g2.fr, 'g2.srd'], [fr, 'settings.srd']]) assert.ok(String(d[k]).includes(OFFICIAL_FR), `${k} : phrase officielle française`);
   // « Wizards » n'apparaît que dans la phrase officielle (textes de l'appli, READMEs, guides)
   const texts = [...[mj, espace, g2, outils].flatMap((p) => [...Object.values(p.fr), ...Object.values(p.en)]), ...Object.values(fr), ...Object.values(en)].map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v)));
-  for (const v of texts) assert.ok(!v.replaceAll(OFFICIAL, '').includes('Wizards'), v.slice(0, 120));
+  for (const v of texts) assert.ok(!v.replaceAll(OFFICIAL, '').replaceAll(OFFICIAL_FR, '').includes('Wizards'), v.slice(0, 120));
   for (const f of ['README.md', 'README.en.md', 'docs/GUIDE_JOUEUR.md', 'docs/PLAYER_GUIDE.en.md', 'docs/ARCHITECTURE.md', 'CLAUDE.md']) {
     const t = read(f);
     assert.doesNotMatch(t, /Dungeons & Dragons|\bD&D\b|SRD 2024|2024 SRD/, f);
-    assert.ok(!t.replaceAll(OFFICIAL, '').includes('Wizards'), `${f} : Wizards hors de la phrase officielle`);
+    assert.ok(!t.replaceAll(OFFICIAL, '').replaceAll(OFFICIAL_FR, '').includes('Wizards'), `${f} : Wizards hors de la phrase officielle`);
   }
   assert.ok(read('docs/GUIDE_JOUEUR.md').includes(OFFICIAL) && read('docs/PLAYER_GUIDE.en.md').includes(OFFICIAL) && read('README.md').includes(OFFICIAL));
 });

@@ -169,7 +169,8 @@ export const DOMAINES = {
       // 3.2 (lot 9, VP14) : distance parcourue de la saison, routes projetées pour le lecteur (table/saison)
       region: ['get'],
       // 3.1 (BK7) : la recherche plein texte indexe les fiches de la version de règles de la campagne
-      srd: ['KINDS', 'all', 'available', 'get', 'rulesetFor', 'search', 'toText'],
+      // 4.0 (srd-francais) : l'index plein texte prend aussi le texte français officiel et l'ancien nom (alias)
+      srd: ['KINDS', 'aliases', 'all', 'available', 'get', 'rulesetFor', 'search', 'toText', 'withVf'],
     },
   },
 

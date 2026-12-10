@@ -21,6 +21,7 @@ import { th, term, termText, srdTerm, getLang } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { icon } from '../core/icons.js';
 import { setRefResolver, srdApi, homebrewOnly, hiddenRefs, isRefHidden, refKey, refUrl } from '../core/ruleset.js';
+import { texte, vfOf } from '../core/srd-vf.js';
 import { useRefData, loadJson, srdSub, skel, attributionHtml } from './_outils.js';
 import { KINDS, nameMap, resolveName, refByNames, parseRef, excerpt, factsOf, tagsOf, effectsOf, conditionName, localCard, nameKey } from './_peek-logic.js';
 import { castTimeText, rangeText, durationText, componentsText } from './_perso-logic.js';
@@ -187,6 +188,10 @@ function factValue(kind, key, v, it) {
   const lang = L();
   const tr = (s) => ({ html: esc(s), en: false });
   const raw = { html: esc(v), en: true };
+  // 4.0 : temps, portée, composantes et durée officiels du SRD français (it.vf), sinon traduits depuis l'anglais
+  const vf = vfOf(lang, it);
+  const own = { time: 'ct', range: 'rng', components: 'cmp', duration: 'dur' }[key];
+  if (vf && own && vf[own]) return tr(vf[own]);
   switch (key) {
     case 'time': return lang === 'en' ? raw : tr(castTimeText(v, lang, termText));
     case 'range': return lang === 'en' ? raw : tr(rangeText(v, lang, termText));
@@ -249,10 +254,11 @@ function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
   else if (res === null) body = `<span class="skel"></span><span class="skel" style="width:70%"></span>`;
   else if (!it) body = `<p class="small muted">${th('outils.srd.notFound')}</p>`;
   else {
-    const lang = res.homebrew ? '' : ' lang="en"';
+    const vf = res.homebrew ? null : vfOf(L(), it);
+    const lang = res.homebrew ? '' : vf ? ' lang="fr"' : ' lang="en"';
     const tags = tagsOf(ref.kind, it);
     if (tags.length) body += `<p class="peek-tags">${tags.map((k) => pill(k === 'conc' ? 'warn' : 'line', esc(termText(...TAG_TERMS[k])))).join(' ')}</p>`;
-    if (ref.kind === 'monstre') body += `<p class="small"${lang}>${esc([it.sz, it.ty, it.al].filter(Boolean).join(' · '))}</p>`;
+    if (ref.kind === 'monstre') body += vf?.ty ? `<p class="small" lang="fr">${esc(vf.ty)}</p>` : `<p class="small"${lang}>${esc([it.sz, it.ty, it.al].filter(Boolean).join(' · '))}</p>`;
     if (ref.kind === 'etat') {
       const c = CONDITIONS.find((x) => nameKey(x.en) === nameKey(it.n));
       if (c?.brief) body += `<p class="peek-brief">${esc(c.brief[L()] || c.brief.en)}</p>`;
@@ -265,10 +271,11 @@ function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
       }).join('')}</dl>`;
     }
     if (ref.kind === 'monstre' && !stats) body += `<p class="small muted">${icon('lock')} ${th('peek.hidden')}</p>`;
-    const fx = ref.kind === 'etat' ? effectsOf(it.d || '') : [];
+    const d = res.homebrew ? it.d : texte(L(), it, 'd');
+    const fx = ref.kind === 'etat' ? effectsOf(d || '') : [];
     if (fx.length) body += `<ul class="peek-fx"${lang}>${fx.map((e) => `<li>${e.t ? `<b>${esc(e.t)}.</b> ` : ''}${esc(e.d)}</li>`).join('')}</ul>`;
     else {
-      const text = ref.kind === 'monstre' ? '' : excerpt(it.d || '');
+      const text = ref.kind === 'monstre' ? '' : excerpt(d || '');
       if (text) body += `<p class="peek-text"${lang}>${esc(text)}</p>`;
     }
   }

@@ -257,7 +257,7 @@ export const FEATS = Object.freeze({
   grappler: { cat: 'general', en: 'Grappler', fr: 'Empoigneur', level: 4, min: { any: ['str', 'dex'], score: 13 }, asi: { abilities: ['str', 'dex'], n: 1, max: 20 } },
   archery: { cat: 'fighting-style', en: 'Archery', fr: 'Archerie', feature: 'fighting-style' },
   defense: { cat: 'fighting-style', en: 'Defense', fr: 'Défense', feature: 'fighting-style' },
-  'great-weapon-fighting': { cat: 'fighting-style', en: 'Great Weapon Fighting', fr: 'Arme à deux mains', feature: 'fighting-style' },
+  'great-weapon-fighting': { cat: 'fighting-style', en: 'Great Weapon Fighting', fr: 'Armes à deux mains', feature: 'fighting-style' },
   'two-weapon-fighting': { cat: 'fighting-style', en: 'Two-Weapon Fighting', fr: 'Combat à deux armes', feature: 'fighting-style' },
   'boon-of-combat-prowess': { cat: 'epic-boon', en: 'Boon of Combat Prowess', fr: 'Faveur de prouesse martiale', level: 19, asi: { abilities: 'any', n: 1, max: 30 } },
   'boon-of-dimensional-travel': { cat: 'epic-boon', en: 'Boon of Dimensional Travel', fr: 'Faveur de déplacement dimensionnel', level: 19, asi: { abilities: 'any', n: 1, max: 30 } },
@@ -265,7 +265,7 @@ export const FEATS = Object.freeze({
   'boon-of-irresistible-offense': { cat: 'epic-boon', en: 'Boon of Irresistible Offense', fr: 'Faveur d’attaque irrésistible', level: 19, asi: { abilities: ['str', 'dex'], n: 1, max: 30 } },
   'boon-of-spell-recall': { cat: 'epic-boon', en: 'Boon of Spell Recall', fr: 'Faveur de mémoire magique', level: 19, feature: 'spellcasting', asi: { abilities: ['int', 'wis', 'cha'], n: 1, max: 30 } },
   'boon-of-the-night-spirit': { cat: 'epic-boon', en: 'Boon of the Night Spirit', fr: 'Faveur de l’esprit nocturne', level: 19, asi: { abilities: 'any', n: 1, max: 30 } },
-  'boon-of-truesight': { cat: 'epic-boon', en: 'Boon of Truesight', fr: 'Faveur de vision véritable', level: 19, asi: { abilities: 'any', n: 1, max: 30 } },
+  'boon-of-truesight': { cat: 'epic-boon', en: 'Boon of Truesight', fr: 'Faveur de Vision lucide', level: 19, asi: { abilities: 'any', n: 1, max: 30 } },
 });
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const AB_FR = { str: 'Force', dex: 'Dextérité', con: 'Constitution', int: 'Intelligence', wis: 'Sagesse', cha: 'Charisme' };

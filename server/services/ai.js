@@ -101,7 +101,7 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
   const related = () => { try { return searchAll(ctx, actor, q, { limit: 10 }).entries.map((e) => e.id); } catch { return []; } };
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   // fiches masquées par le MJ (settings.hiddenRefs) : jamais dans le contexte d'un joueur
-  const srdBits = () => homebrew.hiddenFilter(ctx, actor)(srd.search(ctx, q, { limit: 6, ruleset })).slice(0, 4).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id, { ruleset }), L === 'en' ? 'en' : 'fr', { ruleset }).slice(0, 2500)).join('\n\n');
+  const srdBits = () => homebrew.hiddenFilter(ctx, actor)(srd.search(ctx, q, { limit: 6, ruleset })).slice(0, 4).map((r) => srd.toText(r.kind, srd.get(ctx, r.kind, r.id, { ruleset, lang: L === 'en' ? 'en' : 'fr' }), L === 'en' ? 'en' : 'fr', { ruleset }).slice(0, 2500)).join('\n\n');
 
   switch (mode) {
     case 'turn':

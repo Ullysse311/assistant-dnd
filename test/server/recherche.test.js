@@ -82,7 +82,12 @@ test('droits : note privée, secret du MJ, liste choisie — introuvables pour q
     for (const q of ['zorglubio', 'zorglu', 'zorgluibo', 'soupcons']) {
       const r = await S(who, q);
       assert.ok(!ids(r).includes(E.privee.id), q);
-      assert.doesNotMatch(JSON.stringify(r.body), /zorglub|soupçons/i, q);
+      // 4.0 (srd-francais) : le texte officiel français du SRD dit aussi « soupçons » (table des compétences) : une fiche
+      // des règles peut répondre ; rien de la note privée, ni dans le contenu de campagne, ni dans les règles
+      const { regles = [], ...campagne } = r.body;
+      assert.doesNotMatch(JSON.stringify(campagne), /zorglub|soupçons/i, q);
+      assert.doesNotMatch(JSON.stringify(regles), /zorglub/i, q);
+      assert.ok(regles.every((h) => h.kind !== 'e' && h.id !== E.privee.id), q);
       if (q !== 'soupcons') assert.equal(r.body.fuzzy, false, `${q} : rien ne dit qu'une variante existe`);
     }
   }

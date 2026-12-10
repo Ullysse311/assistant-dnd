@@ -12,7 +12,7 @@ const fr = {
   'g2.steps': 'Étapes',
   'g2.recommended': 'Conseillé',
   'g2.recommendedSrd': 'Conseillé par le SRD pour débuter',
-  'g2.srd': 'Sorts, aptitudes et dons : textes en anglais. This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
+  'g2.srd': 'Sorts : textes officiels du SRD en français ; aptitudes et dons : textes en anglais. Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse https://creativecommons.org/licenses/by/4.0/legalcode.',
   'g2.dmg.acid': 'acide', 'g2.dmg.lightning': 'foudre', 'g2.dmg.fire': 'feu', 'g2.dmg.poison': 'poison', 'g2.dmg.cold': 'froid', 'g2.dmg.necrotic': 'nécrotique',
   // assistant court (_espace-flows.js) : trois façons de commencer
   'g2.wiz.guided': 'Création guidée',
@@ -92,7 +92,7 @@ const fr = {
   'g2.sp.landHint': 'Tu le choisis à chaque repos long ; il donne tes sorts de cercle toujours préparés.',
   'g2.sp.landSaved': 'Type de terrain',
   'g2.sp.noText': 'Texte du sort indisponible hors ligne.',
-  'g2.sp.textEn': 'Texte du SRD en anglais (la version française officielle n’est pas encore intégrée).',
+  'g2.sp.textEn': 'Texte du SRD en anglais (ce sort n’a pas de texte français officiel).',
   // lancer
   'g2.cast.title': 'Lancer {name}',
   'g2.cast.how': 'Comment le lancer ?',

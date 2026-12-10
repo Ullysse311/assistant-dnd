@@ -153,7 +153,8 @@ def t_apercus_phone(b):
         assert chip.get_attribute('data-peek') == 'etat:g-prone-condition'
         long_press(pj, cdp, chip)
         txt = peek_ready(pj, has='Prone')
-        assert 'État' in txt and 'À terre' in txt and 'Restricted Movement' in txt and 'Attacks Affected' in txt, txt
+        # 4.0 (srd-francais) : texte officiel français de l'état pour un joueur en français
+        assert 'État' in txt and 'À terre' in txt and 'Déplacement limité' in txt and 'Effet sur les attaques' in txt and 'Restricted Movement' not in txt, txt
         assert 'désavantage' in txt.lower(), 'résumé en français (CONDITIONS.brief)'
         assert chip.get_attribute('aria-pressed') == 'false', 'l’appui long ne coche pas l’état'
         assert pj.evaluate(f"document.querySelector('{POP}').closest('dialog') !== null"), 'aperçu dans la feuille (sinon inerte)'

@@ -26,6 +26,7 @@ import { str } from '../lib/validate.js';
 import { offTypesSql } from '../lib/modules.js';
 import { definirTache, planifier, recurrente } from '../lib/taches.js';
 import * as srd from './srd.js';
+import { FR_FILES } from '../../shared/srd-fr.js';
 import * as homebrew from './homebrew.js';
 import { srdStatsRule } from '../mcp/v2.js';
 import { parseJson } from '../db/index.js';
@@ -76,9 +77,9 @@ const settingsOf = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM 
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {import('../lib/types.js').Actor} actor
  * @param {string} q
- * @param {{ limit?: number|string, types?: any, kinds?: any, author?: any, session?: any, fuzzy?: any, regles?: boolean }} [options]
+ * @param {{ limit?: number|string, types?: any, kinds?: any, author?: any, session?: any, fuzzy?: any, regles?: boolean, lang?: string }} [options]
  */
-export function search(ctx, actor, q, { limit = 30, types, kinds, author, session, fuzzy, regles = false } = {}) {
+export function search(ctx, actor, q, { limit = 30, types, kinds, author, session, fuzzy, regles = false, lang = 'fr' } = {}) {
   const text = str(q, { name: 'recherche', min: 1, max: 200 });
   const n = entier(limit, 30, 100);
   const groupes = new Set(kinds === undefined || kinds === null || kinds === '' ? KINDS : liste(kinds).filter((k) => KINDS.includes(k)));
@@ -105,7 +106,7 @@ export function search(ctx, actor, q, { limit = 30, types, kinds, author, sessio
     out.characters = chars.filter((c) => (!auteur || c.ownerId === auteur) && plier(c.name).includes(needle)).slice(0, 10);
   }
   const mots = motsDe(text);
-  const ctxR = { regle: null };
+  const ctxR = { regle: null, lang: lang === 'en' ? 'en' : 'fr' };
   const vus = { e: new Set(), c: new Set(), r: new Set(), f: new Set() };
   // ce qui compte pour décider d'essayer les fautes : la campagne (entrées, commentaires, fiches), sinon les règles
   // (les règles ne masquent pas une faute sur un nom de la campagne : « dragonn » trouve les « Dragonnets » ET le dragon)
@@ -212,7 +213,7 @@ function commentairesPour(ctx, actor, f, req, m) {
   return out;
 }
 
-function reglesPour(ctx, actor, req, m, memo) {
+function reglesPour(ctx, actor, req, m, memo = { regle: null, lang: 'fr' }) {
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   if (!srd.available(ctx, { ruleset }) || !regleIndexee(ctx, ruleset)) return [];
   let rows;
@@ -229,12 +230,13 @@ function reglesPour(ctx, actor, req, m, memo) {
     const i = r.ref.indexOf(':');
     const kind = r.ref.slice(0, i), id = r.ref.slice(i + 1);
     if (only.has(kind)) continue;
-    const rec = srd.get(ctx, kind, id, { ruleset });
+    const rec = srd.get(ctx, kind, id, { ruleset, lang: memo.lang });
     if (!rec) continue;
     // monstre dont l'acteur ne voit pas les statistiques : trouvé par son nom seulement, sans extrait
     const cache = kind === 'monstre' && !stats.canSee(id);
-    const vis = { title: [rec.n, rec.fr].filter(Boolean).join(' · '), body: cache ? '' : corpsRegle(kind, rec, ruleset), extra: '' };
-    const match = correspondance(vis, m);
+    // 4.0 : extrait dans la langue du lecteur (texte officiel français pour un joueur en français)
+    const vis = { title: [rec.n, rec.fr].filter(Boolean).join(' · '), body: cache ? '' : corpsRegle(kind, rec, ruleset, memo.lang), extra: '' };
+    const match = correspondance(vis, m) || (memo.lang === 'fr' && !cache && rec.vf ? correspondance({ ...vis, body: corpsRegle(kind, rec, ruleset, 'en') }, m) : null);
     if (!match) continue;
     hits.push({ kind, id, en: rec.n || '', fr: rec.fr || '', match });
   }
@@ -243,8 +245,8 @@ function reglesPour(ctx, actor, req, m, memo) {
 }
 
 /** Texte d'une fiche des règles, sans son titre ni sa ligne de licence. */
-function corpsRegle(kind, rec, ruleset) {
-  const lignes = srd.toText(kind, rec, 'fr', { ruleset }).split('\n');
+function corpsRegle(kind, rec, ruleset, lang = 'fr') {
+  const lignes = srd.toText(kind, rec, lang === 'en' ? 'en' : 'fr', { ruleset }).split('\n');
   return texteSimple(lignes.slice(1, -1).join('\n'));
 }
 
@@ -290,7 +292,8 @@ function fichesPour(chars, m) {
 
 // ------------------------------------------------------------------------------------------------ index des règles
 
-const FICHIERS_REGLES = ['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-equipement.json', 'srd-regles.json', 'srd-classes.json', 'srd-index.json'];
+// 4.0 : textes français officiels (web/data/fr) compris : l'index des règles est refait quand ils changent
+const FICHIERS_REGLES = ['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-equipement.json', 'srd-regles.json', 'srd-classes.json', 'srd-index.json', ...FR_FILES.map((f) => `fr/${f}`)];
 const empreintes = new Map();
 /** Empreinte des données d'une version de règles (fichiers de web/data), gardée en mémoire par dossier. */
 function empreinteRegles(ctx, ruleset) {
@@ -339,6 +342,7 @@ export function indexerRegles(ctx, ruleset, { force = false } = {}) {
     if (srd.available(ctx, { ruleset: rs })) {
       const doc = ctx.db.prepare("INSERT INTO search_docs (kind, ref, campaign_id, ruleset) VALUES ('r', ?, NULL, ?)");
       const fts = ctx.db.prepare('INSERT INTO search_fts (rowid, title, body, extra) VALUES (?, ?, ?, ?)');
+      const aliasOf = srd.aliases(ctx, { ruleset: rs });
       const lig = (s) => String(s ?? '').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE').replace(/ß/g, 'ss');
       for (const kind of srd.KINDS) {
         for (const rec of srd.all(ctx, kind, { ruleset: rs })) {
@@ -346,7 +350,10 @@ export function indexerRegles(ctx, ruleset, { force = false } = {}) {
           const id = Number(doc.run(`${kind}:${rec.id}`, rs).lastInsertRowid);
           const extra = [rec.sch, rec.schfr, rec.ty, rec.cat, rec.rar, rec.rarfr, rec.cls && kind === 'aptitude' ? rec.cls : '']
             .flat().filter((x) => typeof x === 'string' && x).join(' ');
-          fts.run(id, lig([rec.n, rec.fr].filter(Boolean).join(' ')), lig(corpsRegle(kind, rec, rs)), lig(extra));
+          // 4.0 : texte anglais et texte officiel français (s'il existe), ancien nom français compris (alias de l'index)
+          const vf = srd.withVf(ctx, kind, rec, { ruleset: rs, lang: 'fr' });
+          const corps = corpsRegle(kind, rec, rs) + (vf !== rec ? `\n${corpsRegle(kind, vf, rs)}` : '');
+          fts.run(id, lig([rec.n, rec.fr, aliasOf.get(`${kind}:${rec.id}`)].filter(Boolean).join(' ')), lig(corps), lig(extra));
           fiches++;
         }
       }

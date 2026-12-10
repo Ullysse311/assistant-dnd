@@ -271,7 +271,7 @@ export default {
   'settings.tabs': 'Onglets visibles',
   'settings.tabsPinned': 'Toujours visible',
   'settings.aboutText': 'Le Grimoire de la Guilde est l’espace commun de la compagnie : un carnet privé par joueur, une base partagée et l’antre du MJ.',
-  'settings.srd': 'Règles (attribution officielle, en anglais) : This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
+  'settings.srd': 'Règles : Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse https://creativecommons.org/licenses/by/4.0/legalcode.',
   'settings.version': 'Version {v}',
   'lang.fr': 'Français',
   'lang.en': 'English',

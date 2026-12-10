@@ -500,7 +500,7 @@ test('soirée avec Claude : jet de compétence calculé depuis la fiche (avec av
   assert.match(sheet, /Stealth \(Discrétion\) [+-]\d/);
   // fiches SRD : actions des monstres, dégâts des armes
   const boss = textOf(await okCall('noah', 'srd_get', { kind: 'monstre', id: 'goblin-boss' }));
-  assert.match(boss, /## Actions/); assert.match(boss, /Scimitar/); assert.match(boss, /## (Bonus Actions|Actions bonus)/); assert.ok(!boss.includes('undefined'), boss);
+  assert.match(boss, /## Actions/); assert.match(boss, /Cimeterre/); // 4.0 : texte officiel français pour un compte en français assert.match(boss, /## (Bonus Actions|Actions bonus)/); assert.ok(!boss.includes('undefined'), boss);
   assert.match(textOf(await okCall('noah', 'srd_get', { kind: 'equipement', id: 'longsword' })), /(Damage: |Dégâts : )1d8 Slashing/);
 });
 
