@@ -11,7 +11,9 @@
 
    Méthode propre au Grimoire : une case est vue si son centre est dans le rayon (distance entre centres, comme les
    gabarits) et en ligne de vue depuis le centre du jeton ; les murs (« # ») et les portes fermées (« + » non ouvertes)
-   arrêtent la vue et la lumière ; un mur se voit lui-même. Ligne de vue par ombres angulaires, anneau par anneau autour
+   arrêtent la vue et la lumière ; un mur se voit lui-même. 4.0 (plans-lieux) : les murs fins et les portes fermées posés
+   sur les arêtes d'un plan (shared/plan.js) arrêtent aussi la vue et la lumière (leur ombre part de l'arête : la case
+   d'en face n'est pas vue), un objet qui bloque la vue (étagère, colonne…) se comporte comme un mur sur ses cases. Ligne de vue par ombres angulaires, anneau par anneau autour
    du jeton (cases carrées comme hexagones) ; le calcul est borné au rayon utile (vision dans le noir, lumières à
    portée ; toute la carte seulement quand la lumière ambiante éclaire). Vue du groupe = union des yeux : personnages
    des joueurs et jetons contrôlés par un joueur, non cachés.
@@ -31,6 +33,7 @@
    par case (carte du MJ) : 0 ténèbres, 1 faible, 2 vive, 3 ténèbres magiques. */
 import { cellAt } from './mapdata.js';
 import { lightOf, gameNow, hasGameTime } from './gametime.js';
+import { sightBlocking, planLights, edgeCounts } from './plan.js';
 
 export const AMBIENTS = ['bright', 'dim', 'dark', 'clock'];
 export const VISION_LIMITS = Object.freeze({ lights: 60, ft: 1000, name: 60, open: 2000 });
@@ -258,9 +261,10 @@ function cornerOffsets(g) {
  * vue (ténèbres magiques). visit(i, d) est appelé une fois par case vue (d : distance du centre). Anneau par anneau
  * autour de la case de départ : une case transparente est vue si le milieu de son ouverture angulaire n'est pas
  * entièrement dans l'ombre, un mur s'il en dépasse une partie ; les murs atteints ajoutent leur ombre après l'anneau.
- * Le calcul ne parcourt que la boîte du rayon utile.
+ * Le calcul ne parcourt que la boîte du rayon utile. edges (4.0, cases carrées) : { h, v } arêtes opaques d'un plan
+ * (shared/plan.js sightBlocking) ; l'ombre d'une arête s'ajoute après l'anneau de la plus proche de ses deux cases.
  */
-export function fov(g, ox, oy, rangeU, block, visit) {
+export function fov(g, ox, oy, rangeU, block, visit, edges = null) {
   const start = cellAt(g, ox, oy);
   if (start < 0 || block[start] === 2) return;
   visit(start, 0);
@@ -297,6 +301,37 @@ export function fov(g, ox, oy, rangeU, block, visit) {
       if (block[i]) walls++;
     }
   }
+  // 4.0 (plans-lieux) : arêtes opaques de la boîte (murs fins, portes fermées), rangées par anneau (le plus proche)
+  /** @type {number[][] | null} */
+  let eRing = null;
+  if (edges && sq && edges.any !== false) {
+    const ringOf = (i) => { if (i < 0) return -1; if (i === start) return 0; const c = i % cols, r = (i - c) / cols; if (c < c0 || c > c1 || r < rr0 || r > rr1) return -1; return ring[(r - rr0) * W + (c - c0)]; };
+    const tiny = s * 1e-3;
+    const add = (x0, y0, x1, y1, ra, rb) => {
+      const d = ra < 0 ? rb : rb < 0 ? ra : Math.min(ra, rb);
+      if (d < 0) return;
+      // l'œil sur l'arête (jeton Grand posé au coin de quatre cases) : elle ne fait pas d'ombre
+      const ex = x1 - x0, ey = y1 - y0, t = Math.max(0, Math.min(1, ((px - x0) * ex + (py - y0) * ey) / (ex * ex + ey * ey)));
+      if (Math.hypot(x0 + ex * t - px, y0 + ey * t - py) < tiny) return;
+      let a = PA(x0 - px, y0 - py), b = PA(x1 - px, y1 - py);
+      if (a > b) { const tmp = a; a = b; b = tmp; }
+      if (b - a > 2) { const tmp = a + 4; a = b; b = tmp; }
+      if (!eRing) eRing = [];
+      (eRing[d] || (eRing[d] = [])).push(a, b);
+      walls++;
+    };
+    const { h, v } = edges;
+    for (let r = rr0; r <= rr1 + 1; r++) for (let c = c0; c <= c1; c++) {
+      const k = r * cols + c;
+      if (!h[k]) continue;
+      add(g.ox + c * s, g.oy + r * s, g.ox + (c + 1) * s, g.oy + r * s, r > 0 ? ringOf((r - 1) * cols + c) : -1, r < g.rows ? ringOf(r * cols + c) : -1);
+    }
+    for (let r = rr0; r <= rr1; r++) for (let c = c0; c <= c1 + 1; c++) {
+      const k = r * (cols + 1) + c;
+      if (!v[k]) continue;
+      add(g.ox + c * s, g.oy + r * s, g.ox + c * s, g.oy + (r + 1) * s, c > 0 ? ringOf(r * cols + c - 1) : -1, c < cols ? ringOf(r * cols + c) : -1);
+    }
+  }
   // rien n'arrête la vue dans la boîte : toutes les cases du rayon sont vues
   if (!walls) {
     for (let r = rr0; r <= rr1; r++) for (let c = c0; c <= c1; c++) { const k = (r - rr0) * W + (c - c0); if (ring[k] >= 0) visit(r * cols + c, dist[k]); }
@@ -309,6 +344,8 @@ export function fov(g, ox, oy, rangeU, block, visit) {
   for (let k = 0; k < W * H; k++) if (ring[k] > 0) order[fill[ring[k]]++] = k;
   const offs = cornerOffsets(g);
   const S = [], E = [], pend = [];
+  // arêtes de la case de départ : leur ombre compte dès le premier anneau
+  if (eRing?.[0]) for (let j = 0; j < eRing[0].length; j += 2) addShadow(S, E, eRing[0][j], eRing[0][j + 1]);
   for (let d = 1; d <= maxR; d++) {
     for (let p = first[d]; p < first[d + 1]; p++) {
       const k = order[p];
@@ -332,16 +369,19 @@ export function fov(g, ox, oy, rangeU, block, visit) {
     }
     for (let j = 0; j < pend.length; j += 2) addShadow(S, E, pend[j], pend[j + 1]);
     pend.length = 0;
+    const er = eRing?.[d];
+    if (er) for (let j = 0; j < er.length; j += 2) addShadow(S, E, er[j], er[j + 1]);
     if (full(S, E)) break;
   }
 }
 
 // ------------------------------------------------------------ vue du groupe
-/** Cases qui arrêtent la vue : murs (« # ») et portes fermées (« + » hors de open). */
-export function blockOf(g, cells, open = []) {
+/** Cases qui arrêtent la vue : murs (« # »), portes fermées (« + » hors de open) et, 4.0, cases d'un objet opaque (extra). */
+export function blockOf(g, cells, open = [], extra = null) {
   const block = new Uint8Array(g.n);
   const op = new Set(open || []);
   for (let i = 0; i < g.n; i++) { const ch = cells[i]; if (ch === '#' || (ch === '+' && !op.has(i))) block[i] = 1; }
+  if (extra) for (const i of extra) if (i >= 0 && i < g.n) block[i] = 1;
   return block;
 }
 
@@ -349,7 +389,9 @@ export function blockOf(g, cells, open = []) {
  * Lumière et vue du groupe sur un plateau. o : { g (grille), cells (lettres en clair), vision (réglages normalisés),
  * tokens, ft (pieds par case), minute (heure du jour, null sans horloge), now (instant absolu, null), trackers
  * (suivis du temps qui passe), dvOf(t) (vision dans le noir d'un jeton d'après sa fiche ou son bloc), only (Set : yeux
- * limités à ces jetons, pour le brouillard levé au passage) }.
+ * limités à ces jetons, pour le brouillard levé au passage), plan (4.0 : plan en clair, shared/plan.js decodePlan),
+ * doors (états des portes en jeu, board.doors) }. Les lumières du plan (import, objets allumés) s'ajoutent à celles du
+ * plateau.
  * → { level: Uint8Array (0 non vue, 1 faible, 2 vive), lit: Uint8Array (0 ténèbres, 1 faible, 2 vive, 3 magiques),
  *     ambient, eyes: [{ id, dv }] }
  */
@@ -361,10 +403,13 @@ export function computeSight(o) {
   const byId = new Map(tokens.map((t) => [t.id, t]));
   const ambient = ambientNow(v, o.minute);
   const base = AMB[ambient];
-  const walls = blockOf(g, cells, v.open);
+  // 4.0 (plans-lieux) : arêtes opaques et objets qui bloquent la vue
+  const pb = o.plan && g.kind === 'square' ? sightBlocking(g, o.plan, o.doors || null) : null;
+  const edges = pb && pb.any && pb.h.length === edgeCounts(g).nh ? pb : null;
+  const walls = blockOf(g, cells, v.open, pb?.cells || null);
   const lit = new Uint8Array(g.n).fill(base);
   const lights = [];
-  for (const l of v.lights || []) {
+  for (const l of [...(v.lights || []), ...(o.plan && g.kind === 'square' ? planLights(g, o.plan) : [])]) {
     if (!lightLit(l, o.trackers, o.now)) continue;
     const pos = lightPos(l, byId);
     if (!pos) continue;
@@ -372,11 +417,11 @@ export function computeSight(o) {
   }
   // ténèbres magiques d'abord : elles éteignent toute lumière et arrêtent la vue
   let magic = false;
-  for (const L of lights) if (L.dark) fov(g, L.x, L.y, L.R, walls, (i) => { lit[i] = 3; magic = true; });
+  for (const L of lights) if (L.dark) fov(g, L.x, L.y, L.R, walls, (i) => { lit[i] = 3; magic = true; }, edges);
   const block = magic ? walls.map((b, i) => (b ? b : lit[i] === 3 ? 2 : 0)) : walls;
   for (const L of lights) {
     if (L.dark) continue;
-    fov(g, L.x, L.y, L.R, block, (i, d) => { if (lit[i] === 3) return; const lv = d <= L.Rb + 1e-6 ? 2 : 1; if (lv > lit[i]) lit[i] = lv; });
+    fov(g, L.x, L.y, L.R, block, (i, d) => { if (lit[i] === 3) return; const lv = d <= L.Rb + 1e-6 ? 2 : 1; if (lv > lit[i]) lit[i] = lv; }, edges);
   }
   const level = new Uint8Array(g.n);
   const eyes = [];
@@ -393,7 +438,7 @@ export function computeSight(o) {
       if (L === 3) return;
       const p = dvU > 0 && d <= dvU + 1e-6 ? (L === 0 ? 1 : 2) : L;
       if (p > level[i]) level[i] = p;
-    });
+    }, edges);
   }
   return { level, lit, ambient, eyes };
 }

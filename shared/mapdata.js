@@ -21,7 +21,11 @@
      playerImage  image masquée (seules les zones révélées) servie aux joueurs à la place de image quand le brouillard
              couvre une image importée
      width, height  dimensions en unités de carte (pixels de l'image, ou grille générée × cell)
+     plan    (4.0, chantier plans-lieux) murs fins, portes et fenêtres sur les arêtes, mobilier, sols, lumières et étage
+             d'un plan de bâtiment (cases carrées) : format, validation et projection dans shared/plan.js
    RLE : suite de « lettre[nombre] » (nombre omis s'il vaut 1) ; les alphabets ne contiennent aucun chiffre. */
+
+import { decodePlan, encodePlan, projectPlan, validatePlan } from './plan.js';
 
 export const MAP_V = 1;
 export const LIMITS = { maxCells: 20000, maxSide: 200, labels: 400, symbols: 1500, rooms: 300, notes: 1500, labelLen: 120, noteLen: 2000, idLen: 24, roomName: 80, roomText: 2000, roomLoot: 600 };
@@ -55,7 +59,7 @@ export const isWalk = (ch) => WALKABLE.includes(ch);
 
 /** Clés réservées au MJ (jamais projetées) et clés de carte qu'un non-propriétaire ne peut pas modifier. */
 export const GM_KEYS = ['gen', 'notes', 'rooms'];
-export const PROTECTED_KEYS = ['grid', 'fog', 'labels', 'symbols', 'rooms', 'notes', 'gen', 'image', 'playerImage', 'width', 'height'];
+export const PROTECTED_KEYS = ['grid', 'fog', 'labels', 'symbols', 'rooms', 'notes', 'gen', 'image', 'playerImage', 'width', 'height', 'plan'];
 
 // ------------------------------------------------------------ RLE
 /** « ####.. » → « #4.2 ». */
@@ -349,6 +353,8 @@ export function decodeMap(d) {
     notes: d.notes && typeof d.notes === 'object' && !Array.isArray(d.notes) ? d.notes : {},
     width: num(d.width) > 0 ? num(d.width) : ext.w, height: num(d.height) > 0 ? num(d.height) : ext.h,
     image: d.image || null, gen: d.gen || null,
+    // 4.0 (plans-lieux) : plan du bâtiment en clair (vide sans data.plan ; jamais lu sur des hexagones)
+    plan: decodePlan(d.plan, g), planWas: !!d.plan,
   };
 }
 /** Modèle → champs de data (RLE), à fusionner dans la data existante. */
@@ -361,6 +367,9 @@ export function encodeMap(m) {
   /** @type {Record<string, any>} */
   const out = { grid, fog: { on: !!m.fogOn, rev: rleEncode(m.fogOn ? m.rev : 'r'.repeat(m.n)) }, labels: m.labels || [], symbols: m.symbols || [], rooms: m.rooms || [], notes: m.notes || {} };
   if (!m.fogOn) out.fog = { on: false };
+  // 4.0 (plans-lieux) : le plan n'est écrit que s'il a un contenu (une carte sans plan reste identique) ; null l'efface
+  const plan = m.kind === 'square' && m.plan ? encodePlan(m.plan) : undefined;
+  if (plan) out.plan = plan; else if (m.planWas) out.plan = null;
   return out;
 }
 
@@ -373,7 +382,7 @@ export function encodeMap(m) {
  */
 export function projectMapData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
-  const v2 = ['grid', 'fog', 'labels', 'symbols', 'notes', 'gen', 'rooms', 'playerImage'].some((k) => data[k] !== undefined);
+  const v2 = ['grid', 'fog', 'labels', 'symbols', 'notes', 'gen', 'rooms', 'playerImage', 'plan'].some((k) => data[k] !== undefined);
   if (!v2) return data;
   const out = { ...data };
   for (const k of GM_KEYS) delete out[k];
@@ -381,6 +390,8 @@ export function projectMapData(data) {
   const symbols = Array.isArray(data.symbols) ? data.symbols.filter((s) => s && typeof s === 'object' && !s.gm) : [];
   // dernière annonce du MJ (fog.ann) : jamais transmise (la branche « brouillard » reconstruit fog sans elle)
   if (out.fog && typeof out.fog === 'object' && 'ann' in out.fog) { const fog = { ...out.fog }; delete fog.ann; out.fog = fog; }
+  // 4.0 (plans-lieux) : plan projeté (portes secrètes en murs, mobilier du MJ retiré, brouillard appliqué)
+  if (out.plan !== undefined) { const pl = data.grid ? projectPlan(data.plan, data.grid, null) : undefined; if (pl) out.plan = pl; else delete out.plan; }
   if (!isFogged(data)) {
     delete out.playerImage;
     if (data.labels !== undefined) out.labels = labels;
@@ -411,8 +422,10 @@ export function projectMapData(data) {
     const shownAt = (i) => i >= 0 && i < g.n && rev[i] === 'r';
     out.labels = labels.filter((l) => shownAt(cellAt(g, num(l.x, -1e9), num(l.y, -1e9))));
     out.symbols = symbols.filter((s) => Number.isInteger(s.i) && shownAt(s.i));
+    if (data.plan !== undefined) { const pl = projectPlan(data.plan, data.grid, rev); if (pl) out.plan = pl; else delete out.plan; }
   } catch {
     delete out.grid;
+    delete out.plan;
     out.fog = { on: true };
     out.labels = [];
     out.symbols = [];
@@ -474,4 +487,6 @@ export function validateMapData(d) {
     for (const k of keys) if (!/^\d+$/.test(k) || (g && Number(k) >= g.n) || typeof d.notes[k] !== 'string' || d.notes[k].length > LIMITS.noteLen) throw new Error('note invalide');
   }
   if (d.gen !== undefined && d.gen !== null && (typeof d.gen !== 'object' || String(d.gen.seed ?? '').length > 64)) throw new Error('générateur invalide');
+  // 4.0 (plans-lieux) : plan d'un bâtiment (cases carrées), bornes de shared/plan.js
+  if (d.plan !== undefined && d.plan !== null) validatePlan(d.plan, d.grid);
 }

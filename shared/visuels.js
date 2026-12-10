@@ -9,6 +9,8 @@
      dans web/icones/credits.json.
    - Aucune illustration de l'éditeur, aucune image distante : un visuel est une icône ou un fichier de la campagne. */
 
+import { ICONES_PLAN } from './plan.js';
+
 /** Auteurs des icônes game-icons.net utilisées (dossier du dépôt game-icons → nom affiché). Licence : CC BY 3.0. */
 export const AUTEURS = Object.freeze({
   lorc: 'Lorc', delapouite: 'Delapouite', 'john-colburn': 'John Colburn', felbrigg: 'Felbrigg', 'john-redman': 'John Redman',
@@ -184,6 +186,8 @@ export function iconesCitees() {
   for (const o of [TYPES_MONSTRES, CATS_OBJETS, DEGATS, ECOLES]) for (const ic of Object.values(o)) s.add(ic);
   for (const [, ic] of CATS_EQUIPEMENT) s.add(ic);
   s.add('poison-bottle');
+  // 4.0 (plans-lieux) : pictogrammes du mobilier des plans de bâtiments (shared/plan.js)
+  for (const ic of ICONES_PLAN) s.add(ic);
   return [...s].sort();
 }
 
