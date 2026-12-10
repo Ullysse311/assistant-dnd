@@ -12,6 +12,7 @@ import { prepareAdd, gmMayAct, summaries as creatureSummaries } from './creature
 import { undoCreatures } from '../../shared/creatures.js';
 import { assertModule } from '../lib/modules.js';
 import * as classic from './classic.js'; // 2.10 (T4) : fiches des versions de 2014
+import * as maisonFiche from './maison-fiche.js'; // 4.0 (atelier-import) : sous-classes maison de la campagne sur la fiche
 import { fichePrete, monterFiche } from '../schemas/index.js';
 import * as journal from './journal-fiche.js'; // 3.1 (lot 5, BK4) : journal d'événements de la fiche
 import { garderInconnus } from './objets-inconnus.js'; // 3.1 (JO11) : un geste du MJ sur un objet inconnu ne s'annule pas
@@ -142,6 +143,8 @@ export function createSync(ctx, actor, input, built = null, { importe = false } 
   // fiche fournie par le client : l'instantané des règles d'une version de 2014 est recalculé par le serveur (T4)
   const sheet = fichePrete(built || classic.refreshRules(ctx, actor, stripGmMarks(obj(input.sheet, { name: 'fiche', optional: false, maxBytes: 400000 }), { lang: actor.user?.lang, app: typeof input.sheet?.importedFrom === 'string' ? input.sheet.importedFrom.slice(0, 60) : '' })), { mode: importe ? 'import' : 'ecriture' });
   sheet.name = name;
+  // 4.0 (atelier-import) : sous-classes maison rattachées, instantané recalculé ici (jamais celui du client)
+  maisonFiche.attacher(ctx, actor, sheet);
   delete sheet.pretire; // 3.2 (JO8) : on ne crée pas un prétiré, on le marque ensuite (services/pretires.js)
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
@@ -174,6 +177,9 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   // 2.10 (T4) : version de règles et instantané restent ceux de la fiche enregistrée (jamais ceux du client)
   delete next.rules; delete next.ruleset;
   if (stored?.rules) { next.rules = stored.rules; next.ruleset = stored.ruleset; }
+  // 4.0 (atelier-import) : instantané des sous-classes maison recalculé (celui déjà enregistré sert de repli, jamais celui du client)
+  delete next.maison;
+  maisonFiche.attacher(ctx, actor, next, { previous: stored?.maison });
   // 3.1 (VP39) : la vitrine (cosmétiques gagnés) ne s'écrit que par services/prestige.js, jamais avec la fiche
   delete next.vitrine; if (stored?.vitrine) next.vitrine = stored.vitrine;
   keepPretire(stored, next); // 3.2 (JO8) : l'état du prétiré ne s'écrit que par services/pretires.js
@@ -249,14 +255,18 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
   // les dés tirés sont mémorisés pour rédiger la même action dans l'autre langue (fil d'activité bilingue)
   const draws = [];
   const rng = (n) => { const r = 1 + randomInt(Math.max(1, n)); draws.push(r); return r; };
-  const sheet0 = parseJson(row.sheet);
+  let sheet0 = parseJson(row.sheet);
   // 2.10 (T4) : montée de niveau d'une fiche de 2014 : dons, sorts et réglage du MJ de sa version, lus par le serveur
   const ref = ['advance', 'levelUp'].includes(action) ? classic.refFor(ctx, actor, sheet0) : null;
+  // 4.0 (atelier-import) : montée de niveau : sous-classe maison choisie (identifiant ou nom) posée sur la fiche avant le calcul
+  const montee = ['advance', 'levelUp'].includes(action) && !ref;
+  if (montee) ({ sheet: sheet0, args } = maisonFiche.avantMontee(ctx, actor, sheet0, args || {}));
   try { res = R.apply(sheet0, action, args || {}, { lang, rng, now: at, ...(ref ? { ref } : {}) }); } catch (e) {
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;
   }
   keepGmMarks(sheet0, res.sheet); // aucune action du joueur ne pose, ne modifie ni ne retire une marque du MJ (M-4)
+  if (montee) maisonFiche.apresMontee(ctx, actor, R, res, lang); // sorts toujours préparés de la sous-classe maison (même révision)
   const i18n = { [lang]: { q: res.q, d: res.d } };
   try {
     let k = 0;

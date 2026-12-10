@@ -60,6 +60,29 @@ export const cas = [
     ],
   },
   {
+    // 4.0 (chantier atelier-import)
+    id: 'regles.atelier-import',
+    titre: { fr: 'Atelier d’import : coller des fiches de ses livres, sous-classe maison sur les fiches, babioles' },
+    acteur: 'mj',
+    etapes: [
+      'Ouvrir l’atelier d’import (Réglages → Campagne → Contenu maison), lire l’avertissement d’usage privé',
+      'Coller une sous-classe et un don inventés, vérifier l’aperçu, créer le sort introuvable, écarter une fiche, enregistrer',
+      'Joueur : monter son druide au niveau 3, choisir la sous-classe maison, voir ses aptitudes, sa ressource et ses sorts',
+      'Tirer une babiole dans les tables du MJ et à la création ; ajouter ses propres babioles',
+    ],
+    attendu: 'Import en lot tout ou rien ; aptitudes au bon niveau, ressources rechargées aux repos, sorts toujours préparés non comptés ; '
+      + 'instantané du client ignoré ; contenu jamais hors de la campagne',
+    elements: [
+      'aide:maison-import',
+    ],
+    verifie_par: [
+      'unit:test/web/import.test.js',
+      'unit:test/server/maison-fiche.test.js',
+      'unit:test/shared/babioles.test.js',
+      'e2e:test_atelier_import.py',
+    ],
+  },
+  {
     id: 'regles.fiches-masquees',
     titre: { fr: 'Masquer des fiches de règles aux joueurs' },
     acteur: 'mj',

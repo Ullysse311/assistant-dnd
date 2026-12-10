@@ -18,6 +18,7 @@ import { str, int, bool, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { stripUnsafeKeys } from '../lib/safekeys.js';
 import * as srd from './srd.js';
+import { resourceMaxOf } from '../../shared/rules/maison.js'; // 4.0 (atelier-import) : maximum d'une ressource maison
 
 export const HB_KINDS = ['sort', 'monstre', 'objet', 'equipement', 'classe', 'sousclasse', 'don', 'espece', 'historique', 'regle'];
 export const MAX_ITEMS = 2000;
@@ -38,7 +39,9 @@ const SPEC = {
   objet: { cat: S(60), rar: S(80), rarfr: S(80), att: { t: 'bool' } },
   equipement: { cat: { t: 'list', max: 6, len: 60 }, q: { t: 'num', min: 0, max: 1e7, opt: true }, u: { t: 'enum', of: ['cp', 'sp', 'ep', 'gp', 'pp'] }, w: { t: 'num', min: 0, max: 1e5, opt: true }, dmg: S(60), pr: { t: 'list', max: 12, len: 80 }, rg: S(20), ca: S(60) },
   classe: { hd: { t: 'int', min: 4, max: 20 }, f: FEATS },
-  sousclasse: { cls: S(60), sum: S(200), f: FEATS },
+  // 4.0 (atelier-import) : ressources (« X fois par repos long ») et sorts toujours préparés par niveau de classe, lus par le
+  // moteur de fiche (shared/rules/maison.js) ; type de lanceur et caractéristique d'une sous-classe qui donne l'incantation
+  sousclasse: { cls: S(60), sum: S(200), f: FEATS, res: { t: 'res', max: 12 }, sp: { t: 'sprows', max: 12 }, cast: { t: 'opt', of: ['full', 'half', 'third', 'pact'] }, ab: { t: 'opt', of: ['str', 'dex', 'con', 'int', 'wis', 'cha'] } },
   don: { ty: S(40), pre: S(200) },
   espece: { sz: S(20), spd: { t: 'int', min: 0, max: 200, opt: true }, tr: PAIRS },
   historique: { tr: PAIRS },
@@ -96,6 +99,26 @@ function field(spec, v, name) {
         sub: str(x?.sub ?? '', { name: `${name}[${i}].sub`, max: 120 }),
         d: pairText(x?.d ?? '', `${name}[${i}].d`, 8000),
       }));
+    }
+    case 'opt': return v == null || v === '' ? undefined : oneOf(String(v), spec.of, { name });
+    case 'res': {
+      const a = v == null ? [] : v;
+      if (!Array.isArray(a) || a.length > spec.max) throw bad(`Champ « ${name} » : liste de ${spec.max} éléments au plus.`, 'bad_value', { field: name });
+      return a.map((x, i) => {
+        const n = str(x?.n ?? '', { name: `${name}[${i}].n`, min: 1, max: 160 });
+        const max = typeof x?.max === 'number' ? x.max : str(x?.max ?? '', { name: `${name}[${i}].max`, max: 40 });
+        if (!resourceMaxOf(max)) throw bad(`Ressource « ${n} » : maximum illisible (un nombre, pb, level, une caractéristique comme wis, ou des paliers 3:1, 7:2).`, 'bad_value', { field: `${name}[${i}].max` });
+        return { n, fr: str(x?.fr ?? '', { name: `${name}[${i}].fr`, max: 160 }), max, rec: oneOf(String(x?.rec || 'long'), ['long', 'short', 'short1', 'none'], { name: `${name}[${i}].rec` }), lv: int(x?.lv ?? 1, { name: `${name}[${i}].lv`, min: 1, max: 20 }) };
+      });
+    }
+    case 'sprows': {
+      const a = v == null ? [] : v;
+      if (!Array.isArray(a) || a.length > spec.max) throw bad(`Champ « ${name} » : liste de ${spec.max} éléments au plus.`, 'bad_value', { field: name });
+      return a.map((x, i) => {
+        const l = Array.isArray(x?.l) ? x.l : [];
+        if (l.length > 12) throw bad(`Champ « ${name}[${i}] » : 12 sorts au plus par niveau.`, 'too_long', { field: name });
+        return { lv: int(x?.lv ?? 1, { name: `${name}[${i}].lv`, min: 1, max: 20 }), l: l.map((y, j) => str(y, { name: `${name}[${i}].l[${j}]`, max: 120 })).filter(Boolean) };
+      }).filter((x) => x.l.length);
     }
     default: return undefined;
   }

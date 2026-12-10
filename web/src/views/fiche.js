@@ -307,6 +307,18 @@ function classicFeaturesCard(ctx, c, d) {
   return `<section class="card esp-card esp-feats" data-key="feats" aria-labelledby="ft-h"><div class="card-h"><h2 id="ft-h">${ctx.icon('book')}${ctx.th('espace.feat.title')}</h2></div>${q.loading ? skel(2) : ''}${out.join('')}<p class="xsmall muted esp-srd" lang="en">${ctx.esc(RULESETS[info.ruleset]?.attribution || '')}</p></section>`;
 }
 
+/** 4.0 (atelier-import) : aptitudes d'une sous-classe maison jusqu'au niveau de classe : texte lu dans le contenu maison de la
+    campagne (référence fusionnée), sinon les noms de l'instantané de la fiche ; sorts de sa table introuvables (à créer par le MJ). */
+function maisonFeats(ctx, c, e) {
+  const snap = c.sheet?.maison?.sousclasses?.[e.subclass] || null;
+  const q = ctx.path ? ctx.use(ctx.path(`/reference/sousclasse/${encodeURIComponent(e.subclass)}`)) : null;
+  const item = q?.data?.item;
+  const feats = item ? (item.f || []).filter((f) => Number(f.lv) <= e.level).map((f) => ({ n: f.n, fr: f.fr, lv: Number(f.lv) || 1, d: f.d || '', hb: true }))
+    : (snap?.f || []).filter(([lv]) => lv <= e.level).map(([lv, n, fr]) => ({ n, fr, lv, d: '', hb: true }));
+  const missing = (snap?.missing || []).filter(([lv]) => lv <= e.level).map(([, n]) => n);
+  return { feats, missing };
+}
+
 function featuresCard(ctx, c, d) {
   if (d.classic) return classicFeaturesCard(ctx, c, d);
   const q = ctx.use(SRD_KEY, { loader: loadSrd, ttl: 24 * 3600 * 1000 });
@@ -319,11 +331,15 @@ function featuresCard(ctx, c, d) {
       const cl = (q.data.classes || []).find((x) => x.id === e.id);
       if (!cl) continue;
       const subEn = getClass(e.id)?.subclasses?.[e.subclass]?.en || '';
+      // 4.0 (atelier-import) : sous-classe maison de la campagne : ses aptitudes jusqu'au niveau, avec leur texte (contenu maison)
+      const hb = e.homebrew ? maisonFeats(ctx, c, e) : null;
       // classe et sous-classe mêlées, par niveau (les aptitudes du Voleur de niveau 3 avant celles de niveau 5)
-      const feats = (cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement')
+      const feats = [...(cl.f || []).filter((f) => f.lv <= e.level && (!f.sub || (subEn && f.sub === subEn)) && !/Subclass$/.test(f.n) && f.n !== 'Ability Score Improvement'), ...(hb?.feats || [])]
         .map((f, i) => [f, i]).sort((a, b) => (a[0].lv - b[0].lv) || (a[1] - b[1])).map(([f]) => f);
-      out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(subEn ? ctx.termText(subEn, e.subclassFr) : prettySlug(e.subclass))}` : ''}</h3>`);
-      out.push(feats.map((f) => `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary${peekKnown(ctx, 'aptitude', f.id)}>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join(''));
+      out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(e.en, e.fr))} ${e.level}${e.subclass ? ` · ${ctx.esc(subEn ? ctx.termText(subEn, e.subclassFr) : e.homebrew ? ctx.termText(e.subclassEn, e.subclassFr) : prettySlug(e.subclass))}` : ''}${hb ? ` <span class="pill line ai-hb-pill">${ctx.th('ai.sheet.hb')}</span>` : ''}</h3>`);
+      out.push(feats.map((f) => (f.hb ? `<details class="esp-feat" data-key="ft-hb-${ctx.esc(f.n)}-${f.lv}"><summary>${ctx.esc(ctx.termText(f.n, f.fr || f.n))} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary>${f.d ? `<div class="prose">${ctx.md(f.d)}</div>` : `<p class="muted small">${ctx.th('ai.sheet.noText')}</p>`}</details>`
+        : `<details class="esp-feat" data-key="ft-${ctx.esc(f.id || f.n)}"><summary${peekKnown(ctx, 'aptitude', f.id)}>${ctx.term(f.n, f.fr)} <small class="muted">${ctx.th('espace.feat.level', { n: f.lv })}</small></summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`)).join(''));
+      if (hb?.missing.length) out.push(`<p class="hint ai-missing" data-key="hb-miss-${ctx.esc(e.id)}">${ctx.th('ai.sheet.missing', { list: hb.missing.join(', ') })}</p>`);
     }
     const sp = (q.data.species || []).find((x) => x.id === d.species?.id);
     if (sp) {

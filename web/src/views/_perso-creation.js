@@ -27,6 +27,7 @@ import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui
 import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
+import { trinketRows, drawTrinket, trinketText, trinketItem } from '../../../shared/babioles.js'; // 4.0 (atelier-import) : babiole tirée à la création
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -44,7 +45,10 @@ const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
 
 /** Création guidée. o : { name, onDone(personnage) }. */
 export async function guidedCreation(ctx, o = {}) {
-  const [spells, equipment, srdClasses] = await Promise.all([srdData('srd-sorts.json'), srdData('srd-equipement.json'), srdData('srd-classes.json')]);
+  const [spells, equipment, srdClasses, trinketData] = await Promise.all([srdData('srd-sorts.json'), srdData('srd-equipement.json'), srdData('srd-classes.json'), srdData('babioles.json')]);
+  const trinkets = trinketRows(trinketData, ctx.campaign?.settings?.babioles || null); // table du SRD et babioles du MJ
+  // 4.0 (atelier-import) : historiques maison publiés de la campagne, proposés comme « autre historique » (nom et texte)
+  const hbBackgrounds = ctx.path ? await api.get(ctx.path('/homebrew?kind=historique')).then((r) => (r?.items || []).filter((x) => x.kind === 'historique' && x.published !== false)).catch(() => []) : [];
   const lib = new Map((spells || []).map((r) => [r.id, r]));
   const st = {
     step: 'species', name: o.name || '', species: '', origin: {}, background: '', customBackground: '', bonusMode: '21', bonus: {}, backgroundTool: '',
@@ -53,6 +57,8 @@ export async function guidedCreation(ctx, o = {}) {
     feat: { cantrips: [], spell: '', ability: '' }, versatile: { list: '', cantrips: [], spell: '', ability: '', skills: [] }, languages: [], alignment: '',
     expertise: [], classLanguages: [], masteries: [], invocation: '', // N3 : choix du niveau 1 des aptitudes de classe
     story: emptyStory(), storyExtra: '', storyPrev: null, // passé du personnage (facultatif) → notes de la fiche
+    hbBackground: '', // historique maison choisi (identifiant de la fiche), sinon ''
+    trinket: null, // babiole tirée (facultatif) : { roll, die, row }, rejoint le sac
     q: '', busy: false, errors: [], open: '',
   };
   // passé : idées tirées selon l'espèce, la classe et l'historique, mises en forme pour les notes de la fiche
@@ -142,17 +148,21 @@ export async function guidedCreation(ctx, o = {}) {
         t('g2.cr.bgSkills', { list: b.skills.map((k) => termText(skillTerm(k).en, skillTerm(k).fr)).join(', ') }),
         t('g2.cr.bgTool', { name: b.tool === 'gaming-set' ? t('g2.cr.gamingSet') : termText(TOOLS[b.tool].en, TOOLS[b.tool].fr) })].join(' · ')));
     }).join('');
-    const custom = optRadio('bg', 'background', '__custom', st.background, th('g2.cr.bgCustom'), th('g2.cr.bgCustomHint'));
+    const cur = st.hbBackground ? `hb:${st.hbBackground}` : st.background;
+    const hbCards = hbBackgrounds.map((x) => optRadio('bg', 'background', `hb:${x.id}`, cur, `${term(x.data.n, x.data.fr || x.data.n)} <span class="pill line">${th('ai.sheet.hb')}</span>`, th('ai.cr.hbBg'))).join('');
+    const custom = optRadio('bg', 'background', '__custom', cur, th('g2.cr.bgCustom'), th('g2.cr.bgCustomHint'));
     const bg = BACKGROUNDS[st.background];
     let more = '';
-    if (st.background === '__custom') more = `<div class="field" data-key="bg-c"><label for="g2-bgc">${th('g2.cr.bgCustomName')}</label><input id="g2-bgc" maxlength="60" value="${esc(st.customBackground)}" data-si="customBackground" data-keep="1" placeholder="${th('g2.cr.bgCustomPh')}"></div>`;
+    const hbBg = hbBackgrounds.find((x) => x.id === st.hbBackground);
+    if (hbBg) more = `<details class="g2-det" data-key="bg-hb" open><summary>${th('ai.cr.hbBgText', { name: termText(hbBg.data.n, hbBg.data.fr || hbBg.data.n) })}</summary><div class="prose small">${ctx.md(hbBg.data.d || '')}${(hbBg.data.tr || []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x || {})).map((x) => `<p><b>${esc(x.fr || x.n || '')}.</b> ${esc(x.d || '')}</p>`).join('')}</div></details>`;
+    if (st.background === '__custom' && !hbBg) more = `<div class="field" data-key="bg-c"><label for="g2-bgc">${th('g2.cr.bgCustomName')}</label><input id="g2-bgc" maxlength="60" value="${esc(st.customBackground)}" data-si="customBackground" data-keep="1" placeholder="${th('g2.cr.bgCustomPh')}"></div>`;
     if (bg?.tool === 'gaming-set') more += `<fieldset class="field" data-key="bg-gs"><legend>${th('g2.cr.gamingSet')}</legend>${seg('gs', Object.entries(TOOLS).filter(([, x]) => x.kind === 'gaming').map(([id, x]) => [id, termText(x.en, x.fr)]), st.backgroundTool, t('g2.cr.gamingSet'), { sc: 'backgroundTool' })}</fieldset>`;
     if (bg) {
       const f = (srdClasses?.feats || []).find((x) => x.id === bg.feat);
       if (f?.d) more += `<details class="g2-det" data-key="bg-feat"><summary>${th('g2.cr.featText', { name: termText(f.n, f.fr) })}</summary><div class="prose small" lang="en">${ctx.md(f.d)}</div></details>`;
       if (bg.feat === 'magic-initiate') more += `<p class="hint">${th('g2.cr.miLater')}</p>`;
     }
-    return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${custom}</div>${more}`;
+    return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${hbCards}${custom}</div>${more}`;
   };
 
   // ------------------------------------------------------------ étape : classe
@@ -317,9 +327,14 @@ export async function guidedCreation(ctx, o = {}) {
     return `<div class="field" data-key="f-name"><label for="g2-name">${th('g2.cr.name')}</label><input id="g2-name" maxlength="80" value="${esc(st.name)}" data-si="name" data-sc="nameDone" data-keep="1" required${st.name ? '' : ' data-autofocus'}></div>
       <fieldset class="field" data-key="f-lang"><legend>${th('g2.cr.languages', { n: st.languages.length })}</legend><p class="hint">${th('g2.cr.languagesHint', { list: [...known].map((id) => { const l = [...LANGUAGES.standard, ...LANGUAGES.rare].find((x) => x.id === id); return l ? termText(l.en, l.fr) : id; }).join(', ') })}</p><div class="g2-picks">${langs.map((l) => pick('languages', l.id, esc(termText(l.en, l.fr)), st.languages.includes(l.id), { disabled: !st.languages.includes(l.id) && st.languages.length >= 2, sc: 'languages' })).join('')}</div></fieldset>${clangHtml}
       <div class="field" data-key="f-al"><label for="g2-al">${th('g2.cr.alignment')}</label><select id="g2-al" data-sc="alignment"><option value="">${th('g2.cr.alignmentNone')}</option>${ALIGNMENTS.map(([en, fr]) => `<option value="${esc(en)}"${st.alignment === en ? ' selected' : ''}>${esc(termText(en, fr))}</option>`).join('')}</select></div>
+      ${trinketHtml()}
       ${storyHtml()}
       ${errs}${warns ? `<ul class="g2-msgs" data-key="warns">${warns}</ul>` : ''}${prev}`;
   };
+  // 4.0 (atelier-import) : babiole facultative, tirée dans la table des babioles (SRD 5.2.1 et babioles du MJ)
+  const trinketHtml = () => (trinkets.length ? `<fieldset class="field" data-key="f-trinket"><legend>${th('bab.cr.legend')}</legend><p class="hint">${th('bab.cr.hint')}</p>
+      ${st.trinket ? `<p class="bab-cr-r" data-key="trinket-r" aria-live="polite"><span class="pill line">${th('tbl.rolled', { roll: st.trinket.roll, die: st.trinket.die })}</span> ${esc(trinketText(st.trinket.row, ctx.lang))}</p>` : ''}
+      <div class="row wrap"><button type="button" class="btn sm" data-sa="trinket">${icon('dice')}<span>${th(st.trinket ? 'bab.cr.reroll' : 'bab.cr.roll')}</span></button>${st.trinket ? `<button type="button" class="btn sm ghost" data-sa="trinketOff">${icon('x')}<span>${th('bab.cr.remove')}</span></button>` : ''}</div></fieldset>` : '');
   // passé du personnage : une ligne modifiable par partie, un dé pour la relancer ; tout finit dans les notes de la fiche
   const storyHtml = () => {
     const open = hasStory(st.story) || st.storyExtra.trim() ? ' open' : '';
@@ -389,6 +404,7 @@ export async function guidedCreation(ctx, o = {}) {
     st.busy = true; s.redraw();
     try {
       const { sheet } = finalSheet(choices(), { spells, equipment, lang: ctx.lang });
+      if (st.trinket) sheet.inventory = [...(sheet.inventory || []), trinketItem(st.trinket.row)];
       const c = await api.post(ctx.path('/characters'), { name: st.name.trim(), sheet, shareGroup: 'status', shareGm: 'full' }, { queue: false });
       store.patch(charsKey(ctx), (d) => ({ ...(d || {}), items: [...(d?.items || []).filter((x) => x.id !== c.id), c] }));
       store.invalidate(charsKey(ctx));
@@ -405,6 +421,8 @@ export async function guidedCreation(ctx, o = {}) {
       back: (b, s2) => { const ss = steps(); moveTo(s2, ss[Math.max(0, ss.indexOf(st.step) - 1)]); },
       goto: (b, s2) => moveTo(s2, b.dataset.step),
       create: (b, s2) => create(s2),
+      trinket: (b, s2) => { st.trinket = drawTrinket(trinkets, () => (rand(1e9) - 1) / 1e9); s2.redraw(); if (st.trinket) announce(t('tbl.rolledA', { roll: st.trinket.roll, text: trinketText(st.trinket.row, ctx.lang) })); },
+      trinketOff: (b, s2) => { st.trinket = null; s2.redraw(); },
       // espèce
       species: (el, s2) => { st.species = el.value; st.origin = {}; st.versatile = { list: '', cantrips: [], spell: '', ability: '', skills: [] }; st.errors = []; s2.redraw(); },
       size: (el, s2) => { st.origin = { ...st.origin, size: el.value }; s2.redraw(); },
@@ -416,7 +434,7 @@ export async function guidedCreation(ctx, o = {}) {
       vskills: (el, s2) => { st.versatile = { ...st.versatile, skills: toggle(st.versatile.skills, el.value, el.checked) }; s2.redraw(); },
       vlist: (el, s2) => { st.versatile = { ...st.versatile, list: el.value, cantrips: [], spell: '' }; s2.redraw(); },
       // historique
-      background: (el, s2) => { st.background = el.value; st.bonus = {}; st.backgroundTool = ''; st.eqBg = 'A'; st.feat = { cantrips: [], spell: '', ability: '' }; st.skills = st.skills.filter((x) => !(BACKGROUNDS[el.value]?.skills || []).includes(x)); st.errors = []; s2.redraw(); },
+      background: (el, s2) => { const hb = el.value.startsWith('hb:') ? hbBackgrounds.find((x) => `hb:${x.id}` === el.value) : null; st.hbBackground = hb ? hb.id : ''; if (hb) st.customBackground = termText(hb.data.n, hb.data.fr || hb.data.n).slice(0, 60); st.background = hb ? '__custom' : el.value; st.bonus = {}; st.backgroundTool = ''; st.eqBg = 'A'; st.feat = { cantrips: [], spell: '', ability: '' }; st.skills = st.skills.filter((x) => !(BACKGROUNDS[el.value]?.skills || []).includes(x)); st.errors = []; s2.redraw(); },
       customBackground: (el) => { st.customBackground = el.value; },
       backgroundTool: (el, s2) => { st.backgroundTool = el.value; s2.redraw(); },
       // classe

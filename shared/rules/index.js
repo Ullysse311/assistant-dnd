@@ -28,3 +28,5 @@ export { ABILITIES, SKILLS, CONDITIONS, EXHAUSTION, ACTIONS_COMBAT, DAMAGE_TYPES
 // 2.10 (chantier T4) : fiches des versions de règles de 2014 (SRD 5.1, A5E, BFRD) : adaptateur et création guidée
 export * from './classic.js';
 export * from './classic-creation.js';
+// 4.0 (chantier atelier-import) : sous-classes maison de la campagne dans le moteur (instantané de la fiche)
+export { subclassDef, cleanDef, resourceMaxOf, resourceMaxText, withMaison, matchSubclass, maisonSubclass, isMaisonId } from './maison.js';

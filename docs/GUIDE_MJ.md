@@ -27,6 +27,8 @@ Toucher l'espace **MJ** ouvre son **hub** (3.0) : une carte par écran (Écran d
 
 **Mes tables** (Générateurs) : tes propres tables aléatoires, visibles par toi seul. **Nouvelle table**, puis une ligne par résultat : « 1-3 | Une patrouille de 2d4 gardes » donne une plage (sans numéros, chaque ligne a la même chance), les dés écrits dans un résultat sont lancés au tirage, et « [[Météo]] » tire aussi dans ta table « Météo ». **Lancer** affiche le jet et le résultat ; pendant une session, **Annoncer dans le fil commun** le montre à la table, et **Garder en fiche privée** l’enregistre dans tes fiches. **Exporter** et **Importer** passent tes tables d'une campagne à l'autre (fichier JSON).
 
+**Babioles** (4.0, en tête de **Mes tables**) : la table des babioles du SRD 5.2.1 (1d100 petits objets un peu mystérieux, en français et en anglais), pour garnir une salle ou les poches d'une créature. **Lancer**, puis **Annoncer dans le fil commun** ou **Garder en fiche privée**, comme tes tables. **Mes babioles** : écris les tiennes, une par ligne (100 au plus) ; elles s'ajoutent à la table (le dé grandit d'autant : 1d103 avec trois babioles à toi), ou la remplacent avec **Seulement mes babioles**. Les joueurs peuvent en tirer une à la création de leur personnage : tes babioles sont donc lisibles par la table.
+
 **Réglages → Campagne** (visible du seul MJ) :
 
 - **Réglages de jeu** : **Progression des personnages** (**Points d'expérience** ou **Jalons**) et **Statistiques des monstres pour les joueurs** (**Jamais visibles**, **Après révélation** — par défaut —, **Toujours visibles**). « Révélé » veut dire : monstre lié à une fiche de créature que tu as publiée au groupe, ou marquée « Montrer les statistiques aux joueurs ». La même règle vaut dans les Règles, la recherche, le bestiaire et pour Claude ; toi, tu vois tout.
@@ -130,6 +132,18 @@ Dans une campagne en SRD 5.1, Level Up A5E ou Black Flag, la **création guidée
 - **FP estimé** : la fiche d'un monstre maison te montre le FP estimé par le Grimoire (défense d'après les points de vie et la CA, attaque d'après les dégâts par round et l'attaque ou le DD). C'est un repère, pas une règle : sur les monstres du SRD, il tombe à deux rangs près neuf fois sur dix.
 
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
+
+### Atelier d'import et sous-classes maison (4.0)
+<!-- aide: maison-import -->
+
+**Réglages → Campagne → Contenu maison → Atelier d'import** (MJ) : pour que tes joueurs utilisent une sous-classe, un sort, un don, un historique, une espèce, un objet magique ou un monstre d'un livre que **tu possèdes** et qui n'est pas dans la version de règles de la campagne.
+
+- **Usage privé** : ce que tu colles reste dans **ta** campagne, pour ton groupe. Il n'apparaît jamais dans un export public, une page partagée ni l'écran de table d'une autre campagne. Le Grimoire ne contient aucun texte de ces livres : c'est toi qui l'apportes.
+- **Coller** : copie une ou plusieurs fiches d'un PDF ou d'une page web, en français ou en anglais, puis **Lire**. L'atelier sépare les fiches tout seul (une sous-classe commence à son nom suivi de « Sous-classe de … », un sort à son nom suivi de sa ligne de niveau) ; sinon, mets une ligne `---` entre deux fiches, ou choisis le genre.
+- **Aperçu** : une carte par fiche, avec ce qui a été lu (classe, aptitudes et leur niveau, ressources, sorts toujours préparés) et ce qui est à vérifier (pastille **À vérifier**). **Modifier** ouvre le formulaire complet de la fiche ; **Écarter** la laisse de côté. Les sorts de la table d'une sous-classe que la campagne ne connaît pas sont listés : **Créer « … »** ouvre un sort maison pré-rempli, ajouté au lot.
+- **Enregistrer** importe tout le lot d'un coup (en ajout, ou en remplaçant les fiches de même nom), publié pour la table ou en brouillon. Une fiche refusée n'importe rien et dit laquelle pose problème.
+- **Sous-classe maison** (formulaire) : la **Classe** (dans la liste), les aptitudes « 3 Nom. Texte » (niveau en tête), les **Ressources** (une par ligne : `Nom / Nom français | maximum | repos | niveau` ; maximum : un nombre, `pb` pour le bonus de maîtrise, `level` pour le niveau de classe, une caractéristique comme `wis`, ou des paliers `3:1, 7:2` ; repos : `long`, `short`, `short1` pour « une au repos court, toutes au repos long », ou `none`), les **Sorts toujours préparés** (`3: Sort, Sort`, un niveau de classe par ligne) et, s'il le faut, l'incantation que donne la sous-classe.
+- **Sur les fiches** : une sous-classe maison **publiée** est proposée à la montée de niveau du bon niveau, pour sa classe. Ses aptitudes s'affichent sur la fiche au bon niveau, avec leur texte ; ses ressources se suivent et se rechargent aux repos ; ses sorts sont toujours préparés, sans compter dans les sorts préparés. Un personnage qui portait déjà le nom de la sous-classe (créé ou importé avant) y est rattaché tout seul quand tu l'enregistres ; le nombre de personnages rattachés s'affiche, et leur journal le note. Une sous-classe de la version de règles n'est jamais remplacée ; un brouillon n'est jamais rattaché ; si tu retires la fiche maison, les fiches gardent leurs aptitudes et leurs ressources, sans le texte.
 
 ### Ma bibliothèque (3.2)
 <!-- aide: bibliotheque -->

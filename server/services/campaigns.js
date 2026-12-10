@@ -22,6 +22,7 @@ import { forget as forgetAmbiance } from './ambiance.js';
 import { cleanFollowerRules } from '../../shared/followers.js';
 import { onMemberGone as pretiresRendus } from './pretires.js'; // 3.2 (JO8)
 import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
+import { cleanTrinketSettings } from '../../shared/babioles.js';
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -61,6 +62,12 @@ export function checkSettings(settings, { creating = false } = {}) {
     const f = cleanFollowerRules(s.followers);
     if (!f) throw bad('Réglages des suivants invalides.', 'bad_request');
     s.followers = f;
+  }
+  // 4.0 (atelier-import) : babioles du MJ ajoutées à la table du SRD (shared/babioles.js) ; null remet la table seule
+  if (s.babioles !== undefined) {
+    const b = cleanTrinketSettings(s.babioles);
+    if (b === undefined) throw bad('Babioles du MJ invalides : une liste de textes (100 au plus) attendue.', 'bad_request');
+    s.babioles = b;
   }
   // dons de la version aux améliorations de caractéristique des fiches de 2014 (2.10, T4) : réglage du MJ, éteint par défaut
   if (s.classicFeats !== undefined && typeof s.classicFeats !== 'boolean') throw bad('Réglage « dons de la version » : oui ou non attendu.', 'bad_request');

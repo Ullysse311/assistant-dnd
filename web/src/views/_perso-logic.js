@@ -5,7 +5,7 @@
 import {
   normSpells, normalizeSheet, derive, spellStatus, alwaysPrepared, castOptions, spellEntry, classSpellList, speciesSpells,
   SPELLCASTING, XP_THRESHOLDS, srdWeapon, srdArmor, buildCharacter, STANDARD_ARRAY, POINT_BUY, pointBuyCost, BONUS_CANTRIPS,
-  getClass, apply as applyRule, sheetSkillId, SKILLS, FEATS, spellcastingOf,
+  getClass, apply as applyRule, sheetSkillId, SKILLS, FEATS, spellcastingOf, subclassDef, withMaison, isMaisonId,
 } from '../../../shared/rules/index.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -515,3 +515,25 @@ export function skillTerm(id) {
 }
 /** Classe affichée : { en, fr } ou null. */
 export const classTerm = (id) => { const c = getClass(id); return c ? { en: c.en, fr: c.fr } : null; };
+
+// ------------------------------------------------------------ 4.0 (atelier-import) : sous-classes maison de la campagne
+const nameKey = (s) => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
+/**
+ * Sous-classes maison publiées de la campagne (GET …/homebrew : items) → définitions du moteur (shared/rules/maison.js), sorts
+ * cités résolus dans les sorts maison puis dans `srd` (fiches de sorts de la version). Même calcul que le serveur
+ * (services/maison-fiche.js), qui reste seul à écrire l'instantané de la fiche ; ici, pour proposer et prévisualiser.
+ */
+export function homebrewSubclasses(items, srd = []) {
+  const list = Array.isArray(items) ? items : [];
+  const idx = new Map();
+  const add = (r) => { for (const n of [r?.n, r?.fr, String(r?.id || '').replace(/-/g, ' ')]) { const k = nameKey(n); if (k && !idx.has(k)) idx.set(k, r.id); } };
+  for (const x of list) if (x?.kind === 'sort' && x.published !== false) add(x.data);
+  for (const r of srd || []) add(r);
+  return list.filter((x) => x?.kind === 'sousclasse' && x.published !== false && isMaisonId(x.ref))
+    .map((x) => subclassDef(x.ref, x.data, { classId: getClass(x.data?.cls)?.id || null, spellId: (n) => idx.get(nameKey(n)) || null })).filter(Boolean);
+}
+/** Fiche à calculer pour une montée de niveau : avec l'instantané de la sous-classe maison choisie (aperçu, options). */
+export function sheetWithSubclass(sheet, defs, subclass) {
+  const def = isMaisonId(subclass) ? (defs || []).find((x) => x.id === subclass) : null;
+  return def ? withMaison(sheet, def) : sheet;
+}

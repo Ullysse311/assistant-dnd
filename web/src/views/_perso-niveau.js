@@ -19,7 +19,7 @@ import {
   ABILITIES, CLASS_START, LANGUAGES, SPELLCASTING, normSpells, sheetSkillId, XP_THRESHOLDS, CLASS_OPTIONS, TOOLS,
 } from '../../../shared/rules/index.js';
 import { act, charsKey, createEntry } from './_espace.js';
-import { advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
+import { homebrewSubclasses, sheetWithSubclass, advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
@@ -77,6 +77,9 @@ export async function guidedLevelUp(ctx, c0) {
   if (d0.level >= 20 && !light) { toast(t('g2.lvl.max'), { type: 'warn' }); return null; }
   const spells = light ? [] : await srdData('srd-sorts.json');
   const srdClasses = await srdData('srd-classes.json');
+  // 4.0 (atelier-import) : sous-classes maison publiées de la campagne, proposées avec celles du SRD
+  const hbItems = light || !ctx.path ? [] : await ctx.api.get(ctx.path('/homebrew')).then((r) => r?.items || []).catch(() => []);
+  const hbSubs = homebrewSubclasses(hbItems, spells);
   const lib = new Map((spells || []).map((r) => [r.id, r]));
   const mode = progressionMode(ctx.campaign);
   const st = {
@@ -87,7 +90,9 @@ export async function guidedLevelUp(ctx, c0) {
   };
   const classId = () => (st.classId === '__new' ? st.other : st.classId);
   // N4 : la sous-classe choisie dans cette montée compte déjà (Maîtrises supplémentaires, Évocateur érudit, aptitudes du niveau 3)
-  const opts = () => (classId() ? levelUpOptions(c.sheet, classId(), { subclass: st.subFree.trim() ? '' : st.subclass }) : null);
+  // fiche calculée : avec l'instantané de la sous-classe maison choisie (le serveur pose le sien à l'enregistrement)
+  const base = () => sheetWithSubclass(c.sheet, hbSubs, st.subFree.trim() ? '' : st.subclass);
+  const opts = () => (classId() ? levelUpOptions(base(), classId(), { subclass: st.subFree.trim() ? '' : st.subclass, homebrew: hbSubs }) : null);
   const hasChoices = () => { const o = opts(); return !!o && o.choices.some((x) => !SPELL_KINDS.includes(x.kind)); };
   const hasSpells = () => { const o = opts(); return !!o && (o.choices.some((x) => SPELL_KINDS.includes(x.kind)) || canReplace(o) || bonusCantrips() > 0); };
   const steps = () => (light ? ['light'] : ['class', ...(hasChoices() ? ['choices'] : []), ...(hasSpells() ? ['spells'] : []), 'recap']);
@@ -114,7 +119,7 @@ export async function guidedLevelUp(ctx, c0) {
   const preview = () => {
     const r = args();
     if (r.error) return { error: t(r.error.key, r.error.vars) };
-    try { return { res: applyRule(c.sheet, light ? 'levelUp' : 'advance', r.args, { lang: ctx.lang }), args: r.args }; } catch (e) { return { error: e.message }; }
+    try { return { res: applyRule(light ? c.sheet : base(), light ? 'levelUp' : 'advance', r.args, { lang: ctx.lang }), args: r.args }; } catch (e) { return { error: e.message }; }
   };
 
   // --- rendu des étapes
@@ -174,7 +179,7 @@ export async function guidedLevelUp(ctx, c0) {
     for (const ch of o.choices) {
       if (ch.kind === 'subclass') {
         out.push(`<fieldset class="field" data-key="ch-sub"><legend>${th('g2.lvl.subclass')}</legend><p class="hint">${th('g2.lvl.subHint')}</p>
-          <div class="stack tight">${ch.options.map((x) => `<label class="esp-visopt" data-key="sub-${x.id}"><input type="radio" name="sub" value="${x.id}" data-sc="sub"${st.subclass === x.id && !st.subFree ? ' checked' : ''}><span><b>${term(x.en, x.fr)}</b><small>${th('g2.lvl.srdSub')}</small></span></label>`).join('')}</div>
+          <div class="stack tight">${ch.options.map((x) => `<label class="esp-visopt" data-key="sub-${x.id}"><input type="radio" name="sub" value="${x.id}" data-sc="sub"${st.subclass === x.id && !st.subFree ? ' checked' : ''}><span><b>${term(x.en, x.fr)}</b><small>${th(x.homebrew ? 'ai.lvl.hbSub' : 'g2.lvl.srdSub')}</small></span></label>`).join('')}</div>
           <div class="field"><label for="g2-subfree">${th('g2.lvl.subFree')}</label><input id="g2-subfree" maxlength="60" autocomplete="off" value="${esc(st.subFree)}" data-si="subFree" data-keep="1" placeholder="${th('g2.lvl.subFreePh')}"><p class="hint">${th('g2.lvl.subFreeHint')}</p></div></fieldset>`);
       } else if (ch.kind === 'feat' || ch.kind === 'epic-boon') out.push(featBlock(o, ch.kind));
       else if (ch.kind === 'skill') {

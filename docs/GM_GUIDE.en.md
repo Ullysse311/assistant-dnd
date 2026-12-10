@@ -27,6 +27,8 @@ Tapping the **GM** space opens its **hub** (3.0): one card per screen (GM screen
 
 **My tables** (Generators): your own random tables, visible to you only. **New table**, then one line per result: "1-3 | A patrol of 2d4 guards" sets a range (without numbers, every line has the same chance), dice written in a result are rolled when you roll, and "[[Weather]]" also rolls on your "Weather" table. **Roll** shows the roll and the result; during a session, **Post to the shared log** shows it to the table, and **Keep as a private page** saves it to your pages. **Export** and **Import** move your tables from one campaign to another (JSON file).
 
+**Trinkets** (4.0, at the top of **My tables**): the SRD 5.2.1 trinket table (1d100 small, slightly mysterious items, in English and French), to fill a dungeon room or a creature's pockets. **Roll**, then **Post to the shared log** or **Keep as a private page**, like your tables. **My trinkets**: write your own, one per line (100 at most); they are added to the table (the die grows accordingly: 1d103 with three trinkets of yours), or replace it with **Only my trinkets**. Players can roll one when creating their character, so your trinkets can be read by the table.
+
 **Settings → Campaign** (visible to the GM only):
 
 - **Game settings**: **Character advancement** (**Experience Points** or **Milestones**) and **Monster stats for players** (**Never shown**, **Once revealed** — the default —, **Always shown**). "Revealed" means: the monster is linked to a creature page you shared with the group, or marked "Show the stats to the players". The same rule applies in Rules, search, the bestiary and for Claude; you always see everything.
@@ -130,6 +132,18 @@ In an SRD 5.1, Level Up A5E or Black Flag campaign, players' **guided creation**
 - **Estimated CR**: a homebrew monster's entry shows you the CR estimated by the Grimoire (defense from hit points and AC, offense from damage per round and attack or DC). It is a guide, not a rule: on SRD monsters it lands within two steps nine times out of ten.
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
+
+### Import workshop and homebrew subclasses (4.0)
+<!-- aide: maison-import -->
+
+**Settings → Campaign → Homebrew content → Import workshop** (GM): so your players can use a subclass, spell, feat, background, species, magic item or monster from a book **you own** that is not in the campaign's rules version.
+
+- **Private use**: what you paste stays in **your** campaign, for your group. It never appears in a public export, a shared page or another campaign's table screen. The Grimoire contains no text from those books: you bring it.
+- **Paste**: copy one or more entries from a PDF or a web page, in English or French, then **Read**. The workshop splits the entries itself (a subclass starts at its name followed by "… Subclass", a spell at its name followed by its level line); otherwise put a `---` line between two entries, or pick the kind.
+- **Preview**: one card per entry, with what was read (class, features and their level, resources, always-prepared spells) and what needs checking (**To check** pill). **Edit** opens the entry's full form; **Leave out** sets it aside. The spells of a subclass table that the campaign does not know are listed: **Create "…"** opens a prefilled homebrew spell, added to the batch.
+- **Save** imports the whole batch at once (added, or replacing the entries with the same name), published for the table or as drafts. A rejected entry imports nothing and says which one is wrong.
+- **Homebrew subclass** (form): the **Class** (from the list), the features "3 Name. Text" (level first), the **Resources** (one per line: `Name / French name | maximum | rest | level`; maximum: a number, `pb` for the Proficiency Bonus, `level` for the class level, an ability such as `wis`, or steps `3:1, 7:2`; rest: `long`, `short`, `short1` for "one on a short rest, all on a long rest", or `none`), the **Always-prepared spells** (`3: Spell, Spell`, one class level per line) and, if needed, the spellcasting the subclass grants.
+- **On sheets**: a **published** homebrew subclass is offered when levelling up at the right level, for its class. Its features show on the sheet at the right level, with their text; its resources are tracked and recharge on rests; its spells are always prepared and do not count against prepared spells. A character who already carried the subclass name (created or imported earlier) is linked to it automatically when you save it; the number of linked characters is shown, and their log records it. A subclass from the rules version is never replaced; a draft is never linked; if you remove the homebrew entry, sheets keep their features and resources, without the text.
 
 ### My library (3.2)
 <!-- aide: bibliotheque -->

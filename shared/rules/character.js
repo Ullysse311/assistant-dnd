@@ -16,8 +16,9 @@ import { featureAction, featureList, initiativeOffers, initiativeRules } from '.
 import { normXpLog, xpInfo, xpAction } from './xp.js';
 import {
   getClass, getSpecies, subclassId, profBonus, spellSlots, spellAbility, casterType, registerClassic,
-  characterResources, classStats, fixedHp, findResourceDefs,
+  characterResources, classStats, fixedHp, findResourceDefs, getSubclass,
 } from './classes.js';
+import { registerMaison } from './maison.js'; // 4.0 (atelier-import) : sous-classes maison (instantané de la fiche)
 import { ABILITIES, ABILITY_IDS, SKILLS, conditionInfo, findCondition, findDamageType, COINS, ITEM_CATEGORIES, coinId } from '../i18n-terms.js';
 import { SPELL_ACTIONS } from './spells.js';
 import { TOOLS, toolEntry } from './tools.js';
@@ -182,6 +183,9 @@ function normalize(s, defaultName = 'Sans nom') {
   // 2.10 (T4) : version de règles d'une fiche classique et instantané de ses définitions (classic.js), inscrit avant tout calcul
   const rules = s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && Object.keys(s.rules.classes || {}).length && registerClassic(s.rules) ? s.rules : null;
   if (rules) s.ruleset = rules.ruleset; else { delete s.rules; if (s.ruleset !== undefined) s.ruleset = 'srd52'; }
+  // 4.0 (atelier-import) : sous-classes maison de la campagne (instantané posé par le serveur), inscrites avant tout calcul
+  const maison = rules ? null : registerMaison(s.maison);
+  if (maison) s.maison = maison; else { if (rules) registerMaison(null); delete s.maison; }
   const sp = isClassicId(s.species) && rules?.species?.id !== s.species ? null : getSpecies(s.species);
   s.species = sp ? sp.id : slug(s.species);
   s.size = str(s.size) || sp?.size || 'Medium';
@@ -441,6 +445,7 @@ const ETAPES_FICHE = [
   } },
   { nom: 'vitesse', f(s) { return speedInfo(s, { level: bases(s).lvl }); } },
   { nom: 'sorts', f(s) {
+    void s.maison; // 4.0 : type de lanceur d'une sous-classe maison (lu par le moteur incrémental comme un champ de la fiche)
     const { pb, md } = bases(s);
     const innate = hasEffect(s, 'innate-sorcery') ? 1 : 0; // Innate Sorcery (p. 65) : DD des sorts d'ensorceleur +1
     const dcB = collectBonuses(s, 'spellDc'), saB = collectBonuses(s, 'spellAttack');
@@ -500,10 +505,11 @@ const ETAPES_FICHE = [
   { nom: 'xp', f(s) { return xpInfo(s, bases(s).lvl); } },
   { nom: 'aptitudes', f(s) { return featureList(s); } },
   { nom: 'fiche', f(s) {
+    void s.maison; // 4.0 : nom d'une sous-classe maison
     const { pb, md } = bases(s);
     return {
       species: getSpecies(s.species),
-      classes: s.classes.map((e) => { const c = getClass(e.id); const sub = c?.subclasses[e.subclass]; return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || e.subclass }; }),
+      classes: s.classes.map((e) => { const c = getClass(e.id); const sub = getSubclass(e.id, e.subclass); return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || sub?.en || e.subclass, ...(sub?.cls ? { homebrew: true } : {}) }; }),
       tools: s.tools.map((t) => { const ab = t.ability || t.ab || 'dex'; return { ...t, bonus: md[ab] + int(t.prof) * pb, en: t.nameEn || t.en || t.name || t.fr || '', fr: t.name || t.fr || t.nameEn || t.en || '' }; }),
       attunementMax: s.classes.some((e) => e.id === 'rogue' && e.subclass === 'thief' && e.level >= 13) ? 4 : 3,
       bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
@@ -559,13 +565,15 @@ function assemblerFiche(s, r) {
 
 /** Règles d'une fiche classique (2014) inscrites par normalize() : rejouées quand un résultat est repris tel quel. */
 const reglesClassiques = (s) => (s.rules && typeof s.rules === 'object' && isClassicRuleset(s.rules.ruleset) && Object.keys(s.rules.classes || {}).length ? s.rules : null);
+// 4.0 (atelier-import) : avec l'instantané des sous-classes maison, rejoué de même
+const souvenirFiche = (s) => { const regles = reglesClassiques(s); return regles || s.maison ? { regles, maison: s.maison || null } : null; };
 const MOTEUR_FICHE = moteurIncremental({
   // copie complétée : tolère les fiches anciennes ou partielles (`copie` : relue depuis la clé exacte, identique à clone)
   preparer: (sheet, copie) => sync(normalize(sheet ? copie ?? clone(sheet) : {})),
   etapes: ETAPES_FICHE,
   assembler: assemblerFiche,
-  souvenir: reglesClassiques,
-  apresReprise: (regles) => { if (regles) registerClassic(regles); },
+  souvenir: souvenirFiche,
+  apresReprise: (m) => { registerMaison(m?.maison || null); if (m?.regles) registerClassic(m.regles); },
 });
 const abilityCapacity = (str0, mult) => Math.round(str0 * mult * 10) / 10;
 const legacyBonusList = (s) => [
