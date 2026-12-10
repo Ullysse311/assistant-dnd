@@ -203,6 +203,20 @@ test('repère de l’hôte : nettoyé (aucun texte libre), points du bilan de sa
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('droit d’exécution : les scripts de deploy/ lancés directement (sudo, cron) sont exécutables dans git, donc dans l’archive (3.2.1)', () => {
+  const directs = fs.readdirSync(path.join(ROOT, 'deploy')).filter((n) => n.endsWith('.sh') && n !== 'lib.sh');
+  for (const n of ['continu.sh', 'durcir.sh', 'update.sh', 'backup.sh', 'restore.sh']) assert.ok(directs.includes(n), n);
+  // l'archive de version vient de « git archive » : c'est le mode noté dans git qui compte
+  const g = spawnSync('git', ['ls-files', '-s', '--', 'deploy'], { cwd: ROOT, encoding: 'utf8' });
+  if (g.status === 0 && g.stdout.trim()) {
+    const modes = Object.fromEntries(g.stdout.trim().split('\n').map((l) => { const [m, , , f] = l.split(/\s+/); return [path.basename(f), m]; }));
+    for (const n of directs) assert.equal(modes[n], '100755', `deploy/${n} doit être noté exécutable dans git (git update-index --chmod=+x)`);
+    assert.equal(modes['lib.sh'], '100644', 'lib.sh est lu par les autres (source), pas lancé');
+  } else if (process.platform !== 'win32') {
+    for (const n of directs) assert.ok(fs.statSync(path.join(ROOT, 'deploy', n)).mode & 0o100, `deploy/${n} exécutable`);
+  }
+});
+
 test('bash -n : tous les scripts shell de deploy/ et scripts/ sont syntaxiquement valides', { skip: SKIP }, () => {
   const scripts = ['deploy', 'scripts'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((n) => n.endsWith('.sh')).map((n) => path.join(d, n)));
   for (const s of ['deploy/continu.sh', 'deploy/durcir.sh', 'deploy/restore.sh', 'scripts/serveur-distant.sh']) assert.ok(scripts.includes(s), s);

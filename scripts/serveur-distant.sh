@@ -334,7 +334,9 @@ case $mode in
   continu)
     a=${3:-}
     case $a in --verifier | --appliquer | --retirer) ;; *) echo "Action inconnue : $a" >&2; exit 2 ;; esac
-    [[ -x $D/continu.sh ]] || { echo "deploy/continu.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    [[ -f $D/continu.sh ]] || { echo "deploy/continu.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    # 3.2.1 : l'archive de la 3.2.0 l'a livré sans le droit d'exécution (lancé directement, et par la tâche cron) : rendu ici
+    [[ -x $D/continu.sh ]] || chmod 755 -- "$D/continu.sh" || { echo "deploy/continu.sh n'est pas exécutable et n'a pas pu le devenir." >&2; exit 2; }
     if [[ ${4:-} == --effacer ]]; then exec "$D/continu.sh" "$a" --effacer; fi
     exec "$D/continu.sh" "$a"
     ;;
@@ -383,7 +385,9 @@ case $mode in
   durcir)
     a=${3:-}
     case $a in --verifier | --appliquer | --retirer) ;; *) echo "Action inconnue : $a" >&2; exit 2 ;; esac
-    [[ -x $D/durcir.sh ]] || { echo "deploy/durcir.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    [[ -f $D/durcir.sh ]] || { echo "deploy/durcir.sh absent : mets d'abord le serveur à jour (3.2 ou plus)." >&2; exit 2; }
+    # 3.2.1 : l'archive de la 3.2.0 l'a livré sans le droit d'exécution (lancé directement, et par la tâche cron) : rendu ici
+    [[ -x $D/durcir.sh ]] || chmod 755 -- "$D/durcir.sh" || { echo "deploy/durcir.sh n'est pas exécutable et n'a pas pu le devenir." >&2; exit 2; }
     if [[ ${4:-} == --image-hebdo ]]; then exec "$D/durcir.sh" "$a" --image-hebdo; fi
     exec "$D/durcir.sh" "$a"
     ;;

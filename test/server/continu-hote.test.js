@@ -287,6 +287,34 @@ test('serveur.mjs durcir : rapport en lecture seule + analyse des dépendances (
   } finally { h.fin(); }
 });
 
+test('3.2.1 : serveur en 3.2.0 (continu.sh et durcir.sh livrés sans droit d’exécution) : serveur.mjs les rend exécutables, puis les lance', { skip: SKIP, timeout: 120_000 }, async () => {
+  const h = hote();
+  try {
+    // comme l'archive de la 3.2.0 : rw-rw-r--, que « [[ -x ]] » refusait (« deploy/continu.sh absent »)
+    fs.chmodSync(path.join(h.R, 'deploy', 'continu.sh'), 0o664);
+    fs.writeFileSync(path.join(h.R, 'deploy', 'durcir.sh'), '#!/bin/bash\necho @@DURCIR\necho a_corriger=0\n', { mode: 0o664 });
+    fs.chmodSync(path.join(h.R, 'deploy', 'durcir.sh'), 0o664);
+    const p = pc(h);
+    p.ctx.audit = async () => ({ ok: false, erreur: 'hors ligne' });
+    const v = await commandeContinu(p.ctx, {});
+    assert.equal(v.etat.actif, '0');
+    assert.ok(fs.statSync(path.join(h.R, 'deploy', 'continu.sh')).mode & 0o100, 'continu.sh rendu exécutable');
+    const a = await commandeContinu(p.ctx, { appliquer: true, oui: true });
+    assert.ok(a.lignes.some((l) => /allumée/.test(l)), a.lignes.join('\n'));
+    // la tâche de chaque minute lance le script directement : il doit être exécutable
+    assert.match(fs.readFileSync(path.join(h.cron, 'grimoire-continu'), 'utf8'), /continu\.sh --passage/);
+    const r = spawnSync(path.join(h.R, 'deploy', 'continu.sh'), ['--passage', '--quiet'], { encoding: 'utf8', env: h.env, timeout: 60_000 });
+    assert.equal(r.status, 0, r.stderr);
+    const d = await commandeDurcir(p.ctx, {});
+    assert.equal(d.etat.a_corriger, '0');
+    assert.ok(fs.statSync(path.join(h.R, 'deploy', 'durcir.sh')).mode & 0o100, 'durcir.sh rendu exécutable');
+    // un script vraiment absent reste signalé comme tel
+    fs.rmSync(path.join(h.R, 'deploy', 'durcir.sh'));
+    await assert.rejects(commandeDurcir(p.ctx, {}), /durcir\.sh absent/);
+    p.fin();
+  } finally { h.fin(); }
+});
+
 test('deposer (AD2) : archive envoyée, rangée dans les données (maj/, 3 gardées), vue par la page Mise à jour avec ses notes et la commande', { skip: SKIP, timeout: 60_000 }, async () => {
   const h = hote();
   try {
