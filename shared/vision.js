@@ -13,9 +13,10 @@
    gabarits) et en ligne de vue depuis le centre du jeton ; les murs (« # ») et les portes fermées (« + » non ouvertes)
    arrêtent la vue et la lumière ; un mur se voit lui-même. 4.0 (plans-lieux) : les murs fins et les portes fermées posés
    sur les arêtes d'un plan (shared/plan.js) arrêtent aussi la vue et la lumière (leur ombre part de l'arête : la case
-   d'en face n'est pas vue), un objet qui bloque la vue (étagère, colonne…) se comporte comme un mur sur ses cases. Ligne de vue par ombres angulaires, anneau par anneau autour
-   du jeton (cases carrées comme hexagones) ; le calcul est borné au rayon utile (vision dans le noir, lumières à
-   portée ; toute la carte seulement quand la lumière ambiante éclaire). Vue du groupe = union des yeux : personnages
+   d'en face n'est pas vue), un objet qui bloque la vue (étagère, colonne…) se comporte comme un mur sur ses cases.
+   Ligne de vue par ombres angulaires, anneau par anneau autour du jeton (cases carrées comme hexagones) ; le calcul est
+   borné au rayon utile (vision dans le noir, lumières à portée ; toute la carte seulement quand la lumière ambiante
+   éclaire). Vue du groupe = union des yeux : personnages
    des joueurs et jetons contrôlés par un joueur, non cachés.
 
    map.data.board.vision (facultatif ; écrit seulement par les opérations du plateau, jamais servi tel quel aux joueurs) :
