@@ -456,6 +456,21 @@ In the **Board** panel, the **Vision and light** box brings a dungeon's darkness
 - What players see: the area they see in full, what they see in dim light under a light veil, explored squares out of sight under a dark veil (the map can still be made out), and the fog for the rest. They never receive your trackers, set darkvision, or lights placed where they can't see. Grimoire method: a square counts as seen if its center is within range and in line of sight of the token's center; distances between centers, like templates.
 - Limits: only darkvision is handled (not blindsight or truesight); no bullseye-lantern cone; lifting the fog as they pass doesn't rebuild the players' picture of an imported image map.
 
+### Building plans: thin walls, doors, furniture, floors and levels
+
+On a square-grid map (blank, generated or imported), **Draw** mode offers a third palette, **Building**, to lay out the inside of an inn, a manor or a tower without spending a whole cell on each wall. A map without a plan stays exactly as before; hex maps have no plan.
+
+- **Thin wall**: drag from one cell corner to another (the wall follows the cell edges, straight or as a staircase); drawing over a wall erases it, tapping a single edge sets or removes it. Doors and windows already placed are kept.
+- **Door, window**: choose the **Opening** (**Door**, **Open door**, **Locked**, **Secret**, **Window**) then tap the edge where it goes; the same opening a second time removes it. A locked door is a closed door for the players; a secret door is a wall for them until you show it.
+- **Room**: drag from corner to corner: thin walls all around (openings on the outline are kept), inner walls removed, floor set, and a room to name with **Select** (like dungeon rooms).
+- **Furniture**: choose the **Object** (about fifty, sorted by room: table, counter, barrels, bed, fireplace, forge, altar, statue, stairs, ladder, trapdoor, well, tree…) then tap a cell. With **Select**, an object can be dragged, **Rotate**d a quarter turn, renamed ("Boar's counter"), hidden from the players (**Secret**), and a fireplace, brazier or candelabrum can be **Put out** or **Light**ed. A wardrobe, a bookcase, a column, a statue or a tree block sight; a table or a barrel do not.
+- **Floor**: paint a floor cell by cell (wooden floor, flagstones, cobblestones, packed earth, carpet, water, grass, sand, marble, tiles, straw); **Plan eraser** removes the floor, objects, walls and doors of the cells you touch.
+- **Undo** / **Redo** work for the plan like for everything else, by touch or with the mouse.
+- **In play**: board vision and light stop at thin walls and closed doors, and go through windows and open doors; a lit fireplace lights the room. In **View** mode, tap a cell next to a door: **Open the door (east)** / **Close the door (east)** (or **Show the secret door**) changes the door for the whole table live, without touching the map drawing. Players never receive what lies behind a closed door, nor secret objects, nor locked or secret doors as such, nor the plan of cells still under fog.
+- **Floors**: **Add a floor** (below the **Building** palette tools) creates a new map with the same grid, filed with the first one; a **Floors** bar (Ground floor, Floor 1, Basement 1…) switches between them. **Building floor** sets the level and the name. Stairs, a ladder or a trapdoor can **Lead to** another floor: tap its cell then **Take the passage**.
+- **Universal VTT file** (**New map**): a `.dd2vtt`, `.uvtt` or `.df2vtt` file exported by a mapping program gives the background image, the grid, walls, doors and lights, placed on the cell edges. The file is checked in your browser (size, number of walls and doors) before anything is sent; the image goes through the usual file upload.
+- Limits: thin walls stop sight and light, not token movement yet; furniture icons are not in the PNG export; a Universal VTT wall lying exactly on the image border is ignored (there is nothing beyond).
+
 ### The living region map: expedition routes and cell memory
 
 On an outdoor map (hexes or squares with terrain), in **View** mode, the **Region** panel offers **Turn on the region map**. It becomes the shared memory of every expedition in the campaign.
