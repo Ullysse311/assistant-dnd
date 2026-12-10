@@ -5,7 +5,7 @@
 // - à la montée de niveau (choix d'une sous-classe maison, par son identifiant « hb-… » ou son nom) et à chaque écriture de
 //   la fiche (création, édition libre) ;
 // - quand le MJ crée, modifie ou importe une sous-classe ou un sort maison : un personnage qui portait déjà l'identifiant ou
-//   le nom de la sous-classe (« Cercle du Berger » écrit à la main) s'y rattache tout seul, avec une révision « Sous-classe
+//   le nom de la sous-classe (« Cercle de la Brume murmurante » écrit à la main) s'y rattache tout seul, avec une révision « Sous-classe
 //   maison rattachée » (historique, annulable) ;
 // - les sorts toujours préparés de la sous-classe sont recopiés sur la fiche (action spellSync du moteur), sans compter
 //   dans les sorts préparés.

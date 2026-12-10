@@ -525,6 +525,8 @@ const EXACT = {
   'Marque du carnet introuvable.': 'Logbook mark not found.',
   'Ta bibliothèque garde 500 éléments au plus : retires-en d\'abord.': 'Your library keeps at most 500 items: remove some first.',
   'Ta bibliothèque est pleine (images) : retires-en une carte ou un portrait d’abord.': 'Your library is full (images): remove a map or a portrait first.',
+  // 4.0 (chantier atelier-import) : babioles du MJ
+  'Babioles du MJ invalides : une liste de textes (100 au plus) attendue.': 'Invalid GM trinkets: a list of texts (at most 100) is expected.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {
@@ -548,6 +550,9 @@ const SMTP_EN = [
 ];
 const smtpEn = (s) => { for (const [re, fn] of SMTP_EN) { const m = String(s).match(re); if (m) return fn(m); } return s; };
 const PATTERNS = [
+  // 4.0 (chantier atelier-import) : sous-classe maison (ressources, table de sorts)
+  [/^Ressource « (.+) » : maximum illisible \(un nombre, pb, level, une caractéristique comme wis, ou des paliers 3:1, 7:2\)\.$/s, (m) => `Resource “${m[1]}”: unreadable maximum (a number, pb, level, an ability such as wis, or steps 3:1, 7:2).`],
+  [/^Champ « (.+) » : 12 sorts au plus par niveau\.$/, (m) => `Field “${m[1]}”: at most 12 spells per level.`],
   // 3.2 (lot 10, MJ7) : carnet de bord du MJ
   [/^Le carnet garde (\d+) marques par session au plus\.$/, (m) => `The logbook keeps at most ${m[1]} marks per session.`],
   [/^Le carnet garde (\d+) marques ouvertes au plus : marque-en d’abord comme faites\.$/, (m) => `The logbook keeps at most ${m[1]} open marks: mark some as done first.`],
