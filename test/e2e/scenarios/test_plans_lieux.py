@@ -6,12 +6,17 @@ Plateau : Tobin (personnage de julien) dans la pièce, un Goblin dehors, dans l'
 julien (français, téléphone 390) : le plan (murs, porte) est dessiné, le Goblin n'est ni dans la page ni dans la
 réponse du serveur tant que la porte est fermée. noah choisit la case devant la porte et l'ouvre en direct : le Goblin
 apparaît chez julien ; refermée, il disparaît de nouveau. Téléphone tactile 390 pour le MJ : outils du plan sans
-débordement, cibles de 44 px. Captures plans_* dans test/e2e/shots."""
+débordement, cibles de 44 px.
+Second scénario : noah importe un fichier Universal VTT fabriqué pour les tests (taverne 8 × 6, cloison, porte, lumière),
+ajoute un étage, passe de l'un à l'autre par la barre « Floors », relie un escalier à l'étage et prend le passage.
+Captures plans_* dans test/e2e/shots."""
+import os
 from lib import test, new_page, login, settle, go, shot, no_overflow
 
 TOP = 'dialog.sheet[open]:not(.out)'
 COLS, ROWS, S = 12, 8, 40
 W, H = COLS * S, ROWS * S
+UVTT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'fixtures', 'uvtt', 'taverne.dd2vtt')
 DOOR_KEY = 'v%d' % (3 * (COLS + 1) + 6)   # bord gauche de la case (6, 3) = mur est de la pièce
 FRONT = 3 * COLS + 5                      # case (5, 3), devant la porte, dans la pièce
 
@@ -257,3 +262,113 @@ def _plans(b, st):
     shot(pt, 'plans_outils_en_390', full_page=True)
     clean(pt)
     assert not pt.errors, pt.errors
+
+
+@test('plans de lieux : import Universal VTT (image, murs, porte, lumière), étage ajouté, barre des étages, escalier relié', real=True)
+def t_plans_uvtt(b):
+    st = {'ctxs': [], 'mids': []}
+    try:
+        _uvtt(b, st)
+    finally:
+        pn, cid = st.get('pn'), st.get('cid')
+        for mid in st['mids'] if pn and cid else []:
+            api(pn, 'DELETE', f"/api/campaigns/{cid}/entries/{mid}")
+        for c in st['ctxs']:
+            c.close()
+
+
+def maps_titled(p, B, prefix):
+    return [m for m in api(p, 'GET', f'{B}/entries?type=map&full=1')['body']['items'] if m['title'].startswith(prefix)]
+
+
+def _uvtt(b, st):
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    st['ctxs'].append(cn); st['pn'] = pn
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    cid = st['cid'] = pn.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    go(pn, f'#/c/{cid}/carte')
+    pn.wait_for_selector('.view-carte', timeout=8000); settle(pn, 600)
+
+    # ---- un fichier qui n'est pas au format : message clair, rien de créé
+    pn.click('.view-h [data-a="map-new"]')
+    pn.wait_for_selector(TOP, timeout=6000); settle(pn, 200)
+    pn.fill('#map-title', 'Old Tavern')
+    pn.click(f'{TOP} label:has(input[name="src"][value="uvtt"])'); settle(pn, 300)
+    assert pn.locator('#map-uvtt').is_visible()
+    pn.set_input_files('#map-uvtt', {'name': 'broken.dd2vtt', 'mimeType': 'application/json', 'buffer': b'{"format": 0.3, "resolution": {}}'})
+    pn.click(f'{TOP} label:has(input[name="vis"][value="private"])')
+    box = pn.locator(f'{TOP} input[name="fog"]')
+    if box.is_checked():
+        pn.click(f'{TOP} label:has(input[name="fog"])')
+    pn.locator(TOP).last.locator('[data-ok]').click(); settle(pn, 600)
+    assert 'Unreadable map resolution' in pn.inner_text(f'{TOP} .form-err'), pn.inner_text(f'{TOP} .form-err')
+    assert not maps_titled(pn, B, 'Old Tavern')
+    no_overflow(pn, 'import UVTT 1366')
+
+    # ---- le fichier d'exemple : image, grille de 8 × 6 cases de 64 px, cloison, porte, lumière
+    pn.set_input_files('#map-uvtt', UVTT)
+    pn.locator(TOP).last.locator('[data-ok]').click()
+    pn.wait_for_selector(TOP, state='detached', timeout=10000); settle(pn, 1200)
+    assert 'Map imported (walls: 5, doors: 1, lights: 1).' in pn.inner_text('body')
+    ms = maps_titled(pn, B, 'Old Tavern')
+    assert len(ms) == 1, [m['title'] for m in ms]
+    m0 = ms[0]; st['mids'].append(m0['id'])
+    d = m0['data']
+    assert d['grid']['kind'] == 'square' and (d['grid']['cols'], d['grid']['rows'], d['grid']['cell']) == (8, 6, 64), d['grid']
+    assert d.get('image') and d['width'] == 512 and d['height'] == 384, (d.get('image'), d['width'], d['height'])
+    ev = unrle(d['plan']['ev'])
+    assert [i for i, ch in enumerate(ev) if ch != '_'] == [4, 13, 22, 31, 40, 49] and ev[22] == 'd', ev
+    assert d['plan']['lights'] == [{'id': 'u1', 'x': 384, 'y': 64, 'bright': 10, 'dim': 10}], d['plan']['lights']
+    # l'éditeur s'ouvre sur la palette « Building »
+    pn.wait_for_selector('input[name="ct-pal"][value="plan"]:checked', timeout=5000)
+    assert pn.locator('.ct-pz svg .pl-door').count() == 1 and pn.locator('.ct-pz svg .pl-lum').count() == 1
+    shot(pn, 'plans_uvtt_en_1366')
+
+    # ---- un étage de plus : nouvelle carte de même grille, rangée avec la première
+    pn.click('[data-a="pl-etage-new"]')
+    settle(pn, 1500)
+    assert 'Floor added: Old Tavern · Floor 1' in pn.inner_text('body')
+    ms = {m['title']: m for m in maps_titled(pn, B, 'Old Tavern')}
+    assert sorted(ms) == ['Old Tavern', 'Old Tavern · Floor 1'], sorted(ms)
+    up = ms['Old Tavern · Floor 1']; st['mids'].append(up['id'])
+    e0, e1 = ms['Old Tavern']['data']['plan']['etage'], up['data']['plan']['etage']
+    assert e0['n'] == 0 and e1['n'] == 1 and e0['b'] == e1['b'], (e0, e1)
+    assert (up['data']['grid']['cols'], up['data']['grid']['rows']) == (8, 6)
+    pn.wait_for_selector('.pl-floors a[aria-current="page"]', timeout=6000)
+    assert pn.inner_text('.pl-floors a[aria-current="page"]').strip() == 'Floor 1'
+    # retour au rez-de-chaussée par la barre des étages
+    pn.click('.pl-floors a:has-text("Ground floor")'); settle(pn, 900)
+    pn.wait_for_function("() => document.querySelector('.pl-floors a[aria-current=\"page\"]')?.textContent.trim() === 'Ground floor'", timeout=6000)
+
+    # ---- un escalier relié à l'étage
+    if pn.locator('[data-a="ct-mode"][data-m="draw"][aria-pressed="true"]').count() == 0:
+        pn.click('[data-a="ct-mode"][data-m="draw"]'); settle(pn, 500)
+    if not pn.locator('input[name="ct-pal"][value="plan"]').is_checked():
+        pn.click('label:has(input[name="ct-pal"][value="plan"])'); settle(pn, 400)
+    pn.click('[data-a="ct-tool"][data-t="p-item"]'); settle(pn, 200)
+    pn.select_option('#pl-furn', 'escalier'); settle(pn, 200)
+    box = stage(pn)
+    pn.mouse.click(box['x'] + box['width'] * 1.5 / 8, box['y'] + box['height'] * 4.5 / 6); settle(pn, 400)
+    pn.wait_for_selector('.ct-selcard [data-a="ct-sel-edit"]', timeout=4000)
+    pn.click('.ct-selcard [data-a="ct-sel-edit"]')
+    pn.wait_for_selector(f'{TOP} #f-to', timeout=6000); settle(pn, 200)
+    pn.select_option(f'{TOP} #f-to', up['id'])
+    pn.locator(TOP).last.locator('[data-ok]').click()
+    pn.wait_for_selector(TOP, state='detached', timeout=6000)
+    wait_saved(pn)
+    items = api(pn, 'GET', f"{B}/entries/{m0['id']}")['body']['data']['plan']['items']
+    assert [(it['t'], it['c'], it['r'], it.get('to')) for it in items] == [('escalier', 1, 4, up['id'])], items
+    # en mode « View » : la case de l'escalier propose de prendre le passage
+    pn.click('[data-a="ct-mode"][data-m=""]'); settle(pn, 600)
+    box = stage(pn)
+    pn.mouse.click(box['x'] + box['width'] * 1.5 / 8, box['y'] + box['height'] * 4.5 / 6); settle(pn, 500)
+    go_btn = pn.locator('[data-key^="pl-here-"] [data-a="pl-floor"]')
+    go_btn.wait_for(timeout=5000)
+    assert 'Take the passage: Old Tavern · Floor 1' in go_btn.inner_text()
+    go_btn.click(); settle(pn, 900)
+    pn.wait_for_function("() => document.querySelector('.pl-floors a[aria-current=\"page\"]')?.textContent.trim() === 'Floor 1'", timeout=6000)
+    shot(pn, 'plans_etages_en_1366')
+    clean(pn)
+    assert not pn.errors, pn.errors
