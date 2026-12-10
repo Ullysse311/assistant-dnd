@@ -9,6 +9,8 @@ import { decodeMap, encodeMap, cellAt, cellCenter, cellCorners, cellDistance, ne
   PALS, palOf, blankCode, roomAt, roomCells, floodSame, fillAround, cellsBox, shiftCell, convertModel } from '../../../shared/mapdata.js';
 import { generate, randomSeed, GEN_SIZES, regenMerge, defaultGrid } from '../../../shared/mapgen.js';
 import { newRoomId } from '../../../shared/rooms.js';
+// 4.0 (plans-lieux) : plan d'un bâtiment (murs fins, portes, mobilier, sols)
+import { emptyPlan, edgeNear, edgesAlong, vertexNear, hIndex, vIndex, itemAt, itemBox, itemCells, MOBILIER, PLAN_LIMITS, isDoorCode, solCode } from '../../../shared/plan.js';
 import { mapSvg, SVG_RULES, CT_VARS } from './_carte-render.js';
 import { esc } from '../core/util.js';
 
@@ -24,16 +26,33 @@ export const TERRAIN_TOOLS = [
   { id: 'road', kind: 'paint' }, { id: 'village', kind: 'tap' },
 ];
 export const SELECT_TOOL = { id: 'select', kind: 'select' };
+/**
+ * 4.0 (plans-lieux) : palette « Bâtiment » (cases carrées) — mur fin (trait de coin en coin ; toucher une arête la
+ * bascule), porte ou fenêtre (toucher une arête), pièce (rectangle de murs fins, sol et pièce nommée), mobilier (toucher
+ * une case), sol (pinceau), gomme du plan.
+ */
+export const PLAN_TOOLS = [
+  { id: 'p-wall', kind: 'paint', plan: 'wall' }, { id: 'p-door', kind: 'tap', plan: 'door' }, { id: 'p-room', kind: 'drag', plan: 'room' },
+  { id: 'p-item', kind: 'tap', plan: 'item' }, { id: 'p-sol', kind: 'paint', plan: 'sol' }, { id: 'p-erase', kind: 'paint', plan: 'erase' },
+];
+/** Ouvertures proposées par l'outil « porte » (lettres de shared/plan.js). */
+export const OPENINGS = ['d', 'o', 'l', 's', 'n'];
+export const UI_PALS = ['dungeon', 'terrain', 'plan'];
 const COMMON_TOOLS = [{ id: 'label', kind: 'tap' }, { id: 'symbol', kind: 'tap' }, { id: 'erase', kind: 'paint' }];
 // anciens noms (2.0 – 2.1) : les deux listes de la forme de case
 export const SQ_TOOLS = [SELECT_TOOL, ...DUNGEON_TOOLS, ...COMMON_TOOLS];
 export const HEX_TOOLS = [SELECT_TOOL, ...TERRAIN_TOOLS, ...COMMON_TOOLS];
 export const FOG_TOOLS = [{ id: 'reveal', kind: 'paint' }, { id: 'hide', kind: 'paint' }, { id: 'area', kind: 'tap' }];
-/** Palette affichée : choix de la personne (pal), sinon celle de la carte (grid.pal), sinon selon la forme des cases. */
-export const palette = (m, pal) => (PALS.includes(pal) ? pal : palOf(m));
-export const toolsFor = (m, mode, pal) => (mode === 'fog' ? FOG_TOOLS : [SELECT_TOOL, ...(palette(m, pal) === 'terrain' ? TERRAIN_TOOLS : DUNGEON_TOOLS), ...COMMON_TOOLS]);
+/** Palette affichée : choix de la personne (pal), sinon celle de la carte (grid.pal), sinon selon la forme des cases. Le
+    bâtiment (4.0) n'est proposé que pour les cases carrées. */
+export const palette = (m, pal) => (pal === 'plan' && m?.kind === 'square' ? 'plan' : PALS.includes(pal) ? pal : palOf(m));
+export const toolsFor = (m, mode, pal) => {
+  if (mode === 'fog') return FOG_TOOLS;
+  const p = palette(m, pal);
+  return p === 'plan' ? [SELECT_TOOL, ...PLAN_TOOLS, ...COMMON_TOOLS] : [SELECT_TOOL, ...(p === 'terrain' ? TERRAIN_TOOLS : DUNGEON_TOOLS), ...COMMON_TOOLS];
+};
 /** Outil par son identifiant (toutes palettes : un outil choisi reste valable si la palette change). */
-export const toolDef = (m, mode, id) => (mode === 'fog' ? FOG_TOOLS : [SELECT_TOOL, ...DUNGEON_TOOLS, ...TERRAIN_TOOLS, ...COMMON_TOOLS]).find((t) => t.id === id) || null;
+export const toolDef = (m, mode, id) => (mode === 'fog' ? FOG_TOOLS : [SELECT_TOOL, ...DUNGEON_TOOLS, ...TERRAIN_TOOLS, ...COMMON_TOOLS, ...(m?.kind === 'square' ? PLAN_TOOLS : [])]).find((t) => t.id === id) || null;
 /** Outil de départ : « Sélectionner » (un doigt déplace la carte et choisit un élément : rien n'est peint par mégarde). */
 export const defaultTool = (m, mode) => (mode === 'fog' ? 'reveal' : 'select');
 
@@ -91,7 +110,7 @@ export function editorFromModel(map, m) {
   return ed;
 }
 export function dropEditor(id) { const ed = EDS.get(id); if (ed) clearTimeout(ed.timer); EDS.delete(id); }
-const snap = (m) => ({ kind: m.kind, cols: m.cols, rows: m.rows, n: m.n, cell: m.cell, orient: m.orient, ox: m.ox, oy: m.oy, pal: m.pal, width: m.width, height: m.height, cells: m.cells, feat: m.feat, rev: m.rev, fogOn: m.fogOn, labels: m.labels, symbols: m.symbols, rooms: m.rooms, notes: m.notes, gen: m.gen });
+const snap = (m) => ({ kind: m.kind, cols: m.cols, rows: m.rows, n: m.n, cell: m.cell, orient: m.orient, ox: m.ox, oy: m.oy, pal: m.pal, width: m.width, height: m.height, cells: m.cells, feat: m.feat, rev: m.rev, fogOn: m.fogOn, labels: m.labels, symbols: m.symbols, rooms: m.rooms, notes: m.notes, gen: m.gen, plan: m.plan });
 
 // ------------------------------------------------------------ historique : annuler / rétablir
 // Une seule pile par carte pour TOUT ce qu'on y fait : états du dessin (instantanés du modèle) et opérations sur le
@@ -179,6 +198,7 @@ const labelCell = (m, l) => cellAt(m, Number(l.x), Number(l.y));
 export function strokeStart(ed, tool, pt, o = {}) {
   const m = ed.m;
   const i = cellOfPoint(m, pt);
+  if (tool.plan) return planStrokeStart(ed, tool, pt, o, i);
   ed.st = { before: snap(m), cells: m.cells.split(''), feat: m.feat ? m.feat.split('') : null, rev: m.rev.split(''), last: pt, from: i, to: i, changed: false, road: null, labels: m.labels, symbols: m.symbols, erase: o.erase === 'cells' ? 'cells' : 'items' };
   if (tool.id === 'road' && i >= 0) {
     if (!ed.st.feat || ed.st.feat.length !== m.n) ed.st.feat = 'a'.repeat(m.n).split('');
@@ -192,6 +212,7 @@ export function strokeMove(ed, tool, pt, o = {}) {
   if (!st) return;
   const m = ed.m;
   if (tool.kind === 'drag') { const i = cellOfPoint(m, pt); if (i >= 0) st.to = i; st.last = pt; return; }
+  if (tool.plan) { planStrokeMove(ed, tool, pt, o); return; }
   const along = cellsAlong(m, st.last, pt);
   st.last = pt;
   const all = new Set();
@@ -203,6 +224,7 @@ export function strokeEnd(ed, tool) {
   const st = ed.st;
   if (!st) return false;
   if (tool.kind === 'drag' && tool.id === 'room' && st.from >= 0 && st.to >= 0) carveRoom(ed, st.from, st.to);
+  if (tool.plan) planStrokeEnd(ed, tool);
   ed.st = null;
   if (!st.changed) return false;
   pushUndo(ed, st.before);
@@ -389,6 +411,8 @@ export function pickAt(m, x, y, { gm = true } = {}) {
   }
   if (i < 0) return null;
   if (syms.length) return { t: 'symbol', id: syms[syms.length - 1].id };
+  // 4.0 (plans-lieux) : un objet du plan (le dernier posé)
+  if (m.plan?.items?.length) { const c = i % m.cols; const q = itemAt(m.plan.items.filter((x) => gm || !x.gm), c, (i - c) / m.cols); if (q >= 0) return { t: 'pitem', id: m.plan.items.filter((x) => gm || !x.gm)[q].id }; }
   const k = roomAt(m, i);
   const ch = m.cells[i];
   const blank = ch === blankCode(m) || ch === SQ.empty || ch === UNKNOWN;
@@ -414,6 +438,7 @@ export function selection(ed) {
   if (s.t === 'symbol') { const x = m.symbols.find((y) => y.id === s.id); return x ? { t: 'symbol', item: x, cells: [x.i], cell: x.i } : null; }
   if (s.t === 'room') { const r = (m.rooms || [])[s.k]; if (!r) return null; const cells = roomCells(m, r); return { t: 'room', item: r, cells, cell: cells[0] }; }
   if (s.t === 'zone') { if (m.cells[s.i] !== s.code) return null; const cells = zoneCells(m, s.i); return { t: 'zone', code: s.code, cells, cell: s.i }; }
+  if (s.t === 'pitem') { const it = (m.plan?.items || []).find((x) => x.id === s.id); if (!it) return null; const cells = itemCells(m, it); return { t: 'pitem', item: it, cells, cell: cells[0] ?? -1 }; }
   return null;
 }
 export function select(ed, sel) { ed.sel = sel || null; return selection(ed); }
@@ -456,6 +481,14 @@ function moveSel(ed, { a, b, dx = 0, dy = 0 } = {}) {
     const j = shiftCell(m, sel.item.i, a, b);
     if (j < 0 || j === sel.item.i) return false;
     m.symbols = m.symbols.map((s) => (s.id === sel.item.id ? { ...s, i: j } : s));
+    return true;
+  }
+  if (sel.t === 'pitem') {
+    const ca = a % m.cols, cb = b % m.cols, dc = cb - ca, dr = (b - cb) / m.cols - (a - ca) / m.cols;
+    const bx = itemBox(sel.item);
+    const c = Math.max(0, Math.min(m.cols - bx.w, sel.item.c + dc)), r = Math.max(0, Math.min(m.rows - bx.h, sel.item.r + dr));
+    if (c === sel.item.c && r === sel.item.r) return false;
+    setPlan(m, { items: m.plan.items.map((x) => (x.id === sel.item.id ? { ...x, c, r } : x)) });
     return true;
   }
   const fill = sel.t === 'room' ? blankCode(m) : fillAround(m, sel.cells);
@@ -503,6 +536,7 @@ export function deleteSelection(ed) {
   checkpoint(ed);
   if (sel.t === 'label') m.labels = m.labels.filter((l) => l.id !== sel.item.id);
   else if (sel.t === 'symbol') m.symbols = m.symbols.filter((s) => s.id !== sel.item.id);
+  else if (sel.t === 'pitem') setPlan(m, { items: m.plan.items.filter((x) => x.id !== sel.item.id) });
   else {
     const set = new Set(sel.cells);
     const fill = sel.t === 'room' ? blankCode(m) : fillAround(m, sel.cells);
@@ -522,6 +556,12 @@ export function deleteSelection(ed) {
 /** Modifie un champ d'un symbole ou d'une étiquette (secret, type de symbole…) : une étape d'annulation. */
 export function patchItem(ed, t, id, patch) {
   const m = ed.m;
+  if (t === 'pitem') {
+    if (!(m.plan?.items || []).some((x) => x.id === id)) return false;
+    checkpoint(ed);
+    setPlan(m, { items: m.plan.items.map((x) => { if (x.id !== id) return x; const y = { ...x, ...patch }; for (const k of ['gm', 'off', 'nom', 'to', 'rot']) if (!y[k]) delete y[k]; return fitItem(m, y); }) });
+    return true;
+  }
   const key = t === 'label' ? 'labels' : t === 'symbol' ? 'symbols' : null;
   if (!key || !m[key].some((x) => x.id === id)) return false;
   checkpoint(ed);
@@ -764,6 +804,8 @@ export function calibModel(c, base = null) {
     cells: same ? base.cells : blank.repeat(g.n), feat: same && base.feat && base.feat.length === g.n ? base.feat : 'a'.repeat(g.n),
     rev: same ? base.rev : 'h'.repeat(g.n), fogOn: base ? base.fogOn : true,
     labels: base?.labels || [], symbols: same ? base.symbols : [], rooms: same ? base.rooms || [] : [], notes: same ? base.notes : {}, gen: null,
+    // 4.0 (plans-lieux) : le plan suit une grille de même taille ; sinon il repart vide (l'ancien est effacé)
+    plan: same && g.kind === 'square' ? base.plan : undefined, planWas: !!base?.planWas || !!base?.plan,
   };
 }
 
@@ -775,3 +817,159 @@ export function randomSeedSafe() {
 }
 export { GEN_SIZES };
 
+
+// ------------------------------------------------------------ 4.0 (plans-lieux) : plan d'un bâtiment
+/** Plan du modèle (créé vide au premier usage : une carte sans plan n'en reçoit un qu'au premier trait). */
+export function planOf(m) {
+  if (!m.plan || m.plan.eh?.length !== (m.rows + 1) * m.cols || m.plan.ev?.length !== m.rows * (m.cols + 1) || m.plan.sol?.length !== m.n) m.plan = { ...emptyPlan(m), ...(m.plan?.items ? { items: m.plan.items, lights: m.plan.lights || [], etage: m.plan.etage || null } : {}) };
+  return m.plan;
+}
+/** Nouveau plan (jamais modifié en place : les instantanés d'annulation le gardent tel quel). */
+function setPlan(m, patch) { m.plan = { ...planOf(m), ...patch }; }
+/** Objet ramené dans la grille (son emprise, rotation comprise). */
+function fitItem(m, it) {
+  const b = itemBox(it);
+  return { ...it, c: Math.max(0, Math.min(m.cols - Math.min(b.w, m.cols), it.c)), r: Math.max(0, Math.min(m.rows - Math.min(b.h, m.rows), it.r)) };
+}
+const setEdgeIn = (arr, e, ch) => { if (arr[e.k] === ch) return false; arr[e.k] = ch; return true; };
+function planStrokeStart(ed, tool, pt, o, i) {
+  const m = ed.m;
+  const pl = planOf(m);
+  const x = pt.x * m.width, y = pt.y * m.height;
+  ed.st = { before: snap(m), base: pl, last: pt, from: i, to: i, changed: false, pt0: { x, y }, v0: vertexNear(m, x, y), v1: null, sol: o.sol, moved: false };
+  if (tool.plan === 'sol' || tool.plan === 'erase') { if (i >= 0) planPaint(ed, tool, brushCells(m, i, o.brush)); }
+  return i;
+}
+function planStrokeMove(ed, tool, pt, o) {
+  const st = ed.st, m = ed.m;
+  if (tool.plan === 'wall') {
+    const v = vertexNear(m, pt.x * m.width, pt.y * m.height);
+    if (st.v1 && v[0] === st.v1[0] && v[1] === st.v1[1]) return;
+    st.v1 = v;
+    st.moved = true;
+    // aperçu en direct : le trait repart de l'état du début du geste
+    m.plan = st.base;
+    wallsAlong(ed, st.v0, v);
+    return;
+  }
+  const along = cellsAlong(m, st.last, pt);
+  st.last = pt;
+  const all = new Set();
+  for (const i of along) for (const j of brushCells(m, i, o.brush)) all.add(j);
+  if (all.size) planPaint(ed, tool, [...all]);
+}
+function planStrokeEnd(ed, tool) {
+  const st = ed.st, m = ed.m;
+  if (tool.plan === 'wall') {
+    if (!st.v1 || (st.v1[0] === st.v0[0] && st.v1[1] === st.v0[1])) {
+      // un toucher : l'arête visée devient un mur, ou redevient libre
+      m.plan = st.base;
+      const e = edgeNear(m, st.pt0.x, st.pt0.y, 0.45);
+      if (!e) { st.changed = false; return; }
+      const key = e.o === 'h' ? 'eh' : 'ev';
+      const arr = m.plan[key].split('');
+      arr[e.k] = arr[e.k] === 'w' ? '_' : 'w';
+      setPlan(m, { [key]: arr.join('') });
+      st.changed = true;
+    }
+    return;
+  }
+  if (tool.plan === 'room' && st.from >= 0 && st.to >= 0) planRoom(ed, st.from, st.to);
+}
+/** Murs le long d'un trait de sommet en sommet ; un trait déjà entièrement mur l'efface. Portes et fenêtres gardées. */
+function wallsAlong(ed, v0, v1) {
+  const m = ed.m, st = ed.st;
+  const list = edgesAlong(m, v0[0], v0[1], v1[0], v1[1]);
+  if (!list.length) return;
+  const eh = m.plan.eh.split(''), ev = m.plan.ev.split('');
+  const allWall = list.every((e) => (e.o === 'h' ? eh : ev)[e.k] === 'w');
+  let ch = false;
+  for (const e of list) { const arr = e.o === 'h' ? eh : ev; if (isDoorCode(arr[e.k]) || arr[e.k] === 'n') continue; ch = setEdgeIn(arr, e, allWall ? '_' : 'w') || ch; }
+  if (ch) { setPlan(m, { eh: eh.join(''), ev: ev.join('') }); if (st) st.changed = true; }
+}
+/** Sol peint ou gomme du plan sur des cases (gomme : objets, sol et arêtes de ces cases). */
+function planPaint(ed, tool, list) {
+  const m = ed.m, st = ed.st;
+  const cells = list.filter((i) => i >= 0 && i < m.n);
+  if (!cells.length) return;
+  const pl = planOf(m);
+  if (tool.plan === 'sol') {
+    const code = solCode(st.sol || 'parquet');
+    const sol = pl.sol.split('');
+    let ch = false;
+    for (const i of cells) if (sol[i] !== code) { sol[i] = code; ch = true; }
+    if (ch) { setPlan(m, { sol: sol.join('') }); st.changed = true; }
+    return;
+  }
+  // gomme
+  const set = new Set(cells);
+  const sol = pl.sol.split(''), eh = pl.eh.split(''), ev = pl.ev.split('');
+  let ch = false;
+  for (const i of set) {
+    if (sol[i] !== '_') { sol[i] = '_'; ch = true; }
+    const c = i % m.cols, r = (i - c) / m.cols;
+    for (const [arr, k] of [[eh, hIndex(m, c, r)], [eh, hIndex(m, c, r + 1)], [ev, vIndex(m, c, r)], [ev, vIndex(m, c + 1, r)]]) if (arr[k] !== '_') { arr[k] = '_'; ch = true; }
+  }
+  const items = pl.items.filter((it) => !itemCells(m, it).some((i) => set.has(i)));
+  if (items.length !== pl.items.length) ch = true;
+  if (ch) { setPlan(m, { sol: sol.join(''), eh: eh.join(''), ev: ev.join(''), items }); st.changed = true; }
+}
+/** Pièce : murs fins autour du rectangle (ouvertures gardées), sol dégagé dedans, pièce ajoutée (nommée ensuite). */
+function planRoom(ed, a, b) {
+  const m = ed.m, st = ed.st;
+  const c0 = Math.min(a % m.cols, b % m.cols), c1 = Math.max(a % m.cols, b % m.cols);
+  const r0 = Math.min(Math.floor(a / m.cols), Math.floor(b / m.cols)), r1 = Math.max(Math.floor(a / m.cols), Math.floor(b / m.cols));
+  const pl = planOf(m);
+  const eh = pl.eh.split(''), ev = pl.ev.split('');
+  const wall = (arr, k) => { if (!isDoorCode(arr[k]) && arr[k] !== 'n') arr[k] = 'w'; };
+  for (let c = c0; c <= c1; c++) { wall(eh, hIndex(m, c, r0)); wall(eh, hIndex(m, c, r1 + 1)); }
+  for (let r = r0; r <= r1; r++) { wall(ev, vIndex(m, c0, r)); wall(ev, vIndex(m, c1 + 1, r)); }
+  // l'intérieur de la pièce n'a plus de murs fins
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { if (r > r0 && !isDoorCode(eh[hIndex(m, c, r)])) eh[hIndex(m, c, r)] = '_'; if (c > c0 && !isDoorCode(ev[vIndex(m, c, r)])) ev[vIndex(m, c, r)] = '_'; }
+  setPlan(m, { eh: eh.join(''), ev: ev.join('') });
+  const C = m.cells.split('');
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * m.cols + c; if (!isWalk(C[i])) C[i] = SQ.floor; }
+  m.cells = C.join('');
+  if ((m.rooms || []).length < LIMITS.rooms) m.rooms = [...(m.rooms || []), { x: c0, y: r0, w: c1 - c0 + 1, h: r1 - r0 + 1 }];
+  st.changed = true;
+}
+/** Porte ou fenêtre sur l'arête visée (x, y : unités de carte) ; la même ouverture une seconde fois la retire. */
+export function placeOpening(ed, x, y, code) {
+  const m = ed.m;
+  if (m.kind !== 'square' || !OPENINGS.includes(code)) return false;
+  const e = edgeNear(m, x, y, 0.45);
+  if (!e) return false;
+  const pl = planOf(m);
+  const key = e.o === 'h' ? 'eh' : 'ev';
+  const arr = pl[key].split('');
+  checkpoint(ed);
+  arr[e.k] = arr[e.k] === code ? '_' : code;
+  setPlan(m, { [key]: arr.join('') });
+  return true;
+}
+/** Objet posé sur une case (coin haut-gauche ; ramené dans la grille) ; sur un objet déjà là : il est choisi. */
+export function placeItem(ed, i, t) {
+  const m = ed.m;
+  if (m.kind !== 'square' || !(i >= 0 && i < m.n) || !MOBILIER[t]) return null;
+  const pl = planOf(m);
+  const c = i % m.cols, r = (i - c) / m.cols;
+  const k = itemAt(pl.items, c, r);
+  if (k >= 0) { ed.sel = { t: 'pitem', id: pl.items[k].id }; return 'picked'; }
+  if (pl.items.length >= PLAN_LIMITS.items) return null;
+  checkpoint(ed);
+  const it = fitItem(m, { id: newSmallId('o'), t, c, r });
+  setPlan(m, { items: [...pl.items, it] });
+  ed.sel = { t: 'pitem', id: it.id };
+  return 'placed';
+}
+/** Tourne l'objet choisi d'un quart de tour (une étape d'annulation). */
+export function rotateItem(ed, id) {
+  const it = (ed.m.plan?.items || []).find((x) => x.id === id);
+  if (!it) return false;
+  return patchItem(ed, 'pitem', id, { rot: ((it.rot || 0) + 90) % 360 });
+}
+/** Étage du bâtiment (nom, niveau, identifiant commun) : une étape d'annulation. */
+export function setEtage(ed, etage) {
+  checkpoint(ed);
+  setPlan(ed.m, { etage: etage || null });
+}

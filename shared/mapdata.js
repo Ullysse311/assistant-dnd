@@ -368,7 +368,9 @@ export function encodeMap(m) {
   const out = { grid, fog: { on: !!m.fogOn, rev: rleEncode(m.fogOn ? m.rev : 'r'.repeat(m.n)) }, labels: m.labels || [], symbols: m.symbols || [], rooms: m.rooms || [], notes: m.notes || {} };
   if (!m.fogOn) out.fog = { on: false };
   // 4.0 (plans-lieux) : le plan n'est écrit que s'il a un contenu (une carte sans plan reste identique) ; null l'efface
-  const plan = m.kind === 'square' && m.plan ? encodePlan(m.plan) : undefined;
+  // un plan d'une autre taille de grille (grille recalée ou convertie) n'est pas écrit : la carte resterait illisible
+  const fits = m.plan && m.plan.eh?.length === (m.rows + 1) * m.cols && m.plan.ev?.length === m.rows * (m.cols + 1) && m.plan.sol?.length === m.n;
+  const plan = m.kind === 'square' && fits ? encodePlan(m.plan) : undefined;
   if (plan) out.plan = plan; else if (m.planWas) out.plan = null;
   return out;
 }

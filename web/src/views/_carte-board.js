@@ -24,6 +24,7 @@ import { creatureName } from '../../../shared/creatures.js'; // 2.5 (J3) : jeton
 import './_combat-zone.js'; // « Dégâts de zone » depuis un gabarit (2.3)
 import { canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2) : tour de monstre en un geste depuis la carte
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
+import * as PL from './_carte-plan.js'; // 4.0 (plans-lieux) : portes des plans ouvertes en direct
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 import { liveToken, onLiveToken, useCursors, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct ; 3.0 (VP43) : curseurs de chacun
 // 3.1 (carte vivante : VP8, VP29, VP32) : jetons à portrait et états animés, gabarits de sort, déplacement case par case
@@ -893,6 +894,7 @@ export function boardActions(env) {
     },
     'ct-cell-tok': (el, ctx) => { const c = cur(ctx); if (c?.bd.canEdit) addSheet(ctx, c.map, c.m, c.bd); },
     ...VIS.visionActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),
+    ...PL.doorActions({ cur, send: (ctx, map, body) => send(ctx, map, body) }),
   };
 }
 /** 3.1 (VP29) : un sort reconnu (saisi ou choisi dans la liste) règle forme, taille, type et fléchettes ; un nom maison est
@@ -913,7 +915,7 @@ function sortChoisi(ctx, value) {
   ctx.set(patch);
 }
 /** Case choisie (vue Carte) : porte ouverte ou fermée, lumière posée ici (vision et lumière, 2.5). */
-export const cellVision = (ctx, map, m, bd, i) => VIS.cellBits(ctx, map, m, bd, i);
+export const cellVision = (ctx, map, m, bd, i) => PL.cellDoorsHtml(ctx, map, m, bd, i) + VIS.cellBits(ctx, map, m, bd, i);
 export const boardBinds = {
   'bt-sort': (v, ctx) => sortChoisi(ctx, v),
   'bt-ray': (v, ctx) => { ctx.ui.tplRay = Math.max(0, Math.min(10, Math.round(Number(v) || 0))); ctx.render(); },

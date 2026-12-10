@@ -6,6 +6,8 @@
 import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cellAt, decodeMap, hasGrid, TERRAIN_LETTERS } from '../../../shared/mapdata.js';
 // 3.1 (VP8, carte vivante) : relief ombré des régions (petit module : ce fichier vit dans le noyau de campagne)
 import { reliefOmbre } from '../core/carte-fx/relief-region.js';
+// 4.0 (plans-lieux) : plan d'un bâtiment (sols, mobilier, murs fins, portes) dessiné par-dessus la grille
+import { planSvg, PLAN_RULES } from './_carte-plan.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -67,7 +69,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-`;
+${PLAN_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -509,7 +511,8 @@ export function cellsBorder(m, test) {
  *   key (identifiants uniques dans la page), view: 'full' (MJ : brouillard translucide) | 'player' (cases « ? » opaques),
  *   overlay (une image est dessous : pas de fond), gridLines, showGm (étiquettes et symboles « MJ »),
  *   sel, cursor (indices), preview ([c0, r0, c1, r1] : pièce en cours), recent ({ id, cells } : fondu du brouillard),
- *   kc ([x, y] en unités de carte : réticule du clavier), attrs (attributs en plus), style (règles embarquées : export) }
+ *   kc ([x, y] en unités de carte : réticule du clavier), attrs (attributs en plus), style (règles embarquées : export),
+ *   doors (4.0 : états en jeu des portes d'un plan, board.doors) }
  */
 export function mapSvg(m, o = {}) {
   ensureSvgStyle();
@@ -524,6 +527,8 @@ export function mapSvg(m, o = {}) {
   parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`);
   parts.push(baseLayers(m, o));
+  // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
+  if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol }));
   if (!o.overlay) parts.push(reliefHtml(m, key));
   if (o.relief && !o.overlay) parts.push(mursRelief(m));
   // symboles et étiquettes
