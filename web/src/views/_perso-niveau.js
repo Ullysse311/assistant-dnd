@@ -81,6 +81,8 @@ export async function guidedLevelUp(ctx, c0) {
   // 4.0 (atelier-import) : sous-classes maison publiées de la campagne, proposées avec celles du SRD
   const hbItems = light || !ctx.path ? [] : await ctx.api.get(ctx.path('/homebrew')).then((r) => r?.items || []).catch(() => []);
   const hbSubs = homebrewSubclasses(hbItems, spells);
+  // 4.0 (finitions-b) : dons maison publiés de la campagne (« hb-… »), proposés avec ceux du SRD (texte, effets à la main)
+  const hbFeats = hbFeatsOf(hbItems, c.sheet);
   const lib = new Map((spells || []).map((r) => [r.id, r]));
   const mode = progressionMode(ctx.campaign);
   const st = {
@@ -110,6 +112,8 @@ export async function guidedLevelUp(ctx, c0) {
     if (light) return r;
     const o = opts();
     const a = withSpellRecords(r.args, spells, o?.classId);
+    const hf = hbFeats.find((x) => x.ref === a.feat);
+    if (hf) a.featHomebrew = hbFeatName(hf);
     if (a.spells) {
       // magicien : sorts nouvellement écrits dans le grimoire et préparés tout de suite
       for (const x of a.spells.add) if (x.book && st.prepare.includes(x.spell?.id || x.id)) x.prepared = true;
@@ -165,10 +169,10 @@ export async function guidedLevelUp(ctx, c0) {
         ${st.feat === 'asi' ? `<div class="g2-asi">${seg('asiMode', [['one', t('g2.lvl.asiOne')], ['two', t('g2.lvl.asiTwo')]], st.asiMode, t('g2.lvl.asiShort'), { sm: true, sc: 'asiMode' })}
           <div class="row">${abSel('asiA', st.asiA, 'asiA')}${st.asiMode === 'two' ? abSel('asiB', st.asiB, 'asiB') : ''}</div></div>` : ''}`}
         <label class="esp-visopt" data-key="f-other"><input type="radio" name="feat" value="${st.feat && st.feat !== 'asi' && st.feat !== 'later' ? esc(st.feat) : '__pick'}" data-sc="feat"${st.feat && st.feat !== 'asi' && st.feat !== 'later' ? ' checked' : ''}><span><b>${th('g2.lvl.otherFeat')}</b><small>${th('g2.lvl.otherFeatHint')}</small></span></label>
-        ${st.feat && st.feat !== 'asi' && st.feat !== 'later' ? `<div class="field"><label for="g2-featsel">${th('g2.lvl.feat')}</label><select id="g2-featsel" data-sc="featsel"><option value="__pick">—</option>${cats.map((cat) => `<optgroup label="${th('g2.feat.cat.' + cat)}">${list.filter((x) => x.cat === cat).map((x) => `<option value="${x.id}"${st.feat === x.id ? ' selected' : ''}${x.ok ? '' : ' disabled'}>${esc(termText(x.en, x.fr))}${x.ok ? '' : ` — ${esc(x.errors.map((e) => (ctx.lang === 'en' ? e.en : e.fr)).join(' '))}`}</option>`).join('')}</optgroup>`).join('')}</select>
+        ${st.feat && st.feat !== 'asi' && st.feat !== 'later' ? `<div class="field"><label for="g2-featsel">${th('g2.lvl.feat')}</label><select id="g2-featsel" data-sc="featsel"><option value="__pick">—</option>${cats.map((cat) => `<optgroup label="${th('g2.feat.cat.' + cat)}">${list.filter((x) => x.cat === cat).map((x) => `<option value="${x.id}"${st.feat === x.id ? ' selected' : ''}${x.ok ? '' : ' disabled'}>${esc(termText(x.en, x.fr))}${x.ok ? '' : ` — ${esc(x.errors.map((e) => (ctx.lang === 'en' ? e.en : e.fr)).join(' '))}`}</option>`).join('')}</optgroup>`).join('')}${hbFeatGroup(hbFeats, st.feat)}</select>
           ${featAsi ? `<div class="field"><label for="g2-featasi">${th('g2.lvl.featAsi')}</label><select id="g2-featasi" data-sc="featAsi"><option value="">—</option>${featAsi.map((ab) => `<option value="${ab}"${st.featAsi === ab ? ' selected' : ''}>${esc(abTerm(ab))} (${d0.abilities[ab]})</option>`).join('')}</select></div>` : ''}
           ${featExtra(st.feat, c.sheet, st, spells)}
-          ${st.feat && FEATS[st.feat] ? featText(st.feat) : ''}</div>` : ''}
+          ${st.feat && FEATS[st.feat] ? featText(st.feat) : hbFeatText(ctx, hbFeats, st.feat)}</div>` : ''}
         <label class="esp-visopt" data-key="f-later"><input type="radio" name="feat" value="later" data-sc="feat"${st.feat === 'later' ? ' checked' : ''}><span><b>${th('g2.lvl.later')}</b><small>${th('g2.lvl.laterHint')}</small></span></label>
       </div></fieldset>`;
   };
@@ -477,12 +481,28 @@ export function xpLogFlow(ctx, c0) {
 }
 
 // ------------------------------------------------------------ prendre un don plus tard (reporté, ou accordé par le MJ)
+/** 4.0 (finitions-b) : dons maison publiés (genre « don ») pas encore pris par la fiche. */
+function hbFeatsOf(items, sheet) {
+  const have = new Set(sheet?.feats || []);
+  return (items || []).filter((x) => x.kind === 'don' && x.published !== false && x.ref && !have.has(x.ref));
+}
+const hbFeatName = (x) => ({ n: x.data.n, ...(x.data.fr ? { fr: x.data.fr } : {}) });
+const hbFeatGroup = (list, cur) => (list.length ? `<optgroup label="${th('fb.lvl.hbFeats')}">${list.map((x) => `<option value="${esc(x.ref)}"${cur === x.ref ? ' selected' : ''}>${esc(termText(x.data.n, x.data.fr || x.data.n))}</option>`).join('')}</optgroup>` : '');
+function hbFeatText(ctx, list, id) {
+  const x = list.find((y) => y.ref === id);
+  if (!x) return '';
+  const pre = x.data.pre ? `<p><b>${th('fb.lvl.hbPre')}</b> ${esc(x.data.pre)}</p>` : '';
+  return `<p class="hint" data-key="hb-feat-hint">${th('fb.lvl.hbFeatHint')}</p><details class="g2-det" open><summary>${th('g2.lvl.featText')}</summary><div class="prose small">${pre}${ctx.md(x.data.d || '')}</div></details>`;
+}
+
 /** Don du SRD hors montée de niveau (action featTake) : amélioration de caractéristique, don général, style de combat, faveur. */
 export async function featTakeFlow(ctx, c0) {
   const c = charOf(ctx, c0.id) || c0;
   if (!c?.sheet || c.access !== 'owner') return null;
   const srdClasses = await srdData('srd-classes.json');
   const spells = await srdData('srd-sorts.json');
+  // 4.0 (finitions-b) : dons maison publiés de la campagne
+  const hbFeats = !ctx.path ? [] : hbFeatsOf(await ctx.api.get(ctx.path('/homebrew?kind=don')).then((r) => r?.items || []).catch(() => []), c.sheet);
   const st = { feat: '', asiMode: 'one', asiA: '', asiB: '', featAsi: '', featSkills: [], featList: '', featAbility: '', featCantrips: [], featSpell: '', error: '' };
   const d0 = derive(c.sheet);
   // N27 : Initié à la magie aussi (avec une liste différente à chaque prise)
@@ -494,11 +514,12 @@ export async function featTakeFlow(ctx, c0) {
     const sf = (srdClasses?.feats || []).find((x) => x.id === st.feat);
     const abSel = (name, val) => `<select name="${name}" data-sc="${name}" aria-label="${th('g2.lvl.ability')}"><option value="">—</option>${ABILITIES.map((a) => `<option value="${a.id}"${val === a.id ? ' selected' : ''}${d0.abilities[a.id] >= 20 ? ' disabled' : ''}>${esc(termText(a.en, a.fr))} (${d0.abilities[a.id]})</option>`).join('')}</select>`;
     return `<p class="muted">${th('g2.feat.intro')}</p>
-      <div class="field"><label for="g2-ft">${th('g2.lvl.feat')}</label><select id="g2-ft" data-sc="feat" data-autofocus><option value="">—</option>${['general', 'origin', 'fighting-style', 'epic-boon'].map((cat) => `<optgroup label="${th('g2.feat.cat.' + cat)}">${list.filter((x) => x.cat === cat).map((x) => `<option value="${x.id}"${st.feat === x.id ? ' selected' : ''}${x.ok ? '' : ' disabled'}>${esc(termText(x.en, x.fr))}${x.ok ? '' : ` — ${esc(x.errors.map((e) => (ctx.lang === 'en' ? e.en : e.fr)).join(' '))}`}</option>`).join('')}</optgroup>`).join('')}</select></div>
+      <div class="field"><label for="g2-ft">${th('g2.lvl.feat')}</label><select id="g2-ft" data-sc="feat" data-autofocus><option value="">—</option>${['general', 'origin', 'fighting-style', 'epic-boon'].map((cat) => `<optgroup label="${th('g2.feat.cat.' + cat)}">${list.filter((x) => x.cat === cat).map((x) => `<option value="${x.id}"${st.feat === x.id ? ' selected' : ''}${x.ok ? '' : ' disabled'}>${esc(termText(x.en, x.fr))}${x.ok ? '' : ` — ${esc(x.errors.map((e) => (ctx.lang === 'en' ? e.en : e.fr)).join(' '))}`}</option>`).join('')}</optgroup>`).join('')}${hbFeatGroup(hbFeats, st.feat)}</select></div>
       ${st.feat === 'ability-score-improvement' ? `<div class="g2-asi">${seg('asiMode', [['one', t('g2.lvl.asiOne')], ['two', t('g2.lvl.asiTwo')]], st.asiMode, t('g2.lvl.asiShort'), { sm: true, sc: 'asiMode' })}<div class="row">${abSel('asiA', st.asiA)}${st.asiMode === 'two' ? abSel('asiB', st.asiB) : ''}</div></div>` : ''}
       ${asiAb ? `<div class="field"><label for="g2-fa">${th('g2.lvl.featAsi')}</label><select id="g2-fa" data-sc="featAsi"><option value="">—</option>${asiAb.map((ab) => `<option value="${ab}"${st.featAsi === ab ? ' selected' : ''}>${esc(abTerm(ab))} (${d0.abilities[ab]})</option>`).join('')}</select></div>` : ''}
       ${featExtra(st.feat, c.sheet, st, spells)}
       ${sf?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="${langue(ctx.lang, sf, 'd')}">${ctx.md(texte(ctx.lang, sf, 'd'))}</div></details>` : ''}
+      ${hbFeatText(ctx, hbFeats, st.feat)}
       ${pend ? `<p class="hint">${th('g2.feat.slotHint')}</p>` : ''}${st.error ? `<p class="form-err" role="alert">${esc(st.error)}</p>` : ''}
       <div class="row end esp-wiz-f"><button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-sa="go"${st.feat ? '' : ' disabled'}>${icon('check')}<span>${th('g2.feat.take')}</span></button></div>`;
   };
@@ -517,6 +538,8 @@ export async function featTakeFlow(ctx, c0) {
       featSpell: (el, s) => { st.featSpell = el.checked ? el.value : ''; s.redraw(); },
       go: async (b, s) => {
         const a = { feat: st.feat };
+        const hf = hbFeats.find((x) => x.ref === st.feat);
+        if (hf) a.homebrew = hbFeatName(hf); // nom indicatif : le serveur le relit dans la fiche maison
         if (st.feat === 'ability-score-improvement') { const asi = asiFromChoice(st.asiMode, st.asiA, st.asiB); if (!asi) { st.error = t('g2.lvl.err.asi'); s.redraw(); return; } a.asi = asi; } else if (st.featAsi) a.asi = { [st.featAsi]: 1 };
         if (st.featSkills.length) a.skills = [...st.featSkills];
         if (st.feat === 'magic-initiate') {

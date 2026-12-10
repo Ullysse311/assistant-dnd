@@ -544,7 +544,8 @@ function assemblerFiche(s, r) {
       ...(r.kind === 'stock' ? { kind: 'stock', ...(r.icon ? { icon: r.icon } : {}), ...(r.moods ? { moods: r.moods, mood: r.value <= 0 ? r.moods.zero || '' : r.value === 1 ? r.moods.one || '' : r.moods.other || '' } : {}) } : {}) })),
     hitDice: Object.entries(s.hitDice).map(([die, v]) => ({ die, max: v.max, used: v.used, available: v.max - v.used })),
     classes: dv.classes,
-    species: species ? { id: species.id, en: species.en, fr: species.fr } : (s.species ? { id: s.species, en: s.species, fr: s.species } : null),
+    // 4.0 (finitions-b) : espèce maison choisie à la création : son nom noté dans build.origin.speciesHb
+    species: species ? { id: species.id, en: species.en, fr: species.fr } : (s.species ? (s.build?.origin?.speciesHb?.n ? { id: s.species, en: String(s.build.origin.speciesHb.n), fr: String(s.build.origin.speciesHb.fr || s.build.origin.speciesHb.n), hb: true } : { id: s.species, en: s.species, fr: s.species }) : null),
     classStats: r.classes, attacks: atk.attacks, unarmed: atk.unarmed, grapple: atk.grapple, attackOptions: atk.options, critOn: atk.critOn, attacksPerAction: atk.attacksPerAction,
     tools: dv.tools,
     attunementMax: dv.attunementMax,

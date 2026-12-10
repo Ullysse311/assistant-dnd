@@ -1,5 +1,6 @@
 // 4.0 (chantier finitions-b) : visuel d'un monstre au combat (projection de chaque lecteur, jetons du plateau) et sur
-// l'écran de table (route d'image propre à l'écran, même contrôle de visibilité que pour un joueur).
+// l'écran de table (route d'image propre à l'écran, même contrôle de visibilité que pour un joueur) ; don maison pris à la
+// montée de niveau ou avec « prendre un don » (nom relu par le serveur dans la fiche maison publiée, jamais celui du client).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, party } from './helpers.js';
@@ -62,4 +63,37 @@ test('visuel d’un monstre : projection du MJ et du joueur, « montrer aux joue
   await P.gm.patch(B, { settings: { srdStats: 'never' } });
   assert.equal(C((await P.julien.get(`${B}/combat`)).body.current, 'Gobelin').visual, undefined);
   assert.equal((await raw(url)).status, 404);
+});
+
+// don imaginaire, inventé pour les tests (aucun texte d'un livre)
+const LUCK = { n: 'Lamplighter Luck', fr: 'Chance de l’allumeur', ty: 'General', pre: 'Level 4+', d: 'Once per Long Rest, reroll a d20 near a lit lantern.' };
+const fighter = (name, level) => ({ name, species: 'human', classes: [{ id: 'fighter', level }], abilities: { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 }, hp: { max: 10 + (level - 1) * 6, current: 10 + (level - 1) * 6 } });
+
+test('don maison : montée de niveau et « prendre un don », nom relu par le serveur, brouillon et inconnu refusés', async () => {
+  const draft = await P.gm.post(`${B}/homebrew`, { kind: 'don', published: false, data: { ...LUCK, n: 'Hidden Gift', fr: 'Don caché' } });
+  assert.equal(draft.status, 201, draft.text);
+  const d = await P.gm.post(`${B}/homebrew`, { kind: 'don', data: LUCK });
+  assert.equal(d.status, 201, d.text);
+  assert.equal(d.body.ref, 'hb-lamplighter-luck');
+  const me = (await P.julien.post(`${B}/characters`, { name: 'Brisa', sheet: fighter('Brisa', 3) })).body;
+  // montée au niveau 4 : le don maison remplace l'amélioration ; le nom envoyé par le client est ignoré
+  const r = await P.julien.post(`${B}/characters/${me.id}/actions`, { action: 'advance', args: { classId: 'fighter', hp: 'fixed', feat: 'hb-lamplighter-luck', featHomebrew: { n: 'Forged Name' } } });
+  assert.equal(r.status, 200, r.text);
+  const s = r.body.character.sheet;
+  assert.ok(s.feats.includes('hb-lamplighter-luck'));
+  assert.deepEqual(s.build.feats['hb-lamplighter-luck'][0].hb, { n: 'Lamplighter Luck', fr: 'Chance de l’allumeur' });
+  assert.match(r.body.d, /Don : Chance de l’allumeur/);
+  assert.ok(r.body.msgs.some((m) => m.code === 'feat-homebrew'), 'effets à appliquer à la main');
+  // déjà pris : refus du moteur
+  const again = await P.julien.post(`${B}/characters/${me.id}/actions`, { action: 'featTake', args: { feat: 'hb-lamplighter-luck' } });
+  assert.equal(again.status, 400, again.text);
+  // don maison en brouillon ou inconnu : refusé, même avec un nom fourni par le client
+  for (const feat of ['hb-hidden-gift', 'hb-nowhere']) {
+    const no = await P.julien.post(`${B}/characters/${me.id}/actions`, { action: 'featTake', args: { feat, homebrew: { n: 'Forged' } } });
+    assert.equal(no.status, 400, `${feat} : ${no.text}`);
+    assert.match(no.text, /introuvable/);
+  }
+  // fiche calculée : l'espèce et les dons restent lisibles
+  const got = (await P.julien.get(`${B}/characters/${me.id}`)).body;
+  assert.ok(got.sheet.feats.includes('hb-lamplighter-luck'));
 });

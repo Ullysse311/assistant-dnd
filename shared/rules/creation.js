@@ -11,7 +11,7 @@ import { getClass, getSpecies, CLASSES } from './classes.js';
 import { newSheet, derive } from './character.js';
 import { SPELLCASTING, cantripsMax, preparedMax, spellEntry, BONUS_CANTRIPS } from './spells.js';
 import { speciesOrigin, speciesSpells, speciesSpeed, speciesDarkvision } from './species.js';
-import { FEATS, sheetSkillId, levelUpOptions, weaponMasteryOptions } from './progression.js';
+import { FEATS, sheetSkillId, levelUpOptions, weaponMasteryOptions, homebrewFeat } from './progression.js';
 import { srdWeapon } from './items.js';
 import { TOOLS, toolEntry, toolsOf } from './tools.js';
 
@@ -241,14 +241,31 @@ export function checkBackgroundBonus(bg, bonus) {
  *   invocations?: [textes] (occultiste) }.
  * opts.spells : fiches SRD des sorts (srd-sorts.json) pour vérifier listes et niveaux. Renvoie { ok, errors, warnings } (messages FR et EN).
  */
+/**
+ * 4.0 (finitions-b) : espèce maison de la campagne choisie à la création (« hb-<slug> », fiche maison publiée) :
+ * { id, n, fr, size, speed } d'après ses champs (taille, vitesse) ; ses traits restent du texte (fiche maison). null sinon.
+ * @param {any} ch
+ */
+export function homebrewSpecies(ch) {
+  const id = String(ch?.species || '');
+  const h = ch?.speciesHb;
+  if (!/^hb-[a-z0-9-]{1,80}$/.test(id) || !h || typeof h !== 'object' || !String(h.n || '').trim()) return null;
+  const sz = String(h.sz || '');
+  const size = /\b(small|petite?|P)\b/i.test(sz) && !/\b(medium|moyenne?|M)\b/i.test(sz) ? 'Small' : /\b(large|grande?|G)\b/i.test(sz) ? 'Large' : 'Medium';
+  const spd = Number(h.spd);
+  return { id, n: String(h.n).trim().slice(0, 80), fr: String(h.fr || '').trim().slice(0, 80), size, speed: Number.isInteger(spd) && spd > 0 && spd <= 200 ? spd : 30 };
+}
+
 export function validateCreation(choices = {}, opts = {}) {
   const errors = [], warnings = [];
   const ch = choices || {};
   const c = getClass(ch.classId), bg = BACKGROUNDS[slug(ch.background)] || null, sp = speciesOrigin(ch.species);
+  const hbSp = sp ? null : homebrewSpecies(ch);
   const origin = ch.origin || {};
   if (!String(ch.name || '').trim()) E(errors, 'name-missing', 'Donne un nom au personnage.', 'Give the character a name.');
   if (!c) E(errors, 'class-missing', 'Choisis une classe.', 'Choose a class.');
-  if (!sp) E(errors, 'species-missing', 'Choisis une espèce.', 'Choose a species.');
+  if (!sp && !hbSp) E(errors, 'species-missing', 'Choisis une espèce.', 'Choose a species.');
+  if (hbSp) E(warnings, 'species-homebrew', `Espèce maison (${hbSp.fr || hbSp.n}) : taille et vitesse appliquées ; ses traits sont du texte, à appliquer à la main avec le MJ.`, `Homebrew species (${hbSp.n}): size and speed applied; its traits are text, to apply by hand with the GM.`);
   if (!bg) {
     if (ch.background) E(warnings, 'background-custom', 'Historique hors SRD : saisis toi-même ses augmentations, son don et ses maîtrises avec le MJ.', 'Non-SRD background: enter its increases, feat and proficiencies yourself with the GM.');
     else E(errors, 'background-missing', 'Choisis un historique.', 'Choose a background.');
@@ -285,7 +302,8 @@ export function validateCreation(choices = {}, opts = {}) {
       const v = origin[k];
       if (Array.isArray(list) && !list.some((x) => (typeof x === 'string' ? x : x.id) === v)) E(errors, `species-${k}`, `Espèce : choix « ${k} » manquant ou invalide.`, `Species: choice "${k}" is missing or invalid.`, { choice: k });
       if (list === 'skill' && !SKILLS.includes(v)) E(errors, 'species-skillful', 'Humain (Compétent) : choisis une compétence.', 'Human (Skillful): choose a skill.');
-      if (list === 'origin-feat' && FEATS[slug(v)]?.cat !== 'origin') E(errors, 'species-versatile', 'Humain (Polyvalent) : choisis un don d’origine (Doué est recommandé).', 'Human (Versatile): choose an Origin feat (Skilled is recommended).');
+      // 4.0 (finitions-b) : ou un don maison de la campagne (« hb-… », nom dans ch.versatileHb), noté sans mécanique
+      if (list === 'origin-feat' && FEATS[slug(v)]?.cat !== 'origin' && !homebrewFeat(v, { homebrew: ch.versatileHb })) E(errors, 'species-versatile', 'Humain (Polyvalent) : choisis un don d’origine (Doué est recommandé).', 'Human (Versatile): choose an Origin feat (Skilled is recommended).');
     }
   }
   // classe : compétences, équipement, outils, options
@@ -433,6 +451,7 @@ export function buildCharacter(choices = {}, opts = {}) {
   }
   const ch = choices;
   const c = getClass(ch.classId) || CLASSES.fighter, bg = BACKGROUNDS[slug(ch.background)] || null, sp = getSpecies(ch.species);
+  const hbSp = sp ? null : homebrewSpecies(ch);
   const origin = { ...(ch.origin || {}) };
   const st = CLASS_START[c.id];
   const eq = ch.equipment || {};
@@ -451,6 +470,8 @@ export function buildCharacter(choices = {}, opts = {}) {
   const vf = sp?.id === 'human' ? slug(origin.versatileFeat) : '';
   if (vf && !(vf === 'magic-initiate' && feats.includes(vf) && slug(ch.versatile?.list) === bg?.featList)) {
     if (!feats.includes(vf) || FEATS[vf]?.repeatable) feats.push(vf);
+    const hbf = FEATS[vf] ? null : homebrewFeat(origin.versatileFeat, { homebrew: ch.versatileHb });
+    if (hbf) buildFeats[hbf.id] = [{ hb: { n: hbf.n, ...(hbf.fr ? { fr: hbf.fr } : {}) }, source: 'species' }];
     if (vf === 'magic-initiate') (buildFeats['magic-initiate'] = buildFeats['magic-initiate'] || []).push({ list: slug(ch.versatile?.list), ability: ch.versatile?.ability || null, source: 'species' });
     if (vf === 'skilled') for (const k of ch.versatile?.skills || []) prof(k);
   }
@@ -527,7 +548,7 @@ export function buildCharacter(choices = {}, opts = {}) {
   const dv = sp ? speciesDarkvision(sp.id, origin) : 0;
   const sheet = newSheet({
     name: String(ch.name || '').trim() || (opts.lang === 'en' ? 'Unnamed' : 'Sans nom'), player: ch.player, species: sp?.id || ch.species,
-    size: origin.size || speciesOrigin(sp?.id)?.sizes?.[0] || 'Medium', speed: sp ? speciesSpeed(sp.id, origin) : 30,
+    size: origin.size || speciesOrigin(sp?.id)?.sizes?.[0] || hbSp?.size || 'Medium', speed: sp ? speciesSpeed(sp.id, origin) : hbSp ? hbSp.speed : 30,
     vision: dv ? `Darkvision ${dv} ft.` : '', background: bg ? bg.en : String(ch.background || ''), alignment: ch.alignment, notes: ch.notes,
     classes: [{ id: c.id, level: 1 }], abilities, skills, feats, tools, languages, inventory, weapons,
     ...(armorItem ? { armor: armorItem.armor } : {}), shield,
@@ -537,7 +558,7 @@ export function buildCharacter(choices = {}, opts = {}) {
   sheet.spells = spells;
   if (Object.keys(masteries).length) sheet.masteries = masteries;
   sheet.build = {
-    origin: { ...origin, background: bg?.id || null, backgroundBonus: { ...(ch.backgroundBonus || {}) }, method: ch.abilities?.method || 'standard', base: { ...(ch.abilities?.base || {}) },
+    origin: { ...origin, ...(hbSp ? { speciesHb: { n: hbSp.n, fr: hbSp.fr } } : {}), background: bg?.id || null, backgroundBonus: { ...(ch.backgroundBonus || {}) }, method: ch.abilities?.method || 'standard', base: { ...(ch.abilities?.base || {}) },
       equipment: { class: eq.class || 'A', background: eq.background || 'A' } },
     options: { ...Object.fromEntries(Object.entries(ch.options || {}).map(([k, x]) => [slug(k), slug(x)])), ...(c.id === 'fighter' && ch.fightingStyle ? { 'fighting-style': slug(ch.fightingStyle) } : {}) },
     feats: buildFeats, ...(pbResources.length ? { pbResources } : {}),

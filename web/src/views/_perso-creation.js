@@ -49,7 +49,11 @@ export async function guidedCreation(ctx, o = {}) {
   const [spells, equipment, srdClasses, trinketData] = await Promise.all([srdData('srd-sorts.json'), srdData('srd-equipement.json'), srdData('srd-classes.json'), srdData('babioles.json')]);
   const trinkets = trinketRows(trinketData, ctx.campaign?.settings?.babioles || null); // table du SRD et babioles du MJ
   // 4.0 (atelier-import) : historiques maison publiés de la campagne, proposés comme « autre historique » (nom et texte)
-  const hbBackgrounds = ctx.path ? await api.get(ctx.path('/homebrew?kind=historique')).then((r) => (r?.items || []).filter((x) => x.kind === 'historique' && x.published !== false)).catch(() => []) : [];
+  // 4.0 (finitions-b) : espèces maison publiées, proposées avec les espèces du SRD (taille et vitesse appliquées, traits en texte)
+  const hbOf = (kind) => (ctx.path ? api.get(ctx.path(`/homebrew?kind=${kind}`)).then((r) => (r?.items || []).filter((x) => x.kind === kind && x.published !== false)).catch(() => []) : Promise.resolve([]));
+  const [hbBackgrounds, hbSpecies, hbFeats] = await Promise.all([hbOf('historique'), hbOf('espece'), hbOf('don')]);
+  // dons maison d'origine (type « Origin » / « Origine ») : proposés pour Polyvalent (humain)
+  const hbOrigin = hbFeats.filter((x) => /orig/i.test(String(x.data.ty || '')));
   const lib = new Map((spells || []).map((r) => [r.id, r]));
   const st = {
     step: 'species', name: o.name || '', species: '', origin: {}, background: '', customBackground: '', bonusMode: '21', bonus: {}, backgroundTool: '',
@@ -59,6 +63,7 @@ export async function guidedCreation(ctx, o = {}) {
     expertise: [], classLanguages: [], masteries: [], invocation: '', // N3 : choix du niveau 1 des aptitudes de classe
     story: emptyStory(), storyExtra: '', storyPrev: null, // passé du personnage (facultatif) → notes de la fiche
     hbBackground: '', // historique maison choisi (identifiant de la fiche), sinon ''
+    speciesHb: null, // 4.0 (finitions-b) : espèce maison choisie : { n, fr, sz, spd } (st.species vaut alors « hb-… »)
     trinket: null, // babiole tirée (facultatif) : { roll, die, row }, rejoint le sac
     q: '', busy: false, errors: [], open: '',
   };
@@ -76,6 +81,9 @@ export async function guidedCreation(ctx, o = {}) {
     if (st.species !== 'human' || !st.origin.versatileFeat) delete ch.versatile;
     else if (st.origin.versatileFeat !== 'magic-initiate' && st.origin.versatileFeat !== 'skilled') delete ch.versatile;
     if (st.classId !== 'fighter') delete ch.fightingStyle;
+    if (st.speciesHb && String(st.species).startsWith('hb-')) ch.speciesHb = { ...st.speciesHb };
+    const vh = hbOrigin.find((x) => x.ref === st.origin.versatileFeat);
+    if (vh && st.species === 'human') ch.versatileHb = { n: vh.data.n, ...(vh.data.fr ? { fr: vh.data.fr } : {}) };
     return ch;
   };
   const validate = () => validateCreation(choices(), { spells });
@@ -95,7 +103,12 @@ export async function guidedCreation(ctx, o = {}) {
       const facts = [t('g2.cr.speed', { n: ctx.lang === 'en' ? `${s.speed} ft` : `${String(s.speed * 0.3).replace('.', ',')} m` }), o2.darkvision ? t('g2.cr.darkvision', { n: ctx.lang === 'en' ? `${o2.darkvision} ft` : `${String(o2.darkvision * 0.3).replace('.', ',')} m` }) : '', (o2.sizes || []).map((x) => t('g2.cr.size.' + x)).join(' / ')].filter(Boolean).join(' · ');
       return optRadio('species', 'species', s.id, st.species, term(s.en, s.fr), `${esc(facts)}<br>${(o2.traits || []).map(([en, fr]) => esc(termText(en, fr))).join(', ')}`, '', peekKnown(ctx, 'espece', s.id, [s.en]));
     }).join('');
+    // 4.0 (finitions-b) : espèces maison de la campagne (référence « hb-… »)
+    const hbFacts = (d) => [d.spd ? t('g2.cr.speed', { n: ctx.lang === 'en' ? `${d.spd} ft` : `${String(d.spd * 0.3).replace('.', ',')} m` }) : '', d.sz || ''].filter(Boolean).join(' · ');
+    const hbCards = hbSpecies.map((x) => optRadio('species', 'species', x.ref, st.species, `${term(x.data.n, x.data.fr || x.data.n)} <span class="pill line">${th('ai.sheet.hb')}</span>`, esc(hbFacts(x.data)))).join('');
     let more = '';
+    const hbSp = hbSpecies.find((x) => x.ref === st.species);
+    if (hbSp) more = `<section class="g2-sub" data-key="sp-hb"><h3>${th('g2.cr.speciesChoices', { name: termText(hbSp.data.n, hbSp.data.fr || hbSp.data.n) })}</h3><p class="hint">${th('fb.cr.hbSpecies')}</p><div class="prose small">${ctx.md(hbSp.data.d || '')}${(hbSp.data.tr || []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x || {})).map((x) => `<p><b>${esc(termText(x.n || '', x.fr || x.n || ''))}.</b> ${esc(x.d || '')}</p>`).join('')}</div></section>`;
     const sp = speciesOrigin(st.species);
     if (sp) {
       const ch = sp.choices || {};
@@ -111,7 +124,7 @@ export async function guidedCreation(ctx, o = {}) {
       if (ch.skillful) parts.push(`<div class="field" data-key="o-sk"><label for="g2-skillful">${term('Skillful', 'Compétent')}</label><select id="g2-skillful" data-sc="skillful"><option value="">—</option>${SKILLS_ALL.map((k) => `<option value="${k}"${st.origin.skillful === k ? ' selected' : ''}>${esc(termText(skillTerm(k).en, skillTerm(k).fr))}</option>`).join('')}</select></div>`);
       if (ch.versatileFeat) {
         const origin = Object.entries(FEATS).filter(([, f]) => f.cat === 'origin');
-        parts.push(`<fieldset class="field" data-key="o-vf"><legend>${term('Versatile', 'Polyvalent')}</legend><p class="hint">${th('g2.cr.versatileHint')}</p><div class="stack tight">${origin.map(([id, f]) => optRadio('o-vf', 'versatileFeat', id, st.origin.versatileFeat, term(f.en, f.fr), id === 'skilled' ? th('g2.recommendedSrd') : '')).join('')}</div>
+        parts.push(`<fieldset class="field" data-key="o-vf"><legend>${term('Versatile', 'Polyvalent')}</legend><p class="hint">${th('g2.cr.versatileHint')}</p><div class="stack tight">${origin.map(([id, f]) => optRadio('o-vf', 'versatileFeat', id, st.origin.versatileFeat, term(f.en, f.fr), id === 'skilled' ? th('g2.recommendedSrd') : '')).join('')}${hbOrigin.map((x) => optRadio('o-vf', 'versatileFeat', x.ref, st.origin.versatileFeat, `${term(x.data.n, x.data.fr || x.data.n)} <span class="pill line">${th('ai.sheet.hb')}</span>`, th('fb.lvl.hbFeatHint'))).join('')}</div>
           ${st.origin.versatileFeat === 'skilled' ? `<fieldset class="field"><legend>${th('g2.cr.skilled')}</legend>${skillPicks('vskills', SKILLS_ALL, st.versatile.skills, 3)}
             <details class="g2-det" data-key="o-vtools"${st.versatile.skills.some((x) => TOOLS[x]) ? ' open' : ''}><summary>${th('g2.lvl.skilledTools')}</summary><div class="g2-picks">${Object.entries(TOOLS).map(([id, x]) => { const on = st.versatile.skills.includes(id); return pick('vskills', id, esc(termText(x.en, x.fr)), on, { disabled: !on && st.versatile.skills.length >= 3, sc: 'vskills' }); }).join('')}</div></details></fieldset>` : ''}
           ${st.origin.versatileFeat === 'magic-initiate' ? `<div class="field"><label>${th('g2.cr.miList')}</label>${seg('vlist', [['cleric', termText('Cleric', 'Clerc')], ['druid', termText('Druid', 'Druide')], ['wizard', termText('Wizard', 'Magicien')]], st.versatile.list, t('g2.cr.miList'), { sc: 'vlist' })}<p class="hint">${th('g2.cr.miLater')}</p></div>` : ''}</fieldset>`);
@@ -120,7 +133,7 @@ export async function guidedCreation(ctx, o = {}) {
       if (srdSp?.tr?.length) parts.push(`<details class="g2-det" data-key="sp-tr"><summary>${th('g2.cr.traitsText', { name: termText(sp.en, sp.fr) })}</summary>${sousListe(ctx.lang, srdSp, 'tr').map((x) => `<div class="prose small"><p><b>${term(x.n, x.fr)}.</b></p><div lang="${langue(ctx.lang, x, 'd')}">${ctx.md(texte(ctx.lang, x, 'd') || '')}</div></div>`).join('')}</details>`);
       more = `<section class="g2-sub" data-key="sp-more"><h3>${th('g2.cr.speciesChoices', { name: termText(sp.en, sp.fr) })}</h3>${parts.join('') || `<p class="muted small">${th('g2.cr.noChoice')}</p>`}</section>`;
     }
-    return `${tip('g2.cr.tip.species')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.species')}">${cards}</div>${more}`;
+    return `${tip('g2.cr.tip.species')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.species')}">${cards}${hbCards}</div>${more}`;
   };
   const originHint = (k, x) => {
     if (k === 'ancestry') return esc(t('g2.cr.damage', { type: t('g2.dmg.' + x.damage) }));
@@ -425,7 +438,7 @@ export async function guidedCreation(ctx, o = {}) {
       trinket: (b, s2) => { st.trinket = drawTrinket(trinkets, () => (rand(1e9) - 1) / 1e9); s2.redraw(); if (st.trinket) announce(t('tbl.rolledA', { roll: st.trinket.roll, text: trinketText(st.trinket.row, ctx.lang) })); },
       trinketOff: (b, s2) => { st.trinket = null; s2.redraw(); },
       // espèce
-      species: (el, s2) => { st.species = el.value; st.origin = {}; st.versatile = { list: '', cantrips: [], spell: '', ability: '', skills: [] }; st.errors = []; s2.redraw(); },
+      species: (el, s2) => { const hb = hbSpecies.find((x) => x.ref === el.value); st.speciesHb = hb ? { n: hb.data.n, fr: hb.data.fr || '', sz: hb.data.sz || '', spd: hb.data.spd } : null; st.species = el.value; st.origin = {}; st.versatile = { list: '', cantrips: [], spell: '', ability: '', skills: [] }; st.errors = []; s2.redraw(); },
       size: (el, s2) => { st.origin = { ...st.origin, size: el.value }; s2.redraw(); },
       origin: (el, s2) => { st.origin = { ...st.origin, [el.dataset.k]: el.value }; s2.redraw(); },
       spellAbility: (el, s2) => { st.origin = { ...st.origin, spellAbility: el.value }; s2.redraw(); },

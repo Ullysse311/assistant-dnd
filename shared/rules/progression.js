@@ -289,11 +289,23 @@ const hasSpellcasting = (s) => (s.classes || []).some((e) => spellAbility(e) && 
  * Vérifie qu'une fiche peut prendre un don et que l'augmentation de caractéristique choisie est valide.
  * choice : { asi: { car: points } }. Renvoie { ok, errors: [{ code, fr, en }], asi: { car: points } (normalisé) }.
  */
+/**
+ * 4.0 (finitions-b) : don maison de la campagne (« hb-<slug> ») : { id, n, fr } d'après le choix ({ homebrew: { n, fr } }),
+ * sans mécanique (aucune augmentation ni prérequis vérifiés par le moteur) ; son texte reste dans la fiche maison. null sinon.
+ */
+export function homebrewFeat(featId, choice = {}) {
+  const id = String(featId || '');
+  const h = choice?.homebrew;
+  if (!/^hb-[a-z0-9-]{1,80}$/.test(id) || !h || typeof h !== 'object' || !String(h.n || '').trim()) return null;
+  return { id, n: String(h.n).trim().slice(0, 80), fr: String(h.fr || '').trim().slice(0, 80) };
+}
+
 export function checkFeat(sheet, featId, choice = {}) {
   const id = slug(featId);
   const f = FEATS[id];
   const errors = [];
   const E = (code, fr, en) => errors.push({ code, fr, en });
+  if (!f && homebrewFeat(id, choice)) return { ok: true, errors, asi: {} };
   if (!f) { E('feat-unknown', `Don inconnu du SRD : « ${featId} ».`, `Not an SRD feat: "${featId}".`); return { ok: false, errors, asi: {} }; }
   const lvl = levelOf(sheet);
   if (f.level && lvl < f.level) E('feat-level', `${featLabel(f, 'fr')} : niveau ${f.level} ou plus.`, `${f.en}: level ${f.level}+ required.`);
@@ -624,6 +636,16 @@ function applyFeat(s, featId, choice, ctx, api) {
   }
   const f = FEATS[id];
   const msgs = [];
+  // 4.0 (finitions-b) : don maison : noté sur la fiche (nom gardé dans build.feats), texte dans la fiche maison
+  const hb = f ? null : homebrewFeat(id, choice);
+  if (hb) {
+    if (s.feats.includes(id)) fail(ctx.t(`Don déjà pris : ${hb.fr || hb.n}.`, `Feat already taken: ${hb.n}.`), 'feat-taken');
+    s.feats.push(id);
+    const b = ensureBuild(s);
+    b.feats[id] = [{ hb: { n: hb.n, ...(hb.fr ? { fr: hb.fr } : {}) } }];
+    msgs.push(M('info', ctx.t('Don maison : ses effets sont à appliquer à la main (texte de la fiche maison).', 'Homebrew feat: apply its effects by hand (homebrew entry text).'), 'feat-homebrew'));
+    return { label: lang === 'en' ? hb.n : hb.fr || hb.n, msgs };
+  }
   const conBefore = abilityMod(s.abilities.con);
   for (const [ab, n] of Object.entries(r.asi)) s.abilities[ab] = clamp(s.abilities[ab] + n, 1, f.asi.max);
   const conAfter = abilityMod(s.abilities.con);
@@ -685,7 +707,7 @@ function runFeatTake(s, a, ctx, api) {
   // 2.10 (T4) : fiche classique : les dons de 2024 n'ont pas cours ; ceux de sa version passent par la montée de niveau
   if (s.rules && id !== 'ability-score-improvement') fail(t('Fiche d’une autre version de règles : les dons de sa version se prennent à la montée de niveau.', 'This sheet follows another rules version: its feats are taken when levelling up.'), 'classic-feat');
   const before = api.derive(s);
-  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force }, ctx, api);
+  const r = applyFeat(s, id, { asi: a.asi, list: a.list, ability: a.ability, skills: a.skills, spells: a.spells, force: !!a.force, homebrew: a.homebrew }, ctx, api);
   // don pris pour une amélioration de caractéristique reportée (« plus tard ») : compté par pendingFeats (vue)
   if (a.slot) { const b = ensureBuild(s); (b.feats[id] = Array.isArray(b.feats[id]) ? b.feats[id] : []).push({ slot: true }); }
   api.sync(s);
@@ -716,7 +738,7 @@ function runAdvance(s, a, ctx, api) {
   for (const [k, v] of Object.entries(a.options || {})) if (str(v)) { b.options[slug(k)] = slug(v); done.options = { ...(done.options || {}), [slug(k)]: slug(v) }; }
   // 3. amélioration de caractéristique ou don
   if (a.feat) {
-    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, spells: a.featSpells, force: !!a.force }, ctx, api);
+    const fr = applyFeat(s, a.feat, { asi: a.asi, list: a.featList, ability: a.featAbility, skills: a.featSkills, spells: a.featSpells, force: !!a.force, homebrew: a.featHomebrew }, ctx, api);
     msgs.push(...fr.msgs); parts.push(t(`Don : ${fr.label}`, `Feat: ${fr.label}`)); done.feat = slug(a.feat);
     if (a.asi) done.asi = a.asi;
   } else if (opts && opts.choices.some((c) => c.kind === 'feat' || c.kind === 'epic-boon')) {
