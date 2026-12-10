@@ -16,6 +16,7 @@ import { ABILITIES, ITEM_CATEGORIES } from '../../shared/i18n-terms.js';
 import { DESC_V2 } from './v2-text.js';
 import * as boardSvc from '../services/board.js';
 import { gridInfo } from '../../shared/mapdata.js';
+import { MOBILIER, isDoorCode, planHasContent } from '../../shared/plan.js';
 import { piecesLines } from './board-text.js';
 import { assertModule } from '../lib/modules.js';
 
@@ -822,6 +823,16 @@ export function registerV2(K) {
     const notes = Object.entries(m.notes || {});
     if (notes.length) out.push(`- ${L('Notes secrètes du MJ', 'GM’s secret notes')}${C}${notes.slice(0, 40).map(([i, txt]) => `${cellName(m, Number(i))} : ${clip(txt, 80)}`.replace(' : ', C)).join(' ; ')}`);
     if (m.rooms?.length) out.push(`- ${L('Salles (MJ)', 'Rooms (GM)')}${C}${m.rooms.length}`);
+    // 4.0 (plans-lieux) : plan du bâtiment tel que le lecteur le reçoit (déjà projeté pour un joueur : brouillard, secrets)
+    if (planHasContent(m.plan)) {
+      const edges = `${m.plan.eh || ''}${m.plan.ev || ''}`;
+      const n = (f) => [...edges].filter(f).length;
+      const e = m.plan.etage;
+      const floor = e ? (e.nom ? clip(e.nom, 40) : e.n === 0 ? L('rez-de-chaussée', 'ground floor') : e.n > 0 ? L(`étage ${e.n}`, `floor ${e.n}`) : L(`sous-sol ${-e.n}`, `basement ${-e.n}`)) : '';
+      out.push(`- ${L('Plan du bâtiment', 'Building plan')}${C}${L('murs fins', 'thin walls')} ${n((ch) => ch === 'w')}, ${L('portes', 'doors')} ${n(isDoorCode)}, ${L('fenêtres', 'windows')} ${n((ch) => ch === 'n')}${floor ? ` · ${floor}` : ''} (${L('état dessiné ; une porte ouverte en jeu vit sur le plateau', 'as drawn; a door opened in play lives on the board')})`);
+      const items = (m.plan.items || []).filter((it) => MOBILIER[it.t]);
+      if (items.length) out.push(`- ${L('Mobilier', 'Furniture')}${C}${items.slice(0, 60).map((it) => `${L(MOBILIER[it.t].fr, MOBILIER[it.t].en)}${it.nom ? ` « ${clip(it.nom, 40)} »` : ''} ${cellName(m, it.r * m.cols + it.c)}${it.gm ? L(' (MJ seulement)', ' (GM only)') : ''}`).join(', ')}${items.length > 60 ? ` (+${items.length - 60})` : ''}`);
+    }
     return { text: out, info };
   }
 
