@@ -13,12 +13,15 @@
      ft        pieds par case (5 par défaut)
      tv, tvAt  carte montrée sur l'écran de table (la plus récente l'emporte)
      vision    (2.5, M9) vision et lumière : format et calcul dans shared/vision.js
+     doors     (4.0, plans-lieux) { clé d'arête: lettre de porte } état en jeu des portes du plan (shared/plan.js), qui
+               l'emporte sur l'état préparé dans l'éditeur ; écrit par l'opération door { edges, state } (auteur ou MJ)
    Projection (lecteur qui n'est ni l'auteur ni MJ, écran de table) : jetons cachés retirés, jetons liés à un
    combattant caché retirés, jetons qui ne sont pas des personnages de joueurs (ni leurs créatures) posés sur une case sous le brouillard
    retirés, notes du MJ et monstre du SRD retirés (un jeton « Silhouette » ne trahit pas le vampire) ; vision activée :
    jetons (sauf personnages des joueurs et leurs créatures) hors de la vue du groupe retirés aussi. */
 import { cellAt, cellCenter, cellDistance, gridInfo, rleDecode, REV_CODES, LIMITS } from './mapdata.js';
 import { normalizeVision, applyVisionOp, projectVision, sightRle, litRle } from './vision.js';
+import { normalizeDoors, projectDoors, parseEdgeKey, isDoorCode, PLAN_LIMITS } from './plan.js';
 // 3.0 (combat-direct) : couleurs et initiales dans un module sans dépendance (présence vivante, socle du client)
 import { COLORS, KIND_COLOR, playerColor, initials } from './board-couleurs.js';
 export { COLORS, KIND_COLOR, playerColor, initials };
@@ -233,6 +236,8 @@ export function normalizeBoard(b, ext = {}) {
   if (BOARD_SOLS.includes(src.sol)) out.sol = src.sol;
   const vision = normalizeVision(src.vision, ext, out.tokens);
   if (vision) out.vision = vision;
+  const doors = normalizeDoors(src.doors);
+  if (doors) out.doors = doors;
   const ids = new Set();
   for (const t of out.tokens) { if (ids.has(t.id)) throw new Error('jeton en double'); ids.add(t.id); }
   return out;
@@ -285,6 +290,9 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
     } catch { tplShown = () => false; }
   }
   const out = { tokens, templates: b.templates.filter(tplShown), playersMove: b.playersMove, ft: b.ft };
+  // 4.0 (plans-lieux) : portes en jeu des cases révélées, vraies portes du plan seulement (verrouillée : fermée ; remise
+  // en secrète : rien, le joueur garde le mur de son plan)
+  if (b.doors && mapData?.grid) { const d = projectDoors(b.doors, mapData.grid, rev, mapData.plan || null); if (d) out.doors = d; }
   if (b.tv) out.tv = true;
   if (b.sol) out.sol = b.sol;
   if (b.vision?.on) {
@@ -308,7 +316,8 @@ const badInput = (e) => { throw new BoardError('bad_board', e?.message || 'Plate
  * Ops : add { tokens }, move { id, x, y }, update { id, patch }, remove { ids }, settings { playersMove, ft, tv },
  * tplAdd { tpl }, tplRemove { ids }, clear { what: 'tokens'|'templates' }, link { links: [{ id, combatantId }] } (jetons
  * reliés aux combattants d'un combat lancé depuis la carte), reveal { ids } (jetons cachés montrés d'un geste ; sans ids :
- * tous, sauf les pièges) ; vision, light, unlight, door, eye : vision et lumière (shared/vision.js applyVisionOp).
+ * tous, sauf les pièges) ; vision, light, unlight, door, eye : vision et lumière (shared/vision.js applyVisionOp) ;
+ * door { edges, state ('d'|'o'|'l'|'s', null : état préparé) } : portes d'un plan (4.0).
  */
 export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOString()) {
   const b = normalizeBoard(board, ext);
@@ -401,8 +410,22 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if (o.what === 'templates') b.templates = []; else b.tokens = [];
         return b;
       }
+      // 4.0 (plans-lieux) : porte d'un plan ouverte, fermée, verrouillée ou cachée en direct (arêtes, sans toucher la carte)
+      case 'door': {
+        if (!full) deny();
+        if (o.edges === undefined) return applyVisionOp(b, o, ext);
+        const keys = (Array.isArray(o.edges) ? o.edges : [o.edges]).map(String);
+        if (!keys.length || keys.length > 50 || !keys.every((k) => parseEdgeKey(k))) throw new Error('porte invalide');
+        const state = o.state !== undefined ? o.state : o.open ? 'o' : 'd';
+        if (state !== null && !isDoorCode(state)) throw new Error('état de porte inconnu');
+        const doors = { ...(b.doors || {}) };
+        for (const k of keys) { if (state === null) delete doors[k]; else doors[k] = state; }
+        if (Object.keys(doors).length > PLAN_LIMITS.doors) throw new Error('trop de portes');
+        if (Object.keys(doors).length) b.doors = doors; else delete b.doors;
+        return b;
+      }
       // vision et lumière (2.5) : shared/vision.js
-      case 'vision': case 'light': case 'unlight': case 'door': case 'eye': {
+      case 'vision': case 'light': case 'unlight': case 'eye': {
         if (!full) deny();
         return applyVisionOp(b, o, ext);
       }

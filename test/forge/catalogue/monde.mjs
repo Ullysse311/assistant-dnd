@@ -336,6 +336,28 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.plans-lieux',
+    titre: { fr: 'Plans de lieux : murs fins, portes, mobilier, sols, étages, import Universal VTT (4.0)' },
+    acteur: 'mj',
+    etapes: [
+      'Dessiner une pièce, une porte et une table avec la palette « Bâtiment » (annuler, rétablir)',
+      'Activer la vision : le joueur ne voit pas derrière la porte fermée',
+      'Ouvrir la porte en direct depuis la case voisine ; la refermer',
+      'Importer un fichier .dd2vtt, .uvtt ou .df2vtt ; ajouter un étage',
+    ],
+    attendu: 'Une carte sans plan reste identique ; rien de ce qui est derrière une porte fermée, ni objet secret, ni porte verrouillée ou secrète comme telle n’est envoyé à un joueur ; seuls l’auteur et le MJ changent une porte',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id/board',
+      'route:POST /campaigns/:cid/entries/:id/board',
+      'ecran:carte',
+    ],
+    verifie_par: [
+      'unit:test/shared/plan.test.js',
+      'unit:test/shared/uvtt.test.js',
+      'e2e:test_plans_lieux.py',
+    ],
+  },
+  {
     id: 'monde.carte-vivante-sorts',
     titre: { fr: 'Carte vivante : effets de sorts sur le plateau (3.1, VP8, VP29, VP31)' },
     acteur: 'mj',

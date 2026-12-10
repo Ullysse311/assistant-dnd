@@ -17,6 +17,7 @@ import { tokenDiameter, stepOf, ftOf } from '../../../shared/board.js';
 import { cellsPath, cellsBorder } from './_carte-render.js';
 // 3.1 (VP31) : lumière qui s'arrête aux murs CONNUS du lecteur, ombres douces des jetons
 import { mursConnus, polygoneVisibilite, ombreJeton } from '../core/carte-fx/logique.js';
+import { sightBlocking } from '../../../shared/plan.js';
 
 const NIGHT = '#05060c'; // ténèbres
 const MAGIC = '#2a0f45'; // ténèbres magiques (sort Darkness)
@@ -110,6 +111,34 @@ function lightMarks(m, board, { gm = false, clock = {}, at = null } = {}) {
   return out.join('');
 }
 
+/**
+ * Segments opaques du plan (4.0, plans-lieux), dans les unités de la carte : bords qui arrêtent la vue (mur fin, porte
+ * fermée, verrouillée, secrète ; état en jeu des portes du plateau), mis bout à bout par ligne et par colonne, et
+ * pourtour des cases des meubles qui arrêtent la vue. Le joueur reçoit un plan déjà projeté (brouillard, porte secrète
+ * vue comme un mur) : rien de ce qu'il ne connaît pas ne fait d'ombre.
+ */
+export function mursPlan(m, doors = null, onWall = false) {
+  const b = m?.plan ? sightBlocking(m, m.plan, doors || null, onWall) : null;
+  if (!b) return [];
+  const segs = [], S = m.cell, X = (c) => m.ox + c * S, Y = (r) => m.oy + r * S;
+  for (let r = 0; r <= m.rows; r++) for (let c = 0; c < m.cols;) {
+    if (!b.h[r * m.cols + c]) { c++; continue; }
+    let e = c; while (e < m.cols && b.h[r * m.cols + e]) e++;
+    segs.push([X(c), Y(r), X(e), Y(r)]); c = e;
+  }
+  const W = m.cols + 1;
+  for (let c = 0; c <= m.cols; c++) for (let r = 0; r < m.rows;) {
+    if (!b.v[r * W + c]) { r++; continue; }
+    let e = r; while (e < m.rows && b.v[e * W + c]) e++;
+    segs.push([X(c), Y(r), X(c), Y(e)]); r = e;
+  }
+  for (const i of new Set(b.cells)) {
+    const c = i % m.cols, r = (i - c) / m.cols;
+    segs.push([X(c), Y(r), X(c + 1), Y(r)], [X(c + 1), Y(r), X(c + 1), Y(r + 1)], [X(c), Y(r + 1), X(c + 1), Y(r + 1)], [X(c), Y(r), X(c), Y(r + 1)]);
+  }
+  return segs;
+}
+
 const FEU = new Set(['torch', 'candle', 'lamp', 'lantern', 'lanternLow', 'produce', 'continual']);
 /** Cases que ce lecteur voit (chemin, mis en mémoire) : MJ → '' (rien à découper) ; joueur → connues et vues. */
 export function cellulesVuesD(m, board, gm) {
@@ -133,7 +162,9 @@ function lueurs(m, board, { gm = false, clock = {}, at = null, key = 'v' } = {})
   const posOf = (t) => (at ? at(t) : t);
   const u = stepOf(m) / ftOf(board);
   const k = String(key).replace(/[^\w-]/g, '');
-  const murs = memo(`w|${mkey(m)}|${typeof m.cells === 'string' ? hashStr(m.cells) : ''}`, () => mursConnus(m));
+  // 4.0 (plans-lieux) : murs fins, portes fermées (état en jeu du plateau) et grands meubles du plan arrêtent aussi la lueur
+  const planKey = m.plan ? hashStr(`${m.plan.eh}|${m.plan.ev}|${(m.plan.items || []).length}|${JSON.stringify(board?.doors || null)}`) : '';
+  const murs = memo(`w|${mkey(m)}|${typeof m.cells === 'string' ? hashStr(m.cells) : ''}|${planKey}|${gm ? 1 : 0}`, () => mursConnus(m).concat(mursPlan(m, board?.doors, !gm)));
   const defs = [], glow = [], shade = [];
   const toks = (board.tokens || []).filter((t) => (gm || !t.hidden) && t.k !== 'marker' && t.k !== 'trap');
   lights.slice(0, 12).forEach((l, n) => {

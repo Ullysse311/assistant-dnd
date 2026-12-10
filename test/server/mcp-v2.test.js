@@ -395,6 +395,31 @@ test('cartes : brouillard appliqué par le serveur (joueur, invité), tout pour 
   await errCall('julien', 'get_map', { map_id: npcPub.id }, /pas une carte/);
 });
 
+test('cartes : plan du bâtiment (4.0) décrit au connecteur ; porte secrète et objet secret jamais chez un joueur', async () => {
+  const { gm, cid } = P;
+  const cols = 4, rows = 3;
+  // bords verticaux en x = 2 : mur fin (ligne 0), porte secrète (ligne 1), porte (ligne 2)
+  const ev = [...'_'.repeat(rows * (cols + 1))];
+  ev[2] = 'w'; ev[(cols + 1) + 2] = 's'; ev[2 * (cols + 1) + 2] = 'd';
+  const data = {
+    width: 128, height: 96, grid: { kind: 'square', cols, rows, cell: 32, ox: 0, oy: 0, cells: rleEncode('.'.repeat(cols * rows)) },
+    plan: { v: 1, eh: rleEncode('_'.repeat((rows + 1) * cols)), ev: rleEncode(ev.join('')), etage: { b: 'bgue', n: 1 },
+      items: [{ id: 'i1', t: 'table', c: 0, r: 0 }, { id: 'i2', t: 'coffre', c: 3, r: 2, gm: true, nom: 'Magot du tenancier' }] },
+  };
+  const map = (await gm.post(E(cid), { type: 'map', title: 'Auberge du Gué', visibility: 'group', data })).body;
+  assert.ok(map.id, JSON.stringify(map));
+  const pj = await okCall('julien', 'get_map', { map_id: map.id });
+  const txt = textOf(pj);
+  assert.match(txt, /Plan du bâtiment : murs fins 2, portes 1, fenêtres 0 · étage 1/, 'porte secrète vue comme un mur');
+  assert.match(txt, /Mobilier : Table A1$/m);
+  for (const sec of ['Coffre', 'Magot du tenancier']) assert.ok(!JSON.stringify(pj).includes(sec), `fuite de « ${sec} »`);
+  const mj = textOf(await okCall('noah', 'get_map', { map_id: map.id }));
+  assert.match(mj, /murs fins 1, portes 2, fenêtres 0/);
+  assert.match(mj, /Coffre « Magot du tenancier » D3 \(MJ seulement\)/);
+  // une carte sans plan n'a pas de ligne de plan
+  assert.ok(!textOf(await okCall('julien', 'get_map', {})).includes('Plan du bâtiment'));
+});
+
 test('statistiques SRD des monstres : réglage du MJ (jamais, après révélation, toujours), comme dans l’appli', async () => {
   const { gm, julien, cid } = P;
   const setMode = (m) => gm.patch(`/api/campaigns/${cid}`, { settings: { srdStats: m } });

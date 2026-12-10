@@ -9,17 +9,23 @@ import { parseJson } from '../db/index.js';
 import { gridInfo, rleDecode, rleEncode, alphabetOf, UNKNOWN, REV_CODES, isFogged } from '../../shared/mapdata.js';
 import { computeSight, clockInfo, darkvisionFromText, isEye } from '../../shared/vision.js';
 import { normalizeBoard } from '../../shared/board.js';
+import { decodePlan } from '../../shared/plan.js';
 import { speciesDarkvision } from '../../shared/rules/species.js';
 import * as srd from './srd.js';
 
-/** Grille décodée (lettres en clair) et brouillard (r/h, null sans brouillard) de la carte, ou null sans grille lisible. */
+/**
+ * Grille décodée (lettres en clair), brouillard (r/h, null sans brouillard) et plan du bâtiment (4.0 : murs fins, portes,
+ * mobilier ; null sans plan ou illisible) de la carte, ou null sans grille lisible.
+ */
 export function gridOf(data) {
   if (!data?.grid) return null;
   try {
     const g = gridInfo(data.grid);
     const cells = rleDecode(data.grid.cells ?? '_' + g.n, g.n, alphabetOf(g) + UNKNOWN);
     const rev = isFogged(data) ? (data.fog.rev ? rleDecode(data.fog.rev, g.n, REV_CODES) : 'h'.repeat(g.n)) : null;
-    return { g, cells, rev };
+    let plan = null;
+    if (data.plan && g.kind === 'square') { try { plan = decodePlan(data.plan, g); } catch { plan = null; } }
+    return { g, cells, rev, plan };
   } catch { return null; }
 }
 
@@ -87,7 +93,7 @@ export function sightOf(ctx, row, data = parseJson(row.data), o = {}) {
   const hit = key && CACHE.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.sight;
   const dvOf = darkvisionResolver(ctx, row.campaign_id, board.tokens);
-  const r = computeSight({ g: grid.g, cells: grid.cells, vision: board.vision, tokens: board.tokens, ft: board.ft, ...clock, dvOf: (t) => dvOf(t).dv, only: o.only || null });
+  const r = computeSight({ g: grid.g, cells: grid.cells, vision: board.vision, tokens: board.tokens, ft: board.ft, ...clock, dvOf: (t) => dvOf(t).dv, only: o.only || null, plan: grid.plan, doors: board.doors || null });
   const eyes = r.eyes.map((e) => ({ ...e, src: board.vision.dv?.[e.id] !== undefined ? 'token' : dvOf(board.tokens.find((t) => t.id === e.id) || {}).src }));
   const sight = { level: r.level, lit: r.lit, ambient: r.ambient, eyes, clock, rev: grid.rev };
   if (key) {

@@ -203,7 +203,7 @@ function boardHtml(ctx, bv, combat, s = {}) {
   // 3.1 (VP33) : vue en relief choisie dans la régie (inclinaison fixe : l'écran de table ne se manipule pas)
   const relief = !!s.regie?.camera?.relief;
   const kRel = relief ? Math.cos((RELIEF.inclinaison * Math.PI) / 180) : 1;
-  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
+  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', doors: bv.board?.doors || null, attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
   if (!svg) return '';
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
   if (bv.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(bv.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);

@@ -26,9 +26,12 @@ import * as RG from './_carte-region.js';
 import * as DJ from './_carte-donjon.js';
 import * as AT from './_carte-atlas.js'; // 3.1 (lot 6, MJ5) : atlas à plusieurs niveaux
 import { generate, modelToData, genGrid, handmade } from '../../../shared/mapgen.js';
-import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell } from '../../../shared/mapdata.js';
+import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell, rleEncode } from '../../../shared/mapdata.js';
 import { moduleOn } from '../core/modules.js';
 import { alleger } from '../core/alleger.js'; // 3.2 (SV8) : images allégées
+// 4.0 (plans-lieux) : plans de bâtiments (mobilier, sols, étages) et import Universal VTT
+import { MOBILIER } from '../../../shared/plan.js';
+import * as PLX from './_carte-plan-ed.js';
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -49,6 +52,15 @@ Object.assign(P, {
   ctLabel: 'M4 7V5h16v2M12 5v14M9 19h6',
   ctSelect: 'M5 3l13 8-5.5 1.6L16 19l-2.6 1.4-3.4-6.5L5 18z',
   ctHex: 'M7.5 4h9l4.5 8-4.5 8h-9L3 12z',
+  // 4.0 (plans-lieux) : outils du bâtiment
+  plWall: 'M4 4v16M4 12h16M20 4v16',
+  plDoor: 'M3 20h4V5h10v15h4M7 5l6 2v13M11 13h.01',
+  plRoom: 'M4 4h16v16H4zM4 12h6M14 12h6',
+  plItem: 'M4 10h16v4H4zM6 14v6M18 14v6M8 10V6h8v4',
+  plSol: 'M3 9l9-5 9 5-9 5zM3 14l9 5 9-5',
+  plErase: 'M16 3l5 5-11 11H5l-2-2L16 3zM3 21h18',
+  plRot: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5',
+  plStairs: 'M3 20h5v-5h5v-5h5V5h3M3 16l13-13',
 });
 
 const mapsKey = (ctx) => ctx.path('/entries?type=map&limit=50&full=1');
@@ -177,7 +189,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   if (m) {
     grid = mapSvg(m, {
       key: `v-${map.id}`, view: s.view, overlay: !!imgSrc || !!map.data?.image, showGm: s.view === 'full',
-      relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '',
+      relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
       attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"',
@@ -253,7 +265,7 @@ function zoomTools(ctx, id) {
   const relief = `<button type="button" class="iconbtn bordered cv-relief-btn" data-a="ct-relief" data-pz-id="${esc(id)}" aria-pressed="${on}" aria-label="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}" title="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}">${ctx.icon('cvRelief')}</button>`;
   return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}</div>`;
 }
-const TOOL_ICON = { select: 'ctSelect', floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
+const TOOL_ICON = { 'p-wall': 'plWall', 'p-door': 'plDoor', 'p-room': 'plRoom', 'p-item': 'plItem', 'p-sol': 'plSol', 'p-erase': 'plErase', select: 'ctSelect', floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
 const T_NAME = { p: 'plain', f: 'forest', h: 'hills', m: 'mountain', w: 'water', s: 'swamp', _: 'none', '?': 'unknown' };
 const C_NAME = { '#': 'rock', '.': 'floor', '+': 'door', '~': 'water', '%': 'rough', '>': 'stairs', _: 'empty', '?': 'unknown' };
 /** « Difficult Terrain » est un terme de jeu : il suit le réglage du joueur (anglais, ou anglais puis français). */
@@ -263,7 +275,7 @@ const areaKey = (m, base) => `${base}.${palOf(m) === 'terrain' ? (m.kind === 'he
 /** Nom de ce qui est peint sur une case (toute palette), en texte simple ; codeName : échappé. */
 const codeText = (ctx, m, ch) => (ch === UNKNOWN ? ctx.t('cartes.t.unknown') : ch === SQ.rough ? ctx.termText('Difficult Terrain', 'Terrain difficile') : T_NAME[ch] && ch !== '_' ? ctx.t('cartes.t.' + T_NAME[ch]) : ch === '_' ? ctx.t(palOf(m) === 'terrain' ? 'cartes.t.none' : 'cartes.c.empty') : ctx.t('cartes.c.' + (C_NAME[ch] || 'unknown')));
 const codeName = (ctx, m, ch) => esc(codeText(ctx, m, ch));
-const toolLabel = (ctx, m, t) => (t.terrain ? ctx.th('cartes.t.' + t.terrain) : t.id === 'rough' ? roughName(ctx) : t.id === 'area' ? ctx.th(areaKey(m, 'cartes.tool.area')) : ctx.th('cartes.tool.' + t.id));
+const toolLabel = (ctx, m, t) => (t.plan ? ctx.th('plan.tool.' + t.plan) : t.terrain ? ctx.th('cartes.t.' + t.terrain) : t.id === 'rough' ? roughName(ctx) : t.id === 'area' ? ctx.th(areaKey(m, 'cartes.tool.area')) : ctx.th('cartes.tool.' + t.id));
 /** Raccourcis : V sélectionner, E gomme, 1 à 9 les autres outils dans l'ordre affiché. */
 function toolKeys(list) {
   const out = {};
@@ -299,14 +311,15 @@ function selCard(ctx, map, ed) {
   if (sel.t === 'label') name = th('cartes.sel.labelName', { text: sel.item.text });
   else if (sel.t === 'symbol') name = th('cartes.sym.' + sel.item.s);
   else if (sel.t === 'room') name = th('cartes.sel.roomN', { n: ed.sel.k + 1 });
+  else if (sel.t === 'pitem') name = PLX.itemName(ctx, sel.item);
   else name = th('cartes.sel.zoneOf', { what: codeText(ctx, m, sel.code), n: sel.cells.length });
   const where = sel.cell >= 0 ? ` · ${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name: cellName(m, sel.cell) })}` : '';
-  const item = sel.t === 'label' || sel.t === 'symbol';
+  const item = sel.t === 'label' || sel.t === 'symbol' || sel.t === 'pitem';
   const secret = item ? `<button type="button" class="btn sm${sel.item.gm ? ' primary' : ''}" data-a="ct-sel-secret" aria-pressed="${!!sel.item.gm}" title="${th('cartes.secretHint')}">${icon(sel.item.gm ? 'eyeoff' : 'eye')}<span>${th('cartes.sel.secretOn')}</span></button>` : '';
   return `<div class="card inner ct-selcard" data-key="sel-${sel.t}" role="region" aria-label="${th('cartes.sel.title')}" aria-live="polite">
     <div class="ct-selhead"><span><span class="pill line">${th('cartes.sel.' + sel.t)}</span> <b>${name}</b><span class="small muted">${where}</span></span><button type="button" class="iconbtn sm" data-a="ct-sel-close" aria-label="${th('cartes.sel.close')}" title="${th('cartes.sel.close')} (Esc)">${icon('x')}</button></div>
-    <div class="row ct-selacts">${item ? `<button type="button" class="btn sm" data-a="ct-sel-edit">${icon('edit')}<span>${th('cartes.sel.edit')}</span></button>` : ''}${secret}<button type="button" class="btn sm danger" data-a="ct-sel-del" aria-keyshortcuts="Delete" title="${th('cartes.sel.delete')} (${th('cartes.key.del')})">${icon('trash')}<span>${th('cartes.sel.delete')}</span></button></div>
-    <p class="hint small">${th(sel.t === 'label' ? 'cartes.sel.hintLabel' : 'cartes.sel.hint')}</p></div>`;
+    <div class="row ct-selacts">${item ? `<button type="button" class="btn sm" data-a="ct-sel-edit">${icon('edit')}<span>${th('cartes.sel.edit')}</span></button>` : ''}${sel.t === 'pitem' ? PLX.itemActs(ctx, sel.item) : ''}${secret}<button type="button" class="btn sm danger" data-a="ct-sel-del" aria-keyshortcuts="Delete" title="${th('cartes.sel.delete')} (${th('cartes.key.del')})">${icon('trash')}<span>${th('cartes.sel.delete')}</span></button></div>
+    <p class="hint small">${th(sel.t === 'label' ? 'cartes.sel.hintLabel' : sel.t === 'pitem' ? 'plan.sel.hint' : 'cartes.sel.hint')}</p></div>`;
 }
 function editorBar(ctx, map) {
   const { th, icon } = ctx;
@@ -321,7 +334,7 @@ function editorBar(ctx, map) {
   const keys = toolKeys(list);
   const tools = list.map((t) => toolBtn(ctx, m, t, curId, keys[t.id])).join('');
   const seg = (name, act, opts, cur, legend) => `<fieldset class="ct-seg"><legend class="sr">${legend}</legend><div class="seg" role="radiogroup" aria-label="${legend}">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}" data-a="${act}"${String(cur) === String(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>`;
-  const pal = ct === 'draw' ? seg('ct-pal', 'ct-pal', [['dungeon', th('cartes.pal.dungeon')], ['terrain', th('cartes.pal.terrain')]], ED.palette(m, ctx.ui.pal), th('cartes.pal')) : '';
+  const pal = ct === 'draw' ? seg('ct-pal', 'ct-pal', [['dungeon', th('cartes.pal.dungeon')], ['terrain', th('cartes.pal.terrain')], ...(m.kind === 'square' ? [['plan', th('plan.pal')]] : [])], ED.palette(m, ctx.ui.pal), th('cartes.pal')) : '';
   const brush = tool?.kind === 'paint' ? seg('ct-brush', 'ct-brush', [1, 2, 3].map((b) => [b, th('cartes.brush.' + b)]), ctx.ui.brush || 1, th('cartes.brush')) : '';
   const erase = tool?.id === 'erase' ? seg('ct-erase', 'ct-erase', [['items', th('cartes.erase.items')], ['cells', th('cartes.erase.cells')]], ctx.ui.erase || 'items', th('cartes.erase')) : '';
   const sym = tool?.id === 'symbol' ? `<div class="ct-symrow"><label for="ct-sym">${th('cartes.sym.pick')}</label><select id="ct-sym" data-a="ct-sym">${SYMBOLS.map((x) => `<option value="${x}"${(ctx.ui.sym || 'star') === x ? ' selected' : ''}>${th('cartes.sym.' + x)}</option>`).join('')}</select>
@@ -340,14 +353,15 @@ function editorBar(ctx, map) {
       : `<button type="button" class="btn sm primary" data-a="ct-fog-toggle" data-on="1">${icon('ctFog')}<span>${th('cartes.fog.on')}</span></button>`;
   }
   const hintKey = ct === 'fog' ? (m.fogOn ? areaKey(m, 'cartes.fog.hint') : 'cartes.fog.offHint')
+    : tool?.plan ? 'plan.hint.' + tool.plan
     : tool?.id === 'select' ? 'cartes.hint.select' : tool?.id === 'erase' ? (ctx.ui.erase === 'cells' ? 'cartes.hint.eraseCells' : 'cartes.hint.eraseItems') : tool?.kind === 'drag' ? 'cartes.hint.room' : tool?.kind === 'tap' ? 'cartes.hint.tap' : 'cartes.draw.hint';
   const showTools = !(ct === 'fog' && !m.fogOn);
   return `<section class="card inner ct-bar" data-key="ctbar-${ct}" aria-label="${th(ct === 'fog' ? 'cartes.mode.fog' : 'cartes.mode.draw')}">
     ${historyBtns(ctx, ed)}
     ${ct === 'draw' ? selCard(ctx, map, ed) : ''}
     ${pal}${showTools ? `<div class="ct-tools" role="toolbar" aria-label="${th('cartes.tools')}" data-key="tools-${ct}">${tools}</div>` : ''}
-    ${showTools && (brush || erase || sym) ? `<div class="ct-opts" data-key="opts">${erase}${brush}${sym}</div>` : ''}
-    <div class="ct-more" data-key="more">${extra}</div>
+    ${showTools && (brush || erase || sym || tool?.plan) ? `<div class="ct-opts" data-key="opts">${erase}${PLX.toolOpts(ctx, tool)}${brush}${sym}</div>` : ''}
+    <div class="ct-more" data-key="more">${extra}${ct === 'draw' && ED.palette(m, ctx.ui.pal) === 'plan' ? PLX.etageBtns(ctx, map, ed) : ''}</div>
     <p class="hint small ct-kbd" data-key="hint">${th(hintKey)} <span class="ct-keys">${th(ct === 'draw' ? 'cartes.kbd2' : 'cartes.kbd')}</span></p></section>`;
 }
 /** Calage d'une grille sur l'image (ou sur le parchemin) : réglages en direct. */
@@ -408,7 +422,7 @@ function cellPanel(ctx, map, s, bd = null, rg = null, pins = [], dj = null) {
       <button type="button" class="btn sm" data-a="ct-cell-rev" data-on="${m.rev[i] === 'r' ? 0 : 1}">${th(m.kind === 'hex' ? (m.rev[i] === 'r' ? 'q2.map.hideHex' : 'q2.map.revealHex') : m.rev[i] === 'r' ? 'cartes.cell.hide' : 'cartes.cell.reveal')}</button></div>` : '';
   const note = s.view === 'full' && canDraw(ctx, map) ? `<form data-form="ct-note" class="form"><div class="field full"><label for="ct-note">${th('cartes.cell.note')}</label><textarea id="ct-note" name="note" rows="3" maxlength="2000">${esc((ed ? ed.m : m).notes?.[i] || '')}</textarea></div><div class="row end"><button type="submit" class="btn sm">${icon('check')}<span>${th('cartes.cell.noteSave')}</span></button></div></form>` : '';
   return `<div class="card inner ct-cell" data-key="cell-${i}" aria-live="polite"><div class="row between"><b>${th(m.kind === 'hex' ? 'cartes.cell.hex' : 'cartes.cell.sq', { name })}</b><button type="button" class="iconbtn sm" data-a="ct-cell-close" aria-label="${th('ui.close')}">${icon('x')}</button></div>
-    <p class="small">${what}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}${syms.length ? ' · ' + esc(syms.join(', ')) : ''}</p>${!ctx.ui.ct && rg ? RG.cellHtml(ctx, map, m, rg, i, pins) : ''}${!ctx.ui.ct && dj && s.view === 'full' ? DJ.cellHtml(ctx, map, m, dj, i) : ''}${!ctx.ui.ct && bd?.canEdit && bd.b ? `<div class="row"><button type="button" class="btn sm" data-a="ct-cell-tok">${icon('plus')}<span>${th('plateau.addHere')}</span></button></div>${BD.cellVision(ctx, map, m, bd, i)}` : ''}${gmTools}${note}</div>`;
+    <p class="small">${what}${extra.length ? ' · ' + esc(extra.join(' · ')) : ''}${syms.length ? ' · ' + esc(syms.join(', ')) : ''}</p>${!ctx.ui.ct && rg ? RG.cellHtml(ctx, map, m, rg, i, pins) : ''}${!ctx.ui.ct && dj && s.view === 'full' ? DJ.cellHtml(ctx, map, m, dj, i) : ''}${!ctx.ui.ct && bd?.canEdit && bd.b ? `<div class="row"><button type="button" class="btn sm" data-a="ct-cell-tok">${icon('plus')}<span>${th('plateau.addHere')}</span></button></div>${BD.cellVision(ctx, map, m, bd, i)}` : ''}${PLX.cellItems(ctx, m, i, allMaps(ctx))}${gmTools}${note}</div>`;
 }
 function labelsList(ctx, map, s) {
   const m = s.m;
@@ -448,6 +462,7 @@ const hooks = (ctx, map) => ({
 const findMap = (ctx, id) => (ctx.store.get(mapsKey(ctx))?.items || []).find((x) => x.id === id);
 const findPin = (ctx, id) => { const m = currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []); return m ? (ctx.store.get(pinsKey(ctx, m.id))?.items || []).find((x) => x.id === id) : null; };
 const curMap = (ctx) => currentMap(ctx, ctx.store.get(mapsKey(ctx))?.items || []);
+const allMaps = (ctx) => ctx.store.get(mapsKey(ctx))?.items || [];
 
 function scheduleSave(ctx, mapId, delay = 900) {
   const ed = ED.peekEditor(mapId);
@@ -585,7 +600,7 @@ async function applyAt(ctx, map, pt, s) {
   if (!tool) return;
   const ed = ED.editorOf(map);
   if (tool.kind === 'paint') {
-    ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1, erase: ctx.ui.erase });
+    ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1, erase: ctx.ui.erase, sol: ctx.ui.sol });
     if (ED.strokeEnd(ed, tool)) scheduleSave(ctx, map.id);
   } else if (tool.kind === 'select') {
     // au clavier : Entrée choisit l'élément sous le curseur
@@ -616,6 +631,9 @@ async function tapTool(ctx, map, ed, tool, pt) {
     scheduleSave(ctx, map.id);
     return;
   }
+  // 4.0 (plans-lieux) : porte ou fenêtre sur l'arête visée, objet sur la case touchée
+  if (tool.plan === 'door') { if (ED.placeOpening(ed, pt.x * m.width, pt.y * m.height, ED.OPENINGS.includes(ctx.ui.opening) ? ctx.ui.opening : 'd')) scheduleSave(ctx, map.id); return; }
+  if (tool.plan === 'item') { const r = ED.placeItem(ed, i, MOBILIER[ctx.ui.furn] ? ctx.ui.furn : 'table'); if (r === 'placed') scheduleSave(ctx, map.id); return; }
   if (ED.tapCell(ed, tool.id, i)) scheduleSave(ctx, map.id);
 }
 async function labelForm(ctx, map, ed, pt, forced = null) {
@@ -697,7 +715,7 @@ installStage({
     if (!ctx.ui.ct) { const c = boardCtx(ctx); if (c) BD.start(ctx, c.map, c.m, c.bd, pt); return; }
     const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
     const tool = activeTool(ctx, ed.m);
-    const i = ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1, erase: ctx.ui.erase });
+    const i = ED.strokeStart(ed, tool, pt, { brush: ctx.ui.brush || 1, erase: ctx.ui.erase, sol: ctx.ui.sol });
     if (tool.kind === 'drag') ctx.ui.preview = i >= 0 ? rectOf(ed.m, i, i) : null;
     ctx.ui.kc = [pt.x, pt.y];
     app.render();
@@ -774,7 +792,7 @@ function newMapSheet(ctx) {
   const gm = isGm(ctx);
   const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
   const th = ctx.th;
-  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')]];
+  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['uvtt', th('cartes.src.uvtt')]];
   const segR = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const s = sheet({
     title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
@@ -782,6 +800,7 @@ function newMapSheet(ctx) {
       <fieldset class="field full"><legend>${th('cartes.src')}</legend>${segR('src', src, 'image')}</fieldset>
       <div class="full" data-part="image"><div class="field full"><label for="map-file">${ctx.th('mj.map.image')}</label><input id="map-file" name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"><span class="hint">${ctx.th('mj.map.imageHint', { n: MAX_MB })}</span></div>
         <label class="check full" data-part="orig"><input type="checkbox" name="original"><span>${th('adr.img.original')}<small>${th('adr.img.originalHint')}</small></span></label></div>
+      <div class="field full" data-part="uvtt" hidden><label for="map-uvtt">${th('plan.uvtt.file')}</label><input id="map-uvtt" name="uvtt" type="file" accept="${PLX.UVTT_ACCEPT}"><span class="hint">${th('plan.uvtt.hint')}</span></div>
       <fieldset class="field full" data-part="grid"><legend>${th('cartes.new.grid')}</legend>${segR('igrid', [['none', th('cartes.grid.none')], ['square', th('cartes.grid.square')], ['hex', th('cartes.grid.hex')]], 'none')}</fieldset>
       <fieldset class="field full" data-part="pal" hidden><legend>${th('cartes.pal')}</legend>${segR('ipal', [['dungeon', th('cartes.pal.dungeon')], ['terrain', th('cartes.pal.terrain')]], 'dungeon')}</fieldset>
       <div class="full" data-part="gen" hidden>${ED.genFieldsHtml(ctx, { type: 'dungeon', size: 'm', density: '0.5', seed: ED.randomSeedSafe(), orient: 'flat' }, ['dungeon'])}</div>
@@ -797,11 +816,13 @@ function newMapSheet(ctx) {
   const sync = () => {
     const v = f.querySelector('input[name="src"]:checked')?.value || 'image';
     f.querySelector('[data-part="image"]').hidden = v !== 'image';
+    f.querySelector('[data-part="uvtt"]').hidden = v !== 'uvtt';
     f.querySelector('[data-part="grid"]').hidden = v !== 'image' && v !== 'blank';
     genBox.hidden = !['dungeon', 'cave', 'hex'].includes(v);
     const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
     f.querySelector('[data-part="pal"]').hidden = v !== 'blank' || igrid === 'none';
     f.querySelector('[data-part="fog"]').hidden = (v === 'blank' || v === 'image') && igrid === 'none';
+    if (v === 'uvtt') f.querySelector('[data-part="fog"]').hidden = false;
     if (!genBox.hidden) {
       const cur = genBox.querySelector('[name="gtype"]')?.value;
       if (cur !== v) {
@@ -823,7 +844,14 @@ function newMapSheet(ctx) {
     const title = el('title').value.trim();
     if (!title) { err(ctx.t('ui.required', { label: ctx.t('mj.titleField') })); el('title').focus(); return; }
     const srcV = f.querySelector('input[name="src"]:checked')?.value || 'image';
-    const choisi = srcV === 'image' ? el('file').files?.[0] || null : null;
+    // 4.0 (plans-lieux) : fichier Universal VTT lu et vérifié dans le navigateur (shared/uvtt.js), image envoyée ensuite
+    let uv = null;
+    if (srcV === 'uvtt') {
+      const uf = el('uvtt').files?.[0] || null;
+      if (!uf) { err(ctx.t('ui.required', { label: ctx.t('plan.uvtt.file') })); return; }
+      try { uv = await PLX.readUvttFile(uf); } catch (x) { err(PLX.uvttMessage(ctx, x)); return; }
+    }
+    const choisi = srcV === 'image' ? el('file').files?.[0] || null : uv ? uv.file : null;
     // 3.2 (SV8) : carte réduite (4096 px au plus) et réencodée en WebP dans le navigateur, sauf « garder l'original »
     const file = choisi ? (await alleger(choisi, 'carte', { original: !!el('original')?.checked })).file : null;
     if (file && file.size > MAX_MB * 1024 * 1024) { err(ctx.t('mj.doc.tooBig', { n: MAX_MB })); return; }
@@ -835,7 +863,11 @@ function newMapSheet(ctx) {
     try {
       let data = {};
       let after = {};
-      if (srcV === 'image' && file) {
+      if (uv && file) {
+        const a = await uploadFile(ctx, file, fog ? (gm ? 'gm' : 'private') : visibility);
+        data = { ...uv.data, image: a.id, fog: fog ? { on: true, rev: rleEncode('h'.repeat(uv.data.grid.cols * uv.data.grid.rows)) } : { on: false } };
+        after = { ct: fog ? 'fog' : 'draw', pal: 'plan', uvtt: uv.stats };
+      } else if (srcV === 'image' && file) {
         const size = await imageSize(file);
         // sous brouillard, l'image d'origine reste à l'auteur (et aux MJ) : les joueurs recevront l'image masquée
         const a = await uploadFile(ctx, file, fog && igrid !== 'none' ? (gm ? 'gm' : 'private') : visibility);
@@ -865,7 +897,11 @@ function newMapSheet(ctx) {
       ctx.set({ mapId: created.id, sel: null, mode: '', cell: null, ct: '', calib: null });
       s.close(true);
       ctx.toast(ctx.t('mj.map.created', { title }), { type: 'ok' });
-      if (after.ct && canDraw(ctx, created)) { ED.dropEditor(created.id); ED.editorOf(created); ctx.set({ ...after, tool: after.tool || null }); }
+      if (after.uvtt) {
+        ctx.toast(ctx.t('plan.uvtt.done', after.uvtt), { type: 'ok' });
+        // brouillard sur une image importée : l'image masquée des joueurs est préparée au premier enregistrement
+        if (canDraw(ctx, created)) { ED.dropEditor(created.id); if (fog) { ED.editorFromModel(created, decodeMap(created.data)); scheduleSave(ctx, created.id, 50); } else ED.editorOf(created); ctx.set({ ct: after.ct, pal: after.pal, tool: null }); }
+      } else if (after.ct && canDraw(ctx, created)) { ED.dropEditor(created.id); ED.editorOf(created); ctx.set({ ...after, tool: after.tool || null }); }
     } catch (x) { ok.disabled = false; err(x.message); }
   };
   f.addEventListener('submit', submit);
@@ -1027,7 +1063,7 @@ function renderView(ctx) {
   return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
-    ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}
+    ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
     <div class="mj-map${editing ? ' ct-ed' : ''}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
       <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
@@ -1198,10 +1234,11 @@ export default {
     },
     'ct-pal': (el, ctx) => {
       const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
-      const pal = el.value === 'terrain' ? 'terrain' : 'dungeon';
+      const pal = el.value === 'terrain' ? 'terrain' : el.value === 'plan' ? 'plan' : 'dungeon';
       const cur = ED.toolDef(ed.m, 'draw', ctx.ui.tool);
+      if (pal === 'plan') { ctx.set({ pal, tool: cur?.plan || cur?.id === 'select' || cur?.id === 'label' || cur?.id === 'symbol' ? ctx.ui.tool : 'p-wall' }); return; }
       // l'outil de peinture de l'autre palette laisse la place à « Sélectionner »
-      const keep = !cur || !cur.code && cur.id !== 'room' && cur.id !== 'road' && cur.id !== 'village';
+      const keep = !cur || !cur.code && !cur.plan && cur.id !== 'room' && cur.id !== 'road' && cur.id !== 'village';
       if (ED.setPalette(ed, pal)) scheduleSave(ctx, map.id, 600);
       ctx.set({ pal, tool: keep ? ctx.ui.tool : 'select' });
     },
@@ -1217,6 +1254,7 @@ export default {
       const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); const sel = ed && ED.selection(ed);
       if (!sel?.item) return;
       if (sel.t === 'label') { await labelForm(ctx, map, ed, { x: sel.item.x / ed.m.width, y: sel.item.y / ed.m.height }, sel.item); return; }
+      if (sel.t === 'pitem') { if (await PLX.itemForm(ctx, ed, sel.item, (ctx.store.get(mapsKey(ctx))?.items || []).filter((x) => x.id !== map.id))) scheduleSave(ctx, map.id, 300); return; }
       const v = await ctx.form({
         title: ctx.t('cartes.sym.editTitle'),
         fields: [
@@ -1325,6 +1363,16 @@ export default {
       } finally { el.disabled = false; }
     },
     ...AT.atlasActions({ curMap, pinsKey, flush: flushEditor }),
+    // 4.0 (plans-lieux) : outils du bâtiment, étages
+    ...PLX.planActions({
+      curMap, scheduleSave, flush: flushEditor, allMaps,
+      create: async (ctx, body) => {
+        if (body.visibility === 'group' && !(await confirmPublish(ctx, ctx.t('mj.map.publishConfirm')))) return null;
+        const created = await ctx.api.post(ctx.path('/entries'), { type: 'map', ...body }, { queue: false, label: 'note' });
+        refreshEntries(ctx);
+        return created;
+      },
+    }),
   },
 };
 
