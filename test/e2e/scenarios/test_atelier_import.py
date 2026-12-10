@@ -6,8 +6,11 @@ en un seul collage ; l'aperçu montre deux fiches, la classe, les aptitudes par 
 sorts ; le sort introuvable de la table se crée en un geste ; il écarte le don, puis enregistre. julien (joueur,
 téléphone) monte son druide de niveau 2 au niveau 3 : la sous-classe maison est proposée, choisie ; la fiche montre
 ses aptitudes du niveau 3 (pastille « maison », texte), sa ressource et ses sorts toujours préparés. Tout est remis en
-état à la fin (serveur partagé). Aucun débordement ; console propre ; captures « atelier_import_* »."""
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean
+état à la fin (serveur partagé). Aucun débordement ; console propre ; captures « atelier_import_* ».
+Second scénario : babioles (table du SRD 5.2.1 et babioles du MJ) dans les tables du MJ, historique maison inventé et
+babiole tirée à la création guidée (captures « babioles_* »)."""
+import re
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, fiche_menu
 
 S = 'dialog.sheet[open]'
 TOP = 'dialog.sheet[open]:not(.out)'
@@ -180,5 +183,126 @@ def t_atelier_import(b):
         if cj:
             cj.close()
     assert not [x for x in api(pn, 'GET', H)['body']['items'] if x['data']['n'] in NAMES]
+    clean(pn); assert_clean(pn, 'noah')
+    cn.close()
+
+
+LAMP = {'n': 'Lamplighter', 'fr': 'Allumeur de réverbères', 'd': 'Un historique imaginaire pour les tests.',
+        'tr': [['Caractéristiques', 'Dextérité, Sagesse, Charisme'], ['Compétences', 'Discrétion, Perception']]}
+OWN = 'Une plume de hibou en verre'
+
+
+def pick_n(p, name, n):
+    for _ in range(n):
+        loc = p.locator(f'{S} label.g2-pick:has(input[name="{name}"]:not(:checked):not(:disabled))')
+        if not loc.count():
+            break
+        loc.first.click(); settle(p, 150)
+
+
+def next_step(p):
+    click(p, '[data-sa="next"]', 300)
+    err = p.locator(f'{S} [data-key="step-err"]')
+    assert not err.count(), err.inner_text()
+
+
+@test('babioles : le MJ tire une babiole et ajoute les siennes ; le joueur prend un historique maison et tire une babiole à la création', real=True)
+def t_babioles(b):
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='fr')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    pn.evaluate("window.__GDG.i18n.setLang('fr')"); settle(pn, 300)
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    H = f'/api/campaigns/{cid}/homebrew'
+    cj = pj = None
+    hb = None
+    made = None
+    try:
+        r = api(pn, 'POST', H, {'kind': 'historique', 'data': LAMP, 'published': True})
+        assert r['status'] == 201, r
+        hb = r['body']['id']
+        # 1. MJ : carte Babioles en tête de Mes tables, tirage, puis ses babioles
+        go(pn, f'#/c/{cid}/generateurs'); pn.wait_for_selector('[data-key="tabs"]', timeout=8000); settle(pn, 400)
+        pn.click('[data-a="gen-kind"][data-kind="tables"]'); settle(pn, 600)
+        card = pn.locator('[data-key="bab-card"]')
+        card.wait_for(timeout=6000)
+        txt = card.inner_text()
+        assert 'Babioles (SRD 5.2.1)' in txt and 'd100 · 100 résultats' in txt, txt
+        assert 'System Reference Document 5.2.1' in txt, 'attribution CC-BY-4.0'
+        card.locator('[data-a="bab-roll"]').click(); settle(pn, 500)
+        res = pn.locator('[data-key="bab-result"]').inner_text()
+        assert re.search(r'Jet : \d+ sur d100', res), res
+        pn.locator('[data-key="bab-card"] [data-a="bab-own"]').click()
+        f = top(pn)
+        f.locator('#f-add').fill(OWN + '\n\nUn bouton qui fredonne')
+        f.locator('[data-ok]').click(); settle(pn, 900)
+        assert 'Babioles enregistrées : 2 à toi.' in toast(pn), toast(pn)
+        txt = pn.locator('[data-key="bab-card"]').inner_text()
+        assert 'd102 · 102 résultats' in txt and 'Plus 2 babioles à toi.' in txt, txt
+        assert api(pn, 'GET', f'/api/campaigns/{cid}')['body']['settings']['babioles'] == {'add': [OWN, 'Un bouton qui fredonne'], 'only': False}
+        no_overflow(pn, 'carte des babioles')
+        shot(pn, 'babioles_mj_1366')
+        # 2. joueur au téléphone : historique maison, babiole aux finitions, dans le sac
+        cj, pj = new_page(b, w=390, h=844, real=True, lang='fr')
+        login(pj, 'julien')
+        pj.wait_for_function("location.hash.startsWith('#/c/')", timeout=8000); settle(pj, 300)
+        go(pj, f'#/c/{cid}/fiche'); pj.wait_for_selector('.view-fiche', timeout=8000); settle(pj, 500)
+        if pj.locator('[data-a="f-menu"]').count():
+            fiche_menu(pj, 'esp-new-char')
+        else:
+            pj.click('[data-a="esp-new-char"] >> nth=0')
+        pj.wait_for_selector(S)
+        pj.fill(f'{S} #f-name', 'Mèche')
+        click(pj, '[data-sa="next"]', 600)
+        pj.wait_for_selector('dialog.sheet[open].g2-create', timeout=8000); settle(pj, 300)
+        click(pj, 'label:has(input[name="species"][value="dwarf"])', 300)
+        next_step(pj)
+        opt = pj.locator(f'{S} [data-key="bg-hb:{hb}"]')
+        assert 'Allumeur de réverbères' in opt.inner_text() and 'maison' in opt.inner_text(), opt.inner_text()
+        opt.click(); settle(pj, 300)
+        det = pj.locator(f'{S} [data-key="bg-hb"]').inner_text()
+        assert 'Discrétion, Perception' in det, det
+        no_overflow(pj, 'historique maison à la création')
+        shot(pj, 'babioles_historique_390')
+        next_step(pj)
+        click(pj, 'label:has(input[name="cls"][value="barbarian"])', 300)
+        pick_n(pj, 'skills', 2)
+        if pj.locator(f'{S} [data-key="cl-wm"]').count():
+            pick_n(pj, 'masteries', int(re.search(r'(\d+)', pj.inner_text(f'{S} [data-key="cl-wm"] legend')).group(1)))
+        next_step(pj)
+        for sel in ('b2', 'b1'):
+            loc = pj.locator(f'{S} select[data-sc="{sel}"]')
+            if loc.count():
+                vals = loc.first.evaluate("(s) => Array.from(s.options).filter((o) => o.value && !o.disabled).map((o) => o.value)")
+                loc.first.select_option(vals[0] if sel == 'b2' else vals[-1]); settle(pj, 150)
+        next_step(pj)
+        next_step(pj)  # équipement : option A
+        pick_n(pj, 'languages', 2)
+        tr = pj.locator(f'{S} [data-key="f-trinket"]')
+        assert 'Babiole (facultatif)' in tr.inner_text(), tr.inner_text()
+        tr.locator('[data-sa="trinket"]').click(); settle(pj, 300)
+        got = pj.locator(f'{S} [data-key="trinket-r"]').inner_text()
+        assert re.search(r'Jet : \d+ sur d102', got), got
+        no_overflow(pj, 'babiole à la création')
+        shot(pj, 'babioles_creation_390')
+        name = re.sub(r'^Jet : \d+ sur d102\s*', '', got).strip()
+        click(pj, '[data-sa="create"]', 300)
+        pj.wait_for_function("document.querySelector('.esp-fiche-h h1')?.textContent === 'Mèche'", timeout=10000); settle(pj, 700)
+        mine = api(pj, 'GET', f'/api/campaigns/{cid}/characters?owner=me')['body']['items']
+        made = next(c for c in mine if c['name'] == 'Mèche')['id']
+        s = api(pj, 'GET', f'/api/campaigns/{cid}/characters/{made}')['body']['sheet']
+        assert s.get('background') in ('Allumeur de réverbères', 'Lamplighter') or 'Allumeur' in str(s.get('background')), s.get('background')
+        bag = [x for x in s['inventory'] if x.get('note') == 'Babiole / Trinket']
+        assert len(bag) == 1 and bag[0]['name'] == name, (bag, name)
+        clean(pj); assert_clean(pj, 'julien')
+    finally:
+        if made and pj:
+            api(pj, 'DELETE', f'/api/campaigns/{cid}/characters/{made}')
+        if hb:
+            api(pn, 'DELETE', f'{H}/{hb}')
+        api(pn, 'PATCH', f'/api/campaigns/{cid}', {'settings': {'babioles': None}})
+        if cj:
+            cj.close()
+    assert api(pn, 'GET', f'/api/campaigns/{cid}')['body']['settings'].get('babioles') is None
     clean(pn); assert_clean(pn, 'noah')
     cn.close()

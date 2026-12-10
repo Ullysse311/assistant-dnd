@@ -24,7 +24,7 @@ export function trinketCard(ctx) {
   const own = rows.filter((x) => x.own).length;
   const live = !!useLive(ctx).session;
   const res = last && last.cid === ctx.cid ? last : null;
-  return `<article class="card inner tbl-card bab-card" data-key="bab-card" aria-labelledby="bab-h">
+  return `<article class="card inner bab-card" data-key="bab-card" aria-labelledby="bab-h">
     <div class="row between wrap"><h3 id="bab-h">${th('bab.title')}</h3><span class="pill line">${th('tbl.die', { n: rows.length, rows: rows.length })}</span></div>
     <p class="hint">${th('bab.hint')}${own ? ` ${th('bab.ownN', { n: own })}` : ''}</p>
     <details class="tbl-rows"><summary>${th('tbl.show')}</summary><ol class="small tbl-ol">${rows.map((x) => `<li><span class="muted">${x.r}</span> ${esc(trinketText(x, ctx.lang))}${x.own ? ` <span class="pill line">${th('bab.mine')}</span>` : ''}</li>`).join('')}</ol></details>

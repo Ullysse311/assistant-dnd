@@ -25,10 +25,10 @@ function cardHtml(ctx, s, i, unknown) {
   const name = ctx.termText(d.n || '?', d.fr || d.n || '?');
   const bits = [];
   if (s.kind === 'sousclasse') {
-    bits.push(d.cls ? th('ai.c.cls', { cls: esc(d.cls) }) : `<b class="bad">${th('ai.w.no-class')}</b>`);
-    bits.push(th('ai.c.feats', { n: (d.f || []).length, list: esc((d.f || []).map((f) => `${f.lv} · ${f.fr || f.n}`).join(', ')) }));
-    if ((d.res || []).length) bits.push(th('ai.c.res', { list: esc(d.res.map((r) => `${r.fr || r.n} (${r.max}, ${t('ai.rec.' + r.rec)})`).join(', ')) }));
-    if ((d.sp || []).length) bits.push(th('ai.c.sp', { list: esc(d.sp.map((r) => `${r.lv} : ${r.l.join(', ')}`).join(' · ')) }));
+    bits.push(d.cls ? th('ai.c.cls', { cls: d.cls }) : `<b class="bad">${th('ai.w.no-class')}</b>`);
+    bits.push(th('ai.c.feats', { n: (d.f || []).length, list: (d.f || []).map((f) => `${f.lv} · ${f.fr || f.n}`).join(', ') }));
+    if ((d.res || []).length) bits.push(th('ai.c.res', { list: d.res.map((r) => `${r.fr || r.n} (${r.max}, ${t('ai.rec.' + r.rec)})`).join(', ') }));
+    if ((d.sp || []).length) bits.push(th('ai.c.sp', { list: d.sp.map((r) => `${r.lv} : ${r.l.join(', ')}`).join(' · ') }));
   } else if (s.kind === 'sort') bits.push(esc(t('ai.c.spell', { lvl: d.lvl ?? '?', sch: d.sch || '?' })));
   else if (s.kind === 'monstre') bits.push(esc(t('ai.c.monster', { cr: d.cr ?? '?', ty: d.ty || '?' })));
   const warn = (s.warnings || []).map((w) => (w.startsWith('missing:') ? t('ai.w.missing', { field: t(w.slice(8) === 'ab' ? 'hbp.abilities' : `hb.f.${w.slice(8)}`) }) : t(`ai.w.${w}`)));

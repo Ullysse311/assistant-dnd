@@ -84,6 +84,8 @@ const fr = {
   'bab.cr.roll': 'Tirer une babiole',
   'bab.cr.reroll': 'Relancer',
   'bab.cr.remove': 'Sans babiole',
+  'ai.cr.hbBg': 'Historique maison de la campagne : ses avantages se notent à la main avec ton MJ, d’après son texte.',
+  'ai.cr.hbBgText': 'Texte de l’historique « {name} »',
 };
 const en = {
   'ai.lvl.hbSub': 'Campaign homebrew',
@@ -165,5 +167,7 @@ const en = {
   'bab.cr.roll': 'Roll a trinket',
   'bab.cr.reroll': 'Roll again',
   'bab.cr.remove': 'No trinket',
+  'ai.cr.hbBg': 'Campaign homebrew background: record its benefits by hand with your GM, from its text.',
+  'ai.cr.hbBgText': 'Text of the “{name}” background',
 };
 export default { fr, en };
