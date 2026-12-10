@@ -31,6 +31,24 @@ export function parseFeatures(text) {
 }
 export const formatFeatures = (list) => (Array.isArray(list) ? list : []).map((f) => `${f.lv || 1} ${f.n}. ${f.d || ''}`.trim()).join('\n\n');
 const list = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
+
+// 4.0 (atelier-import) : ressources et sorts toujours préparés d'une sous-classe maison, une ligne chacun
+const RECS = { long: 'long', short: 'short', short1: 'short1', none: 'none', court: 'short', 'repos long': 'long', 'repos court': 'short', 'long rest': 'long', 'short rest': 'short' };
+/** « Nom / Nom français | maximum | long|short|short1|none | niveau » par ligne → [{ n, fr, max, rec, lv }]. */
+export function parseResources(text) {
+  return String(text || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    const [name, max = '1', rec = 'long', lv = '1'] = l.split('|').map((x) => x.trim());
+    const [n, fr = ''] = name.split(' / ').map((x) => x.trim());
+    return { n, fr, max: /^\d+$/.test(max) ? Number(max) : max, rec: RECS[rec.toLowerCase()] || rec, lv: Math.min(20, Math.max(1, Number.parseInt(lv, 10) || 1)) };
+  }).filter((r) => r.n);
+}
+export const formatResources = (list) => (Array.isArray(list) ? list : []).map((r) => `${r.n}${r.fr && r.fr !== r.n ? ` / ${r.fr}` : ''} | ${r.max} | ${r.rec || 'long'} | ${r.lv || 1}`).join('\n');
+/** « 3: Sort, Sort » par ligne (niveau de classe : sorts toujours préparés) → [{ lv, l }]. */
+export function parseSpellRows(text) {
+  return String(text || '').split('\n').map((l) => /^\s*(\d{1,2})\s*[:.)-]?\s+(.+)$/.exec(l)).filter(Boolean)
+    .map((m) => ({ lv: Math.min(20, Math.max(1, Number(m[1]))), l: m[2].split(/\s*[,;]\s*/).map((x) => x.trim()).filter(Boolean) })).filter((r) => r.l.length);
+}
+export const formatSpellRows = (rows) => (Array.isArray(rows) ? rows : []).map((r) => `${r.lv}: ${(r.l || []).join(', ')}`).join('\n');
 const num = (s) => (String(s ?? '').trim() === '' ? undefined : Number(String(s).replace(',', '.')));
 
 /** Fiche (format SRD) → valeurs du formulaire du genre. */
@@ -47,7 +65,7 @@ export function toForm(kind, d = {}) {
     case 'objet': Object.assign(v, { cat: d.cat || 'Wondrous Items', rar: d.rar || 'Uncommon', att: !!d.att }); break;
     case 'equipement': Object.assign(v, { cat: (d.cat || []).join(', '), q: d.q ?? '', u: d.u || 'gp', w: d.w ?? '', dmg: d.dmg || '', pr: (d.pr || []).join(', '), rg: d.rg || '', ca: d.ca || '' }); break;
     case 'classe': Object.assign(v, { hd: String(d.hd || 8), f: formatFeatures((d.f || []).filter((f) => !f.sub)) }); break;
-    case 'sousclasse': Object.assign(v, { cls: d.cls || '', sum: d.sum || '', f: formatFeatures(d.f) }); break;
+    case 'sousclasse': Object.assign(v, { cls: d.cls || '', sum: d.sum || '', f: formatFeatures(d.f), res: formatResources(d.res), sp: formatSpellRows(d.sp), cast: d.cast || '', ab: d.ab || '' }); break;
     case 'don': Object.assign(v, { ty: d.ty || 'general', pre: d.pre || '' }); break;
     case 'espece': Object.assign(v, { sz: d.sz || 'Medium', spd: String(d.spd ?? 30), tr: formatBlocks(d.tr) }); break;
     case 'historique': Object.assign(v, { tr: formatBlocks(d.tr) }); break;
@@ -72,7 +90,7 @@ export function fromForm(kind, v = {}) {
     case 'objet': Object.assign(d, { cat: v.cat, rar: v.rar, rarfr: rar ? rar[1] : v.rar, att: !!v.att }); break;
     case 'equipement': Object.assign(d, { cat: list(v.cat), q: num(v.q), u: v.u || 'gp', w: num(v.w), dmg: v.dmg, pr: list(v.pr), rg: v.rg, ca: v.ca }); break;
     case 'classe': Object.assign(d, { hd: Number(v.hd) || 8, f: parseFeatures(v.f) }); break;
-    case 'sousclasse': Object.assign(d, { cls: v.cls, sum: v.sum, f: parseFeatures(v.f) }); break;
+    case 'sousclasse': Object.assign(d, { cls: v.cls, sum: v.sum, f: parseFeatures(v.f), res: parseResources(v.res), sp: parseSpellRows(v.sp), ...(v.cast ? { cast: v.cast } : {}), ...(v.ab ? { ab: v.ab } : {}) }); break;
     case 'don': Object.assign(d, { ty: v.ty, pre: v.pre }); break;
     case 'espece': Object.assign(d, { sz: v.sz, spd: num(v.spd), tr: parseBlocks(v.tr) }); break;
     case 'historique': Object.assign(d, { tr: parseBlocks(v.tr) }); break;

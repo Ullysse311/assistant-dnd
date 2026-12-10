@@ -8,6 +8,8 @@ import { sendButton } from './_bibliotheque.js'; // 3.2 (MJ6) : monstre et objet
 import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport } from './_maison-logic.js';
 import { parseBlock, formKeys, IMPORTANT, MAX_PASTE } from './_coller-logic.js';
 import { hiddenPanel } from './_masquer.js';
+import { CLASS_LIST, ABILITIES } from '../../../shared/rules/index.js';
+import { atelierButton, atelierActions } from './_import.js'; // 4.0 (atelier-import) : atelier d'import (collage de plusieurs fiches)
 
 const KEY = (ctx) => ctx.path('/homebrew');
 const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -29,7 +31,12 @@ function kindFields(ctx, kind, v) {
     case 'equipement': return [F('cat', { maxlength: 200, hint: t('hb.listHint') }), F('q', { type: 'number', min: 0, step: 'any' }), F('u', { type: 'select', options: ['cp', 'sp', 'ep', 'gp', 'pp'] }), F('w', { type: 'number', min: 0, step: 'any' }),
       F('dmg', { maxlength: 60 }), F('pr', { maxlength: 300, hint: t('hb.listHint') }), F('rg', { maxlength: 20 }), F('ca', { maxlength: 60 })];
     case 'classe': return [F('hd', { type: 'select', options: ['6', '8', '10', '12'] }), F('f', { type: 'textarea', rows: 6, full: true, hint: t('hb.featHint') })];
-    case 'sousclasse': return [F('cls', { maxlength: 60 }), F('sum', { maxlength: 200 }), F('f', { type: 'textarea', rows: 6, full: true, hint: t('hb.featHint') })];
+    // 4.0 (atelier-import) : classe choisie dans la liste (le moteur s'en sert), ressources et sorts toujours préparés
+    case 'sousclasse': return [F('cls', { type: 'select', label: t('ai.f.cls'), options: [['', '—'], ...CLASS_LIST.map((c) => [c.en, ctx.termText(c.en, c.fr)]), ...(v.cls && !CLASS_LIST.some((c) => c.en === v.cls) ? [[v.cls, v.cls]] : [])] }), F('sum', { maxlength: 200 }),
+      F('f', { type: 'textarea', rows: 6, full: true, hint: t('hb.featHint') }),
+      F('res', { type: 'textarea', rows: 3, full: true, label: t('ai.f.res'), hint: t('ai.f.resHint') }), F('sp', { type: 'textarea', rows: 3, full: true, label: t('ai.f.sp'), hint: t('ai.f.spHint') }),
+      F('cast', { type: 'select', label: t('ai.f.cast'), options: [['', t('ai.f.castNone')], ['third', t('ai.f.castThird')], ['half', t('ai.f.castHalf')], ['full', t('ai.f.castFull')], ['pact', t('ai.f.castPact')]] }),
+      F('ab', { type: 'select', label: t('ai.f.ab'), options: [['', '—'], ...ABIL.map((a) => [a, ctx.termText(ABILITIES.find((x) => x.id === a).en, ABILITIES.find((x) => x.id === a).fr)])] })];
     case 'don': return [F('ty', { maxlength: 40 }), F('pre', { maxlength: 200 })];
     case 'espece': return [F('sz', { type: 'select', options: SIZES }), F('spd', { type: 'number', min: 0, max: 200 }), blocks('tr')];
     case 'historique': return [blocks('tr')];
@@ -40,12 +47,14 @@ function kindFields(ctx, kind, v) {
 
 // ------------------------------------------------------------ collage d'un bloc de texte
 const PASTABLE = ['monstre', 'sort'];
-const fieldLabel = (ctx, k) => (k === 'ab' ? ctx.t('hbp.abilities') : ctx.t(`hb.f.${k}`));
+// 4.0 (atelier-import) : les champs propres à la sous-classe maison ont leur libellé (« res » d'un monstre = résistances)
+const SUB_FIELDS = ['cls', 'res', 'sp', 'cast', 'ab'];
+const fieldLabel = (ctx, k, kind) => (kind === 'sousclasse' && SUB_FIELDS.includes(k) ? ctx.t('ai.f.' + k) : k === 'ab' ? ctx.t('hbp.abilities') : ctx.t(`hb.f.${k}`));
 /** Résumé d'une lecture : genre, langue, champs remplis, champs importants absents, lignes non reconnues. */
 function reportHtml(ctx, r) {
   const { t, esc, icon } = ctx;
   const keys = r.found;
-  const list = (ks) => ks.map((k) => fieldLabel(ctx, k)).join(', ');
+  const list = (ks) => ks.map((k) => fieldLabel(ctx, k, r.kind)).join(', ');
   const parts = [`<p><b>${esc(t('hbp.read', { kind: t('outils.srd.k.' + r.kind), lang: t('hbp.lang.' + r.lang) }))}</b> ${esc(keys.length ? t('hbp.found', { n: keys.length, list: list(keys) }) : t('hbp.nothing'))}</p>`];
   if (r.missing.length) parts.push(`<p data-hbp="missing">${esc(t('hbp.missing', { list: list(r.missing) }))}</p>`);
   if (r.unknown?.length) parts.push(`<p class="small">${esc(t('hbp.unread', { n: r.unknown.length, line: r.unknown[0].slice(0, 80) }))}</p>`);
@@ -99,7 +108,7 @@ function wirePaste(ctx, kind, sh, first) {
 }
 
 /** Formulaire complet d'une fiche ; résout la fiche au format SRD et la publication, ou null. o.prefill : lecture d'un bloc collé. */
-async function editForm(ctx, kind, rec = null, { prefill = null } = {}) {
+export async function editForm(ctx, kind, rec = null, { prefill = null } = {}) {
   const { t } = ctx;
   const v = { ...toForm(kind, prefill ? prefill.data : rec?.data || {}), published: rec ? rec.published : true };
   const fields = [
@@ -135,6 +144,7 @@ export function maisonPanel(ctx) {
     <div class="chips">${HB_KINDS.map((k) => `<label class="chip check-chip"><input type="checkbox" data-a="hb-only" value="${k}"${only.has(k) ? ' checked' : ''}><span>${th('outils.srd.k.' + k)}</span></label>`).join('')}</div></fieldset>`;
   return `<p class="hint">${th('hb.intro')}</p>
     <div class="row wrap" data-key="hb-actions"><button type="button" class="btn primary" data-a="hb-new">${icon('plus')}<span>${th('hb.new')}</span></button>
+      ${atelierButton(ctx)}
       <button type="button" class="btn" data-a="hb-paste">${icon('copy')}<span>${th('hbp.paste')}</span></button>
       <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('mjUpload')}<span>${th('hb.import')}</span></label>
       <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('mjDownload')}<span>${th('hb.export')}</span></a></div>
@@ -144,6 +154,7 @@ export function maisonPanel(ctx) {
 const refresh = (ctx) => { ctx.store.invalidate(KEY(ctx)); ctx.store.invalidate(ctx.path('/reference')); };
 
 export const maisonActions = {
+  ...atelierActions,
   'hb-new': async (el, ctx) => {
     const { t } = ctx;
     const pick = await ctx.form({ title: t('hb.newKindT'), fields: [{ id: 'kind', label: t('hb.f.kind'), type: 'select', value: 'sort', options: HB_KINDS.map((k) => [k, t('outils.srd.k.' + k)]) }], ok: t('hb.next') });
