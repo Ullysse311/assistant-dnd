@@ -46,6 +46,36 @@ test('couverture : chaque sort, monstre, objet magique et entrée du glossaire a
   assert.equal(Object.keys(fr('srd-regles.json')).length, 155);
 });
 
+test('couverture : dons, propriétés et bottes d’armes, poisons (srd-classes.json, par section)', () => {
+  const en = data('srd-classes.json'), vf = fr('srd-classes.json');
+  const idx = data('srd-index.json');
+  for (const [sec, kind, n] of [['feats', 'don', 17], ['wprops', 'propriete', 10], ['masteries', 'maitrise', 8], ['poisons', 'poison', 14]]) {
+    assert.equal(en[sec].length, n, sec);
+    assert.deepEqual(Object.keys(vf[sec]).sort(), en[sec].map((x) => x.id).sort(), `${sec} : chaque fiche a son texte français`);
+    for (const x of en[sec]) {
+      const v = vf[sec][x.id];
+      assert.ok(v.n && v.d && v.d.length > 20, `${sec} ${x.id}`);
+      assert.equal(x.fr, v.n, `${sec} ${x.id} : nom officiel`);
+      const row = idx.find((r) => r[0] === kind && r[1] === x.id);
+      if (row) assert.equal(row[3], v.n, `${kind} ${x.id} : index`);
+    }
+  }
+  // sections que l'extraction ne couvre pas encore (restent en anglais)
+  for (const sec of ['classes', 'subclasses', 'species']) assert.equal(vf[sec], undefined, sec);
+  assert.equal(vf.feats['great-weapon-fighting'].n, 'Armes à deux mains');
+  assert.match(vf.feats.grappler.ty, /^Don général \(prérequis : niveau 4 ou supérieur, Force ou Dextérité 13 ou plus\)$/);
+  assert.match(vf.feats['magic-initiate'].d, /\n\*\*Sort du 1er niveau\.\*\* Choisissez/);
+  assert.equal(vf.poisons['spiders-sting'].n, 'Dard de l’Araignée');
+  assert.equal(vf.poisons['spiders-sting'].ty, 'Poison par blessure');
+  assert.equal(vf.masteries.vex.n, 'Ouverture');
+  assert.equal(idx.find((r) => r[0] === 'poison' && r[1] === 'spiders-sting')?.[5], 'Piqûre d’araignée', 'ancien nom en alias');
+  // jointure par section (client)
+  const j = joinVf(en, vf);
+  assert.equal(j.feats.find((x) => x.id === 'alert').vf.n, 'Vigilant');
+  assert.equal(j.classes, en.classes, 'sections sans texte français : inchangées');
+  assert.equal(en.feats[0].vf, undefined, 'données anglaises jamais modifiées');
+});
+
 test('noms officiels : le nom français des données est celui du SRD français, l’ancien reste un alias de l’index', () => {
   const idx = data('srd-index.json');
   const row = (k, id) => idx.find((r) => r[0] === k && r[1] === id);
@@ -122,7 +152,7 @@ const skip = !pdf || !hasPdftohtml() ? 'PDF du SRD français ou pdftohtml absent
 test('PDF français : l’extraction redonne exactement les données commitées (script reproductible)', { skip }, async () => {
   const { extraire } = await import('../../scripts/rulesets/srd-fr.mjs');
   const res = extraire(pdf);
-  for (const [g, file] of [['sorts', 'srd-sorts.json'], ['monstres', 'srd-monstres.json'], ['objets', 'srd-objets.json'], ['regles', 'srd-regles.json']]) {
+  for (const [g, file] of [['sorts', 'srd-sorts.json'], ['monstres', 'srd-monstres.json'], ['objets', 'srd-objets.json'], ['regles', 'srd-regles.json'], ['classes', 'srd-classes.json']]) {
     assert.deepEqual(res[g].out, fr(file), `${file} : relancer node scripts/rulesets/srd-fr.mjs`);
   }
   assert.equal(res.sorts.fr.length, 339, 'sorts lus');

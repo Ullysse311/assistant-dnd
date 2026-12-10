@@ -127,7 +127,8 @@ export function mdOf(html) {
   s = s.replace(/<b>(\s*)/g, '$1<b>').replace(/(\s*)<\/b>/g, '</b>$1');
   s = s.replace(/<b><\/b>/g, '');
   s = s.replace(/<b>/g, '**').replace(/<\/b>/g, '**');
-  return decode(s).replace(/\*\*\s*\*\*/g, ' ').replace(/[ \t\u00a0]+/g, ' ').trim();
+  // « 1 er » : exposant détaché du chiffre (« Sort du 1er niveau »)
+  return decode(s).replace(/\*\*\s*\*\*/g, ' ').replace(/[ \t\u00a0]+/g, ' ').replace(/(\d) (er|re)\b/g, '$1$2').trim();
 }
 /** Le texte de la ligne commence-t-il par du gras (titre « en ligne » d'un paragraphe : « Amphibie. ») ? */
 export const startsBold = (l) => /^(<i>)?<b>(?!\s*<\/b>)/.test(l.html.trim()) && !/^(<i>)?<b>\s*<\/b>/.test(l.html.trim());
@@ -135,7 +136,8 @@ export const startsBold = (l) => /^(<i>)?<b>(?!\s*<\/b>)/.test(l.html.trim()) &&
  *  toute en gras (titre sur deux lignes). Un mot en gras dans le texte (nom d'un profil : « **cheval de selle** ») n'en est pas un. */
 export const startsTitle = (l) => {
   if (!startsBold(l)) return false;
-  const m = /^(?:<i>)?<b>(.*?)<\/b>/.exec(l.html.trim());
+  // segments gras voisins (« <b>Sort du 1</b><b>er</b><b> niveau.</b> » : exposant) lus comme un seul titre
+  const m = /^(?:<i>)?<b>(.*?)<\/b>/.exec(l.html.trim().replace(/<\/i>(\s*)<i>/g, '$1').replace(/<\/b>(\s*)<b>/g, '$1'));
   const b = plain(m ? m[1] : '').trim();
   return /[.:]$/.test(b) || plain(l.html).trim() === b;
 };

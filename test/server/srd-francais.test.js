@@ -44,6 +44,13 @@ test('API : fiche du SRD en français pour un compte français, inchangée pour 
   assert.equal(g.vf.n, 'Combattant gobelin');
   assert.equal(g.vf.ac_[0][0], 'Cimeterre');
   assert.equal(g.ac_[0][0], 'Scimitar');
+  // dons, bottes et poisons (srd-classes.json, par section)
+  const don = (await U.lyra.get('/api/srd/don/grappler')).body.item;
+  assert.equal(don.vf.n, 'Empoigneur');
+  assert.match(don.vf.ty, /^Don général/);
+  assert.equal((await U.sam.get('/api/srd/don/grappler')).body.item.vf, undefined);
+  assert.equal((await U.lyra.get('/api/srd/maitrise/vex')).body.item.vf.n, 'Ouverture');
+  assert.equal((await U.lyra.get('/api/srd/poison/spiders-sting')).body.item.vf.n, 'Dard de l’Araignée');
   // une autre version de règles n'a pas de version française
   const s51 = (await U.lyra.get('/api/srd/sort/fireball?ruleset=srd51')).body;
   assert.equal(s51.item.vf, undefined);
@@ -87,6 +94,9 @@ test('connecteur Claude : srd_get et srd_lookup dans la langue du compte, mentio
   assert.equal(lk.structuredContent.attribution, FR);
   const lkEn = await M.sam.callTool({ name: 'srd_lookup', arguments: { q: 'shillelagh' } });
   assert.equal(lkEn.structuredContent.attribution, EN);
+  const don = textOf(await M.lyra.callTool({ name: 'srd_get', arguments: { kind: 'don', id: 'grappler' } }));
+  assert.match(don, /Don général \(prérequis/);
+  assert.match(don, /Vous recevez les bénéfices suivants/);
   // monstre : statistiques cachées par défaut (type en français, sans l'alignement), puis bloc complet en français
   const cache = textOf(await M.lyra.callTool({ name: 'srd_get', arguments: { kind: 'monstre', id: 'goblin-warrior' } }));
   assert.match(cache, /^# Goblin Warrior \(Combattant gobelin\)\nFée \(Gobelinoïde\) de taille P\n/);

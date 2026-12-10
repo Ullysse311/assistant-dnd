@@ -326,7 +326,7 @@ export async function rollDice(ctx, expr, label = '', o = {}) {
   // nature du jet pour l'écran de table (attaque, dégâts, sauvegarde, compétence…) : sans effet sur le calcul
   const nature = o.nature || (o.skill ? 'skill' : o.kind && o.kind !== 'd20' ? o.kind : undefined);
   // Great Weapon Fighting (p. 88, audit 2.0 N12) : les 1 et 2 des dés de dégâts comptent pour 3
-  if (o.minDie) label = `${label} · ${termText('Great Weapon Fighting', 'Arme à deux mains')}`;
+  if (o.minDie) label = `${label} · ${termText('Great Weapon Fighting', 'Armes à deux mains')}`;
   // réponse à une demande du MJ (2.3) : le serveur refait le jet d'après la fiche ; jamais de jet local hors ligne
   const req = o.requestId ? { requestId: o.requestId, ...(o.luckReroll ? { luckReroll: true } : {}) } : {};
   try {

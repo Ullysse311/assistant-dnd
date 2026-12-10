@@ -2,6 +2,8 @@
 /* SRD 5.2.1 officiel en français → données françaises du Grimoire (web/data/fr/*.json), à côté des données anglaises.
    Usage : node scripts/rulesets/srd-fr.mjs [--pdf <FR_SRD_CC_v5.2.1.pdf>] [--check]
    (pdftohtml requis ; variable FR_SRD_PDF ou --pdf pour le chemin du PDF ; --check : compare sans écrire).
+   Genres : sorts, monstres, objets magiques, glossaire de règles ; srd-classes.json : dons, propriétés et bottes
+   d'armes, poisons (fichier français par section : { feats: { id: textes }, … }).
 
    - Lecture du PDF avec sa mise en forme (srd-fr-texte.mjs), découpage par genre : sorts, monstres, objets magiques,
      glossaire de règles.
@@ -240,8 +242,48 @@ const scoreGlossaire = (e, f) => {
   return 2 * Math.max(...String(e.fr || '').split(' / ').map((x) => ressemblance(x, f.n))) + 0.3 * ressemblance(e.n, f.n) + 0.5 * jaccard(des(e.d), des(f.d));
 };
 
+// ------------------------------------------------------------ dons, propriétés et bottes d'armes, poisons
+/** Lignes après un titre (inclus) jusqu'à un autre (exclu), dans l'ordre de lecture. */
+const entre = (lignes, deb, fin) => { const i = lignes.indexOf(deb), j = fin ? lignes.indexOf(fin, i + 1) : lignes.length; return lignes.slice(i + 1, j < 0 ? lignes.length : j); };
+const titre = (lignes, st, re, apres = null) => lignes.find((l) => l.st === st && re.test(l.text) && (!apres || lignes.indexOf(l) > lignes.indexOf(apres)));
+/** Entrées à titre h4 d'une zone : [{ n, ty, d }] ; ty = ligne en italique sous le titre (catégorie d'un don, type de poison). */
+function entreesH4(zone) {
+  const out = [];
+  for (const e of entrees(zone, 'h4', { stop: (l) => l.st === 'h1' || l.st === 'h2' || l.st === 'h3' })) {
+    const ls = e.lignes.filter((l) => l.st === 'txt' && /Cambria/.test(l.fam));
+    const tete = [];
+    while (ls.length && ls[0].size >= 15 && /<i>/.test(ls[0].html)) tete.push(ls.shift().text);
+    const m = /^(.*?)\s*\(([\d\s]+) po\)$/.exec(e.titre);
+    out.push({ n: (m ? m[1] : e.titre).trim(), cost: m ? Number(m[2].replace(/\s/g, '')) : null, ty: tete.join(' ').replace(/\s+/g, ' ').trim(), d: texte(paragraphes(ls)), page: e.ligne.page });
+  }
+  return out;
+}
+/** Dons, propriétés des armes, bottes (maîtrise des armes) et poisons du PDF français. */
+export function parseClasses(lignes) {
+  const dons = titre(lignes, 'h2', /^Description des dons$/), equip = titre(lignes, 'h1', /^Équipement$/);
+  const props = titre(lignes, 'h3', /^Propriétés$/, equip), bottes = titre(lignes, 'h3', /^Propriétés botte$/, equip), armures = titre(lignes, 'h2', /^Armures$/, equip);
+  const poisons = titre(lignes, 'h3', /^Exemples de poisons$/), pieges = titre(lignes, 'h2', /^Pièges$/, poisons);
+  return {
+    feats: entreesH4(entre(lignes, dons, equip)),
+    wprops: entreesH4([props, ...entre(lignes, props, bottes)]),
+    masteries: entreesH4([bottes, ...entre(lignes, bottes, armures)]),
+    poisons: entreesH4([poisons, ...entre(lignes, poisons, pieges)]),
+  };
+}
+const CAT_DON = { origin: /origine/i, general: /général/i, 'fighting-style': /style de combat/i, 'epic-boon': /faveur épique/i };
+const TY_POISON = { contact: /contact/i, ingested: /ingestion/i, inhaled: /inhalation/i, injury: /blessure/i };
+const scoreNom = (e, f) => Math.max(ressemblance(e.fr, f.n), 0.6 * ressemblance(e.n, f.n));
+const SCORES_CLASSES = {
+  feats: (e, f) => 2 * scoreNom(e, f) + (CAT_DON[e.ty]?.test(f.ty) ? 1 : 0),
+  wprops: (e, f) => 2 * scoreNom(e, f),
+  masteries: (e, f) => 2 * scoreNom(e, f),
+  poisons: (e, f) => 2 * scoreNom(e, f) + (e.cost === f.cost ? 1 : 0) + (TY_POISON[e.ty]?.test(f.ty) ? 0.5 : 0),
+};
+/** Section de srd-classes.json → genre de fiche (index, recherche). */
+export const SECTIONS_CLASSES = { feats: 'don', wprops: 'propriete', masteries: 'maitrise', poisons: 'poison' };
+
 // ------------------------------------------------------------ export
-export const GENRES = ['sorts', 'monstres', 'objets', 'regles'];
+export const GENRES = ['sorts', 'monstres', 'objets', 'regles', 'classes'];
 
 export function extraire(pdf = frPdfPath()) {
   const { lignes } = lirePdf(pdf);
@@ -294,11 +336,24 @@ export function extraire(pdf = frPdfPath()) {
     for (const [id, n] of Object.entries(GLOSSAIRE_MAIN)) { const f = fr.find((x) => x.n === n); if (f && !m.has(id) && ![...m.values()].includes(f)) m.set(id, f); }
     res.regles = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, { n: f.n, d: f.d }]; })) };
   }
+  {
+    // srd-classes.json : sections dons, propriétés, bottes, poisons ({ section: { id: textes } })
+    const all = lire('srd-classes.json');
+    const lu = parseClasses(lignes);
+    const en = [], fr = [], m = new Map(), out = {};
+    for (const sec of Object.keys(SECTIONS_CLASSES)) {
+      const ms = apparier(all[sec], lu[sec], SCORES_CLASSES[sec], { min: 1.2 });
+      en.push(...all[sec]); fr.push(...lu[sec]);
+      for (const [id, f] of ms) m.set(`${sec}:${id}`, f);
+      out[sec] = Object.fromEntries(all[sec].filter((e) => ms.has(e.id)).map((e) => { const f = ms.get(e.id); return [e.id, Object.fromEntries([['n', f.n], ...(f.ty ? [['ty', f.ty]] : []), ['d', f.d]])]; }));
+    }
+    res.classes = { en, fr, m, out };
+  }
   return res;
 }
 
 /** Fichiers anglais dont les noms français (`fr`) viennent du SRD officiel, par genre extrait. */
-export const FICHIERS = { sorts: 'srd-sorts.json', monstres: 'srd-monstres.json', objets: 'srd-objets.json', regles: 'srd-regles.json' };
+export const FICHIERS = { sorts: 'srd-sorts.json', monstres: 'srd-monstres.json', objets: 'srd-objets.json', regles: 'srd-regles.json', classes: 'srd-classes.json' };
 const ecrire = (f, data) => fs.writeFileSync(f, JSON.stringify(data));
 
 /**
@@ -313,11 +368,12 @@ export function ecrireTout(res, dir = DATA, { check = false } = {}) {
   for (const [g, r] of Object.entries(res)) {
     const file = FICHIERS[g];
     const all = lire(file);
-    const noms = new Map(Object.entries(r.out).map(([id, x]) => [id, x.n]));
-    for (const x of all) {
-      const n = noms.get(x.id);
+    // srd-classes.json : une liste par section ; les autres fichiers : une liste
+    const listes = g === 'classes' ? Object.keys(r.out).map((sec) => [sec, all[sec], r.out[sec]]) : [[null, all, r.out]];
+    for (const [sec, liste, sortie] of listes) for (const x of liste) {
+      const n = sortie[x.id]?.n;
       if (!n || n === x.fr) continue;
-      const kind = g === 'regles' ? x.k || 'regle' : { sorts: 'sort', monstres: 'monstre', objets: 'objet' }[g];
+      const kind = sec ? SECTIONS_CLASSES[sec] : g === 'regles' ? x.k || 'regle' : { sorts: 'sort', monstres: 'monstre', objets: 'objet' }[g];
       const row = rows.get(`${kind}:${x.id}`);
       if (row) { if (!row[5] && x.fr && x.fr !== n) row[5] = x.fr; row[3] = n; }
       changes.push([g, x.id, x.fr, n]);
@@ -338,7 +394,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const pdf = args.includes('--pdf') ? args[args.indexOf('--pdf') + 1] : frPdfPath();
   if (!pdf) { console.error('PDF français introuvable : --pdf <chemin> ou FR_SRD_PDF'); process.exit(1); }
   const res = extraire(pdf);
-  for (const [g, r] of Object.entries(res)) console.log(`${g} : ${r.fr.length} lus, ${Object.keys(r.out).length}/${r.en.length} rapprochés`);
+  for (const [g, r] of Object.entries(res)) console.log(`${g} : ${r.fr.length} lus, ${r.m.size}/${r.en.length} rapprochés`);
   const changes = ecrireTout(res, DATA, { check: args.includes('--check') });
   console.log(`${changes.length} noms français remplacés par les noms officiels${args.includes('--check') ? ' (--check : rien d’écrit)' : ''}`);
 }

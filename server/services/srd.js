@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RULESETS, rulesetId, dataDir } from '../../shared/rulesets.js';
-import { SRD52_ATTRIBUTION_FR, FR_FILES, FR_FILE_OF, hasFr, texte } from '../../shared/srd-fr.js';
+import { SRD52_ATTRIBUTION_FR, FR_FILES, FR_FILE_OF, FR_SECTION_OF, hasFr, texte } from '../../shared/srd-fr.js';
 
 /** Attribution du SRD 5.2.1 (jeu par défaut) ; celle d'un autre jeu : attributionOf(ruleset). */
 export const ATTRIBUTION = RULESETS.srd52.attribution;
@@ -70,7 +70,8 @@ export function vfOf(ctx, kind, id, { ruleset } = {}) {
   if (!hasFr(rulesetId(ruleset))) return null;
   const file = FR_FILE_OF[kind];
   if (!file) return null;
-  const m = load(dirOf(ctx, ruleset)).fr.get(file);
+  const f = load(dirOf(ctx, ruleset)).fr.get(file);
+  const m = FR_SECTION_OF[kind] ? f?.[FR_SECTION_OF[kind]] : f;
   return m && Object.prototype.hasOwnProperty.call(m, id) ? m[id] : null;
 }
 /**
@@ -179,6 +180,8 @@ export function toText(kind, rec, lang = 'fr', { ruleset } = {}) {
     if (subs.length) kv(L('Sous-classe du SRD', 'SRD subclass'), subs.join(', '));
   }
   if (kind === 'don' && rec.pre) kv(L('Prérequis', 'Prerequisite'), rec.pre);
+  // 4.0 : catégorie et prérequis d'un don, type d'un poison, tels que le SRD français les écrit
+  if ((kind === 'don' || kind === 'poison') && vf?.ty) lines.push(vf.ty);
   if (T('d')) lines.push('', T('d'));
   section(L('Traits', 'Traits'), T('tr'));
   section(L('Traits', 'Traits'), rec.tr2);

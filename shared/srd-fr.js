@@ -14,18 +14,22 @@ import { RULESETS } from './rulesets.js';
 export const SRD52_ATTRIBUTION_FR = RULESETS.srd52.attributionFr;
 
 /** Fichiers de données qui ont leur version française (dossier web/data/fr). */
-export const FR_FILES = Object.freeze(['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-regles.json']);
+export const FR_FILES = Object.freeze(['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-regles.json', 'srd-classes.json']);
 /** Genre d'une fiche → fichier de données français. */
 export const FR_FILE_OF = Object.freeze({
   sort: 'srd-sorts.json', monstre: 'srd-monstres.json', objet: 'srd-objets.json',
   glossaire: 'srd-regles.json', action: 'srd-regles.json', etat: 'srd-regles.json', regle: 'srd-regles.json', outil: 'srd-regles.json',
+  don: 'srd-classes.json', maitrise: 'srd-classes.json', propriete: 'srd-classes.json', poison: 'srd-classes.json',
 });
+/** srd-classes.json (anglais comme français) est rangé par section : genre de fiche → section. */
+export const FR_SECTION_OF = Object.freeze({ don: 'feats', maitrise: 'masteries', propriete: 'wprops', poison: 'poisons' });
 /** Champs de texte français d'une fiche (les autres champs restent ceux des données anglaises). */
 export const FR_FIELDS = Object.freeze({
   sort: ['n', 'ct', 'rng', 'cmp', 'mat', 'dur', 'd', 'hl'],
   monstre: ['n', 'ty', 'spd', 'sk', 'sen', 'lng', 'res', 'imm', 'vul', 'gear', 'sv', 'tr', 'ac_', 'ba', 're', 'la'],
   objet: ['n', 'ty', 'd'],
   regle: ['n', 'd'],
+  don: ['n', 'ty', 'd'], maitrise: ['n', 'd'], propriete: ['n', 'd'], poison: ['n', 'ty', 'd'],
 });
 
 /** La version de règles a-t-elle sa version française ? (seul le SRD 5.2.1) */
@@ -38,12 +42,21 @@ export function frUrlOf(url) {
 
 /**
  * Joint les textes français à une liste de fiches : copie de chaque fiche qui a son pendant ({ ...fiche, vf }), les autres
- * telles quelles. Les fiches anglaises ne sont jamais modifiées.
- * @param {any[]} list
+ * telles quelles. Les fiches anglaises ne sont jamais modifiées. Fichier rangé par section (srd-classes.json) : chaque
+ * section qui a ses textes français est jointe de même.
+ * @param {any} list
  * @param {Record<string, any> | null | undefined} fr
+ * @returns {any}
  */
 export function joinVf(list, fr) {
-  if (!Array.isArray(list) || !fr || typeof fr !== 'object') return list;
+  if (!fr || typeof fr !== 'object') return list;
+  // fichier rangé par section (srd-classes.json : { feats: [...] } ↔ { feats: { id: textes } }) : copie, sections jointes
+  if (list && typeof list === 'object' && !Array.isArray(list)) {
+    const out = { ...list };
+    for (const k of Object.keys(fr)) if (Array.isArray(list[k])) out[k] = joinVf(list[k], fr[k]);
+    return out;
+  }
+  if (!Array.isArray(list)) return list;
   return list.map((x) => (x && typeof x === 'object' && Object.prototype.hasOwnProperty.call(fr, x.id) ? { ...x, vf: fr[x.id] } : x));
 }
 
