@@ -12858,6 +12858,12 @@
               "object",
               "null"
             ]
+          },
+          "maison": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "additionalProperties": {}
