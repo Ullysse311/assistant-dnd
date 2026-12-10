@@ -219,6 +219,7 @@ async function monsterAct(ctx, actor, row, s, args) {
   const dep = depenseDe(c, a);
   const lang = langOf(actor);
   const whatFr = nomFrCapacite(ctx, actor, c, bloc, a);
+  /** @type {Record<string, any>} */
   const act = { id: newId(8), t: now(), by: actor.userId, cid: c.id, name: c.name, what: baseName(a.nom) || a.nom, ...(whatFr ? { whatFr } : {}), k: a.k, genre: a.genre, dep, secret: !!c.hidden, lignes: [] };
   if (a.genre === 'zone') {
     // effet à sauvegarde : les dégâts de zone existants (jet de dégâts, sauvegardes des créatures, demande de jet aux
@@ -264,6 +265,7 @@ async function monsterAct(ctx, actor, row, s, args) {
       const ok = touche(jet, ca);
       /** @type {Record<string, any>} */
       const l = { cible: cible.id, nom: cible.name, jet: { d20s: jet.d20s, nat: jet.nat, total: jet.total, crit: jet.crit }, ca: ca ?? null, touche: ok };
+      /** @type {Record<string, any>} */
       const p = { name: c.name, target: cible.name, what: act.what, ...(whatFr ? { whatFr } : {}), total: jet.total, ac: ca ?? null, hit: ok, crit: ok && jet.crit };
       let secret = !!c.hidden || !!cible.hidden;
       if (ok) {
