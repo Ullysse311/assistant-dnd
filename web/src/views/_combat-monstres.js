@@ -7,6 +7,7 @@ import * as S from './_soiree.js';
 import { legendaryCost, baseName } from '../../../shared/monsteruses.js';
 import { nomCapacite } from '../../../shared/srd-fr.js';
 import { zoneDataAttrs } from './_combat-zone.js';
+import { useRefData } from './_outils.js';
 
 /** Texte d'une action du bloc de stats d'après son nom (sans « (Recharge 5–6) »). */
 const actText = (rec, name) => { for (const k of ['ac_', 'ba', 'la', 're', 'tr']) for (const p of (Array.isArray(rec?.[k]) ? rec[k] : [])) if (Array.isArray(p) && baseName(p[0]) === name) return String(p[1] || ''); return ''; };
@@ -17,6 +18,18 @@ const nomAff = (ctx, rec, name) => {
 };
 const pips = (left, max) => `${'●'.repeat(Math.max(0, left))}${'○'.repeat(Math.max(0, max - left))}`;
 const useLabel = (ctx, name) => { const m = /^slot:(\d)$/.exec(String(name || '')); return m ? ctx.t('mon.slot', { n: m[1] }) : String(name || ''); };
+/** 4.0 (srd-francais) : sorts de la référence par nom anglais → nom officiel français (index de la campagne). */
+const sortsFr = new WeakMap();
+/** Nom d'un sort pour un MJ en français (« Fireball » → « Boule de feu ») ; le moteur garde le nom anglais. */
+const nomSort = (ctx, name) => {
+  if (ctx.lang === 'en' || !name) return name;
+  const rows = useRefData(ctx, 'srd-index.json').data;
+  if (!Array.isArray(rows)) return name;
+  if (!sortsFr.has(rows)) sortsFr.set(rows, new Map(rows.filter((r) => Array.isArray(r) && r[0] === 'sort' && r[3]).map((r) => [r[2], r[3]])));
+  return sortsFr.get(rows).get(name) || name;
+};
+/** Nom affiché d'une utilisation limitée : capacité du bloc (en français si rangée), sinon sort de la référence. */
+const nomUse = (ctx, rec, name) => { const n = nomAff(ctx, rec, name); return n === name ? nomSort(ctx, name) : n; };
 
 /** Suivi d'une créature (ligne de l'ordre d'initiative, meneur seulement) ; rec : bloc de stats si chargé. */
 export function monHtml(ctx, c, rec) {
@@ -47,11 +60,11 @@ export function monHtml(ctx, c, rec) {
     const za = c.canEdit !== false ? zoneDataAttrs(r.name, actText(rec, r.name)) : '';
     return `<button type="button" class="chip esp-sm${r.ready ? ' on' : ''}" aria-pressed="${r.ready}" data-a="cb-mon" data-id="${id}" data-act="rech" data-k="${esc(r.k)}" data-ready="${r.ready ? '0' : '1'}" aria-label="${th(r.ready ? 'mon.rechUse' : 'mon.rechSet', { name: nomAff(ctx, rec, r.name) })}">${esc(nomAff(ctx, rec, r.name))} · ${r.ready ? th('mon.ready') : th('mon.recharge', { min: r.min === 6 ? '6' : `${r.min}–6` })}</button>${za ? `<button type="button" class="iconbtn sm bordered" data-a="zone-open"${za} aria-label="${th('zone.from', { name: r.name })}" title="${th('zone.from', { name: r.name })}">${icon('flame')}</button>` : ''}`;
   });
-  const uses = (m.uses || []).map((u) => `<button type="button" class="chip esp-sm${u.left ? '' : ' so-spent'}" data-a="cb-mon" data-id="${id}" data-act="use" data-k="${esc(u.k)}" data-d="${u.left ? '-1' : String(u.max)}" aria-label="${th(u.left ? 'mon.useOne' : 'mon.useBack', { name: nomAff(ctx, rec, useLabel(ctx, u.name)), n: u.left, max: u.max })}">${esc(nomAff(ctx, rec, useLabel(ctx, u.name)))} <span class="num">${u.left}/${u.max}</span></button>`);
+  const uses = (m.uses || []).map((u) => `<button type="button" class="chip esp-sm${u.left ? '' : ' so-spent'}" data-a="cb-mon" data-id="${id}" data-act="use" data-k="${esc(u.k)}" data-d="${u.left ? '-1' : String(u.max)}" aria-label="${th(u.left ? 'mon.useOne' : 'mon.useBack', { name: nomUse(ctx, rec, useLabel(ctx, u.name)), n: u.left, max: u.max })}">${esc(nomUse(ctx, rec, useLabel(ctx, u.name)))} <span class="num">${u.left}/${u.max}</span></button>`);
   if (rech.length || uses.length) parts.push(`<div class="so-mon-g" data-key="mon-u-${id}">${rech.join('')}${uses.join('')}</div>`);
   const tail = [];
   tail.push(m.conc
-    ? `<button type="button" class="chip esp-sm on" aria-pressed="true" data-a="cb-mon" data-id="${id}" data-act="conc" aria-label="${th('mon.concEnd', { spell: m.conc.spell })}">${icon('hudConc')}<span>${th('mon.conc', { spell: m.conc.spell })}</span>${icon('x')}</button>`
+    ? `<button type="button" class="chip esp-sm on" aria-pressed="true" data-a="cb-mon" data-id="${id}" data-act="conc" aria-label="${th('mon.concEnd', { spell: nomSort(ctx, m.conc.spell) })}">${icon('hudConc')}<span>${th('mon.conc', { spell: nomSort(ctx, m.conc.spell) })}</span>${icon('x')}</button>`
     : `<button type="button" class="chip esp-sm" data-a="cb-mon-conc" data-id="${id}">${icon('hudConc')}<span>${th('mon.concStart')}</span></button>`);
   if (m.hasLair) tail.push(`<button type="button" class="chip esp-sm${m.lair ? ' on' : ''}" aria-pressed="${!!m.lair}" data-a="cb-mon" data-id="${id}" data-act="lair" data-on="${m.lair ? '0' : '1'}"${m.lairActs ? ` title="${th('mon.lairActs')}"` : ''}>${th('mon.lair')}</button>`);
   tail.push(`<button type="button" class="chip esp-sm esp-dashed" data-a="cb-mon" data-id="${id}" data-act="rest" aria-label="${th('mon.restHint', { name: c.name })}" title="${th('mon.restHint', { name: c.name })}">${icon('sun')}<span>${th('mon.rest')}</span></button>`);
@@ -65,7 +78,7 @@ async function concSheet(ctx, c) {
   const v = await ctx.form({
     title: ctx.t('mon.concTitle', { name: c.name }),
     fields: [
-      ...(spells.length ? [{ id: 'spell', label: ctx.t('mon.concSpell'), type: 'select', options: [['', ctx.t('mon.concOther')], ...spells.map((x) => [x, x])], value: spells[0] }] : []),
+      ...(spells.length ? [{ id: 'spell', label: ctx.t('mon.concSpell'), type: 'select', options: [['', ctx.t('mon.concOther')], ...spells.map((x) => [x, nomSort(ctx, x)])], value: spells[0] }] : []),
       { id: 'other', label: spells.length ? ctx.t('mon.concOtherName') : ctx.t('mon.concSpell'), type: 'text', maxlength: 80, autofocus: !spells.length },
     ],
     ok: ctx.t('mon.concGo'),
