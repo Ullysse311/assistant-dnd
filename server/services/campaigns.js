@@ -64,6 +64,8 @@ export function checkSettings(settings, { creating = false } = {}) {
   }
   // dons de la version aux améliorations de caractéristique des fiches de 2014 (2.10, T4) : réglage du MJ, éteint par défaut
   if (s.classicFeats !== undefined && typeof s.classicFeats !== 'boolean') throw bad('Réglage « dons de la version » : oui ou non attendu.', 'bad_request');
+  // 4.0 (visuels) : propositions de visuels des joueurs acceptées d'office (services/visuels.js)
+  if (s.visualsAuto !== undefined && typeof s.visualsAuto !== 'boolean') throw bad('Réglage « visuels acceptés d’office » : oui ou non attendu.', 'bad_request');
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
   // 3.2 (lot 10, UX7) : campagne d'essai : seulement par services/bacasable.js (jamais retirée ni posée par les réglages)
