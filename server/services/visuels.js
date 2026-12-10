@@ -21,7 +21,7 @@ import * as srd from './srd.js';
 import { HB_KINDS, isHiddenRef, onlyKinds } from './homebrew.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { srdStatsRule } from '../mcp/v2.js';
-import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS } from '../../shared/visuels.js';
+import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS, AUTEURS_CC0, ICONES_GENRES } from '../../shared/visuels.js';
 
 const REF_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$/;
 /** Propositions en attente au plus, par joueur et par campagne (contre l'envoi en masse). */
@@ -67,7 +67,7 @@ export function iconMap(ctx, actor) {
   const map = {};
   for (const [kind, ids] of Object.entries(base)) { map[kind] = {}; for (const [id, ic] of Object.entries(ids)) map[kind][id] = of(ic); }
   for (const r of hb) { (map[r.kind] ||= {})[`hb-${r.slug}`] = of(iconeDe(r.kind, parseJson(r.data) || {})); }
-  return { ruleset, icons, by: icons.map((ic) => cr[ic] || ''), authors: AUTEURS, map };
+  return { ruleset, icons, by: icons.map((ic) => cr[ic] || ''), authors: AUTEURS, cc0: AUTEURS_CC0, genres: ICONES_GENRES, map };
 }
 /** Icône par défaut d'une fiche de la campagne (null si la fiche est inconnue). */
 export function iconOf(ctx, actor, kind, ref) {

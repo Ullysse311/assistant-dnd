@@ -220,7 +220,7 @@ import { IMAGE_LICENSES as LICENCES } from './statuts.js';
 export function sourceHttps(url) {
   const s = String(url ?? '').trim();
   if (!s) return '';
-  try { const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
+  try { const u = new globalThis.URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
 }
 /**
  * Crédit d'un visuel comme celui d'un portrait du wiki : { alt, credit, source, license } → { data, error }.
