@@ -89,9 +89,10 @@ function expiredHtml(ctx, combat) {
       <span class="row nowrap"><button type="button" class="btn sm primary" data-a="cb-timer-drop" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${icon('x')}<span>${th('q2.cond.drop')}</span></button>
       <button type="button" class="btn sm ghost" data-a="cb-timer-keep" data-id="${esc(c.id)}" data-cond="${esc(t.cond)}">${th('q2.cond.keep')}</button></span></li>`).join('')}</ul></div></section>`;
 }
-/** 4.0 (finitions-b) : vignette d'un monstre du meneur (visuel de la campagne, sinon son icône) ; seul le meneur reçoit
-    la référence du bloc de stats (c.srd), un joueur garde l'icône générique. */
+/** 4.0 (finitions-b) : vignette d'un monstre : pour le meneur (référence du bloc de stats c.srd), visuel de la campagne
+    sinon son icône ; pour un joueur, le visuel que la projection du serveur lui donne (c.visual), sinon l'icône générique. */
 function monsterThumb(ctx, c) {
+  if (!c.srd?.id && c.visual?.url) return `<span class="vis-thumb vis-img so-vis" aria-hidden="true"><img src="${ctx.esc(c.visual.url)}?v=${ctx.esc(c.visual.v || '')}" alt="" loading="lazy" decoding="async"></span>`;
   if (!c.srd?.id || !ctx.cid || !ctx.role) return '';
   const ic = ctx.use(ctx.path('/visuels/icones'), { ttl: 24 * 3600 * 1000 }).data;
   if (!ic) return '';

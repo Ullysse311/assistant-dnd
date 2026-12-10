@@ -62,3 +62,10 @@ test('création : don maison d’origine pour Polyvalent (humain), noté avec so
   assert.deepEqual(sheet.build.feats['hb-lantern-friend'][0].hb, { n: 'Lantern Friend', fr: 'Ami des lanternes' });
   assert.ok(validateCreation({ ...human, versatileHb: undefined }).errors.some((e) => e.code === 'species-versatile'));
 });
+
+test('historiques : textes officiels français joints à part (pas de liste anglaise), lus par la création guidée', async () => {
+  const { joinVf } = await import('../../shared/srd-fr.js');
+  const j = joinVf({ classes: [], feats: [] }, { backgrounds: { soldier: { n: 'Soldat', d: 'Texte' } } });
+  assert.deepEqual(j.vfBackgrounds.soldier, { n: 'Soldat', d: 'Texte' });
+  assert.equal(j.backgrounds, undefined);
+});

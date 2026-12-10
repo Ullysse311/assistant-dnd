@@ -176,6 +176,9 @@ export async function guidedCreation(ctx, o = {}) {
       if (f?.d) more += `<details class="g2-det" data-key="bg-feat"><summary>${th('g2.cr.featText', { name: termText(f.n, f.fr) })}</summary><div class="prose small" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd'))}</div></details>`;
       if (bg.feat === 'magic-initiate') more += `<p class="hint">${th('g2.cr.miLater')}</p>`;
     }
+    // 4.0 (finitions-b) : texte officiel du SRD français de l'historique choisi (joueur en français)
+    const vfBg = bg && !hbBg ? srdClasses?.vfBackgrounds?.[bg.id] : null;
+    if (vfBg?.d) more = `<details class="g2-det" data-key="bg-vf"><summary>${th('ai.cr.hbBgText', { name: termText(bg.en, bg.fr) })}</summary><div class="prose small" lang="fr">${ctx.md(vfBg.d)}</div></details>${more}`;
     return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${hbCards}${custom}</div>${more}`;
   };
 

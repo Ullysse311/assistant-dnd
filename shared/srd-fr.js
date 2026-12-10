@@ -57,6 +57,8 @@ export function joinVf(list, fr) {
   if (list && typeof list === 'object' && !Array.isArray(list)) {
     const out = { ...list };
     for (const k of Object.keys(fr)) if (Array.isArray(list[k])) out[k] = joinVf(list[k], k === 'classes' ? vfClasses(list[k], fr) : fr[k]);
+    // historiques (finitions-b) : sans liste anglaise (noms du moteur), leurs textes officiels à part, par identifiant
+    if (fr.backgrounds && typeof fr.backgrounds === 'object' && !list.backgrounds) out.vfBackgrounds = fr.backgrounds;
     return out;
   }
   if (!Array.isArray(list)) return list;
