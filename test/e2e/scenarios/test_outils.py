@@ -352,7 +352,8 @@ def t_rules_book(b):
     p.click('.ou-results li:first-child a'); settle(p, 1000)
     p.wait_for_selector('.ou-entry h2')
     det = p.inner_text('.ou-entry')
-    assert 'Fireball' in det and 'Évocation' in det and 'Instantaneous' in det and '8d6' in det, det[:400]
+    # 4.0 (srd-francais) : texte officiel français pour un joueur en français
+    assert 'Fireball' in det and 'Évocation' in det and 'instantanée' in det and '8d6' in det and 'Une zébrure éblouissante' in det, det[:1200]
     assert 'Creative Commons' in p.inner_text('.ou-entry .ou-attrib')
     no_overflow(p, 'fiche SRD 1366')
     a11y(p, 'compendium')

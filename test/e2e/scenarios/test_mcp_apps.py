@@ -345,7 +345,7 @@ def t_mcp_apps_fr(b):
         #    le nom suit le style du compte (anglais puis français)
         p, cadre, res = afficher(b, m, 'bloc-stats', {'kind': 'monstre', 'id': 'goblin-warrior'}, 'fr', w, col, tag)
         t = texte_de(cadre)
-        assert 'Goblin Warrior (Gobelin combattant)' in t and 'Le MJ garde les statistiques de cette créature cachées.' in t, t[:400]
+        assert 'Goblin Warrior (Combattant gobelin)' in t and 'Le MJ garde les statistiques de cette créature cachées.' in t, t[:400]
         assert cadre.locator('.ou-stat, .ou-stats, table').count() == 0 and 'Armor Class' not in json.dumps(res), 'statistiques cachées : rien de chiffré'
         propre(p, 'bloc-stats')
         # 4) carte : vue des joueurs, brouillard appliqué par le serveur
