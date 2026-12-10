@@ -178,8 +178,9 @@ export function iconeDe(kind, rec) {
 
 /** Toutes les icônes que ces correspondances peuvent donner (scripts/icones.mjs les copie, les tests vérifient). */
 export function iconesCitees() {
+  /** @type {Set<string>} */
   const s = new Set(Object.values(ICONES_GENRES));
-  for (const l of [MONSTRES, OBJETS, EQUIPEMENT, SORTS, ESPECES, CLASSES, ETATS]) for (const [, ic] of l) s.add(ic);
+  for (const l of [MONSTRES, OBJETS, EQUIPEMENT, SORTS, ESPECES, CLASSES, ETATS]) for (const [, ic] of l) s.add(String(ic));
   for (const o of [TYPES_MONSTRES, CATS_OBJETS, DEGATS, ECOLES]) for (const ic of Object.values(o)) s.add(ic);
   for (const [, ic] of CATS_EQUIPEMENT) s.add(ic);
   s.add('poison-bottle');

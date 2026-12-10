@@ -250,8 +250,12 @@ export function remove(ctx, actor, id) {
   return { ok: true };
 }
 
-/** Accepte ou refuse une proposition (MJ) : { accept, reason } ; le joueur est notifié (avec le motif d'un refus). */
-export function decide(ctx, actor, id, { accept, reason = '' } = {}) {
+/**
+ * Accepte ou refuse une proposition (MJ) : { accept, reason } ; le joueur est notifié (avec le motif d'un refus).
+ * @param {any} ctx @param {any} actor @param {string} id @param {{ accept?: boolean, reason?: string }} [choix]
+ */
+export function decide(ctx, actor, id, choix = {}) {
+  const { accept = false, reason = '' } = choix;
   mustManage(actor);
   const v = rowOf(ctx, actor, id);
   if (v.status !== 'pending') throw new AppError(409, 'already_decided', 'Cette proposition a déjà reçu une réponse.');
