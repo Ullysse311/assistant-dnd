@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { frPdfPath, hasPdftohtml } from '../../scripts/rulesets/srd-fr-texte.mjs';
-import { FR_FILES, FR_FILE_OF, joinVf, texte, langue, vfOf, frUrlOf, nomCapacite, hasFr, SRD52_ATTRIBUTION_FR } from '../../shared/srd-fr.js';
+import { FR_FILES, FR_FILE_OF, joinVf, texte, langue, vfOf, frUrlOf, nomCapacite, hasFr, SRD52_ATTRIBUTION_FR, sousListe, vfClasses } from '../../shared/srd-fr.js';
+import { FEATURE_FR } from '../../shared/rules/progression.js';
+import { BACKGROUNDS } from '../../shared/rules/creation.js';
 import { RULESETS } from '../../shared/rulesets.js';
 
 const data = (f) => JSON.parse(fs.readFileSync(new URL(`../../web/data/${f}`, import.meta.url), 'utf8'));
@@ -58,8 +60,8 @@ test('couverture : dons, propriétés et bottes d’armes, poisons (srd-classes.
       if (row) assert.equal(row[3], v.n, `${kind} ${x.id} : index`);
     }
   }
-  // sections que l'extraction ne couvre pas encore (restent en anglais)
-  for (const sec of ['classes', 'subclasses', 'species']) assert.equal(vf[sec], undefined, sec);
+  // finitions-b : classes, sous-classes et espèces ont maintenant leurs sections (test « classes, aptitudes… » plus bas)
+  for (const sec of ['classes', 'subclasses', 'species', 'aptitudes', 'backgrounds']) assert.ok(vf[sec], sec);
   assert.equal(vf.feats['great-weapon-fighting'].n, 'Armes à deux mains');
   assert.match(vf.feats.grappler.ty, /^Don général \(prérequis : niveau 4 ou supérieur, Force ou Dextérité 13 ou plus\)$/);
   assert.match(vf.feats['magic-initiate'].d, /\n\*\*Sort du 1er niveau\.\*\* Choisissez/);
@@ -70,7 +72,8 @@ test('couverture : dons, propriétés et bottes d’armes, poisons (srd-classes.
   // jointure par section (client)
   const j = joinVf(en, vf);
   assert.equal(j.feats.find((x) => x.id === 'alert').vf.n, 'Vigilant');
-  assert.equal(j.classes, en.classes, 'sections sans texte français : inchangées');
+  assert.equal(j.backgrounds, undefined, 'section française sans liste anglaise : ignorée');
+  assert.equal(j.classes[0].vf.n, 'Barbare', 'classes jointes (finitions-b)');
   assert.equal(en.feats[0].vf, undefined, 'données anglaises jamais modifiées');
 });
 
@@ -153,6 +156,88 @@ test('attribution : mention officielle française, distincte de l’anglaise, sa
   assert.notEqual(SRD52_ATTRIBUTION_FR, RULESETS.srd52.attribution);
 });
 
+// ------------------------------------------------------------ finitions-b : équipement, classes, sous-classes, espèces, historiques
+test('couverture : équipement (182 fiches ; le grimoire, absent du chapitre Équipement français, est une exception)', () => {
+  const en = data('srd-equipement.json'), vf = fr('srd-equipement.json'), idx = data('srd-index.json');
+  assert.equal(en.length, 182);
+  for (const x of en) {
+    if (x.id === 'spellbook') { assert.ok(!vf[x.id], 'exception : spellbook'); continue; }
+    const v = vf[x.id];
+    assert.ok(v && v.n, `équipement ${x.id} (${x.n}) : nom français`);
+    assert.equal(x.fr, v.n, `${x.id} : nom officiel dans les données anglaises`);
+    const row = idx.find((r) => r[0] === 'equipement' && r[1] === x.id);
+    assert.equal(row[3], v.n, `${x.id} : index`);
+    // les armes et armures n'ont pas de description dans le SRD (tables) ; le reste a son texte
+    if (x.d) assert.ok(v.d && v.d.length > 10, `${x.id} : description française`);
+  }
+  // noms officiels et anciens noms gardés comme alias de recherche
+  const row = (id) => idx.find((r) => r[0] === 'equipement' && r[1] === id);
+  assert.deepEqual([row('burglars-pack')[3], row('burglars-pack')[5]], ['Paquetage de cambrioleur', 'Sac de cambrioleur']);
+  assert.deepEqual([row('antitoxin')[3], row('antitoxin')[5]], ['Antidote', 'Antitoxine']);
+  assert.equal(vf.longsword.n, 'Épée longue');
+  assert.match(vf.rope.d, /^Par une action Utilisation, vous pouvez nouer la corde/);
+  assert.match(vf['thieves-tools'].d, /\*\*Caractéristique :\*\* Dextérité/);
+});
+
+test('couverture : classes, aptitudes (232), sous-classes, espèces et historiques du SRD français', () => {
+  const en = data('srd-classes.json'), vf = fr('srd-classes.json'), idx = data('srd-index.json');
+  assert.equal(Object.keys(vf.classes).length, 12);
+  for (const c of en.classes) {
+    assert.equal(c.fr, vf.classes[c.id].n, `classe ${c.id}`);
+    for (const f of c.f) {
+      const v = vf.aptitudes[f.id];
+      assert.ok(v && v.n && v.d && v.d.length > 20, `aptitude ${f.id} (${f.n}) : texte français`);
+      assert.equal(f.fr, v.n, `${f.id} : nom officiel`);
+      const row = idx.find((r) => r[0] === 'aptitude' && r[1] === f.id);
+      if (row) assert.equal(row[3], v.n, `${f.id} : index`);
+    }
+  }
+  assert.equal(Object.keys(vf.aptitudes).length, 232);
+  for (const sc of en.subclasses) {
+    const v = vf.subclasses[sc.id];
+    assert.ok(v && v.n && v.d, `sous-classe ${sc.id}`);
+    assert.equal(sc.fr, v.n);
+    assert.equal(v.f.length, sc.f.length);
+    sc.f.forEach((f, i) => { assert.ok(v.f[i]?.d, `${sc.id} : aptitude ${f.n}`); assert.equal(f.fr, v.f[i].n); });
+  }
+  for (const sp of en.species) {
+    const v = vf.species[sp.id];
+    assert.ok(v && v.n, `espèce ${sp.id}`);
+    assert.equal(v.tr.length, sp.tr.length);
+    sp.tr.forEach((t, i) => assert.ok(v.tr[i]?.d, `${sp.id} : trait ${t.n}`));
+  }
+  assert.match(vf.species.elf.tr.find((t) => t.n === 'Lignage elfique').d, /\*\*Lignages elfiques\*\*/, 'table citée rendue au trait');
+  for (const id of Object.keys(BACKGROUNDS)) assert.ok(vf.backgrounds[id]?.d, `historique ${id}`);
+  assert.match(vf.aptitudes['barbarian-rage'].d, /^Vous pouvez vous animer d’une force primitive appelée Rage/);
+  assert.equal(vf.aptitudes['barbarian-instinctive-pounce'].n, 'Bond instinctif');
+});
+
+test('moteur : les noms français des aptitudes (FEATURE_FR) sont les noms officiels du SRD français', () => {
+  const en = data('srd-classes.json');
+  for (const c of en.classes) for (const f of c.f) if (FEATURE_FR[f.n] && !f.sub) assert.equal(FEATURE_FR[f.n], f.fr, `${f.n}`);
+});
+
+test('logique : aptitudes d’une classe, traits d’une espèce et aptitudes d’une sous-classe joints par leur place', () => {
+  const en = data('srd-classes.json'), vf = fr('srd-classes.json');
+  const j = joinVf(en, vf);
+  const barb = j.classes.find((c) => c.id === 'barbarian');
+  assert.equal(barb.vf.n, 'Barbare');
+  const fs = sousListe('fr', barb, 'f');
+  assert.equal(fs[0].n, 'Rage'); assert.match(texte('fr', fs[0], 'd'), /force primitive/); assert.equal(langue('fr', fs[0], 'd'), 'fr');
+  // anglais : rien de joint, texte anglais
+  assert.equal(sousListe('en', barb, 'f')[0].vf, undefined);
+  assert.match(texte('en', sousListe('en', barb, 'f')[0], 'd'), /primal power/);
+  const elf = j.species.find((s) => s.id === 'elf');
+  assert.equal(texte('fr', sousListe('fr', elf, 'tr')[0], 'd').slice(0, 9), 'Vous disp');
+  const sub = j.subclasses.find((s) => s.id === 'champion');
+  assert.equal(texte('fr', sousListe('fr', sub, 'f')[0], 'd').length > 20, true);
+  assert.deepEqual(Object.keys(vfClasses(en.classes, vf)).length, 12);
+  // fiche sans texte français : liste telle quelle
+  assert.deepEqual(sousListe('fr', { tr: [{ n: 'X', d: 'y' }] }, 'tr'), [{ n: 'X', d: 'y' }]);
+  assert.equal(FR_FILE_OF.equipement, 'srd-equipement.json');
+  assert.ok(FR_FILES.includes('srd-equipement.json'));
+});
+
 // ------------------------------------------------------------ contrôles contre le PDF français
 const pdf = frPdfPath();
 const skip = !pdf || !hasPdftohtml() ? 'PDF du SRD français ou pdftohtml absent (FR_SRD_PDF)' : false;
@@ -160,7 +245,7 @@ const skip = !pdf || !hasPdftohtml() ? 'PDF du SRD français ou pdftohtml absent
 test('PDF français : l’extraction redonne exactement les données commitées (script reproductible)', { skip }, async () => {
   const { extraire } = await import('../../scripts/rulesets/srd-fr.mjs');
   const res = extraire(pdf);
-  for (const [g, file] of [['sorts', 'srd-sorts.json'], ['monstres', 'srd-monstres.json'], ['objets', 'srd-objets.json'], ['regles', 'srd-regles.json'], ['classes', 'srd-classes.json']]) {
+  for (const [g, file] of [['sorts', 'srd-sorts.json'], ['monstres', 'srd-monstres.json'], ['objets', 'srd-objets.json'], ['regles', 'srd-regles.json'], ['classes', 'srd-classes.json'], ['equipement', 'srd-equipement.json']]) {
     assert.deepEqual(res[g].out, fr(file), `${file} : relancer node scripts/rulesets/srd-fr.mjs`);
   }
   assert.equal(res.sorts.fr.length, 339, 'sorts lus');
@@ -174,4 +259,6 @@ test('PDF français : mention légale de la page 1 et quelques textes lus direct
   assert.ok(p1.includes(SRD52_ATTRIBUTION_FR), 'mention française de la page « Informations légales »');
   const txt = lignes.map((l) => l.text).join('\n');
   for (const n of ['Boule de feu', 'Crosse des druides', 'Sac sans fond', 'Combattant gobelin', 'Dragon rouge adulte']) assert.ok(txt.includes(n), n);
+  // finitions-b : noms officiels de l'équipement, des aptitudes et des espèces lus dans le PDF
+  for (const n of ['Paquetage de cambrioleur (16 po)', 'Niveau 7 : Bond instinctif', 'Sous-classe de Barbare : Voie du Berserker', 'Drakéide', 'Lignage elfique.']) assert.ok(txt.includes(n), n);
 });

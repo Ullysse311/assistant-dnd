@@ -14,15 +14,17 @@ import { RULESETS } from './rulesets.js';
 export const SRD52_ATTRIBUTION_FR = RULESETS.srd52.attributionFr;
 
 /** Fichiers de données qui ont leur version française (dossier web/data/fr). */
-export const FR_FILES = Object.freeze(['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-regles.json', 'srd-classes.json']);
+export const FR_FILES = Object.freeze(['srd-sorts.json', 'srd-monstres.json', 'srd-objets.json', 'srd-regles.json', 'srd-classes.json', 'srd-equipement.json']);
 /** Genre d'une fiche → fichier de données français. */
 export const FR_FILE_OF = Object.freeze({
   sort: 'srd-sorts.json', monstre: 'srd-monstres.json', objet: 'srd-objets.json',
   glossaire: 'srd-regles.json', action: 'srd-regles.json', etat: 'srd-regles.json', regle: 'srd-regles.json', outil: 'srd-regles.json',
   don: 'srd-classes.json', maitrise: 'srd-classes.json', propriete: 'srd-classes.json', poison: 'srd-classes.json',
+  // finitions-b : équipement, classes, aptitudes, sous-classes, espèces
+  equipement: 'srd-equipement.json', classe: 'srd-classes.json', aptitude: 'srd-classes.json', sousclasse: 'srd-classes.json', espece: 'srd-classes.json',
 });
 /** srd-classes.json (anglais comme français) est rangé par section : genre de fiche → section. */
-export const FR_SECTION_OF = Object.freeze({ don: 'feats', maitrise: 'masteries', propriete: 'wprops', poison: 'poisons' });
+export const FR_SECTION_OF = Object.freeze({ don: 'feats', maitrise: 'masteries', propriete: 'wprops', poison: 'poisons', classe: 'classes', aptitude: 'aptitudes', sousclasse: 'subclasses', espece: 'species' });
 /** Champs de texte français d'une fiche (les autres champs restent ceux des données anglaises). */
 export const FR_FIELDS = Object.freeze({
   sort: ['n', 'ct', 'rng', 'cmp', 'mat', 'dur', 'd', 'hl'],
@@ -30,6 +32,7 @@ export const FR_FIELDS = Object.freeze({
   objet: ['n', 'ty', 'd'],
   regle: ['n', 'd'],
   don: ['n', 'ty', 'd'], maitrise: ['n', 'd'], propriete: ['n', 'd'], poison: ['n', 'ty', 'd'],
+  equipement: ['n', 'd'], classe: ['n', 'f'], aptitude: ['n', 'd'], sousclasse: ['n', 'd', 'f'], espece: ['n', 'tr'],
 });
 
 /** La version de règles a-t-elle sa version française ? (seul le SRD 5.2.1) */
@@ -53,11 +56,37 @@ export function joinVf(list, fr) {
   // fichier rangé par section (srd-classes.json : { feats: [...] } ↔ { feats: { id: textes } }) : copie, sections jointes
   if (list && typeof list === 'object' && !Array.isArray(list)) {
     const out = { ...list };
-    for (const k of Object.keys(fr)) if (Array.isArray(list[k])) out[k] = joinVf(list[k], fr[k]);
+    for (const k of Object.keys(fr)) if (Array.isArray(list[k])) out[k] = joinVf(list[k], k === 'classes' ? vfClasses(list[k], fr) : fr[k]);
     return out;
   }
   if (!Array.isArray(list)) return list;
   return list.map((x) => (x && typeof x === 'object' && Object.prototype.hasOwnProperty.call(fr, x.id) ? { ...x, vf: fr[x.id] } : x));
+}
+
+/**
+ * Textes français des classes (finitions-b) : { id: { n, f } }, `f` rangée comme les aptitudes anglaises de la classe
+ * (classes[].f, par identifiant dans la section `aptitudes` du fichier français), null pour une aptitude sans pendant.
+ * @param {any[]} classes @param {Record<string, any>} fr
+ */
+export function vfClasses(classes, fr) {
+  const out = {};
+  for (const c of Array.isArray(classes) ? classes : []) {
+    const v = fr?.classes?.[c?.id];
+    if (v) out[c.id] = { ...v, f: (Array.isArray(c.f) ? c.f : []).map((f) => fr.aptitudes?.[f?.id] || null) };
+  }
+  return out;
+}
+/**
+ * Liste imbriquée d'une fiche dans la langue du lecteur (aptitudes d'une classe ou d'une sous-classe, traits d'une
+ * espèce) : chaque élément reçoit ses textes français (`vf`) d'après sa place, quand ils existent ; telle quelle sinon.
+ * @param {string} lang @param {any} parent @param {string} liste
+ * @returns {any[]}
+ */
+export function sousListe(lang, parent, liste) {
+  const items = Array.isArray(parent?.[liste]) ? parent[liste] : [];
+  const v = vfOf(lang, parent)?.[liste];
+  if (!Array.isArray(v)) return items;
+  return items.map((x, i) => (v[i] && x && typeof x === 'object' ? { ...x, vf: v[i] } : x));
 }
 
 /** Textes français d'une fiche pour cette langue, ou null (anglais, ou fiche sans pendant). */

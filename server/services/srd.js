@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RULESETS, rulesetId, dataDir } from '../../shared/rulesets.js';
-import { SRD52_ATTRIBUTION_FR, FR_FILES, FR_FILE_OF, FR_SECTION_OF, hasFr, texte } from '../../shared/srd-fr.js';
+import { SRD52_ATTRIBUTION_FR, FR_FILES, FR_FILE_OF, FR_SECTION_OF, hasFr, texte, vfClasses } from '../../shared/srd-fr.js';
 
 /** Attribution du SRD 5.2.1 (jeu par défaut) ; celle d'un autre jeu : attributionOf(ruleset). */
 export const ATTRIBUTION = RULESETS.srd52.attribution;
@@ -80,7 +80,9 @@ export function vfOf(ctx, kind, id, { ruleset } = {}) {
  */
 export function withVf(ctx, kind, rec, { ruleset, lang } = {}) {
   if (!rec || lang !== 'fr') return rec;
-  const vf = vfOf(ctx, kind, rec.id, { ruleset });
+  let vf = vfOf(ctx, kind, rec.id, { ruleset });
+  // classe : aptitudes rangées comme les anglaises (section « aptitudes » du fichier français)
+  if (vf && kind === 'classe') vf = vfClasses([rec], load(dirOf(ctx, ruleset)).fr.get('srd-classes.json'))[rec.id] || vf;
   return vf ? { ...rec, vf } : rec;
 }
 

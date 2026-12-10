@@ -37,6 +37,7 @@ import { actionsDuBloc, jetAttaque, touche, partiesDegats, degatsCreature, appli
 import { reactionsPossibles, REACTIONS } from '../../shared/rules/reactions.js';
 import { sortiesAllonge, allongeCases } from '../../shared/occasions.js';
 import { legendaryCost, baseName, saveBonus } from '../../shared/monsteruses.js';
+import { nomCapacite } from '../../shared/srd-fr.js';
 import { kitCombat } from './combat.js'; // cycle voulu : utilisé seulement à l'appel, jamais au chargement
 
 /** Durée d'une proposition de réaction (le joueur a le temps de lire, la table n'attend pas). */
@@ -57,15 +58,15 @@ const quiFr = (n) => n || 'Une créature', quiEn = (n) => n || 'A creature';
 const CS = { fr: 'Counterspell (Contresort)', en: 'Counterspell' };
 export const LOG_DIRECT = {
   fr: {
-    atk: (p) => `${quiFr(p.name)} → ${p.target} (${p.what}) : ${p.total}${p.ac != null ? ` contre CA ${p.ac}` : ''}, ${p.crit ? 'coup critique' : p.hit ? 'touché' : 'raté'}${p.hit ? (p.due != null ? `, ${p.due} dégâts à subir` : `, −${Math.abs(Number(p.delta) || 0)} PV${modTxt(p.mod, 'fr')}`) : ''}`,
-    act: (p) => `${quiFr(p.name)} : ${p.what}`,
-    atkUndo: (p) => `${quiFr(p.name)} : ${p.what} annulé${p.left ? ` (${p.left} coup${p.left > 1 ? 's' : ''} déjà subi${p.left > 1 ? 's' : ''} : à rendre depuis la fiche)` : ''}`,
+    atk: (p) => `${quiFr(p.name)} → ${p.target} (${p.whatFr || p.what}) : ${p.total}${p.ac != null ? ` contre CA ${p.ac}` : ''}, ${p.crit ? 'coup critique' : p.hit ? 'touché' : 'raté'}${p.hit ? (p.due != null ? `, ${p.due} dégâts à subir` : `, −${Math.abs(Number(p.delta) || 0)} PV${modTxt(p.mod, 'fr')}`) : ''}`,
+    act: (p) => `${quiFr(p.name)} : ${p.whatFr || p.what}`,
+    atkUndo: (p) => `${quiFr(p.name)} : ${p.whatFr || p.what} annulé${p.left ? ` (${p.left} coup${p.left > 1 ? 's' : ''} déjà subi${p.left > 1 ? 's' : ''} : à rendre depuis la fiche)` : ''}`,
     cast: (p) => `${quiFr(p.name)} lance ${p.spell}${p.level ? ` (niveau ${p.level})` : ''}`,
     react: (p) => `${p.name} : ${rx(p.r, 'fr')} (réaction)${p.r === 'shield' ? ', l’attaque rate' : p.n != null ? `, dégâts ${p.avant} → ${p.n}` : p.target ? `, contre ${p.target}` : ''}`,
     countered: (p) => (p.ok === true ? `${p.name} contre ${p.spell} (${CS.fr})${p.roll != null ? ` : ${p.how === 'save' ? 'Constitution ' : ''}${p.roll} contre DD ${p.dc}` : ''}`
       : p.ok === false ? `${p.spell} résiste au ${CS.fr} de ${p.name} (${p.how === 'save' ? 'Constitution ' : ''}${p.roll} contre DD ${p.dc})`
         : `${p.name} tente de contrer ${p.spell} (${CS.fr}) : au MJ de trancher`),
-    hitTake: (p) => `${p.name} subit ${p.n} dégâts (${p.what})`,
+    hitTake: (p) => `${p.name} subit ${p.n} dégâts (${p.whatFr || p.what})`,
   },
   en: {
     atk: (p) => `${quiEn(p.name)} → ${p.target} (${p.what}): ${p.total}${p.ac != null ? ` vs AC ${p.ac}` : ''}, ${p.crit ? 'critical hit' : p.hit ? 'hit' : 'miss'}${p.hit ? (p.due != null ? `, ${p.due} damage to take` : `, −${Math.abs(Number(p.delta) || 0)} HP${modTxt(p.mod, 'en')}`) : ''}`,
@@ -142,6 +143,20 @@ function nettoyer(s) {
 }
 const ligne = (s, actor, code, p, secret = false, by = actor.userId) => s.log.push({ t: now(), code, p, by, ...(secret ? { secret: true } : {}) });
 
+/**
+ * Nom français officiel d'une capacité d'un monstre du SRD 5.2.1 (« Scimitar » → « Cimeterre »), pour le journal lu en
+ * français (finitions-b) ; null quand la fiche n'a pas de texte français rangé dans le même ordre (le nom anglais reste).
+ */
+function nomFrCapacite(ctx, actor, c, bloc, a) {
+  if (!c?.srd?.id || !bloc) return null;
+  try {
+    const vf = srd.vfOf(ctx, 'monstre', c.srd.id, { ruleset: srd.rulesetFor(ctx, actor.campaignId) });
+    if (!vf) return null;
+    const fr = nomCapacite('fr', { ...bloc, vf }, a.liste, a.nom);
+    return fr && fr !== a.nom ? baseName(fr) || fr : null;
+  } catch { return null; }
+}
+
 // ------------------------------------------------------------ dépenses d'une créature (suivi « mon » de la 2.3)
 function depenseDe(c, a) {
   const m = c.mon, dep = {};
@@ -203,7 +218,8 @@ async function monsterAct(ctx, actor, row, s, args) {
   if (!a) throw notFound('Action introuvable dans le bloc de stats.');
   const dep = depenseDe(c, a);
   const lang = langOf(actor);
-  const act = { id: newId(8), t: now(), by: actor.userId, cid: c.id, name: c.name, what: baseName(a.nom) || a.nom, k: a.k, genre: a.genre, dep, secret: !!c.hidden, lignes: [] };
+  const whatFr = nomFrCapacite(ctx, actor, c, bloc, a);
+  const act = { id: newId(8), t: now(), by: actor.userId, cid: c.id, name: c.name, what: baseName(a.nom) || a.nom, ...(whatFr ? { whatFr } : {}), k: a.k, genre: a.genre, dep, secret: !!c.hidden, lignes: [] };
   if (a.genre === 'zone') {
     // effet à sauvegarde : les dégâts de zone existants (jet de dégâts, sauvegardes des créatures, demande de jet aux
     // personnages) ; rien n'est appliqué avant « zoneApply », le meneur corrige d'abord une sauvegarde
@@ -220,7 +236,7 @@ async function monsterAct(ctx, actor, row, s, args) {
     return K.get(ctx, actor, row.id);
   }
   if (a.genre === 'autre') {
-    ligne(s, actor, 'act', { name: c.name, what: act.what }, !!c.hidden);
+    ligne(s, actor, 'act', { name: c.name, what: act.what, ...(whatFr ? { whatFr } : {}) }, !!c.hidden);
     payer(s, actor, c, dep, act.what);
     s.acts = [...(s.acts || []), act].slice(-TOUR_LIMITES.garde);
     ecrire(ctx, row, s);
@@ -248,7 +264,7 @@ async function monsterAct(ctx, actor, row, s, args) {
       const ok = touche(jet, ca);
       /** @type {Record<string, any>} */
       const l = { cible: cible.id, nom: cible.name, jet: { d20s: jet.d20s, nat: jet.nat, total: jet.total, crit: jet.crit }, ca: ca ?? null, touche: ok };
-      const p = { name: c.name, target: cible.name, what: act.what, total: jet.total, ac: ca ?? null, hit: ok, crit: ok && jet.crit };
+      const p = { name: c.name, target: cible.name, what: act.what, ...(whatFr ? { whatFr } : {}), total: jet.total, ac: ca ?? null, hit: ok, crit: ok && jet.crit };
       let secret = !!c.hidden || !!cible.hidden;
       if (ok) {
         let parts = partiesDegats(a.att, { crit: jet.crit, rng: de, lang });
@@ -257,7 +273,7 @@ async function monsterAct(ctx, actor, row, s, args) {
         if (cible.kind === 'pc' && cible.characterId) {
           // personnage joueur : rien sur sa fiche sans lui ; le coup attend, avec les réactions que sa fiche permet
           const n = parts.reduce((t, x) => t + x.n, 0);
-          const h = { id: newId(8), act: act.id, characterId: cible.characterId, ownerId: cible.ownerId || null, name: cible.name, from: c.hidden ? null : c.name, what: act.what, total: jet.total, nat: jet.nat, crit: jet.crit, ca: ca ?? null, parts: parts.map((x) => ({ n: x.n, type: x.type })), n, t: now(), round, taken: null };
+          const h = { id: newId(8), act: act.id, characterId: cible.characterId, ownerId: cible.ownerId || null, name: cible.name, from: c.hidden ? null : c.name, what: act.what, ...(whatFr ? { whatFr } : {}), total: jet.total, nat: jet.nat, crit: jet.crit, ca: ca ?? null, parts: parts.map((x) => ({ n: x.n, type: x.type })), n, t: now(), round, taken: null };
           (s.hits ||= []).push(h);
           l.coup = h.id; l.du = n; p.due = n;
           const sheet = ficheDe(ctx, actor.campaignId, cible.characterId);
@@ -374,7 +390,7 @@ async function monsterUndo(ctx, actor, row, s, args) {
   }
   if (c) rendre(c, a.dep);
   s.acts = s.acts.filter((x) => x !== a);
-  ligne(s, actor, 'atkUndo', { name: a.name, what: a.what, ...(left ? { left } : {}) }, !!a.secret);
+  ligne(s, actor, 'atkUndo', { name: a.name, what: a.what, ...(a.whatFr ? { whatFr: a.whatFr } : {}), ...(left ? { left } : {}) }, !!a.secret);
   ecrire(ctx, row, s);
   for (const h of heals) {
     if (h.c.follower) { try { followersSvc.fromCombat(ctx, actor, h.c.follower.id, { damage: -h.n }, { trusted: true }); } catch { /* suivant retiré */ } continue; }
@@ -437,7 +453,7 @@ async function hitTake(ctx, actor, row, s, args) {
   if (h.taken != null) throw conflict('Coup déjà subi.');
   h.taken = h.n;
   for (const o of s.offers || []) if (o.hit === h.id && !o.done) o.done = 'subi';
-  ligne(s, actor, 'hitTake', { name: h.name, n: h.n, what: h.what });
+  ligne(s, actor, 'hitTake', { name: h.name, n: h.n, what: h.what, ...(h.whatFr ? { whatFr: h.whatFr } : {}) });
   ecrire(ctx, row, s);
   try {
     await applyAction(ctx, actor, h.characterId, 'takeHit', { parts: h.parts, reason: h.what, ...(h.crit ? { crit: true } : {}) });

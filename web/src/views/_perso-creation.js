@@ -24,6 +24,7 @@ import {
   skillTerm, spellVm, fold,
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
+import { texte, langue, sousListe } from '../core/srd-vf.js';
 import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
@@ -116,7 +117,7 @@ export async function guidedCreation(ctx, o = {}) {
           ${st.origin.versatileFeat === 'magic-initiate' ? `<div class="field"><label>${th('g2.cr.miList')}</label>${seg('vlist', [['cleric', termText('Cleric', 'Clerc')], ['druid', termText('Druid', 'Druide')], ['wizard', termText('Wizard', 'Magicien')]], st.versatile.list, t('g2.cr.miList'), { sc: 'vlist' })}<p class="hint">${th('g2.cr.miLater')}</p></div>` : ''}</fieldset>`);
       }
       const srdSp = (srdClasses?.species || []).find((x) => x.id === sp.id);
-      if (srdSp?.tr?.length) parts.push(`<details class="g2-det" data-key="sp-tr"><summary>${th('g2.cr.traitsText', { name: termText(sp.en, sp.fr) })}</summary>${srdSp.tr.map((x) => `<div class="prose small"><p><b>${term(x.n, x.fr)}.</b></p><div lang="en">${ctx.md(x.d || '')}</div></div>`).join('')}</details>`);
+      if (srdSp?.tr?.length) parts.push(`<details class="g2-det" data-key="sp-tr"><summary>${th('g2.cr.traitsText', { name: termText(sp.en, sp.fr) })}</summary>${sousListe(ctx.lang, srdSp, 'tr').map((x) => `<div class="prose small"><p><b>${term(x.n, x.fr)}.</b></p><div lang="${langue(ctx.lang, x, 'd')}">${ctx.md(texte(ctx.lang, x, 'd') || '')}</div></div>`).join('')}</details>`);
       more = `<section class="g2-sub" data-key="sp-more"><h3>${th('g2.cr.speciesChoices', { name: termText(sp.en, sp.fr) })}</h3>${parts.join('') || `<p class="muted small">${th('g2.cr.noChoice')}</p>`}</section>`;
     }
     return `${tip('g2.cr.tip.species')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.species')}">${cards}</div>${more}`;
@@ -159,7 +160,7 @@ export async function guidedCreation(ctx, o = {}) {
     if (bg?.tool === 'gaming-set') more += `<fieldset class="field" data-key="bg-gs"><legend>${th('g2.cr.gamingSet')}</legend>${seg('gs', Object.entries(TOOLS).filter(([, x]) => x.kind === 'gaming').map(([id, x]) => [id, termText(x.en, x.fr)]), st.backgroundTool, t('g2.cr.gamingSet'), { sc: 'backgroundTool' })}</fieldset>`;
     if (bg) {
       const f = (srdClasses?.feats || []).find((x) => x.id === bg.feat);
-      if (f?.d) more += `<details class="g2-det" data-key="bg-feat"><summary>${th('g2.cr.featText', { name: termText(f.n, f.fr) })}</summary><div class="prose small" lang="en">${ctx.md(f.d)}</div></details>`;
+      if (f?.d) more += `<details class="g2-det" data-key="bg-feat"><summary>${th('g2.cr.featText', { name: termText(f.n, f.fr) })}</summary><div class="prose small" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd'))}</div></details>`;
       if (bg.feat === 'magic-initiate') more += `<p class="hint">${th('g2.cr.miLater')}</p>`;
     }
     return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${hbCards}${custom}</div>${more}`;
@@ -200,8 +201,8 @@ export async function guidedCreation(ctx, o = {}) {
       }
       if (l1.invocations) parts.push(`<div class="field" data-key="cl-inv"><label for="g2-inv">${th('g2.cr.invocation')}</label><input id="g2-inv" maxlength="120" autocomplete="off" value="${esc(st.invocation)}" data-si="invocation" data-keep="1" placeholder="${th('g2.cr.invocationPh')}"><p class="hint">${th('g2.cr.invocationHint')}</p></div>`);
       const srdC = (srdClasses?.classes || []).find((x) => x.id === c.id);
-      const f1 = (srdC?.f || []).filter((f) => f.lv === 1 && !f.sub);
-      if (f1.length) parts.push(`<details class="g2-det" data-key="cl-f1"><summary>${th('g2.cr.level1', { name: termText(c.en, c.fr) })}</summary>${f1.map((f) => `<div class="prose small"><p><b>${term(f.n, f.fr)}.</b></p><div lang="en">${ctx.md(f.d || '')}</div></div>`).join('')}</details>`);
+      const f1 = (srdC ? sousListe(ctx.lang, srdC, 'f') : []).filter((f) => f.lv === 1 && !f.sub);
+      if (f1.length) parts.push(`<details class="g2-det" data-key="cl-f1"><summary>${th('g2.cr.level1', { name: termText(c.en, c.fr) })}</summary>${f1.map((f) => `<div class="prose small"><p><b>${term(f.n, f.fr)}.</b></p><div lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd') || '')}</div></div>`).join('')}</details>`);
       more = `<section class="g2-sub" data-key="cl-more"><h3>${th('g2.cr.classChoices', { name: termText(c.en, c.fr) })}</h3>${parts.join('')}</section>`;
     }
     return `${tip('g2.cr.tip.class')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.class')}">${cards}</div>${more}`;

@@ -7,6 +7,7 @@ import { startServer, party } from './helpers.js';
 import * as R from '../../shared/rules/index.js';
 import { generate, modelToData } from '../../shared/mapgen.js';
 import { cellCenter } from '../../shared/mapdata.js';
+import { logText } from '../../server/services/combat.js';
 
 let srv, P, B, cb, aria, pip;
 const NOW = '2026-12-08T10:00:00.000Z';
@@ -65,7 +66,10 @@ test('attaque contre un PNJ : jet contre la CA, dégâts appliqués, journal, pu
   assert.ok(hp >= 11 - 8 && hp <= 11 - 3, `1d6+2 (sans le bonus sous condition) : ${hp}`);
   const line = r.body.log.findLast((l) => l.code === 'atk');
   assert.equal(line.p.total, 19); assert.equal(line.p.ac, 12); assert.equal(line.p.hit, true);
-  assert.match(line.q, /^Gobelin → Bandit \(Scimitar\) : 19 contre CA 12, touché, −\d PV$/);
+  // finitions-b : nom français officiel de l'attaque pour un lecteur français ; le code garde le nom anglais
+  assert.match(line.q, /^Gobelin → Bandit \(Cimeterre\) : 19 contre CA 12, touché, −\d PV$/);
+  assert.equal(line.p.what, 'Scimitar'); assert.equal(line.p.whatFr, 'Cimeterre');
+  assert.match(logText('atk', line.p, 'en'), /^Gobelin → Bandit \(Scimitar\): 19 vs AC 12, hit/);
   // le joueur ne voit ni les gestes du meneur ni la ligne (PV d'un PNJ cachés aux joueurs)
   const pv = await view(P.julien);
   assert.deepEqual(pv.acts, []); assert.ok(!pv.log.some((l) => l.code === 'atk' && l.p.target === 'Bandit'));
@@ -100,7 +104,7 @@ test('coup reçu par un joueur : rien sur sa fiche sans lui, Bouclier proposé �
   assert.equal(r.status, 200, r.text);
   const line = r.body.log.findLast((l) => l.code === 'atk');
   assert.equal(line.p.ac, 12); assert.equal(line.p.total, 14); assert.ok(line.p.due >= 3);
-  assert.match(line.q, /Gobelin → Aria \(Scimitar\) : 14 contre CA 12, touché, \d dégâts à subir/);
+  assert.match(line.q, /Gobelin → Aria \(Cimeterre\) : 14 contre CA 12, touché, \d dégâts à subir/);
   assert.equal((await sheetOf(P.julien, aria)).sheet.hp.current, hp0, 'fiche intacte');
   // le joueur : son coup et sa proposition ; un autre joueur : rien ; le MJ : le coup en attente, pas la proposition
   const pv = await view(P.julien);

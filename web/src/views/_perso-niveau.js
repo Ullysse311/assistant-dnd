@@ -21,6 +21,7 @@ import {
 import { act, charsKey, createEntry } from './_espace.js';
 import { homebrewSubclasses, sheetWithSubclass, advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
+import { texte, langue, sousListe } from '../core/srd-vf.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
 import { noterNiveau, levelSeen } from '../core/cinema.js';
@@ -171,7 +172,7 @@ export async function guidedLevelUp(ctx, c0) {
         <label class="esp-visopt" data-key="f-later"><input type="radio" name="feat" value="later" data-sc="feat"${st.feat === 'later' ? ' checked' : ''}><span><b>${th('g2.lvl.later')}</b><small>${th('g2.lvl.laterHint')}</small></span></label>
       </div></fieldset>`;
   };
-  const featText = (id) => { const f = (srdClasses?.feats || []).find((x) => x.id === id); return f?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="en">${ctx.md(f.d)}</div></details>` : ''; };
+  const featText = (id) => { const f = (srdClasses?.feats || []).find((x) => x.id === id); return f?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd'))}</div></details>` : ''; };
   const skillPicks = (name, list, chosen, n, owned = {}) => `<div class="g2-picks" role="group">${list.map((id) => { const k = sheetSkillId(id); const own = owned[k]; const s = skillTerm(id); const on = chosen.includes(id); return pick(name, id, esc(termText(s.en, s.fr)), on, { disabled: (!on && chosen.length >= n) || !!own, sc: name, badge: own ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div>`;
   const renderChoices = () => {
     const o = opts();
@@ -272,7 +273,7 @@ export async function guidedLevelUp(ctx, c0) {
     const fmt = (ch) => (ch.key.startsWith('saves.') || ch.key.startsWith('skills.') || ch.key === 'init' || ch.key === 'pb' ? [ch.before, ch.after].map((x) => (typeof x === 'number' ? sign(x) : val(x))) : [val(ch.before), val(ch.after)]);
     const label = (ch) => (ch.key.startsWith('attack.') ? attackLabel(ch.en, ch.fr, ctx.lang, termText) : termText(ch.en, ch.fr));
     const changes = rc ? rc.changes.map((ch) => { const [b, a] = fmt(ch); return `<li data-key="rc-${esc(ch.key)}"><span>${esc(label(ch))}</span><span class="g2-ba"><span class="muted">${esc(b)}</span> → <b>${esc(a)}</b></span></li>`; }).join('') : '';
-    const feats = rc?.features?.length ? `<h3>${th('g2.lvl.newFeatures')}</h3><div class="stack tight">${rc.features.map((f) => { const sf = featureSrd(f); return `<details class="g2-det" data-key="rf-${esc(f.id)}"><summary>${term(f.en, f.fr)}</summary>${sf?.d ? `<div class="prose small" lang="en">${ctx.md(sf.d)}</div>` : `<p class="muted small">${th('g2.lvl.noText')}</p>`}</details>`; }).join('')}</div>` : '';
+    const feats = rc?.features?.length ? `<h3>${th('g2.lvl.newFeatures')}</h3><div class="stack tight">${rc.features.map((f) => { const sf = featureSrd(f); return `<details class="g2-det" data-key="rf-${esc(f.id)}"><summary>${term(f.en, f.fr)}</summary>${sf?.d ? `<div class="prose small" lang="${langue(ctx.lang, sf, 'd')}">${ctx.md(texte(ctx.lang, sf, 'd'))}</div>` : `<p class="muted small">${th('g2.lvl.noText')}</p>`}</details>`; }).join('')}</div>` : '';
     const infos = (r.msgs || []).filter((m) => m && m.m && !['spells-can-change', 'asi-pending'].includes(m.code));
     if ((r.msgs || []).some((m) => m?.code === 'asi-pending')) infos.unshift({ t: 'info', m: t('g2.lvl.featLater') });
     const hints = (r.msgs || []).filter((m) => m?.code === 'spells-can-change');
@@ -282,7 +283,7 @@ export async function guidedLevelUp(ctx, c0) {
       ${infos.length ? `<ul class="g2-msgs">${infos.map((m) => `<li class="${m.t === 'warn' ? 'warn' : ''}">${icon(m.t === 'warn' ? 'bolt' : 'check')}<span>${esc(m.m)}</span></li>`).join('')}</ul>` : ''}
       ${hints.map((m) => `<p class="hint">${icon('clock')} ${esc(m.m)}</p>`).join('')}`;
   };
-  const featureSrd = (f) => { for (const cl of srdClasses?.classes || []) { const x = (cl.f || []).find((y) => y.id === f.id || (y.n === f.en && cl.id === classId())); if (x) return x; } return null; };
+  const featureSrd = (f) => { for (const cl of srdClasses?.classes || []) { const x = sousListe(ctx.lang, cl, 'f').find((y) => y.id === f.id || (y.n === f.en && cl.id === classId())); if (x) return x; } return null; };
   const render = () => {
     const ss = steps();
     const cur = ss.includes(st.step) ? st.step : ss[0];
@@ -497,7 +498,7 @@ export async function featTakeFlow(ctx, c0) {
       ${st.feat === 'ability-score-improvement' ? `<div class="g2-asi">${seg('asiMode', [['one', t('g2.lvl.asiOne')], ['two', t('g2.lvl.asiTwo')]], st.asiMode, t('g2.lvl.asiShort'), { sm: true, sc: 'asiMode' })}<div class="row">${abSel('asiA', st.asiA)}${st.asiMode === 'two' ? abSel('asiB', st.asiB) : ''}</div></div>` : ''}
       ${asiAb ? `<div class="field"><label for="g2-fa">${th('g2.lvl.featAsi')}</label><select id="g2-fa" data-sc="featAsi"><option value="">—</option>${asiAb.map((ab) => `<option value="${ab}"${st.featAsi === ab ? ' selected' : ''}>${esc(abTerm(ab))} (${d0.abilities[ab]})</option>`).join('')}</select></div>` : ''}
       ${featExtra(st.feat, c.sheet, st, spells)}
-      ${sf?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="en">${ctx.md(sf.d)}</div></details>` : ''}
+      ${sf?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="${langue(ctx.lang, sf, 'd')}">${ctx.md(texte(ctx.lang, sf, 'd'))}</div></details>` : ''}
       ${pend ? `<p class="hint">${th('g2.feat.slotHint')}</p>` : ''}${st.error ? `<p class="form-err" role="alert">${esc(st.error)}</p>` : ''}
       <div class="row end esp-wiz-f"><button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-sa="go"${st.feat ? '' : ' disabled'}>${icon('check')}<span>${th('g2.feat.take')}</span></button></div>`;
   };

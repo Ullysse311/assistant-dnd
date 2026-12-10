@@ -2,8 +2,9 @@
 /* SRD 5.2.1 officiel en français → données françaises du Grimoire (web/data/fr/*.json), à côté des données anglaises.
    Usage : node scripts/rulesets/srd-fr.mjs [--pdf <FR_SRD_CC_v5.2.1.pdf>] [--check]
    (pdftohtml requis ; variable FR_SRD_PDF ou --pdf pour le chemin du PDF ; --check : compare sans écrire).
-   Genres : sorts, monstres, objets magiques, glossaire de règles ; srd-classes.json : dons, propriétés et bottes
-   d'armes, poisons (fichier français par section : { feats: { id: textes }, … }).
+   Genres : sorts, monstres, objets magiques, glossaire de règles, équipement ; srd-classes.json : dons, propriétés et
+   bottes d'armes, poisons, classes (nom), aptitudes de classe et de sous-classe (par identifiant), sous-classes et espèces
+   (aptitudes et traits dans l'ordre anglais), historiques (fichier français par section : { feats: { id: textes }, … }).
 
    - Lecture du PDF avec sa mise en forme (srd-fr-texte.mjs), découpage par genre : sorts, monstres, objets magiques,
      glossaire de règles.
@@ -488,8 +489,210 @@ const SCORES_CLASSES = {
 /** Section de srd-classes.json → genre de fiche (index, recherche). */
 export const SECTIONS_CLASSES = { feats: 'don', wprops: 'propriete', masteries: 'maitrise', poisons: 'poison' };
 
+// ------------------------------------------------------------ équipement (finitions-b)
+const UNITES = { po: 'gp', pa: 'sp', pc: 'cp', pe: 'ep', pp: 'pp' };
+/** « 1 000 po » → { q: 1000, u: 'gp' } ; null sinon. */
+const prix = (s) => { const m = /(\d[\d\s ]*)\s*(po|pa|pc|pe|pp)\b/.exec(String(s || '')); return m ? { q: Number(m[1].replace(/\s/g, '')), u: UNITES[m[2]] } : null; };
+/** Texte d'une entrée d'équipement : paragraphes (Cambria), lignes de caractéristiques et tables (GillSans) une par ligne,
+ *  la suite d'une ligne GillSans en retrait recollée. */
+function texteEquipement(ls) {
+  const out = [];
+  let run = [], last = null;
+  const flush = () => { if (run.length) out.push(...paragraphes(run).map((p) => p.md)); run = []; };
+  for (const l of ls) {
+    if (estCambria(l)) { run.push(l); last = null; continue; }
+    flush();
+    const md = mdOf(l.html);
+    if (last && l.ind >= last.ind + 5) { out[out.length - 1] = recoller(out[out.length - 1], md); continue; }
+    out.push(md); last = l;
+  }
+  flush();
+  return out.filter(Boolean).join('\n');
+}
+/** Variantes d'une entrée « (variable) » : liste « Variantes : a (2 po, …), b (…) » ou lignes de table « Nom … 5 po ». */
+function variantes(e, d) {
+  const out = [];
+  const v = /Variantes\s*:\s*(?:\*\*)?\s*(.*)$/s.exec(d);
+  if (v) {
+    for (const m of v[1].replace(/\n/g, ' ').matchAll(/([^,()]+?)\s*\(([^)]*)\)/g)) {
+      const n = m[1].replace(/^\s*(et|ou)\s+/, '').trim();
+      const p = prix(m[2]);
+      if (n && p) out.push({ n: n[0].toUpperCase() + n.slice(1), ...p });
+    }
+    return out;
+  }
+  // tables (focaliseurs, symboles sacrés, munitions) : rangée = nom … poids prix ; rangée sur deux lignes recollée
+  const rows = [];
+  for (const l of e.lignes) {
+    if (!(l.st === 'txt' && /^GillSans$/.test(l.fam))) continue;
+    if (rows.length && !/\d/.test(l.text)) { rows[rows.length - 1].suite = l.text; continue; }
+    rows.push({ text: l.text, suite: '' });
+  }
+  for (const r of rows) {
+    const p = prix(r.text);
+    const m = /^(.+?)\s+(\(|\d|—)/.exec(r.text);
+    // suite d'un nom sur deux lignes (« Balles d’arme » / « à feu ») ; une parenthèse coupée est laissée
+    if (p && m) out.push({ n: m[2] === '(' || !r.suite ? m[1].trim() : `${m[1].trim()} ${r.suite}`, ...p });
+  }
+  return out;
+}
+/**
+ * Équipement du PDF français : armes et armures (noms des tables « Armes » et « Armures »), outils et matériel
+ * d'aventurier (entrées h4 « Nom (prix) » avec leur texte) et variantes des entrées « (variable) » (instruments, jeux,
+ * focaliseurs, symboles sacrés, munitions). [{ n, kind: 'arme'|'armure'|'objet', q, u, dice, ca, d }].
+ */
+export function parseEquipement(lignes) {
+  const out = [];
+  const armes = lignes.findIndex((l) => l.st === 'txt' && /GillSans-SemiBold/.test(l.fam) && l.size === 16 && l.text === 'Armes');
+  let groupe = '';
+  for (let i = armes + 1; i < lignes.length; i++) {
+    const l = lignes[i];
+    if (l.page !== lignes[armes].page || l.col !== lignes[armes].col) break;
+    if (!/^GillSans$/.test(l.fam)) continue;
+    if (l.ind < 0) { groupe = l.text; continue; }
+    const m = /^(.+?)\s+(\d+d\d+|1)\s+(\S+)/.exec(l.text);
+    if (m) out.push({ n: m[1], kind: 'arme', dice: m[2], groupe, d: '' });
+  }
+  const armures = lignes.findIndex((l) => l.st === 'txt' && /GillSans-SemiBold/.test(l.fam) && l.size === 16 && l.text === 'Armures');
+  for (let i = armures + 1; i < lignes.length; i++) {
+    const l = lignes[i];
+    if (l.page !== lignes[armures].page || l.col !== lignes[armures].col || l.st !== 'txt') break;
+    if (!/^GillSans$/.test(l.fam) || l.ind < 10) continue;
+    const m = /^(.+?)\s+(\+?\d+)\b/.exec(l.text);
+    if (m) out.push({ n: m[1], kind: 'armure', ca: m[2], d: '' });
+  }
+  const outils = titre(lignes, 'h2', /^Outils$/), montures = titre(lignes, 'h2', /^Montures et véhicules$/, outils);
+  const zone = entre(lignes, outils, montures);
+  for (const e of entrees(zone, 'h4', { stop: (l) => l.st === 'h1' || l.st === 'h2' || l.st === 'h3' })) {
+    const m = /^(.*?)\s*\((.*)\)$/.exec(e.titre);
+    const n = (m ? m[1] : e.titre).trim();
+    const d = texteEquipement(e.lignes.filter((l) => l.st === 'txt'));
+    const p = m ? prix(m[2]) : null;
+    if (m && /variable/.test(m[2])) {
+      for (const v of variantes(e, d)) out.push({ n: v.n, kind: 'objet', q: v.q, u: v.u, d, groupe: n, page: e.ligne.page });
+      continue;
+    }
+    if (/^Parchemin de sort/.test(n) && m) {
+      // « (sort mineur, 30 po ; du 1er niveau, 50 po) » : deux fiches anglaises
+      for (const part of m[2].split(';')) { const pp = prix(part); if (pp) out.push({ n: `${n} (${part.replace(/,?\s*\d[\d\s]*\s*po.*$/, '').replace(/^\s*du\s+/, '').trim()})`, kind: 'objet', ...pp, d, page: e.ligne.page }); }
+      continue;
+    }
+    out.push({ n, kind: 'objet', ...(p || {}), d, page: e.ligne.page });
+  }
+  return out;
+}
+/** Équipement rapproché à la main (prix identique, nom sans ressemblance) ; le grimoire (« Spellbook ») n'a pas d'entrée
+ *  dans le chapitre Équipement du SRD français : exception (EXCEPTIONS_EQUIPEMENT), il garde son nom. */
+const EQUIPEMENT_MAIN = { 'clothes-fine': 'Beaux habits', lock: 'Cadenas', needles: 'Dards', pouch: 'Sacoche' };
+export const EXCEPTIONS_EQUIPEMENT = ['spellbook'];
+const scoreEquip = (e, f) => {
+  const cats = (e.cat || []).join(' ');
+  if (f.kind === 'arme') {
+    if (!/Weapons/.test(cats)) return null;
+    const [dice] = String(e.dmg || '').split(' ');
+    if (dice !== f.dice && !(f.dice === '1' && dice === '1')) return null;
+    return 2 * Math.max(ressemblance(e.fr, f.n), 0.6 * ressemblance(e.n, f.n)) + 1;
+  }
+  if (f.kind === 'armure') {
+    if (!/Armor/.test(cats)) return null;
+    const ca = String(e.ca || '').match(/\+?\d+/)?.[0];
+    return 2 * ressemblance(e.fr, f.n) + (ca === f.ca ? 1 : 0);
+  }
+  if (/Weapons/.test(cats) && !/Foci/.test(cats)) return null;
+  if (/Armor/.test(cats)) return null;
+  const cout = e.q === f.q && (e.u || 'gp') === f.u ? 1 : 0;
+  return 2 * Math.max(ressemblance(e.fr, f.n), 0.6 * ressemblance(e.n, f.n)) + cout;
+};
+
+// ------------------------------------------------------------ classes, sous-classes, espèces, historiques (finitions-b)
+/**
+ * Sépare les lignes d'une entrée en texte courant (Cambria) et tables à titre (« Lignages elfiques » : titre GillSans-SemiBold
+ * puis rangées GillSans) ; les lignes GillSans sans titre (suite d'une table de classe sur la colonne voisine) sont sautées,
+ * comme les encadrés. Rend { ls, tables: [{ titre, md }] }.
+ */
+function separerTables(lignes) {
+  const ls = [], tables = [];
+  let boite = false, t = null;
+  for (const l of lignes) {
+    if (l.st !== 'txt') continue;
+    if (estBoite(l)) { boite = true; t = null; continue; }
+    if (estCambria(l)) { boite = false; t = null; ls.push(l); continue; }
+    if (boite) continue;
+    if (/GillSans-SemiBold/.test(l.fam) && l.size >= 16) { t = { titre: l.text.trim(), lignes: [] }; tables.push(t); continue; }
+    if (t) t.lignes.push(l);
+  }
+  return { ls, tables: tables.map((x) => ({ titre: x.titre, md: [`**${x.titre}**`, ...x.lignes.map((l) => mdOf(l.html))].join('\n') })) };
+}
+/** Texte d'une aptitude : paragraphes, puis les tables qu'elle cite (« la table « Formes sauvages » »). */
+function texteAptitude(lignes) {
+  const { ls, tables } = separerTables(lignes);
+  const d = texte(paragraphes(ls));
+  return [d, ...tables.filter((t) => d.includes(`« ${t.titre} »`)).map((t) => t.md)].join('\n').trim();
+}
+/**
+ * Classes du PDF français : [{ n, f: [{ lv, n, d }], subs: [{ n, d, f: [{ lv, n, d }] }] }] (aptitudes « Niveau N : Nom »
+ * de « Aptitudes de classe du X » et des sections « Sous-classe de X : Nom »).
+ */
+export function parseClassesFr(lignes) {
+  const deb = lignes.findIndex((l) => l.st === 'h1' && l.text === 'Classes');
+  const fin = lignes.findIndex((l, i) => i > deb && l.st === 'h1');
+  const out = [];
+  let cls = null, sub = null, cible = null, feat = null;
+  const fermer = () => { if (feat) { feat.d = texteAptitude(feat.lignes); delete feat.lignes; feat = null; } };
+  for (let i = deb + 1; i < fin; i++) {
+    const l = lignes[i];
+    if (l.st === 'h2') { fermer(); cls = { n: l.text, f: [], subs: [] }; out.push(cls); sub = null; cible = null; continue; }
+    if (!cls) continue;
+    if (l.st === 'h3') {
+      fermer();
+      const ms = /^Sous-classe d[e’']\s*(.+?)\s*:\s*(.+)$/.exec(l.text);
+      if (ms) { sub = { n: ms[2].trim(), lignes: [], f: [] }; cls.subs.push(sub); cible = sub.f; continue; }
+      sub = null;
+      cible = /^Aptitudes de classe/.test(l.text) ? cls.f : null;
+      continue;
+    }
+    if (l.st === 'h4') {
+      fermer();
+      const m = /^Niveau (\d+)\s*:\s*(.+)$/.exec(l.text);
+      if (m && cible) { feat = { lv: Number(m[1]), n: m[2].trim(), lignes: [] }; cible.push(feat); }
+      continue;
+    }
+    if (feat) feat.lignes.push(l);
+    else if (sub && sub.f.length === 0) sub.lignes.push(l);
+  }
+  fermer();
+  for (const c of out) for (const s of c.subs) { s.d = texte(paragraphes(s.lignes.filter((l) => l.st === 'txt' && estCambria(l)))); delete s.lignes; }
+  return out;
+}
+/** Espèces du PDF français : [{ n, tr: [{ n, d }] }] (traits = paragraphes à titre en gras en retrait ; options en
+ *  dessous et tables rattachées au trait). Historiques : [{ n, d }]. */
+export function parseOrigines(lignes) {
+  const esp = titre(lignes, 'h3', /^Description des espèces$/), dons = titre(lignes, 'h1', /^Dons$/, esp);
+  const species = [];
+  for (const e of entrees(entre(lignes, esp, dons), 'h4', { stop: (l) => l.st === 'h1' || l.st === 'h2' || l.st === 'h3' })) {
+    const tr = [];
+    const { ls, tables } = separerTables(e.lignes.filter((l) => !(/SemiBold/.test(l.fam) && l.size === 15))); // type, taille, vitesse
+    for (const p of paragraphes(ls)) {
+      const t = titreEnLigne(p.md);
+      if (t && p.lignes[0].ind >= 7) tr.push({ n: t[0], d: t[1] });
+      else if (tr.length) tr[tr.length - 1].d = `${tr[tr.length - 1].d}\n${p.md}`;
+    }
+    for (const t of tables) { const x = tr.find((y) => y.d.includes(`« ${t.titre} »`)); if (x) x.d = `${x.d}\n${t.md}`; }
+    species.push({ n: e.titre, tr, page: e.ligne.page });
+  }
+  const hist = titre(lignes, 'h3', /^Description des historiques$/), especes = titre(lignes, 'h2', /^Espèces des personnages$/, hist);
+  const backgrounds = entrees(entre(lignes, hist, especes), 'h4').map((e) => ({ n: e.titre, d: texteMixte(e.lignes.filter((l) => l.st === 'txt')) }));
+  return { species, backgrounds };
+}
+/** Aptitudes françaises appariées aux anglaises (même niveau ; nom le plus proche de l'ancien nom français). */
+function apparierAptitudes(en, fr) {
+  return apparier(en, fr, (e, f) => (Number(e.lv) !== f.lv ? null : 1 + 2 * Math.max(ressemblance(e.fr, f.n), 0.5 * ressemblance(e.n, f.n))), { min: 1 });
+}
+
 // ------------------------------------------------------------ export
-export const GENRES = ['sorts', 'monstres', 'objets', 'regles', 'classes'];
+export const GENRES = ['sorts', 'monstres', 'objets', 'regles', 'classes', 'equipement'];
+/** Historiques du SRD 5.2.1 (shared/rules/creation.js BACKGROUNDS) → nom dans le PDF français. */
+const HISTORIQUES = { acolyte: 'Acolyte', criminal: 'Criminel', sage: 'Sage', soldier: 'Soldat' };
 
 export function extraire(pdf = frPdfPath()) {
   const { lignes } = lirePdf(pdf);
@@ -559,13 +762,57 @@ export function extraire(pdf = frPdfPath()) {
       for (const [id, f] of ms) m.set(`${sec}:${id}`, f);
       out[sec] = Object.fromEntries(all[sec].filter((e) => ms.has(e.id)).map((e) => { const f = ms.get(e.id); return [e.id, Object.fromEntries([['n', f.n], ...(f.ty ? [['ty', f.ty]] : []), ['d', f.d]])]; }));
     }
+    // finitions-b : classes (nom), aptitudes (par identifiant, sous-classes comprises), sous-classes (texte et
+    // aptitudes dans l'ordre anglais), espèces (traits dans l'ordre anglais), historiques
+    const cl = parseClassesFr(lignes);
+    out.classes = {}; out.aptitudes = {}; out.subclasses = {};
+    for (const c of all.classes) {
+      const f = cl.find((x) => cle(x.n) === cle(c.fr));
+      if (!f) continue;
+      out.classes[c.id] = { n: f.n };
+      en.push(c); fr.push(f); m.set(`classes:${c.id}`, f);
+      const base = c.f.filter((x) => !x.sub);
+      const mb = apparierAptitudes(base, f.f);
+      for (const [id, x] of mb) { out.aptitudes[id] = { n: x.n, d: x.d }; m.set(`aptitudes:${id}`, x); }
+      en.push(...base); fr.push(...f.f);
+      for (const sc of all.subclasses.filter((x) => x.cls === c.n)) {
+        const fs = f.subs.length === 1 ? f.subs[0] : f.subs.find((x) => cle(x.n) === cle(sc.fr));
+        if (!fs) continue;
+        const ms = apparierAptitudes(c.f.filter((x) => x.sub === sc.n), fs.f);
+        for (const [id, x] of ms) { out.aptitudes[id] = { n: x.n, d: x.d }; m.set(`aptitudes:${id}`, x); }
+        const mf = apparierAptitudes(sc.f.map((x, i) => ({ ...x, id: String(i) })), fs.f);
+        out.subclasses[sc.id] = { n: fs.n, d: fs.d, f: sc.f.map((_, i) => { const x = mf.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
+        en.push(sc); fr.push(fs); m.set(`subclasses:${sc.id}`, fs);
+      }
+    }
+    const org = parseOrigines(lignes);
+    out.species = {};
+    for (const sp of all.species) {
+      const f = org.species.find((x) => cle(x.n) === cle(sp.fr));
+      if (!f) continue;
+      const mt = apparier(sp.tr.map((x, i) => ({ ...x, id: String(i) })), f.tr, (e, x) => 1 + 2 * ressemblance(String(e.fr || '').replace(/\s*\(.*\)$/, ''), x.n), { min: 1.5 });
+      out.species[sp.id] = { n: f.n, tr: sp.tr.map((_, i) => { const x = mt.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
+      en.push(sp); fr.push(f); m.set(`species:${sp.id}`, f);
+    }
+    out.backgrounds = {};
+    for (const [id, n] of Object.entries(HISTORIQUES)) { const f = org.backgrounds.find((x) => x.n === n); if (f) { out.backgrounds[id] = { n: f.n, d: f.d }; m.set(`backgrounds:${id}`, f); } }
     res.classes = { en, fr, m, out };
+  }
+  {
+    const en = lire('srd-equipement.json');
+    const fr = parseEquipement(lignes);
+    const m = apparier(en, fr, scoreEquip, { min: 1.2 });
+    // noms sans rien de commun avec l'ancien nom français, même prix (rapprochement vérifié à la main)
+    for (const [id, n] of Object.entries(EQUIPEMENT_MAIN)) { const f = fr.find((x) => x.n === n); if (f && !m.has(id) && ![...m.values()].includes(f)) m.set(id, f); }
+    res.equipement = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, f.d ? { n: f.n, d: f.d } : { n: f.n }]; })) };
   }
   return res;
 }
 
 /** Fichiers anglais dont les noms français (`fr`) viennent du SRD officiel, par genre extrait. */
-export const FICHIERS = { sorts: 'srd-sorts.json', monstres: 'srd-monstres.json', objets: 'srd-objets.json', regles: 'srd-regles.json', classes: 'srd-classes.json' };
+export const FICHIERS = { sorts: 'srd-sorts.json', monstres: 'srd-monstres.json', objets: 'srd-objets.json', regles: 'srd-regles.json', classes: 'srd-classes.json', equipement: 'srd-equipement.json' };
+/** Sections de srd-classes.json ajoutées par finitions-b : genre de fiche de l'index (null : pas de ligne d'index). */
+const SECTIONS_NOMS = { classes: 'classe', subclasses: 'sousclasse', species: 'espece' };
 const ecrire = (f, data) => fs.writeFileSync(f, JSON.stringify(data));
 
 /**
@@ -581,11 +828,21 @@ export function ecrireTout(res, dir = DATA, { check = false } = {}) {
     const file = FICHIERS[g];
     const all = lire(file);
     // srd-classes.json : une liste par section ; les autres fichiers : une liste
-    const listes = g === 'classes' ? Object.keys(r.out).map((sec) => [sec, all[sec], r.out[sec]]) : [[null, all, r.out]];
+    const listes = g === 'classes' ? Object.keys(r.out).filter((sec) => Array.isArray(all[sec])).map((sec) => [sec, all[sec], r.out[sec]]) : [[null, all, r.out]];
+    // aptitudes de classe (classes[].f, par identifiant) ; noms des aptitudes de sous-classe et des traits d'espèce
+    if (g === 'classes') {
+      listes.push(['aptitudes', all.classes.flatMap((c) => c.f), r.out.aptitudes || {}]);
+      for (const sc of all.subclasses) for (const [i, f] of (sc.f || []).entries()) { const n = r.out.subclasses?.[sc.id]?.f?.[i]?.n; if (n && n !== f.fr) f.fr = n; }
+      for (const sp of all.species) for (const [i, t] of (sp.tr || []).entries()) {
+        const n = r.out.species?.[sp.id]?.tr?.[i]?.n;
+        // « Vision dans le noir (18 m) » : la précision entre parenthèses des données reste
+        if (n && cle(n) !== cle(String(t.fr || '').replace(/\s*\(.*\)$/, ''))) t.fr = /\(.*\)$/.test(t.fr || '') ? `${n} ${/\(.*\)$/.exec(t.fr)[0]}` : n;
+      }
+    }
     for (const [sec, liste, sortie] of listes) for (const x of liste) {
       const n = sortie[x.id]?.n;
       if (!n || n === x.fr) continue;
-      const kind = sec ? SECTIONS_CLASSES[sec] : g === 'regles' ? x.k || 'regle' : { sorts: 'sort', monstres: 'monstre', objets: 'objet' }[g];
+      const kind = sec ? (sec === 'aptitudes' ? 'aptitude' : SECTIONS_NOMS[sec] || SECTIONS_CLASSES[sec]) : g === 'regles' ? x.k || 'regle' : { sorts: 'sort', monstres: 'monstre', objets: 'objet', equipement: 'equipement' }[g];
       const row = rows.get(`${kind}:${x.id}`);
       if (row) { if (!row[5] && x.fr && x.fr !== n) row[5] = x.fr; row[3] = n; }
       changes.push([g, x.id, x.fr, n]);
