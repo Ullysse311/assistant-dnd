@@ -12,6 +12,7 @@ import { store } from '../core/store.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { videHtml, erreurHtml, exempleDe } from './_vide.js';
 import { refUrl, currentRuleset, currentRulesetInfo, currentCampaignId, homebrewOnly } from '../core/ruleset.js';
+import { loadData } from '../core/srd-vf.js';
 
 // ------------------------------------------------------------ icônes (24×24, trait, dessins originaux)
 Object.assign(P, {
@@ -226,7 +227,8 @@ export function imageSize(file) {
 export const MAX_MB = 8;
 
 // ------------------------------------------------------------ données SRD locales (servies sous /data, gardées en cache)
-const jsonLoader = (url) => () => fetch(url, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+// 4.0 : en français, fiches avec les textes officiels du SRD français (vf, core/srd-vf.js)
+const jsonLoader = (url) => () => loadData(url);
 // monstres : ceux de la version de règles de la campagne (core/ruleset.js) et ses monstres maison (sauf genre « maison
 // seulement » : alors les maison seuls) ; règles : budget de rencontre du SRD 5.2.1. Clé sous …/homebrew : rechargée
 // quand le contenu maison change (événement temps réel « homebrew »).

@@ -433,7 +433,7 @@ export function buildServer(ctx, user, conn = {}) {
     } },
   async ({ q, types, include_srd, limit, campaign }) => {
     const actor = actorIn(campaign);
-    const r = searchSvc.search(ctx, actor, q, { limit, types: types?.length ? types.join(',') : undefined });
+    const r = searchSvc.search(ctx, actor, q, { limit, types: types?.length ? types.join(',') : undefined, lang });
     const rule = srdRuleIn(campaign);
     const srdHits = include_srd && srd.available(ctx, rule) ? refSearch(rule, q, { limit: 8 }).map((h) => srdShown(h, rule)) : [];
     const lines = [t.searchH(q), '', `## ${t.entriesH(r.entries.length)}`, ...(r.entries.length ? r.entries.map(F.entryLine) : [t.noEntryMatch])];
@@ -803,7 +803,8 @@ export function buildServer(ctx, user, conn = {}) {
   async ({ q, kind, limit, campaign }) => {
     const rule = srdRuleIn(campaign);
     if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
-    const attribution = srd.attributionOf(rule.ruleset);
+    // 4.0 : noms officiels français → mention française de la licence pour un compte en français
+    const attribution = srd.attributionOf(rule.ruleset, lang === 'en' ? 'en' : 'fr');
     const items = refSearch(rule, q, { kind: srdKindOf(kind), limit }).map((h) => srdShown(h, rule));
     const text = [t.srdH2(q), '', ...(items.length ? items.map((h) => srdHitLine(h, lang)) : [t.noMatch]), '', `_${attribution}_`].join('\n');
     return ok(text, { items, ruleset: rule.ruleset, attribution });
@@ -815,11 +816,13 @@ export function buildServer(ctx, user, conn = {}) {
   async ({ kind: kindIn, id, campaign }) => {
     const rule = srdRuleIn(campaign);
     if (!srd.available(ctx, rule)) throw localError(503, 'srd_unavailable', t.srdMissing);
-    const attribution = srd.attributionOf(rule.ruleset);
     const kind = srdKindOf(kindIn);
+    // 4.0 : en français, textes officiels du SRD français (item.vf) et mention française de la licence
+    const vlang = lang === 'en' ? 'en' : 'fr';
     /** @type {{ item: any, homebrew?: any, hidden?: boolean } | null} */
-    const ref = rule.actor ? homebrew.getRef(ctx, rule.actor, kind, id) : (srd.get(ctx, kind, id, rule) ? { item: srd.get(ctx, kind, id, rule) } : null);
+    const ref = rule.actor ? homebrew.getRef(ctx, rule.actor, kind, id, { lang: vlang }) : (srd.get(ctx, kind, id, rule) ? { item: srd.get(ctx, kind, id, { ...rule, lang: vlang }) } : null);
     const rec = ref?.item;
+    const attribution = srd.attributionOf(rule.ruleset, rec?.vf ? vlang : 'en');
     if (!rec) throw localError(404, 'not_found', t.srdNotFound);
     // contenu maison de la campagne : pas de licence tierce, la fiche dit d'où elle vient
     const source = ref.homebrew ? `_${lang === 'en' ? 'Campaign homebrew content' : 'Contenu maison de la campagne'}_` : attribution;
@@ -828,7 +831,7 @@ export function buildServer(ctx, user, conn = {}) {
       if (!rule.canSee(rec.id)) {
         const name = lang === 'en' ? rec.n : rec.fr && rec.fr !== rec.n ? `${rec.n} (${rec.fr})` : rec.n;
         const why = rule.mode === 'never' ? t.srdStatsNever : t.srdStatsHidden;
-        return ok(`# ${name}\n${[rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${source}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, ruleset: rule.ruleset, ...(ref.homebrew ? { homebrew: true } : { attribution }) });
+        return ok(`# ${name}\n${lang !== 'en' && rec.vf?.ty ? String(rec.vf.ty).replace(/,[^,]*$/, '') : [rec.sz, rec.ty].filter(Boolean).join(' ')}\n\n${why}\n\n${source}`, { kind, id, item: { id: rec.id, n: rec.n, fr: rec.fr, sz: rec.sz, ty: rec.ty }, statsHidden: true, ruleset: rule.ruleset, ...(ref.homebrew ? { homebrew: true } : { attribution }) });
       }
     }
     if (ref.homebrew) return ok(`${srdText(kind, rec, lang, rule.ruleset).replace(/\n_[^\n]*_$/, '')}\n\n${source}`, { kind, id, item: rec, homebrew: true, ruleset: rule.ruleset });

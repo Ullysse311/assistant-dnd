@@ -16,6 +16,7 @@ import { openHpPad } from '../core/hppad.js';
 import { ABILITIES, DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
 import { actionsDuBloc, TOUR_LIMITES } from '../../../shared/attaque-monstre.js';
 import { legendaryCost, baseName } from '../../../shared/monsteruses.js';
+import { nomCapacite } from '../../../shared/srd-fr.js';
 import { loadMonsters as loadAll } from './_soiree.js';
 import { directOp, currentCombat, flottant } from './_combat-direct.js';
 
@@ -51,7 +52,9 @@ function spentWhy(c, a) {
   return '';
 }
 
-function bodyHtml(ctx, combat, c, actions, o) {
+function bodyHtml(ctx, combat, c, actions, o, rec = null) {
+  // 4.0 : nom français officiel de la capacité (SRD français) pour un meneur en français ; la valeur reste le nom anglais
+  const nomAff = (a) => baseName(nomCapacite(ctx.lang, rec, a.liste, a.nom)) || a.nom;
   const mons = combat.order.filter((x) => canAct(combat, x));
   const others = combat.order.filter((x) => x.id !== c.id && x.kind !== 'lair');
   const pre = new Set(o.targets || []);
@@ -61,7 +64,7 @@ function bodyHtml(ctx, combat, c, actions, o) {
     if (!rows.length) return '';
     return `<h3 class="mj-h4">${th(lab)}</h3><div class="cbm-acts">${rows.map((a) => {
       const why = spentWhy(c, a);
-      return `<label class="cbm-choice${why ? ' so-spent' : ''}"><input type="radio" name="cbm-a" value="${esc(a.k)}" data-genre="${a.genre}" data-fois="${a.fois}"${why ? ' disabled' : ''}${o.action === a.k ? ' checked' : ''}><span><b>${esc(baseName(a.nom) || a.nom)}${a.fois > 1 ? ` ×${a.fois}` : ''}${a.liste === 'la' && legendaryCost(a.nom) > 1 ? ` <small>(${th('cd.tour.cost', { n: legendaryCost(a.nom) })})</small>` : ''}</b><small>${esc(why || actSummary(a))}</small></span></label>`;
+      return `<label class="cbm-choice${why ? ' so-spent' : ''}"><input type="radio" name="cbm-a" value="${esc(a.k)}" data-genre="${a.genre}" data-fois="${a.fois}"${why ? ' disabled' : ''}${o.action === a.k ? ' checked' : ''}><span><b>${esc(nomAff(a))}${a.fois > 1 ? ` ×${a.fois}` : ''}${a.liste === 'la' && legendaryCost(a.nom) > 1 ? ` <small>(${th('cd.tour.cost', { n: legendaryCost(a.nom) })})</small>` : ''}</b><small>${esc(why || actSummary(a))}</small></span></label>`;
     }).join('')}</div>`;
   }).join('');
   const spells = (c.mon?.spells || []).length ? `<h3 class="mj-h4">${th('cd.tour.spells')}</h3><div class="chips cbm-spells">${c.mon.spells.map((s) => `<button type="button" class="chip esp-sm" data-cbm-cast="${esc(s)}">${icon('bolt')}<span>${esc(s)}</span></button>`).join('')}</div><p class="hint small">${th('cd.tour.spellHint')}</p>` : '';
@@ -102,7 +105,7 @@ export async function openTour(ctx, o = {}) {
   return new Promise((done) => {
     let result = null;
     const s = sheet({
-      title: `${icon('sword')} ${th('cd.tour.title', { name: c.name })}`, body: bodyHtml(ctx, combat, c, actions, o), wide: true, cls: 'cbm-sheet',
+      title: `${icon('sword')} ${th('cd.tour.title', { name: c.name })}`, body: bodyHtml(ctx, combat, c, actions, o, map.get(c.srd.id) || null), wide: true, cls: 'cbm-sheet',
       foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${icon('d20')}<span>${th('cd.tour.go')}</span></button>`,
       onClose: () => done(result),
     });
@@ -115,7 +118,7 @@ export async function openTour(ctx, o = {}) {
       const targets = keepTargets().filter((x) => x !== nc.id);
       c = nc; actions = actionsOf(c);
       s.setTitle(`${icon('sword')} ${th('cd.tour.title', { name: c.name })}`);
-      s.setBody(bodyHtml(ctx, combat, c, actions, { ...o, targets }));
+      s.setBody(bodyHtml(ctx, combat, c, actions, { ...o, targets }, map.get(c.srd.id) || null));
     });
     const run = async (action, args, label) => {
       const ok = $('[data-ok]'); if (ok) ok.disabled = true;

@@ -12,6 +12,7 @@ import * as W from './_wiki.js';
 import { myChars, act } from './_espace.js';
 import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly, hiddenRefs, isRefHidden } from '../core/ruleset.js';
+import { texte, langue, vfOf } from '../core/srd-vf.js';
 import { applyHidden } from './_masquer-logic.js';
 import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
@@ -56,26 +57,33 @@ export const entryHref = (ctx, r) => ctx.href({ cid: ctx.cid, view: 'regles', id
 // 3.1 (lot 7, IA1) : aides de mise en forme et bloc de statistiques dans _bloc-stats.js (pur : aussi la vue MCP Apps)
 export { monsterBody };
 
+// 4.0 : un joueur en français lit les textes officiels du SRD français (x.vf, joints par le serveur ou core/srd-vf.js)
+const T = (ctx, x, k) => texte(ctx.lang, x, k);
+const LG = (ctx, x, k) => langue(ctx.lang, x, k);
 function spellBody(ctx, x) {
   const { esc } = ctx;
   const level = x.lvl === 0 ? ctx.th('outils.srd.cantrip') : ctx.th('outils.srd.level', { n: x.lvl });
   const school = ctx.term(x.sch, x.schfr);
+  const vf = vfOf(ctx.lang, x);
+  const cmp = vf?.cmp ? `<span lang="fr">${esc(vf.cmp)}</span>` : esc(x.cmp) + (x.mat ? ` <span class="small muted">(${esc(x.mat)})</span>` : '');
   return `<p class="ou-sub">${level} · ${school}${x.rit ? ` · ${L(ctx, 'Ritual', 'Rituel')}` : ''}</p>
-    ${kv(ctx, [[L(ctx, 'Casting Time', 'Temps d’incantation'), esc(x.ct)], [L(ctx, 'Range', 'Portée'), esc(x.rng)], [L(ctx, 'Components', 'Composantes'), esc(x.cmp) + (x.mat ? ` <span class="small muted">(${esc(x.mat)})</span>` : '')],
-      [L(ctx, 'Duration', 'Durée'), esc(x.dur)], [L(ctx, 'Concentration', 'Concentration'), x.conc ? ctx.th('outils.srd.yes') : ctx.th('outils.srd.no')], [ctx.th('outils.srd.classes'), esc((x.cls || []).join(', '))]])}
-    <div class="prose" lang="en">${ctx.md(x.d || '')}</div>
-    ${x.hl ? `<div class="prose" lang="en"><p><b>${L(ctx, 'Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(x.hl)}</p></div>` : ''}`;
+    ${kv(ctx, [[L(ctx, 'Casting Time', 'Temps d’incantation'), esc(T(ctx, x, 'ct'))], [L(ctx, 'Range', 'Portée'), esc(T(ctx, x, 'rng'))], [L(ctx, 'Components', 'Composantes'), cmp],
+      [L(ctx, 'Duration', 'Durée'), esc(T(ctx, x, 'dur'))], [L(ctx, 'Concentration', 'Concentration'), x.conc ? ctx.th('outils.srd.yes') : ctx.th('outils.srd.no')], [ctx.th('outils.srd.classes'), esc((x.cls || []).map((c) => ctx.termText(c, Object.keys(CLASS_FR_EN).find((k) => CLASS_FR_EN[k] === c) || '')).join(', '))]])}
+    <div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>
+    ${T(ctx, x, 'hl') ? `<div class="prose" lang="${LG(ctx, x, 'hl')}"><p><b>${L(ctx, 'Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(String(T(ctx, x, 'hl')).replace(/\*\*/g, ''))}</p></div>` : ''}`;
 }
 function itemBody(ctx, x) {
   const { esc } = ctx;
-  return `<p class="ou-sub">${esc(x.cat || '')} · ${ctx.term(x.rar, x.rarfr)}${x.att ? ` · ${L(ctx, 'Requires Attunement', 'Harmonisation requise')}` : ''}</p><div class="prose" lang="en">${ctx.md(x.d || '')}</div>`;
+  const vf = vfOf(ctx.lang, x);
+  const sub = vf?.ty ? `<p class="ou-sub" lang="fr">${esc(vf.ty)}</p>` : `<p class="ou-sub">${esc(x.cat || '')} · ${ctx.term(x.rar, x.rarfr)}${x.att ? ` · ${L(ctx, 'Requires Attunement', 'Harmonisation requise')}` : ''}</p>`;
+  return `${sub}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>`;
 }
 function equipBody(ctx, x) {
   const { esc } = ctx;
   return `<p class="ou-sub" lang="en">${esc((x.cat || []).slice(0, 2).join(' · '))}</p>
     ${kv(ctx, [[L(ctx, 'Cost', 'Prix'), x.q != null ? `${esc(x.q)} ${esc(x.u || '')}` : ''], [L(ctx, 'Weight', 'Poids'), x.w != null ? `${esc(x.w)} lb` : ''], [L(ctx, 'Damage', 'Dégâts'), esc(x.dmg || '')],
       [L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ca || '')], [L(ctx, 'Properties', 'Propriétés'), esc((x.pr || []).join(', '))], [L(ctx, 'Mastery', 'Botte'), esc(x.ma || '')], [L(ctx, 'Range', 'Portée'), esc(x.rg || '')]])}
-    ${x.d ? `<div class="prose" lang="en">${ctx.md(x.d)}</div>` : ''}`;
+    ${T(ctx, x, 'd') ? `<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd'))}</div>` : ''}`;
 }
 /** « Ajouter au sac » : un objet ou un équipement du SRD va dans le sac d'un de mes personnages (moteur : itemAdd, annulable). */
 function toBagHtml(ctx, kind, id, x) {
@@ -100,7 +108,7 @@ function genericBody(ctx, kind, x) {
   if (kind === 'espece') meta.push(`<span lang="en">${esc(x.sz || '')}${x.spd ? ` · ${L(ctx, 'Speed', 'Vitesse')} ${esc(ctx.dist(Number(x.spd) || 0))}` : ''}</span>`);
   if (kind === 'poison') meta.push(`<span lang="en">${esc(x.ty || '')}${x.cost ? ` · ${esc(x.cost)} gp` : ''}</span>`);
   if (x.tag || x.src) meta.push(`<span lang="en">${esc([x.tag, x.src].filter(Boolean).join(' · '))}</span>`);
-  return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="en">${ctx.md(x.d || '')}</div>${blocks(ctx, x.tr)}
+  return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>${blocks(ctx, T(ctx, x, 'tr'))}
     ${Array.isArray(x.f) && x.f.length ? `<div class="stack tight">${x.f.map((f, i) => `<details class="ou-details" data-key="sf-${i}"><summary>${f.lv ? `<span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ` : ''}${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="en">${ctx.md(f.d || '')}</div></details>`).join('')}</div>` : ''}`;
 }
 

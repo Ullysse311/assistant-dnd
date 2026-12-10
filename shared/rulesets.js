@@ -14,6 +14,8 @@
 export const DEFAULT_RULESET = 'srd52';
 
 const SRD52_ATTRIBUTION = 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.';
+/** Mention de la version française officielle du SRD 5.2.1 (page « Informations légales » du PDF français). */
+const SRD52_ATTRIBUTION_FR = 'Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse https://creativecommons.org/licenses/by/4.0/legalcode.';
 const SRD51_ATTRIBUTION = 'This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.';
 
 const A5E_ATTRIBUTION = 'This work includes material taken from the A5E System Reference Document (A5ESRD) by EN Publishing and available at A5ESRD.com, based on Level Up: Advanced 5th Edition, available at www.levelup5e.com. The A5ESRD is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.';
@@ -27,7 +29,7 @@ export const RULESETS = Object.freeze({
       fr: 'Les règles de 2024. Création guidée, montée de niveau et calculs automatiques de la fiche.',
       en: 'The 2024 rules. Guided creation, levelling up and automatic sheet calculations.',
     },
-    attribution: SRD52_ATTRIBUTION, open5e: null,
+    attribution: SRD52_ATTRIBUTION, attributionFr: SRD52_ATTRIBUTION_FR, open5e: null,
   }),
   srd51: Object.freeze({
     id: 'srd51', edition: '2014', engine: 'classic', data: 'rulesets/srd51', license: 'CC-BY-4.0', short: 'SRD 5.1',

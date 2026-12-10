@@ -19,7 +19,7 @@ export default function (router, ctx) {
     // 3.1 (BK7, UX11) : index étendu (commentaires, fiches des règles, contenu des fiches), fautes de frappe, extraits ;
     // filtres kinds, types, author, session ; fuzzy=0 coupe la tolérance aux fautes ; srd=0 : ni fiches des règles ni noms
     const q = req.query;
-    const out = search.search(ctx, req.actor, q.q, { limit: q.limit, types: q.types, kinds: q.kinds, author: q.author, session: q.session, fuzzy: q.fuzzy, regles: q.srd !== '0' });
+    const out = search.search(ctx, req.actor, q.q, { limit: q.limit, types: q.types, kinds: q.kinds, author: q.author, session: q.session, fuzzy: q.fuzzy, regles: q.srd !== '0', lang: langOf(req) });
     if (q.srd !== '0' && !q.session && !q.author) out.srd = homebrew.search(ctx, req.actor, q.q, { limit: 8 });
     res.json(out);
   });
@@ -41,9 +41,11 @@ export default function (router, ctx) {
   router.get('/srd/:kind/:id', user, (req, res) => {
     const kind = oneOf(req.params.kind, srd.KINDS, { name: 'type' });
     const ruleset = rsOf(req);
-    const rec = srd.get(ctx, kind, req.params.id, { ruleset });
+    // 4.0 : un lecteur en français reçoit aussi les textes officiels du SRD français (item.vf) et la mention française
+    const lang = langOf(req);
+    const rec = srd.get(ctx, kind, req.params.id, { ruleset, lang });
     if (!rec) throw notFound('Fiche SRD introuvable.');
-    res.json({ kind, item: rec, ruleset, attribution: srd.attributionOf(ruleset) });
+    res.json({ kind, item: rec, ruleset, attribution: srd.attributionOf(ruleset, rec.vf ? lang : 'en') });
   });
 
   docsRoutes(router, ctx);

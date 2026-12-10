@@ -2,6 +2,7 @@
 // Lecture : membres (brouillons : MJ) ; écriture, import, export : MJ ou administrateur (services/homebrew.js).
 import * as hb from '../services/homebrew.js';
 import { notFound } from '../lib/errors.js';
+import { langOf } from '../lib/i18n.js';
 import { parseJson } from '../db/index.js';
 import { srdStatsRule } from '../mcp/v2.js';
 
@@ -44,7 +45,7 @@ export default function (router, ctx) {
   // fiche masquée par le MJ (settings.hiddenRefs) : un joueur reçoit 404 « ref_hidden », le MJ la fiche marquée hidden
   router.put(`${base}/reference/:kind/:id/hidden`, user, actor, (req, res) => res.json(hb.setHidden(ctx, req.actor, req.params.kind, req.params.id, req.body?.hidden ?? true)));
   router.get(`${base}/reference/:kind/:id`, user, actor, (req, res) => {
-    const r = hb.getRef(ctx, req.actor, req.params.kind, req.params.id, { throwHidden: true });
+    const r = hb.getRef(ctx, req.actor, req.params.kind, req.params.id, { throwHidden: true, lang: langOf(req) });
     if (!r) throw notFound('Fiche introuvable.');
     res.json(r.homebrew ? { ...r, item: gate(ctx, req.actor)(r.kind, r.item) } : r);
   });

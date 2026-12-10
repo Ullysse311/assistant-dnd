@@ -127,7 +127,7 @@ export function mdOf(html) {
   s = s.replace(/<b>(\s*)/g, '$1<b>').replace(/(\s*)<\/b>/g, '</b>$1');
   s = s.replace(/<b><\/b>/g, '');
   s = s.replace(/<b>/g, '**').replace(/<\/b>/g, '**');
-  return decode(s).replace(/\*\*\s*\*\*/g, ' ').replace(/[ \t ]+/g, ' ').trim();
+  return decode(s).replace(/\*\*\s*\*\*/g, ' ').replace(/[ \t\u00a0]+/g, ' ').trim();
 }
 /** Le texte de la ligne commence-t-il par du gras (titre « en ligne » d'un paragraphe : « Amphibie. ») ? */
 export const startsBold = (l) => /^(<i>)?<b>(?!\s*<\/b>)/.test(l.html.trim()) && !/^(<i>)?<b>\s*<\/b>/.test(l.html.trim());
@@ -144,6 +144,12 @@ const allBold = (l) => startsBold(l) && plain(l.html.replace(/<b>.*?<\/b>/g, '')
 /** Recolle deux morceaux de texte d'un même paragraphe (césure de fin de ligne). */
 export function recoller(a, b, hyph = cache?.hyph || new Set()) {
   if (!a) return b;
+  // césure dans un titre en gras sur deux lignes : « **… uni-** » + « **quement).** … »
+  const g = /([A-Za-zÀ-ÿœæŒÆ’']+)-\*\*$/.exec(a);
+  if (g && /^\*\*[a-zà-ÿœæ]/.test(b)) {
+    const right = /^\*\*([a-zà-ÿœæ’']+)/.exec(b)[1];
+    return `${a.slice(0, -3)}${hyph.has(`${g[1].toLowerCase()}-${right.toLowerCase()}`) ? '-' : ''}${b.slice(2)}`;
+  }
   const m = /([A-Za-zÀ-ÿœæŒÆ’']+)-$/.exec(a);
   if (m && /^[a-zà-ÿœæ]/.test(b)) {
     const right = /^[a-zà-ÿœæ’']+/.exec(b)[0];

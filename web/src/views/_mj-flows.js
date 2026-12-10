@@ -9,6 +9,7 @@ import { indexMonsters, combatants } from './_mj-enc.js';
 // combat partagé : fourni par l'équipe « soirée » (crée le combat ou complète celui que je mène)
 import { startEncounter } from './_soiree.js';
 import { srdApi } from '../core/ruleset.js';
+import { texte, langue, vfOf } from '../core/srd-vf.js';
 import { peekAttr } from './_peek.js';
 
 // ------------------------------------------------------------ documents révélés
@@ -148,7 +149,7 @@ export function checklistHtml(ctx, entry, { compact = false } = {}) {
 // ------------------------------------------------------------ compendium SRD rapide
 const KIND_KEYS = ['monstre', 'sort', 'objet', 'equipement', 'regle', 'glossaire', 'etat', 'action', 'classe', 'sousclasse', 'aptitude', 'don', 'espece', 'maitrise', 'propriete', 'poison', 'outil'];
 export const srdKindLabel = (ctx, k) => ctx.t(KIND_KEYS.includes(k) ? `mj.srdKind.${k}` : 'mj.srdKind.other');
-/** Fiche SRD dans une feuille (texte d'origine en anglais, nom selon la langue), avec l'attribution CC-BY-4.0. */
+/** Fiche SRD dans une feuille (texte officiel du SRD français pour un MJ en français, sinon anglais ; nom selon la langue), avec l'attribution CC-BY-4.0. */
 export async function srdSheet(ctx, kind, id) {
   const s = sheet({ title: `${ctx.icon('book')} …`, wide: true, body: '<span class="skel"></span><span class="skel"></span><span class="skel" style="width:60%"></span>', foot: `<button type="button" class="btn primary" data-close>${ctx.th('ui.close')}</button>` });
   try {
@@ -162,19 +163,23 @@ export async function srdSheet(ctx, kind, id) {
 const pairs = (arr) => (Array.isArray(arr) ? arr : []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x)).filter((x) => x && (x.n || x.d));
 export function srdBody(ctx, kind, it) {
   const kv = [];
+  // 4.0 : textes officiels du SRD français (it.vf) pour un MJ en français ; nombres et structure : données anglaises
+  const T = (k) => texte(ctx.lang, it, k);
+  const LG = (k) => langue(ctx.lang, it, k);
   if (kind === 'monstre') {
     kv.push([ctx.t('mj.ac'), it.ac], [ctx.t('mj.hp'), `${it.hp ?? '?'}${it.hd ? ` (${it.hd})` : ''}`], [ctx.t('mj.cr'), `${crText(it.cr)} · ${ctx.fmtNum(it.xp || 0)} XP`]);
-    if (it.spd) kv.push([ctx.t('mj.speed'), it.spd]);
+    if (it.spd) kv.push([ctx.t('mj.speed'), T('spd')]);
   }
-  if (kind === 'sort') kv.push([ctx.t('mj.spell.level'), it.lvl === 0 ? ctx.t('mj.spell.cantrip') : it.lvl], [ctx.t('mj.spell.time'), it.ct], [ctx.t('mj.spell.range'), it.rng], [ctx.t('mj.spell.duration'), `${it.dur || ''}${it.conc ? ' · C' : ''}`]);
+  if (kind === 'sort') kv.push([ctx.t('mj.spell.level'), it.lvl === 0 ? ctx.t('mj.spell.cantrip') : it.lvl], [ctx.t('mj.spell.time'), T('ct')], [ctx.t('mj.spell.range'), T('rng')], [ctx.t('mj.spell.duration'), `${T('dur') || ''}${it.conc && !vfOf(ctx.lang, it) ? ' · C' : ''}`]);
   const abil = kind === 'monstre' && Array.isArray(it.ab) ? `<div class="mj-abil">${['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'].map((a, i) => `<div><span>${ctx.th('mj.ab.' + a.toLowerCase())}</span><b>${it.ab[i]}</b><small>${fmtMod(it.ab[i])}</small></div>`).join('')}</div>` : '';
   const blocks = [];
-  if (it.d) blocks.push(`<div class="prose" lang="en">${ctx.md(it.d)}</div>`);
-  for (const [k, label] of [['tr', 'mj.srd.traits'], ['act', 'mj.srd.actions'], ['ba', 'mj.srd.bonus'], ['rea', 'mj.srd.reactions'], ['leg', 'mj.srd.legendary']]) {
-    const list = pairs(it[k]);
-    if (list.length) blocks.push(`<h3>${ctx.th(label)}</h3><div class="prose small" lang="en">${list.map((x) => `<p><b>${esc(x.n)}.</b> ${esc(x.d)}</p>`).join('')}</div>`);
+  if (T('d')) blocks.push(`<div class="prose" lang="${LG('d')}">${ctx.md(T('d'))}</div>`);
+  // champs des données (ac_, re, la) et anciens noms (act, rea, leg) du contenu maison
+  for (const [k, old, label] of [['tr', 'tr', 'mj.srd.traits'], ['ac_', 'act', 'mj.srd.actions'], ['ba', 'ba', 'mj.srd.bonus'], ['re', 'rea', 'mj.srd.reactions'], ['la', 'leg', 'mj.srd.legendary']]) {
+    const list = pairs(T(k) || it[old]);
+    if (list.length) blocks.push(`<h3>${ctx.th(label)}</h3><div class="prose small" lang="${LG(k)}">${list.map((x) => `<p>${x.n ? `<b>${esc(x.n)}.</b> ` : ''}${esc(String(x.d ?? '').replace(/\*\*/g, ''))}</p>`).join('')}</div>`);
   }
-  if (it.hl) blocks.push(`<p class="small" lang="en"><b>${ctx.th('mj.spell.higher')}</b> ${esc(it.hl)}</p>`);
+  if (T('hl')) blocks.push(`<p class="small" lang="${LG('hl')}"><b>${ctx.th('mj.spell.higher')}</b> ${esc(String(T('hl')).replace(/\*\*/g, ''))}</p>`);
   return `${kv.length ? `<div class="kv mj-kv">${kv.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v ?? '—')}</b></div>`).join('')}</div>` : ''}${abil}${blocks.join('')}<p class="xsmall muted mj-attrib">${srdAttribHtml(ctx)}</p>`;
 }
 const fmtMod = (s) => { const m = Math.floor(((Number(s) || 10) - 10) / 2); return (m >= 0 ? '+' : '−') + Math.abs(m); };

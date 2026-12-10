@@ -22,7 +22,7 @@ const DATA = path.join(HERE, '../../web/data');
 // ------------------------------------------------------------ outils
 /** Lignes d'une plage de pages (incluses). */
 const pages = (lignes, a, b) => lignes.filter((l) => l.page >= a && l.page <= b);
-/** Découpe en entrées sur un style de titre : [{ titre, lignes }]. */
+/** Découpe en entrées sur un style de titre : [{ titre, lignes }]. @param {any[]} lignes @param {string} st @param {{ stop?: (l: any) => boolean }} [o] */
 function entrees(lignes, st, { stop } = {}) {
   const out = [];
   let cur = null;
@@ -167,6 +167,26 @@ export function parseMonstres(lignes) {
   }
   return out;
 }
+/** Nombres d'un texte de capacité (bonus, dégâts, DD, dés, recharges) : signature commune à l'anglais et au français. */
+const nombres = (s) => [...String(s || '').matchAll(/\d+d\d+|[+−-]?\d+/g)].map((m) => m[0].replace('−', '-'));
+/**
+ * Range les capacités françaises d'une section dans l'ordre des anglaises (le PDF français les classe par ordre
+ * alphabétique français) : appariement par les nombres du texte, puis par la position. Seulement quand les deux
+ * sections ont le même nombre de capacités ; sinon l'ordre du PDF est gardé (le combat garde alors les noms anglais).
+ */
+export function aligner(en, fr) {
+  if (!Array.isArray(en) || !Array.isArray(fr) || en.length !== fr.length || en.length < 2) return { list: fr, ok: Array.isArray(en) && Array.isArray(fr) && en.length === fr.length };
+  const pairs = [];
+  // longueur du texte (le français est un peu plus long) : départage les capacités sans nombres
+  const lon = (a, b) => { const x = String(a[1] || '').length * 1.15, y = String(b[1] || '').length; return 1 - Math.abs(x - y) / Math.max(x, y, 1); };
+  en.forEach((a, i) => fr.forEach((b, j) => { const na = nombres(`${a[0]} ${a[1]}`), nb = nombres(`${b[0]} ${b[1]}`); pairs.push([jaccard(na, nb) + (na.length && nb.length ? 0 : -0.5) + 0.3 * lon(a, b) - Math.abs(i - j) * 0.001, i, j]); }));
+  pairs.sort((x, y) => y[0] - x[0]);
+  const ue = new Set(), uf = new Set(), out = new Array(en.length);
+  for (const [sc, i, j] of pairs) { if (ue.has(i) || uf.has(j) || sc < 0.5) continue; ue.add(i); uf.add(j); out[i] = fr[j]; }
+  const reste = fr.filter((_, j) => !uf.has(j));
+  for (let i = 0; i < out.length; i++) if (!out[i]) out[i] = reste.shift();
+  return { list: out, ok: true };
+}
 const scoreMonstre = (e, f) => {
   if (e.legacy) return null;
   if (e.ac !== f.ac || e.hp !== f.hp) return null;
@@ -238,7 +258,14 @@ export function extraire(pdf = frPdfPath()) {
     const fr = parseMonstres(lignes);
     const m = apparier(en, fr, scoreMonstre, { min: 1.5 });
     const champs = ['ty', 'spd', 'sk', 'sen', 'lng', 'res', 'imm', 'vul', 'gear', 'sv', 'tr', 'ac_', 'ba', 're', 'la'];
-    res.monstres = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, Object.fromEntries([['n', f.n], ...champs.filter((k) => f[k] !== undefined && f[k] !== '' && !(Array.isArray(f[k]) && !f[k].length)).map((k) => [k, f[k]])])]; })) };
+    // capacités rangées comme les anglaises quand c'est sûr (même nombre) : le combat affiche alors leurs noms français
+    for (const [id, f] of m) {
+      const e = en.find((x) => x.id === id);
+      const al = [];
+      for (const k of ['tr', 'ac_', 'ba', 're', 'la']) { if (!f[k]) continue; const r = aligner(e[k], f[k]); f[k] = r.list; if (r.ok && (e[k] || []).length) al.push(k); }
+      f.al = al;
+    }
+    res.monstres = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, Object.fromEntries([['n', f.n], ...[...champs, 'al'].filter((k) => f[k] !== undefined && f[k] !== '' && !(Array.isArray(f[k]) && !f[k].length)).map((k) => [k, f[k]])])]; })) };
   }
   {
     const en = lire('srd-objets.json');

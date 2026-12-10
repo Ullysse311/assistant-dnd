@@ -5,10 +5,16 @@
    Tout passe par l'opération « monster » du combat (services/combat.js), réservée au meneur de la créature. */
 import * as S from './_soiree.js';
 import { legendaryCost, baseName } from '../../../shared/monsteruses.js';
+import { nomCapacite } from '../../../shared/srd-fr.js';
 import { zoneDataAttrs } from './_combat-zone.js';
 
 /** Texte d'une action du bloc de stats d'après son nom (sans « (Recharge 5–6) »). */
 const actText = (rec, name) => { for (const k of ['ac_', 'ba', 'la', 're', 'tr']) for (const p of (Array.isArray(rec?.[k]) ? rec[k] : [])) if (Array.isArray(p) && baseName(p[0]) === name) return String(p[1] || ''); return ''; };
+/** Nom affiché d'une capacité (nom de base anglais) : 4.0, nom officiel français pour un meneur en français. */
+const nomAff = (ctx, rec, name) => {
+  for (const k of ['ac_', 'ba', 'la', 're', 'tr']) for (const p of (Array.isArray(rec?.[k]) ? rec[k] : [])) if (Array.isArray(p) && baseName(p[0]) === name) return baseName(nomCapacite(ctx.lang, rec, k, p[0])) || name;
+  return name;
+};
 const pips = (left, max) => `${'●'.repeat(Math.max(0, left))}${'○'.repeat(Math.max(0, max - left))}`;
 const useLabel = (ctx, name) => { const m = /^slot:(\d)$/.exec(String(name || '')); return m ? ctx.t('mon.slot', { n: m[1] }) : String(name || ''); };
 
@@ -26,7 +32,7 @@ export function monHtml(ctx, c, rec) {
   if (m.la) {
     const acts = (Array.isArray(rec?.la) ? rec.la : []).map((p) => String(p?.[0] || '')).filter((n) => n && !/^legendary action uses/i.test(n));
     const chips = acts.length
-      ? acts.map((n) => { const cost = legendaryCost(n); const nm = baseName(n) || n; return `<button type="button" class="chip esp-sm" data-a="cb-mon" data-id="${id}" data-act="la" data-what="${esc(n)}"${m.la.left < cost ? ' disabled' : ''} aria-label="${th('mon.laUse', { name: nm, n: cost })}">${esc(nm)}${cost > 1 ? ` <small>×${cost}</small>` : ''}</button>`; }).join('')
+      ? acts.map((n) => { const cost = legendaryCost(n); const nm = baseName(nomCapacite(ctx.lang, rec, 'la', n)) || n; return `<button type="button" class="chip esp-sm" data-a="cb-mon" data-id="${id}" data-act="la" data-what="${esc(n)}"${m.la.left < cost ? ' disabled' : ''} aria-label="${th('mon.laUse', { name: nm, n: cost })}">${esc(nm)}${cost > 1 ? ` <small>×${cost}</small>` : ''}</button>`; }).join('')
       : `<button type="button" class="chip esp-sm" data-a="cb-mon" data-id="${id}" data-act="la" data-d="-1"${m.la.left < 1 ? ' disabled' : ''}>${th('mon.use')}</button>`;
     parts.push(`<div class="so-mon-g" data-key="mon-la-${id}"><span class="so-mon-l">${th('mon.la')}</span><span class="so-pips" role="img" aria-label="${th('mon.left', { n: m.la.left, max: m.la.max })}">${pips(m.la.left, m.la.max)}</span>${chips}
       <button type="button" class="iconbtn sm" data-a="cb-mon" data-id="${id}" data-act="la" data-d="1"${m.la.left >= m.la.max ? ' disabled' : ''} aria-label="${th('mon.laBack')}" title="${th('mon.laBack')}">${icon('plus')}</button></div>`);
@@ -39,9 +45,9 @@ export function monHtml(ctx, c, rec) {
   const rech = (m.rech || []).map((r) => {
     // un souffle (sauvegarde et dégâts dans le texte) : « Zone » ouvre les dégâts de zone préremplis (M3)
     const za = c.canEdit !== false ? zoneDataAttrs(r.name, actText(rec, r.name)) : '';
-    return `<button type="button" class="chip esp-sm${r.ready ? ' on' : ''}" aria-pressed="${r.ready}" data-a="cb-mon" data-id="${id}" data-act="rech" data-k="${esc(r.k)}" data-ready="${r.ready ? '0' : '1'}" aria-label="${th(r.ready ? 'mon.rechUse' : 'mon.rechSet', { name: r.name })}">${esc(r.name)} · ${r.ready ? th('mon.ready') : th('mon.recharge', { min: r.min === 6 ? '6' : `${r.min}–6` })}</button>${za ? `<button type="button" class="iconbtn sm bordered" data-a="zone-open"${za} aria-label="${th('zone.from', { name: r.name })}" title="${th('zone.from', { name: r.name })}">${icon('flame')}</button>` : ''}`;
+    return `<button type="button" class="chip esp-sm${r.ready ? ' on' : ''}" aria-pressed="${r.ready}" data-a="cb-mon" data-id="${id}" data-act="rech" data-k="${esc(r.k)}" data-ready="${r.ready ? '0' : '1'}" aria-label="${th(r.ready ? 'mon.rechUse' : 'mon.rechSet', { name: nomAff(ctx, rec, r.name) })}">${esc(nomAff(ctx, rec, r.name))} · ${r.ready ? th('mon.ready') : th('mon.recharge', { min: r.min === 6 ? '6' : `${r.min}–6` })}</button>${za ? `<button type="button" class="iconbtn sm bordered" data-a="zone-open"${za} aria-label="${th('zone.from', { name: r.name })}" title="${th('zone.from', { name: r.name })}">${icon('flame')}</button>` : ''}`;
   });
-  const uses = (m.uses || []).map((u) => `<button type="button" class="chip esp-sm${u.left ? '' : ' so-spent'}" data-a="cb-mon" data-id="${id}" data-act="use" data-k="${esc(u.k)}" data-d="${u.left ? '-1' : String(u.max)}" aria-label="${th(u.left ? 'mon.useOne' : 'mon.useBack', { name: useLabel(ctx, u.name), n: u.left, max: u.max })}">${esc(useLabel(ctx, u.name))} <span class="num">${u.left}/${u.max}</span></button>`);
+  const uses = (m.uses || []).map((u) => `<button type="button" class="chip esp-sm${u.left ? '' : ' so-spent'}" data-a="cb-mon" data-id="${id}" data-act="use" data-k="${esc(u.k)}" data-d="${u.left ? '-1' : String(u.max)}" aria-label="${th(u.left ? 'mon.useOne' : 'mon.useBack', { name: nomAff(ctx, rec, useLabel(ctx, u.name)), n: u.left, max: u.max })}">${esc(nomAff(ctx, rec, useLabel(ctx, u.name)))} <span class="num">${u.left}/${u.max}</span></button>`);
   if (rech.length || uses.length) parts.push(`<div class="so-mon-g" data-key="mon-u-${id}">${rech.join('')}${uses.join('')}</div>`);
   const tail = [];
   tail.push(m.conc

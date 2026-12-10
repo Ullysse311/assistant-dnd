@@ -33,6 +33,7 @@ import { moduleOn } from '../core/modules.js';
 import { initials } from '../core/util.js';
 import { splitDistName } from '../core/units.js';
 import { chronicleKey, countsHtml, timelineHtml, classLineOf } from './_chronique.js';
+import { texte, vfOf } from '../core/srd-vf.js';
 
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const AB_EN = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
@@ -52,9 +53,11 @@ const knownList = (ctx, v) => String(v || '').split(/\s*,\s*/).filter(Boolean).m
 const classList = (ctx, cls) => (Array.isArray(cls) ? cls : []).map((c) => (ctx.lang === 'en' ? c : EN_FR_CLASS[c] || c)).join(', ');
 
 // ------------------------------------------------------------ cartes de sorts
-/** Texte d'une carte : composante matérielle, description, emplacement supérieur. */
+/** Texte d'une carte : composante matérielle, description, emplacement supérieur (4.0 : texte officiel du SRD français en français). */
 function spellText(ctx, v) {
-  return [v.mat ? `_${ctx.t('pr.card.mat')} ${v.mat.replace(/_/g, '')}_` : '', v.d || '', v.hl ? `**${ctx.t('pr.card.hl')}.** ${v.hl}` : ''].filter(Boolean).join('\n');
+  const T = (k) => texte(ctx.lang, v, k);
+  const mat = T('mat'), hl = T('hl');
+  return [mat ? `_${ctx.t('pr.card.mat')} ${mat.replace(/_/g, '')}_` : '', T('d') || '', hl ? `**${ctx.t('pr.card.hl')}.** ${String(hl).replace(/\*\*/g, '')}` : ''].filter(Boolean).join('\n');
 }
 /** Cartes (une ou plusieurs par sort) : [{ v, text, tier, part, parts, cut }]. */
 function spellCards(ctx, list, { cont = true } = {}) {
@@ -72,13 +75,14 @@ function cardHtml(ctx, c, i, foot) {
   const v = c.v;
   const [main, sub] = names(ctx, v.en, v.fr);
   const more = c.part < c.parts ? `<p class="pr-card-more">${th('pr.card.next')}</p>` : c.cut ? `<p class="pr-card-more">${th('pr.card.cut')}</p>` : '';
-  const body = c.empty ? `<p class="pr-card-none">${th('pr.card.noText')}</p>` : `<div class="pr-card-t" lang="en">${ctx.md(c.text)}</div>`;
+  const vf = vfOf(ctx.lang, v);
+  const body = c.empty ? `<p class="pr-card-none">${th('pr.card.noText')}</p>` : `<div class="pr-card-t" lang="${vf?.d ? 'fr' : 'en'}">${ctx.md(c.text)}</div>`;
   const tags = [v.conc ? `<span class="pr-tag">${esc(ctx.termText('Concentration', 'Concentration'))}</span>` : '', v.ritual ? `<span class="pr-tag">${esc(ctx.termText('Ritual', 'Rituel'))}</span>` : ''].join('');
   const footer = `<footer class="pr-card-f"><span>${esc(foot || classList(ctx, v.lists))}</span>${c.parts > 1 ? `<span>${c.part}/${c.parts}</span>` : ''}</footer>`;
   if (c.part > 1) {
     return `<article class="pr-card t-${c.tier} cont" data-key="cd-${i}"><header class="pr-card-h"><h3>${esc(main)} <small>${th('pr.card.cont')}</small></h3></header>${body}${more}${footer}</article>`;
   }
-  const st = [['pr.card.ct', castTimeText(v.ct, ctx.lang, ctx.termText)], ['pr.card.rng', rangeText(v.rng, ctx.lang, ctx.termText)], ['pr.card.cmp', componentsText(v.cmp)], ['pr.card.dur', durationText(v.dur, ctx.lang)]];
+  const st = [['pr.card.ct', vf?.ct || castTimeText(v.ct, ctx.lang, ctx.termText)], ['pr.card.rng', vf?.rng || rangeText(v.rng, ctx.lang, ctx.termText)], ['pr.card.cmp', componentsText(v.cmp)], ['pr.card.dur', vf?.dur || durationText(v.dur, ctx.lang)]];
   return `<article class="pr-card t-${c.tier}" data-key="cd-${i}">
     <header class="pr-card-h"><h3>${esc(main)}</h3>${sub ? `<p class="pr-card-fr">${esc(sub)}</p>` : ''}
       <p class="pr-card-meta">${esc(spellLevelText(v.level))}${v.school ? ` · ${esc(short(ctx, v.school, v.schoolFr))}` : ''}${tags}</p></header>
@@ -126,16 +130,19 @@ function statBlockHtml(ctx, x, { count = 0, key = '' } = {}) {
   const ab = `<table class="pr-sb-ab"><thead>${head}</thead><tbody><tr>${cell(0)}${cell(1)}${cell(2)}</tr><tr>${cell(3)}${cell(4)}${cell(5)}</tr></tbody></table>`;
   const kv = (rows) => `<dl class="pr-sb-kv">${rows.filter(([, v]) => v !== '' && v != null).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   const init = x.init != null ? `${signed(Number(x.init))}${x.initScore != null ? ` (${esc(x.initScore)})` : ''}` : '';
-  const sec = (en, fr, arr) => (Array.isArray(arr) && arr.length ? `<h4>${termL(ctx, en, fr)}</h4>${traitList(ctx, arr)}` : '');
+  // 4.0 : textes officiels du SRD français (x.vf) pour un lecteur en français ; nombres : données anglaises
+  const vf = vfOf(ctx.lang, x);
+  const T = (k) => texte(ctx.lang, x, k);
+  const sec = (en, fr, k) => { const arr = T(k); return Array.isArray(arr) && arr.length ? `<h4>${termL(ctx, en, fr)}</h4>${traitList(ctx, arr)}` : ''; };
   return `<article class="pr-sb" data-key="sb-${esc(key || x.id || main)}">
     <h3>${esc(main)}${count > 1 ? ` <small>× ${count}</small>` : ''}</h3>${sub ? `<p class="pr-sb-fr">${esc(sub)}</p>` : ''}
-    <p class="pr-sb-sub" lang="en">${esc([x.sz, x.ty].filter(Boolean).join(' '))}${x.al ? `, ${esc(x.al)}` : ''}</p>
-    ${kv([[termL(ctx, 'AC', 'CA'), esc(x.ac ?? '')], [termL(ctx, 'Initiative', 'Initiative'), init], [termL(ctx, 'HP', 'PV'), x.hp != null ? `${esc(x.hp)}${x.hd ? ` (${esc(x.hd)})` : ''}` : ''], [termL(ctx, 'Speed', 'Vitesse'), `<span lang="en">${esc(x.spd || '')}</span>`]])}
+    ${vf?.ty ? `<p class="pr-sb-sub" lang="fr">${esc(vf.ty)}</p>` : `<p class="pr-sb-sub" lang="en">${esc([x.sz, x.ty].filter(Boolean).join(' '))}${x.al ? `, ${esc(x.al)}` : ''}</p>`}
+    ${kv([[termL(ctx, 'AC', 'CA'), esc(x.ac ?? '')], [termL(ctx, 'Initiative', 'Initiative'), init], [termL(ctx, 'HP', 'PV'), x.hp != null ? `${esc(x.hp)}${x.hd ? ` (${esc(x.hd)})` : ''}` : ''], [termL(ctx, 'Speed', 'Vitesse'), `<span lang="${vf?.spd ? 'fr' : 'en'}">${esc(T('spd') || '')}</span>`]])}
     ${ab}
-    ${kv([[termL(ctx, 'Skills', 'Compétences'), esc(x.sk || '')], [termL(ctx, 'Vulnerabilities', 'Vulnérabilités'), esc(x.vul || '')], [termL(ctx, 'Resistances', 'Résistances'), esc(x.res || '')],
-      [termL(ctx, 'Immunities', 'Immunités'), esc([x.imm, x.ci].filter(Boolean).join(semi(ctx)))], [termL(ctx, 'Gear', 'Équipement'), esc(x.gear || '')], [termL(ctx, 'Senses', 'Sens'), esc(x.sen || '')],
-      [termL(ctx, 'Languages', 'Langues'), esc(x.lng || '')], [termL(ctx, 'CR', 'FP'), x.cr != null ? `${esc(crLabel(x.cr))}${x.xp != null ? ` (${esc(ctx.fmtNum(x.xp))} XP${x.pb ? ` · ${termL(ctx, 'PB', 'BM')} +${esc(x.pb)}` : ''})` : ''}` : '']])}
-    <div class="pr-sb-body" lang="en">${sec('Traits', 'Traits', x.tr)}${sec('Actions', 'Actions', x.ac_)}${sec('Bonus Actions', 'Actions bonus', x.ba)}${sec('Reactions', 'Réactions', x.re)}${sec('Legendary Actions', 'Actions légendaires', x.la)}</div></article>`;
+    ${kv([[termL(ctx, 'Skills', 'Compétences'), esc(T('sk') || '')], [termL(ctx, 'Vulnerabilities', 'Vulnérabilités'), esc(T('vul') || '')], [termL(ctx, 'Resistances', 'Résistances'), esc(T('res') || '')],
+      [termL(ctx, 'Immunities', 'Immunités'), esc(vf?.imm || [x.imm, x.ci].filter(Boolean).join(semi(ctx)))], [termL(ctx, 'Gear', 'Équipement'), esc(T('gear') || '')], [termL(ctx, 'Senses', 'Sens'), esc(T('sen') || '')],
+      [termL(ctx, 'Languages', 'Langues'), esc(T('lng') || '')], [termL(ctx, 'CR', 'FP'), x.cr != null ? `${esc(crLabel(x.cr))}${x.xp != null ? ` (${esc(ctx.fmtNum(x.xp))} XP${x.pb ? ` · ${termL(ctx, 'PB', 'BM')} +${esc(x.pb)}` : ''})` : ''}` : '']])}
+    <div class="pr-sb-body" lang="${vf ? 'fr' : 'en'}">${sec('Traits', 'Traits', 'tr')}${sec('Actions', 'Actions', 'ac_')}${sec('Bonus Actions', 'Actions bonus', 'ba')}${sec('Reactions', 'Réactions', 're')}${sec('Legendary Actions', 'Actions légendaires', 'la')}</div></article>`;
 }
 /** PNJ maison d'une rencontre (pas de fiche) : nom, CA, PV, XP. */
 function npcBlockHtml(ctx, l, i) {

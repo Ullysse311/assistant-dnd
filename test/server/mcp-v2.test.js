@@ -398,13 +398,14 @@ test('cartes : brouillard appliqué par le serveur (joueur, invité), tout pour 
 test('statistiques SRD des monstres : réglage du MJ (jamais, après révélation, toujours), comme dans l’appli', async () => {
   const { gm, julien, cid } = P;
   const setMode = (m) => gm.patch(`/api/campaigns/${cid}`, { settings: { srdStats: m } });
-  const STATS = /Scimitar|\bCA 15\b|\bPV 7\b|FP 1\/4/;
+  // 4.0 (srd-francais) : un compte en français lit le texte officiel français (Cimeterre) ; aucun des deux ne doit fuir
+  const STATS = /Scimitar|Cimeterre|\bCA 15\b|\bPV 7\b|FP 1\/4/;
   await setMode('never');
   const hid = await okCall('julien', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' });
   assert.match(textOf(hid), /Statistiques cachées : le MJ a choisi de ne jamais/);
   assert.ok(!STATS.test(textOf(hid)), textOf(hid));
   assert.equal(hid.structuredContent.statsHidden, true);
-  assert.ok(!JSON.stringify(hid.structuredContent).includes('Scimitar'));
+  assert.ok(!/Scimitar|Cimeterre/.test(JSON.stringify(hid.structuredContent)));
   const lk = await okCall('julien', 'srd_lookup', { q: 'goblin', kind: 'monster' });
   assert.ok(!/FP \d/.test(textOf(lk)), textOf(lk));
   assert.ok(lk.structuredContent.items.every((h) => !/FP/.test(h.sub)));
@@ -412,14 +413,14 @@ test('statistiques SRD des monstres : réglage du MJ (jamais, après révélatio
   assert.ok(se.structuredContent.srd.filter((h) => h.kind === 'monstre').every((h) => !/FP/.test(h.sub)));
   assert.match(textOf(await okCall('invite', 'srd_get', { kind: 'monster', id: 'goblin-warrior' })), /Statistiques cachées/);
   // le MJ voit toujours tout
-  assert.match(textOf(await okCall('noah', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /Scimitar/);
+  assert.match(textOf(await okCall('noah', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /Cimeterre/);
   // après révélation : fiche de créature publiée par le MJ → visible ; fiche privée d'un joueur → non
   await setMode('revealed');
   assert.match(textOf(await okCall('julien', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /pas encore révélées/);
   await julien.post(E(cid), { type: 'creature', title: 'Mon gobelin', data: { srd: { kind: 'monstre', id: 'goblin-warrior' } } });
   assert.match(textOf(await okCall('julien', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /pas encore révélées/);
   await gm.post(E(cid), { type: 'creature', title: 'Gobelins du bois', visibility: 'group', data: { srd: { kind: 'monstre', id: 'goblin-warrior' } } });
-  assert.match(textOf(await okCall('julien', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /Scimitar/);
+  assert.match(textOf(await okCall('julien', 'srd_get', { kind: 'monstre', id: 'goblin-warrior' })), /Cimeterre/);
   assert.match(textOf(await okCall('julien', 'srd_get', { kind: 'monstre', id: 'aboleth' })), /pas encore révélées/);
   // une fiche « MJ » (non publiée) ne révèle rien aux joueurs
   await gm.post(E(cid), { type: 'creature', title: 'Aboleth du lac', visibility: 'gm', data: { srd: { kind: 'monstre', id: 'aboleth' } } });

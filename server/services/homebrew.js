@@ -389,7 +389,7 @@ export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
  * @param {import('../lib/types.js').Actor} actor
  * @param {string} kind
  * @param {string} id
- * @param {{ throwHidden?: boolean }} [o]
+ * @param {{ throwHidden?: boolean, lang?: string }} [o] lang 'fr' : textes officiels du SRD français joints (item.vf) et mention française
  * @returns {{ kind: string, item: any, homebrew?: { id: string, published: boolean, version: number }, ruleset: string, attribution: string|null, hidden?: boolean } | null}
  */
 export function getRef(ctx, actor, kind, id, o = {}) {
@@ -398,9 +398,9 @@ export function getRef(ctx, actor, kind, id, o = {}) {
   const hb = HB_KINDS.includes(k) ? byRef(ctx, actor, k, id) : null;
   if (hb) return { kind: k, item: hb.data, homebrew: { id: hb.id, published: hb.published, version: hb.version }, ruleset, attribution: null };
   if (onlyKinds(ctx, actor.campaignId).includes(k)) return null;
-  const rec = srd.get(ctx, k, String(id), { ruleset });
+  const rec = srd.get(ctx, k, String(id), { ruleset, lang: o.lang });
   if (!rec) return null;
   const hidden = isHiddenRef(ctx, actor.campaignId, k, rec.id ?? id);
   if (hidden && !actor.isGm) { if (o.throwHidden) throw hiddenError(); return null; }
-  return { kind: k, item: rec, ruleset, attribution: srd.attributionOf(ruleset), ...(hidden ? { hidden: true } : {}) };
+  return { kind: k, item: rec, ruleset, attribution: srd.attributionOf(ruleset, rec.vf ? o.lang : 'en'), ...(hidden ? { hidden: true } : {}) };
 }

@@ -50,12 +50,15 @@ export function srdSub(r, lang = 'fr') {
 }
 
 const indexMemo = new WeakMap();
-/** Index de recherche : lignes [genre, id, en, fr, sous-titre] de srd-index.json + classes de srd-classes.json. */
+/**
+ * Index de recherche : lignes [genre, id, en, fr, sous-titre, alias] de srd-index.json + classes de srd-classes.json.
+ * 4.0 : `fr` est le nom officiel du SRD français ; `alias`, l'ancien nom français, reste cherchable.
+ */
 export function buildIndex(raw, classes) {
   if (!Array.isArray(raw)) return [];
   const memo = indexMemo.get(raw);
   if (memo && memo.classes === classes) return memo.list;
-  const list = raw.map(([kind, id, en, fr, sub]) => ({ kind, id, en, fr: fr || '', sub, key: norm(`${en} ${fr || ''}`) }));
+  const list = raw.map(([kind, id, en, fr, sub, alias]) => ({ kind, id, en, fr: fr || '', sub, ...(alias ? { alias } : {}), key: norm(`${en} ${fr || ''}${alias ? ` ${alias}` : ''}`) }));
   for (const c of classes?.classes || []) list.push({ kind: 'classe', id: c.id, en: c.n, fr: c.fr || '', sub: `Classe · d${c.hd}`, key: norm(`${c.n} ${c.fr || ''}`) });
   indexMemo.set(raw, { classes, list });
   return list;
@@ -73,6 +76,7 @@ export function searchIndex(list, q, { kinds = null, limit = 60 } = {}) {
     const en = norm(r.en), fr = norm(r.fr);
     let s = 0;
     if (en === n || fr === n) s += 100;
+    else if (r.alias && norm(r.alias) === n) s += 90;
     if (en.startsWith(n) || fr.startsWith(n)) s += 50;
     if (words.every((w) => r.key.split(/[^a-z0-9]+/).some((x) => x.startsWith(w)))) s += 20;
     s -= r.key.length / 100;

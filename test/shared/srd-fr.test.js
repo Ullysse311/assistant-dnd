@@ -1,0 +1,139 @@
+/* SRD 5.2.1 officiel en français (4.0, chantier srd-francais) : couverture des données françaises (web/data/fr), noms
+   officiels et alias, logique d'affichage (shared/srd-fr.js) ; contrôles ponctuels contre le PDF français (variable
+   FR_SRD_PDF, sautés sans le PDF ou sans pdftohtml, comme SRD_PDF pour le PDF anglais). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { frPdfPath, hasPdftohtml } from '../../scripts/rulesets/srd-fr-texte.mjs';
+import { FR_FILES, FR_FILE_OF, joinVf, texte, langue, vfOf, frUrlOf, nomCapacite, hasFr, SRD52_ATTRIBUTION_FR } from '../../shared/srd-fr.js';
+import { RULESETS } from '../../shared/rulesets.js';
+
+const data = (f) => JSON.parse(fs.readFileSync(new URL(`../../web/data/${f}`, import.meta.url), 'utf8'));
+const fr = (f) => data(`fr/${f}`);
+
+/**
+ * Fiches anglaises sans pendant français, avec la raison. Toute autre fiche du SRD 5.2.1 doit avoir son texte français.
+ * - monstres « legacy » : formes des lycanthropes et du vampire reprises du SRD 5.1 (2014) pour les campagnes existantes ;
+ *   le SRD 5.2.1 (anglais comme français) n'en a pas de profil séparé.
+ */
+const EXCEPTIONS = {
+  monstre: new Map(data('srd-monstres.json').filter((m) => m.legacy).map((m) => [m.id, 'forme héritée du SRD 5.1, sans profil dans le SRD 5.2.1'])),
+  // règles hors glossaire (chapitres « Comment jouer », « Création de personnage », « Boîte à outils ») : pas encore extraites
+  regle: new Map(data('srd-regles.json').filter((r) => !r.id.startsWith('g-')).map((r) => [r.id, 'chapitre hors glossaire, pas encore extrait'])),
+};
+
+test('couverture : chaque sort, monstre, objet magique et entrée du glossaire a son texte français (ou est une exception motivée)', () => {
+  const cas = [['sort', 'srd-sorts.json'], ['monstre', 'srd-monstres.json'], ['objet', 'srd-objets.json'], ['regle', 'srd-regles.json']];
+  for (const [kind, file] of cas) {
+    const en = data(file), vf = fr(file);
+    const ex = EXCEPTIONS[kind] || new Map();
+    for (const x of en) {
+      if (ex.has(x.id)) { assert.ok(!vf[x.id], `${kind} ${x.id} : exception mais texte présent (retirer l'exception)`); continue; }
+      const v = vf[x.id];
+      assert.ok(v, `${kind} ${x.id} (${x.n}) : pas de texte français`);
+      assert.ok(v.n && v.n.length > 1, `${kind} ${x.id} : nom français`);
+      if (kind === 'monstre') assert.ok(v.ty && (v.ac_ || v.tr || v.sen), `${x.id} : profil français incomplet`);
+      else assert.ok(v.d && v.d.length > 10, `${kind} ${x.id} : description française`);
+    }
+    // aucune fiche française orpheline
+    const ids = new Set(en.map((x) => x.id));
+    for (const id of Object.keys(vf)) assert.ok(ids.has(id), `${file} : ${id} inconnu des données anglaises`);
+  }
+  assert.equal(Object.keys(fr('srd-sorts.json')).length, 339);
+  assert.equal(Object.keys(fr('srd-objets.json')).length, 277);
+  assert.equal(Object.keys(fr('srd-monstres.json')).length, 349 - 18);
+  assert.equal(Object.keys(fr('srd-regles.json')).length, 155);
+});
+
+test('noms officiels : le nom français des données est celui du SRD français, l’ancien reste un alias de l’index', () => {
+  const idx = data('srd-index.json');
+  const row = (k, id) => idx.find((r) => r[0] === k && r[1] === id);
+  for (const [file, kind] of [['srd-sorts.json', 'sort'], ['srd-monstres.json', 'monstre'], ['srd-objets.json', 'objet']]) {
+    const vf = fr(file);
+    for (const x of data(file)) if (vf[x.id]) { assert.equal(x.fr, vf[x.id].n, `${x.id} : nom officiel`); assert.equal(row(kind, x.id)?.[3], vf[x.id].n, `${x.id} : index`); }
+  }
+  // exemples connus de la VF officielle, avec l'ancien nom en alias
+  assert.deepEqual(row('sort', 'heat-metal').slice(3), ['Métal brûlant', 'Niveau 2 · Transmutation', 'Chauffer le métal']);
+  assert.equal(row('sort', 'shillelagh')[3], 'Crosse des druides');
+  assert.equal(row('sort', 'shillelagh')[5], 'Gourdin magique');
+  assert.equal(row('monstre', 'cultist')[3], 'Sectateur');
+  assert.equal(row('objet', 'bag-of-holding')[3], 'Sac sans fond');
+  assert.equal(row('etat', 'g-incapacitated-condition')[3], 'Neutralisé');
+  // un nom inchangé n'a pas d'alias
+  assert.equal(row('sort', 'fireball')[3], 'Boule de feu');
+  assert.equal(row('sort', 'fireball').length, 5);
+});
+
+test('textes : quelques fiches françaises lues dans le PDF officiel', () => {
+  const s = fr('srd-sorts.json'), m = fr('srd-monstres.json'), o = fr('srd-objets.json'), g = fr('srd-regles.json');
+  assert.equal(s.fireball.rng, '45 m');
+  assert.equal(s.fireball.dur, 'instantanée');
+  assert.match(s.fireball.d, /^Une zébrure éblouissante jaillit de vous/);
+  assert.match(s.fireball.hl, /1d6 par niveau d’emplacement au-delà du 3e/);
+  assert.match(s.alarm.d, /\*\*Alarme mentale\.\*\* L’alarme vous alerte par un signal psychique/);
+  assert.equal(s['vicious-mockery'].ct, 'action');
+  assert.equal(m['goblin-warrior'].ty, 'Fée (Gobelinoïde) de taille P, Chaotique Neutre');
+  assert.deepEqual(m['goblin-warrior'].ac_.map((x) => x[0]), ['Cimeterre', 'Arc court']);
+  assert.deepEqual(m['adult-red-dragon'].la.map((x) => x[0]).slice(1), ['Autorité naturelle', 'Rayons ignés', 'Assaut incisif']);
+  assert.deepEqual(m['adult-red-dragon'].al, ['tr', 'ac_', 'la']);
+  assert.match(o['bag-of-holding'].d, /250 kg/);
+  assert.equal(o['armor-2'].n, 'Armure +2');
+  assert.equal(o['horn-of-valhalla-2'].n, 'Cor du Valhalla en airain');
+  assert.match(g['g-prone-condition'].d, /^Tant que vous avez l’état À terre/);
+  // aucune césure restée au milieu d'un mot, aucun titre en ligne coupé
+  const textes = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(textes) : []);
+  const all = textes([s, m, o, g]).join('\n');
+  assert.ok(!/[a-zé]- [a-zé]{3,}/.test(all.replace(/(?:au|vis|c’est|peut|celui|celle|ceux|elle|lui|eux|nous|vous|soi|là|demi|non|quasi|semi|sous|sur|contre|après|avant|arrière|avant|grand|haut|bas|mi|plein|porte|tire|garde|chauve|arc|chef|belle|beau|ex|néo|post|pré|anti)- /gi, '')), 'césure mal recollée');
+});
+
+test('affichage : texte(lang, fiche, champ), langue, fiches jointes (vf), nom de capacité', () => {
+  const rec = { id: 'x', n: 'Rend', d: 'Hit.', ac_: [['Rend', 'Hit'], ['Bite', 'Hit']] };
+  const [j] = joinVf([rec], { x: { d: 'Touché.', ac_: [['Saignée', 'Touché'], ['Morsure', 'Touché']], al: ['ac_'] } });
+  assert.notEqual(j, rec, 'copie');
+  assert.equal(rec.vf, undefined, 'fiche anglaise intacte');
+  assert.equal(texte('fr', j, 'd'), 'Touché.');
+  assert.equal(texte('en', j, 'd'), 'Hit.');
+  assert.equal(texte('fr', rec, 'd'), 'Hit.');
+  assert.equal(langue('fr', j, 'd'), 'fr');
+  assert.equal(langue('en', j, 'd'), 'en');
+  assert.equal(vfOf('en', j), null);
+  assert.equal(nomCapacite('fr', j, 'ac_', 'Bite'), 'Morsure');
+  assert.equal(nomCapacite('en', j, 'ac_', 'Bite'), 'Bite');
+  assert.equal(nomCapacite('fr', j, 'ba', 'Bite'), 'Bite', 'section non rangée : nom anglais');
+  assert.equal(frUrlOf('/data/srd-sorts.json'), '/data/fr/srd-sorts.json');
+  assert.equal(frUrlOf('/data/rulesets/srd51/srd-sorts.json'), null, 'seul le SRD 5.2.1 a sa version française');
+  assert.equal(frUrlOf('/data/lexique.json'), null);
+  assert.ok(hasFr('srd52') && !hasFr('srd51') && !hasFr('a5e'));
+  for (const f of new Set(Object.values(FR_FILE_OF))) assert.ok(FR_FILES.includes(f));
+  for (const f of FR_FILES) assert.ok(fs.existsSync(new URL(`../../web/data/fr/${f}`, import.meta.url)), f);
+});
+
+test('attribution : mention officielle française, distincte de l’anglaise, sans autre mention de l’éditeur', () => {
+  assert.match(SRD52_ATTRIBUTION_FR, /^Cette œuvre inclut du matériel issu du System Reference Document 5\.2\.1 \(« SRD 5\.2\.1 »\) de Wizards of the Coast LLC/);
+  assert.match(SRD52_ATTRIBUTION_FR, /https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/legalcode\.$/);
+  assert.notEqual(SRD52_ATTRIBUTION_FR, RULESETS.srd52.attribution);
+});
+
+// ------------------------------------------------------------ contrôles contre le PDF français
+const pdf = frPdfPath();
+const skip = !pdf || !hasPdftohtml() ? 'PDF du SRD français ou pdftohtml absent (FR_SRD_PDF)' : false;
+
+test('PDF français : l’extraction redonne exactement les données commitées (script reproductible)', { skip }, async () => {
+  const { extraire } = await import('../../scripts/rulesets/srd-fr.mjs');
+  const res = extraire(pdf);
+  for (const [g, file] of [['sorts', 'srd-sorts.json'], ['monstres', 'srd-monstres.json'], ['objets', 'srd-objets.json'], ['regles', 'srd-regles.json']]) {
+    assert.deepEqual(res[g].out, fr(file), `${file} : relancer node scripts/rulesets/srd-fr.mjs`);
+  }
+  assert.equal(res.sorts.fr.length, 339, 'sorts lus');
+  assert.ok(res.monstres.fr.length >= 331, 'profils lus');
+});
+
+test('PDF français : mention légale de la page 1 et quelques textes lus directement', { skip }, async () => {
+  const { lirePdf } = await import('../../scripts/rulesets/srd-fr-texte.mjs');
+  const { lignes } = lirePdf(pdf);
+  const p1 = execFileSync('pdftotext', ['-f', '1', '-l', '1', pdf, '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ').replace(/\/ legalcode/g, '/legalcode');
+  assert.ok(p1.includes(SRD52_ATTRIBUTION_FR), 'mention française de la page « Informations légales »');
+  const txt = lignes.map((l) => l.text).join('\n');
+  for (const n of ['Boule de feu', 'Crosse des druides', 'Sac sans fond', 'Combattant gobelin', 'Dragon rouge adulte']) assert.ok(txt.includes(n), n);
+});

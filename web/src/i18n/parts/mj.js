@@ -69,9 +69,9 @@ export default {
     'mj.zoom.out': 'Dézoomer',
     'mj.zoom.reset': 'Vue d’ensemble',
     'mj.zoom.hint': 'Pince ou molette pour zoomer, glisse pour te déplacer ; au clavier : flèches, + et −, 0 pour tout voir.',
-    // attribution CC-BY-4.0 : texte officiel du SRD 5.2.1, en anglais et sans autre mention (SRD p. 1, chantier R2 / F3)
-    'mj.srdAttrib': 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
-    'mj.srdAttribShort': 'This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.',
+    // attribution CC-BY-4.0 : texte officiel du SRD 5.2.1 (en français : mention officielle du SRD français, 4.0), sans autre mention
+    'mj.srdAttrib': 'Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse https://creativecommons.org/licenses/by/4.0/legalcode.',
+    'mj.srdAttribShort': 'Cette œuvre inclut du matériel issu du System Reference Document 5.2.1 (« SRD 5.2.1 ») de Wizards of the Coast LLC, disponible à l’adresse https://www.dndbeyond.com/srd. Le SRD 5.2.1 est régi par la Licence Creative Commons Attribution 4.0 International, disponible à l’adresse https://creativecommons.org/licenses/by/4.0/legalcode.',
     'mj.hpState.unhurt': 'Indemne',
     'mj.hpState.hurt': 'Blessé',
     'mj.hpState.bloodied': 'En sang',
