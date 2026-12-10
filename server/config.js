@@ -57,6 +57,11 @@ export function loadConfig(env = process.env) {
     // 3.2 (lot 10, BK9) : faux webhook Discord local (http://127.0.0.1:<port>/api/webhooks/…) accepté pour les tests de
     // bout en bout ; ignoré en production
     testDiscord: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_DISCORD === '1',
+    // 4.0 (chantier musique) : identifiant client de l'application Spotify de l'hébergeur (services/spotify.js) ; vide :
+    // aucune fonction Spotify. Adresse de retour à déclarer chez Spotify : <BASE_URL>/api/spotify/retour
+    spotifyClientId: String(env.SPOTIFY_CLIENT_ID || '').trim(),
+    // doublure locale de Spotify pour les tests de bout en bout (server/lib/spotify-doublure.js) ; ignorée en production
+    testSpotify: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_SPOTIFY === '1',
     testClock: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_HORLOGE && !Number.isNaN(Date.parse(env.GRIMOIRE_TEST_HORLOGE)) ? new Date(Date.parse(env.GRIMOIRE_TEST_HORLOGE)).toISOString() : null,
     secret,
     // 2.7 (A5) : pas de clé du serveur dans un environnement d'essai (ses requêtes seraient payées pour une copie de test)

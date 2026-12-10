@@ -196,6 +196,9 @@ async function erase(ctx, u) {
     // bibliothèque personnelle du MJ (3.2, MJ6 ; migration 028) : propre au compte, elle part avec lui (fichiers compris)
     run('library', 'DELETE FROM gm_library_files WHERE item_id IN (SELECT id FROM gm_library WHERE owner_id = ?)', uid);
     run('library', 'DELETE FROM gm_library WHERE owner_id = ?', uid);
+    // 4.0 (musique ; migration 030) : compte Spotify lié (jetons chiffrés) et playlists de campagne choisies
+    run('account', 'DELETE FROM music_accounts WHERE user_id = ?', uid);
+    run('account', 'DELETE FROM music_playlists WHERE user_id = ?', uid);
     ctx.db.prepare('UPDATE error_log SET user_id = NULL WHERE user_id = ?').run(uid);
     // dons qu'il avait faits et qui attendaient : annulés (ses fiches n'existent plus)
     run('giftsCancelled', "UPDATE gifts SET status = 'cancelled', answered_at = ? WHERE from_user = ? AND status = 'pending'", t, uid);

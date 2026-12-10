@@ -76,6 +76,8 @@ export async function createApp(ctx) {
         'media-src': ["'self'", 'blob:'],
         'worker-src': ["'self'"],
         'manifest-src': ["'self'"],
+        // 4.0 (musique) : le seul cadre extérieur permis est le lecteur YouTube sans témoins de l'écran de table
+        'frame-src': ["'self'", 'https://www.youtube-nocookie.com'],
         'object-src': ["'none'"],
         'base-uri': ["'self'"],
         'frame-ancestors': ["'none'"],

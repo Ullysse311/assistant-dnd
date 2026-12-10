@@ -38,6 +38,7 @@ const FIELDS = {
   'nom de la campagne': 'campaign name', 'joueurs': 'players', // demandes d'accès des MJ (3.2, AD7)
   'campagnes': 'number of campaigns', 'place': 'storage', 'requêtes IA': 'AI requests', 'période': 'period', // MJ autonomes et quotas (2.6, A13)
   'niveau': 'level', // message à tous (2.7, A7)
+  'lien': 'link', 'coin': 'corner', // musique (4.0)
   'apparence': 'appearance', 'base': 'base item', 'catégorie': 'category', 'effets': 'effects', 'moyen': 'way', // objets non identifiés (3.1, JO11)
   'salaire': 'wage', 'charge': 'carrying capacity', 'part': 'loot share', // suivants (2.9, M12)
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
@@ -540,6 +541,25 @@ const EXACT = {
   'Ce visuel n’est plus affiché.': 'This picture is no longer shown.',
   'Cette proposition a déjà reçu une réponse.': 'This suggestion has already been answered.',
   'Réglage « visuels acceptés d’office » : oui ou non attendu.': 'Setting “accept pictures automatically”: yes or no expected.',
+  // 4.0 (chantier musique) : compte Spotify lié, régie, playlists de campagne, YouTube sur l'écran de table
+  'Spotify n’est pas configuré sur ce serveur.': 'Spotify is not set up on this server.',
+  'Lie d’abord ton compte Spotify (Réglages → Musique).': 'Link your Spotify account first (Settings → Music).',
+  'Les commandes de lecture demandent un compte Spotify Premium.': 'Playback controls need a Spotify Premium account.',
+  'Aucun appareil Spotify actif : ouvre Spotify sur la télé ou l’enceinte, puis choisis-la ici.': 'No active Spotify device: open Spotify on the TV or speaker, then pick it here.',
+  'Spotify a refusé l’accès : lie de nouveau ton compte (Réglages → Musique).': 'Spotify refused access: link your account again (Settings → Music).',
+  'Spotify refuse ce compte : l’administrateur doit l’ajouter aux utilisateurs de son application Spotify.': 'Spotify refuses this account: the administrator must add it to the users of their Spotify app.',
+  'Spotify reçoit trop de demandes : réessaie dans un instant.': 'Spotify is getting too many requests: try again in a moment.',
+  'Spotify a refusé la demande.': 'Spotify refused the request.',
+  'Spotify ne répond pas.': 'Spotify is not answering.',
+  'Environnement d’essai : rien n’est envoyé à Spotify.': 'Test environment: nothing is sent to Spotify.',
+  'Choisis d’abord la playlist de la campagne.': 'Choose the campaign playlist first.',
+  'Aucune vidéo YouTube sur l’écran de table.': 'No YouTube video on the table screen.',
+  'Appareil Spotify inconnu.': 'Unknown Spotify device.',
+  'Lien Spotify invalide (playlist, album ou morceau).': 'Invalid Spotify link (playlist, album or track).',
+  'Choisis un appareil Spotify.': 'Choose a Spotify device.',
+  'Playlist Spotify inconnue.': 'Unknown Spotify playlist.',
+  'Morceaux : de 1 à 10 à la fois.': 'Tracks: from 1 to 10 at a time.',
+  'Lien YouTube invalide (vidéo ou playlist).': 'Invalid YouTube link (video or playlist).',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {
