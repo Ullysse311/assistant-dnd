@@ -216,9 +216,12 @@ async function jetonValide(ctx, userId, { force = false } = {}) {
 }
 
 // ------------------------------------------------------------ appels à l'API
-/** Une requête à l'API de Spotify avec ce jeton : { ok, status, body }. */
-async function requete(ctx, token, method, path, { query, body } = {}) {
-  const q = query ? `?${new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString()}` : '';
+/** Une requête à l'API de Spotify avec ce jeton : { ok, status, body }.
+ * @param {any} ctx @param {string} token @param {string} method @param {string} path
+ * @param {{ query?: Record<string, unknown>, body?: unknown }} [o] */
+async function requete(ctx, token, method, path, o = {}) {
+  const { query, body } = o;
+  const q = query ? `?${new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => /** @type {[string, string]} */ ([k, String(v)]))).toString()}` : '';
   let r;
   try {
     r = await fetchOf(ctx)(`${API}${path}${q === '?' ? '' : q}`, {

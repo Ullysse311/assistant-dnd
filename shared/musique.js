@@ -40,6 +40,9 @@ const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f]/g;
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Ligne de texte propre (sans caractère de contrôle, espaces réduits), bornée. */
+/** Texte d'affichage nettoyé (caractères de contrôle retirés, espaces réduits), coupé à `max`.
+ * @param {unknown} v
+ * @param {number} [max] */
 export const cleanTitle = (v, max = MUSIC.title) => (typeof v === 'string' || typeof v === 'number' ? String(v).replace(CONTROL_RE, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /**
@@ -49,6 +52,7 @@ export const cleanTitle = (v, max = MUSIC.title) => (typeof v === 'string' || ty
 export function parseSpotify(input) {
   const s = String(input ?? '').trim();
   if (!s || s.length > 300) return null;
+  /** @type {Array<string|null>|null} */
   let m = /^spotify:(playlist|track|album):([A-Za-z0-9]{22})$/.exec(s);
   if (!m) {
     let u;
