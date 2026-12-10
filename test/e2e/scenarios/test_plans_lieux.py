@@ -6,7 +6,7 @@ Plateau : Tobin (personnage de julien) dans la pièce, un Goblin dehors, dans l'
 julien (français, téléphone 390) : le plan (murs, porte) est dessiné, le Goblin n'est ni dans la page ni dans la
 réponse du serveur tant que la porte est fermée. noah choisit la case devant la porte et l'ouvre en direct : le Goblin
 apparaît chez julien ; refermée, il disparaît de nouveau. Téléphone tactile 390 pour le MJ : outils du plan sans
-débordement, cibles de 44 px.
+débordement, cibles de 44 px, une fenêtre posée au doigt puis annulée.
 Second scénario : noah importe un fichier Universal VTT fabriqué pour les tests (taverne 8 × 6, cloison, porte, lumière),
 ajoute un étage, passe de l'un à l'autre par la barre « Floors », relie un escalier à l'étage et prend le passage.
 Captures plans_* dans test/e2e/shots."""
@@ -260,6 +260,17 @@ def _plans(b, st):
     assert small == 0, f'{small} outils de moins de 44 px'
     issues = pt.evaluate(A11Y); assert not issues, issues
     shot(pt, 'plans_outils_en_390', full_page=True)
+    # au doigt : une fenêtre posée sur le mur nord de la pièce, puis annulée
+    pt.click('[data-a="ct-tool"][data-t="p-door"]'); settle(pt, 300)
+    pt.click('label:has(input[data-a="pl-opening"][value="n"])'); settle(pt, 200)
+    north = 1 * COLS + 3   # bord haut de la case (3, 1)
+    assert unrle(plan_of(pt, B, mid)['eh'])[north] == 'w'
+    box = stage(pt)
+    pt.touchscreen.tap(box['x'] + box['width'] * 3.5 / COLS, box['y'] + box['height'] * 1 / ROWS)
+    wait_saved(pt)
+    assert unrle(plan_of(pt, B, mid)['eh'])[north] == 'n', 'fenêtre posée au doigt'
+    pt.click('[data-a="ct-undo"]'); wait_saved(pt)
+    assert unrle(plan_of(pt, B, mid)['eh'])[north] == 'w', 'annuler remet le mur'
     clean(pt)
     assert not pt.errors, pt.errors
 
