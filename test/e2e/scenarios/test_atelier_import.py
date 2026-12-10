@@ -97,7 +97,7 @@ def t_atelier_import(b):
         miss.locator('[data-sa="newspell"]').click(); settle(pn, 500)
         f = top(pn)
         assert f.locator('#f-n').input_value() == 'Lantern of Nowhere'
-        f.locator('#f-lvl').fill('1')
+        f.locator('#f-lvl').select_option('1')
         f.locator('#f-d').fill('Une lanterne pâle et imaginaire flotte à côté de vous.')
         f.locator('[data-ok]').click(); settle(pn, 700)
         d = top(pn)
