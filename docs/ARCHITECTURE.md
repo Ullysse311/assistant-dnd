@@ -21,7 +21,7 @@ Plateforme de groupe pour le jeu de rôle en SRD 5.2.1 (autres versions de règl
 - Connecteur Claude : `@modelcontextprotocol/sdk` (Streamable HTTP) + serveur OAuth 2.1 maison (DCR, PKCE S256, refresh tournant).
 - IA dans l'appli (facultative) : `@anthropic-ai/sdk`, clé du joueur sinon clé de la campagne, sinon fonction masquée.
 - Notifications : Web Push (`web-push`, clés VAPID).
-- Client : `web/src/**` → esbuild (ESM découpé, 2.7 ; trois étages en 3.0 : socle, noyau de campagne, vues à la demande) → `web/dist/app.js` (entrée), `web/dist/chunks/*` (morceaux, textes par zone, feuilles par écran et par thème, amorce ; noms à empreinte) + `web/dist/app.css`, précompressés (Brotli, gzip). PWA (manifest + service worker). Vues MCP Apps du connecteur : `web/src/mcp-apps/*.js` → `web/dist/mcp-apps/<vue>.html` (pages autonomes, `scripts/mcp-apps.mjs`).
+- Client : `web/src/**` → esbuild (ESM découpé, 2.7 ; trois étages en 3.0 : socle, noyau de campagne, vues à la demande) → `web/dist/app.js` (entrée), `web/dist/chunks/*` (morceaux, textes par zone, feuilles par écran et par thème, amorce ; noms à empreinte) + `web/dist/app.css`, précompressés (Brotli, gzip). PWA (manifest + service worker). Vues MCP Apps du connecteur : `web/src/mcp-apps/*.js` → `web/dist/mcp-apps/<vue>.html` (pages autonomes, `scripts/mcp-apps.mjs`). Textes et feuilles d'un morceau chargé par `import()` (et de ses imports directs) comptent pour le noyau, même quand une vue l'importe aussi (4.0, finitions-b : création guidée et montée de niveau ouvertes depuis la fiche, importées aussi par « Mes sorts » ; `scripts/decoupage.mjs zonesDesFichiers`).
 - Déploiement : Docker + Caddy (HTTPS automatique), volume `/data`.
 
 ## Arborescence
