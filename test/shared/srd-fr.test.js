@@ -19,8 +19,6 @@ const fr = (f) => data(`fr/${f}`);
  */
 const EXCEPTIONS = {
   monstre: new Map(data('srd-monstres.json').filter((m) => m.legacy).map((m) => [m.id, 'forme héritée du SRD 5.1, sans profil dans le SRD 5.2.1'])),
-  // règles hors glossaire (chapitres « Comment jouer », « Création de personnage », « Boîte à outils ») : pas encore extraites
-  regle: new Map(data('srd-regles.json').filter((r) => !r.id.startsWith('g-')).map((r) => [r.id, 'chapitre hors glossaire, pas encore extrait'])),
 };
 
 test('couverture : chaque sort, monstre, objet magique et entrée du glossaire a son texte français (ou est une exception motivée)', () => {
@@ -43,7 +41,7 @@ test('couverture : chaque sort, monstre, objet magique et entrée du glossaire a
   assert.equal(Object.keys(fr('srd-sorts.json')).length, 339);
   assert.equal(Object.keys(fr('srd-objets.json')).length, 277);
   assert.equal(Object.keys(fr('srd-monstres.json')).length, 349 - 18);
-  assert.equal(Object.keys(fr('srd-regles.json')).length, 155);
+  assert.equal(Object.keys(fr('srd-regles.json')).length, 238, 'glossaire (155), chapitres de règles (48) et boîte à outils (35)');
 });
 
 test('couverture : dons, propriétés et bottes d’armes, poisons (srd-classes.json, par section)', () => {
@@ -79,10 +77,20 @@ test('couverture : dons, propriétés et bottes d’armes, poisons (srd-classes.
 test('noms officiels : le nom français des données est celui du SRD français, l’ancien reste un alias de l’index', () => {
   const idx = data('srd-index.json');
   const row = (k, id) => idx.find((r) => r[0] === k && r[1] === id);
-  for (const [file, kind] of [['srd-sorts.json', 'sort'], ['srd-monstres.json', 'monstre'], ['srd-objets.json', 'objet']]) {
+  for (const [file, kind] of [['srd-sorts.json', 'sort'], ['srd-monstres.json', 'monstre'], ['srd-objets.json', 'objet'], ['srd-regles.json', null]]) {
     const vf = fr(file);
-    for (const x of data(file)) if (vf[x.id]) { assert.equal(x.fr, vf[x.id].n, `${x.id} : nom officiel`); assert.equal(row(kind, x.id)?.[3], vf[x.id].n, `${x.id} : index`); }
+    for (const x of data(file)) if (vf[x.id]) { assert.equal(x.fr, vf[x.id].n, `${x.id} : nom officiel`); assert.equal(row(kind || x.k, x.id)?.[3], vf[x.id].n, `${x.id} : index`); }
   }
+  // chapitres de règles : sections du livre français, tables rendues à la section qui les cite, encadrés à part
+  const rg = fr('srd-regles.json');
+  assert.equal(rg['r-advantage-disadvantage-disadvantage'].n, 'Avantage et Désavantage');
+  assert.equal(row('regle', 'r-advantage-disadvantage-disadvantage')[5], 'Avantage/Désavantage');
+  assert.match(rg['r-skill-proficiencies-roficiencies'].d, /\nAcrobaties Dextérité Rester debout/, 'table « Compétences » dans sa section');
+  assert.doesNotMatch(rg['r-the-bonus-doesnt-stack-s-dont-stack'].d, /Acrobaties/);
+  assert.match(rg['r-marching-order-rching-order'].d, /^Les aventuriers sont censés fixer un ordre de marche/);
+  assert.match(rg['t-xp-budget-per-character'].d, /\n20 6 400 13 200 22 000$/);
+  assert.match(rg['t-thin-ice'].d, /^La glace superficielle peut supporter un poids de 3d10/);
+  assert.match(rg['r-vision-and-light-on-and-light'].d, /\n\*\*Visibilité\.\*\*\n/, 'sous-titres en gras');
   // exemples connus de la VF officielle, avec l'ancien nom en alias
   assert.deepEqual(row('sort', 'heat-metal').slice(3), ['Métal brûlant', 'Niveau 2 · Transmutation', 'Chauffer le métal']);
   assert.equal(row('sort', 'shillelagh')[3], 'Crosse des druides');

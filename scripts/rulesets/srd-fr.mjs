@@ -242,6 +242,211 @@ const scoreGlossaire = (e, f) => {
   return 2 * Math.max(...String(e.fr || '').split(' / ').map((x) => ressemblance(x, f.n))) + 0.3 * ressemblance(e.n, f.n) + 0.5 * jaccard(des(e.d), des(f.d));
 };
 
+// ------------------------------------------------------------ chapitres de règles (Comment jouer, Création, Boîte à outils)
+/**
+ * Fiches « regle » et « outil » (une section du livre chacune) → titre de la section dans le PDF français : [style, titre,
+ * n° d'occurrence (défaut 1), nom affiché]. Style « box » : encadré (titre en petites capitales, texte en GillSans).
+ * Le livre français range parfois les sections autrement (ordre alphabétique des effets d'environnement) : table écrite
+ * à la main, chaque rapprochement vérifié sur le texte.
+ */
+export const SECTIONS_REGLES = {
+  'r-ability-scores-ility-scores': ['h3', 'Valeurs de caractéristique'],
+  'r-ability-modifiers-ty-modifiers': ['h3', 'Modificateurs de caractéristique'],
+  'r-ability-checks-ility-checks': ['h3', 'Tests de caractéristique'],
+  'r-saving-throws-saving-throw': ['h3', 'Jets de sauvegarde'],
+  'r-attack-rolls-attack-rolls': ['h3', 'Jets d’attaque'],
+  'r-advantage-disadvantage-disadvantage': ['h3', 'Avantage et Désavantage'],
+  'r-the-bonus-doesnt-stack-s-dont-stack': ['h3', 'Le bonus ne se cumule pas'],
+  'r-skill-proficiencies-roficiencies': ['h3', 'Maîtrises de compétence'],
+  'r-saving-throw-proficiencies-roficiencies': ['h3', 'Maîtrise des jets de sauvegarde'],
+  'r-equipment-proficiencies-roficiencies': ['h3', 'Maîtrises d’équipement'],
+  'r-roleplaying-roleplaying': ['h3', 'Interprétation'],
+  'r-social-interaction-ability-checks': ['h3', 'Tests de caractéristique', 2],
+  'r-adventuring-equipment-ng-equipment': ['h3', 'Matériel d’aventure'],
+  'r-vision-and-light-on-and-light': ['h3', 'Vision et éclairage'],
+  'r-hiding-ation-hiding': ['h3', 'Se cacher'],
+  'r-interacting-with-objects-with-objects': ['h3', 'Interagir avec des objets'],
+  'r-marching-order-rching-order': ['box', 'ordre de marche', 1, 'Ordre de marche'],
+  'r-hazards-tion-hazards': ['h3', 'Dangers'],
+  'r-travel-ation-travel': ['h3', 'Voyage'],
+  'r-the-order-of-combat-er-of-combat': ['h3', 'L’ordre du combat'],
+  'r-playing-on-a-grid-ng-on-a-grid': ['box', 'jeu sur quadrillage', 1, 'Jeu sur quadrillage'],
+  'r-movement-and-position-and-position': ['h3', 'Déplacement et position'],
+  'r-making-an-attack-ng-an-attack': ['h3', 'Effectuer une attaque'],
+  'r-unseen-attackers-and-targets-s-and-target': ['box', 'assaillants et cibles non visibles', 1, 'Assaillants et cibles non visibles'],
+  'r-cover-combat-cover': ['h3', 'Abri'],
+  'r-ranged-attacks-nged-attacks': ['h3', 'Attaques à distance'],
+  'r-melee-attacks-elee-attacks': ['h3', 'Attaques de corps à corps'],
+  'r-mounted-combat-unted-combat': ['h3', 'Combat monté'],
+  'r-underwater-combat-water-combat': ['h3', 'Combat subaquatique'],
+  'r-hit-points-g-hit-points': ['h3', 'Points de vie'],
+  'r-resting-ling-resting': ['box', 'repos', 1, 'Repos'],
+  'r-damage-rolls-damage-rolls': ['h3', 'Jets de dégâts'],
+  'r-critical-hits-ritical-hits': ['h3', 'Coups critiques'],
+  'r-saving-throws-and-damage-s-and-damage': ['h3', 'Jets de sauvegarde et dégâts'],
+  'r-damage-types-damage-types': ['h3', 'Types de dégâts'],
+  'r-resistance-and-vulnerability-ulnerability': ['h3', 'Résistances et Vulnérabilités'],
+  'r-immunity-ing-immunity': ['h3', 'Immunité'],
+  'r-healing-ling-healing': ['h3', 'Soins'],
+  'r-knocking-out-a-creature-t-a-creature': ['box', 'assommer une créature', 1, 'Assommer une créature'],
+  'r-dropping-to-0-hit-points-o-hit-points': ['h3', 'Tomber à 0 point de vie'],
+  'r-temporary-hit-points-y-hit-points': ['h3', 'Points de vie temporaires'],
+  'r-step-1-choose-class-choose-class': ['h3', 'Étape 1. Choisissez une classe'],
+  'r-step-2-character-origin-acter-origin': ['h3', 'Étape 2. Origines du personnage'],
+  'r-step-3-ability-scores-ility-scores': ['h3', 'Étape 3. Valeurs de caractéristique'],
+  'r-step-4-alignment-er-alignment': ['h3', 'Étape 4. Alignement'],
+  'r-step-5-character-creation-details-tion-details': ['h3', 'Étape 5. Détails du personnage'],
+  'r-gaining-a-level-ning-a-level': ['h3', 'Acquisition d’un niveau'],
+  'r-starting-at-higher-levels-igher-levels': ['h2', 'Commencer à plus haut niveau'],
+  't-travel-pace': ['h2', 'Allure de voyage'],
+  't-good-roads': ['h3', 'Qualité des routes'],
+  't-slower-travelers': ['h3', 'Voyageurs lents'],
+  't-extended-travel': ['h3', 'Voyage prolongé'],
+  't-special-movement': ['h3', 'Déplacement spécial'],
+  't-vehicles': ['h3', 'Véhicules'],
+  't-creating-a-background': ['h2', 'Conception d’historique'],
+  't-1-choose-abilities': ['h3', '1. Choix des caractéristiques'],
+  't-2-choose-a-feat': ['h3', '2. Choix d’un don'],
+  't-3-choose-skill-proficiencies': ['h3', '3. Choix des maîtrises de compétence'],
+  't-4-choose-a-tool-proficiency': ['h3', '4. Choix d’une maîtrise d’outils'],
+  't-5-choose-equipment': ['h3', '5. Choix de l’équipement'],
+  't-curses-and-magical-contagions': ['h2', 'Malédictions et contagions magiques'],
+  't-curses': ['h3', 'Malédictions'],
+  't-magical-contagions': ['h3', 'Contagions magiques'],
+  't-deep-water': ['h3', 'Profondeurs aquatiques'],
+  't-extreme-cold': ['h3', 'Froid extrême'],
+  't-extreme-heat': ['h3', 'Chaleur extrême'],
+  't-frigid-water': ['h3', 'Eau glacée'],
+  't-heavy-precipitation': ['h3', 'Précipitations importantes'],
+  't-high-altitude': ['h3', 'Haute altitude'],
+  't-slippery-ice': ['h3', 'Verglas'],
+  't-strong-wind': ['h3', 'Vent fort'],
+  't-thin-ice': ['h3', 'Glace superficielle'],
+  't-fear-and-mental-stress': ['h2', 'Terreur et grand stress'],
+  't-fear-effects': ['h3', 'Effets de terreur'],
+  't-mental-stress-effects': ['h3', 'Effets de grand stress'],
+  't-poison': ['h2', 'Poison'],
+  't-purchasing-poison': ['h3', 'Achat de poison'],
+  't-harvesting-poison': ['h3', 'Recueillir du poison'],
+  't-sample-poisons': ['h3', 'Exemples de poisons'],
+  't-traps': ['h2', 'Pièges'],
+  't-parts-of-a-trap': ['h3', 'Éléments d’un piège'],
+  't-example-traps': ['h3', 'Exemples de pièges'],
+  't-xp-budget-per-character': ['h4', 'Étape 2. Détermination du budget de PX', 1, 'Budget de PX par personnage'],
+};
+const NIV = { h1: 1, h2: 2, h3: 3, h4: 4 };
+const estBoite = (l) => l.st === 'txt' && /^GillSans$/.test(l.fam) && l.size === 17;
+const estCambria = (l) => /Cambria/.test(l.fam);
+/** Texte d'une suite de lignes : paragraphes du texte courant, une ligne par paragraphe pour les tables (GillSans). */
+function texteMixte(ls) {
+  const out = [];
+  let run = [];
+  const flush = () => { if (run.length) out.push(...paragraphes(run).map((p) => p.md)); run = []; };
+  for (const l of ls) {
+    if (estCambria(l) || l.titre) run.push(l);
+    else { flush(); out.push(mdOf(l.html)); }
+  }
+  flush();
+  return out.filter(Boolean).join('\n');
+}
+/**
+ * Texte d'une section : de son titre au titre suivant de même niveau ou plus haut ; les sous-titres deviennent des titres
+ * en ligne (« **Visibilité.** … »), sauf quand ils sont eux-mêmes des fiches (sous : false) ; les encadrés sont sautés.
+ */
+function corpsSection(lignes, i, niv, sous, tables = new Map()) {
+  const ls = [];
+  let boite = false, j = i + 1;
+  for (; j < lignes.length; j++) {
+    const l = lignes[j];
+    const n = NIV[l.st];
+    if (n && (n <= niv || (!sous && n === niv + 1 && n < 4))) break;
+    if (tables.has(j)) continue;
+    if (n) { boite = false; const t = l.text.trim(); ls.push({ ...l, st: 'txt', fam: 'Cambria', titre: true, ind: 0, html: `<b>${/[.?!:]$/.test(t) ? t : `${t}.`}</b>` }); continue; }
+    if (estBoite(l)) { boite = true; continue; }
+    if (boite && (estCambria(l) || /SemiBold/.test(l.fam))) boite = false;
+    if (boite || l.st !== 'txt') continue;
+    ls.push(l);
+  }
+  return { d: texteMixte(ls), fin: j };
+}
+/**
+ * Tables (titre GillSans-SemiBold puis lignes GillSans) : le livre les place où la mise en page le permet, parfois dans la
+ * section voisine. Map indice de ligne → table ({ titre, debut, lignes }) pour les sortir du texte et les rendre à la
+ * section qui les cite (« la table « Compétences » »), à défaut à celle où elles se trouvent.
+ */
+function tablesDe(lignes, a, b) {
+  const out = new Map();
+  for (let i = a; i < b; i++) {
+    const l = lignes[i];
+    if (!(l.st === 'txt' && /GillSans-SemiBold/.test(l.fam) && l.size >= 16)) continue;
+    const t = { titre: l.text.trim(), debut: i, lignes: [l] };
+    out.set(i, t);
+    let j = i + 1;
+    for (; j < b; j++) {
+      const x = lignes[j];
+      if (NIV[x.st] || estBoite(x) || estCambria(x) || x.st !== 'txt' || (/GillSans-SemiBold/.test(x.fam) && x.size >= 16)) break;
+      t.lignes.push(x); out.set(j, t);
+    }
+    i = j - 1;
+  }
+  return out;
+}
+/** Texte d'un encadré : ses lignes GillSans jusqu'au titre suivant (le texte courant intercalé est sauté). */
+function corpsBoite(lignes, i) {
+  const ls = [];
+  for (let j = i + 1; j < lignes.length; j++) {
+    const l = lignes[j];
+    if (NIV[l.st] || estBoite(l) || /SemiBold/.test(l.fam)) break;
+    if (l.st === 'txt' && /^GillSans$/.test(l.fam) && l.size < 17) ls.push({ ...l, fam: 'Cambria' });
+  }
+  return texte(paragraphes(ls));
+}
+/**
+ * Sections de règles du PDF français, par identifiant de fiche anglaise : { id: { n, d } } (titre introuvable : absente).
+ * @param {any[]} lignes
+ * @returns {Record<string, { n: string, d: string, page: number }>}
+ */
+export function parseRegles(lignes) {
+  const mapped = new Set(Object.values(SECTIONS_REGLES).map(([st, t]) => `${st}:${cle(t)}`));
+  const out = {};
+  // tables des chapitres concernés (jusqu'aux classes, puis la boîte à outils)
+  const classes = lignes.findIndex((l) => l.st === 'h1' && l.text === 'Classes');
+  const outils = lignes.findIndex((l) => l.st === 'h1' && /^Boîte à outils/.test(l.text));
+  const objets = lignes.findIndex((l, i) => i > outils && l.st === 'h1' && l.text === 'Objets magiques');
+  const tables = new Map([...tablesDe(lignes, 0, classes), ...tablesDe(lignes, outils, objets)]);
+  const ranges = [];
+  for (const [id, spec] of Object.entries(SECTIONS_REGLES)) {
+    const [st, t] = /** @type {[string, string]} */ (spec);
+    const occ = Number(spec[2] || 1), nom = /** @type {string | undefined} */ (spec[3]);
+    const k = cle(t);
+    const trouves = lignes.map((l, i) => [l, i]).filter(([l]) => (st === 'box' ? estBoite(l) : l.st === st) && cle(l.text) === k);
+    const hit = trouves[occ - 1];
+    if (!hit) continue;
+    const [l, i] = hit;
+    let d;
+    if (st === 'box') d = corpsBoite(lignes, i);
+    else {
+      // une section dont les sous-sections sont elles-mêmes des fiches s'arrête à la première d'entre elles
+      const niv = NIV[st];
+      const subs = [];
+      for (let j = i + 1; j < lignes.length && !(NIV[lignes[j].st] <= niv); j++) if (NIV[lignes[j].st] === niv + 1) subs.push(lignes[j]);
+      const sous = !subs.some((x) => mapped.has(`${x.st}:${cle(x.text)}`));
+      const r = corpsSection(lignes, i, niv, sous, tables);
+      d = r.d;
+      ranges.push([id, i, r.fin]);
+    }
+    out[id] = { n: nom || l.text.trim(), d, page: l.page };
+  }
+  // chaque table rendue à la section qui la cite, sinon à la plus petite section qui la contient
+  for (const t of new Set(tables.values())) {
+    const cite = Object.keys(out).find((id) => out[id].d.includes(`« ${t.titre} »`));
+    const dedans = ranges.filter(([, a, b]) => t.debut > a && t.debut < b).sort((x, y) => (x[2] - x[1]) - (y[2] - y[1]))[0]?.[0];
+    const id = cite || dedans;
+    if (id) out[id].d = `${out[id].d}\n${texteMixte(t.lignes)}`;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ dons, propriétés et bottes d'armes, poisons
 /** Lignes après un titre (inclus) jusqu'à un autre (exclu), dans l'ordre de lecture. */
 const entre = (lignes, deb, fin) => { const i = lignes.indexOf(deb), j = fin ? lignes.indexOf(fin, i + 1) : lignes.length; return lignes.slice(i + 1, j < 0 ? lignes.length : j); };
@@ -334,6 +539,12 @@ export function extraire(pdf = frPdfPath()) {
     const m = apparier(en, fr, scoreGlossaire, { min: 0.6 });
     // entrées dont le nom français n'a rien de commun avec l'anglais (rapprochement vérifié à la main)
     for (const [id, n] of Object.entries(GLOSSAIRE_MAIN)) { const f = fr.find((x) => x.n === n); if (f && !m.has(id) && ![...m.values()].includes(f)) m.set(id, f); }
+    // chapitres de règles et boîte à outils : sections rapprochées par la table SECTIONS_REGLES
+    const sections = parseRegles(lignes);
+    const tous = lire('srd-regles.json');
+    for (const e of tous) if (sections[e.id]) { m.set(e.id, sections[e.id]); en.push(e); fr.push(sections[e.id]); }
+    const ordre = new Map(tous.map((e, i) => [e.id, i]));
+    en.sort((a, b) => ordre.get(a.id) - ordre.get(b.id));
     res.regles = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, { n: f.n, d: f.d }]; })) };
   }
   {
