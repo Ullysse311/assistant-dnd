@@ -150,9 +150,9 @@ const ligne = (s, actor, code, p, secret = false, by = actor.userId) => s.log.pu
 function nomFrCapacite(ctx, actor, c, bloc, a) {
   if (!c?.srd?.id || !bloc) return null;
   try {
-    const vf = srd.vfOf(ctx, 'monstre', c.srd.id, { ruleset: srd.rulesetFor(ctx, actor.campaignId) });
-    if (!vf) return null;
-    const fr = nomCapacite('fr', { ...bloc, vf }, a.liste, a.nom);
+    const rec = srd.withVf(ctx, 'monstre', { ...bloc, id: c.srd.id }, { ruleset: srd.rulesetFor(ctx, actor.campaignId), lang: 'fr' });
+    if (!rec?.vf) return null;
+    const fr = nomCapacite('fr', rec, a.liste, a.nom);
     return fr && fr !== a.nom ? baseName(fr) || fr : null;
   } catch { return null; }
 }

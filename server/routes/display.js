@@ -33,6 +33,12 @@ export default function (router, ctx) {
     res.set({ 'Content-Type': f.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Referrer-Policy': 'no-referrer' });
     fs.createReadStream(f.file).on('error', () => res.status(404).end()).pipe(res);
   });
+  // 4.0 (finitions-b) : visuel d'un monstre de l'ordre du combat (contrôle de visibilité d'un joueur)
+  router.get('/display/:token/visuels/:vid/image', (req, res) => {
+    const f = display.visuel(ctx, req.params.token, req.params.vid);
+    res.set({ 'Content-Type': f.mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox", 'Referrer-Policy': 'no-referrer' });
+    fs.createReadStream(f.file).on('error', () => res.status(404).end()).pipe(res);
+  });
   // flux temps réel : des avis de changement seulement (« combat », « entry » publiée…) ; l'écran relit alors la vue
   router.get('/display/:token/events', (req, res) => {
     const row = display.resolve(ctx, req.params.token);

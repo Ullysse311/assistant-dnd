@@ -16,6 +16,7 @@ import { roll as rollDice } from '../../shared/rules/dice.js';
 import * as rollrequests from './rollrequests.js';
 import { creatureName, creatureHpState, wildFormOf } from '../../shared/creatures.js';
 import * as followersSvc from './followers.js';
+import { visualFor } from './visuels.js'; // 4.0 (finitions-b) : visuel d'un monstre (jetons du plateau, écran de table)
 import { appliquerPv } from '../../shared/attaque-monstre.js';
 import * as direct from './combat-direct.js'; // 3.0 (lot 4, MJ2 et JO3) : tour de monstre en un geste, réactions hors tour
 import { autourCombat, noterDebutCombat } from './journal-fiche.js'; // 3.1 (lot 5, BK4) : chaque opération au journal
@@ -239,6 +240,11 @@ export function project(ctx, actor, row, memo = {}) {
     }
     return f;
   };
+  const visuels = new Map();
+  const visuelDe = (id) => {
+    if (!visuels.has(id)) { let v = null; try { v = visualFor(ctx, actor, 'monstre', String(id)); } catch { v = null; } visuels.set(id, v ? { id: v.id, url: v.url, v: v.v, alt: v.alt || '' } : null); }
+    return visuels.get(id);
+  };
   const order = (s.order || []).filter((c) => !c.hidden || sees(actor, c)).map((c) => {
     const mine = sees(actor, c);
     const out = { id: c.id, name: c.name, init: c.init, kind: c.kind, characterId: c.characterId || null, ownerId: c.ownerId || null, conditions: c.conditions || [], hidden: !!c.hidden, note: mine ? c.note || '' : undefined, canEdit: c.kind === 'pc' ? (c.ownerId === actor.userId || actor.isGm) : mine };
@@ -274,6 +280,9 @@ export function project(ctx, actor, row, memo = {}) {
       // PV d'un PNJ cachés aux joueurs (sauf « PV visibles ») : ils ne savent que s'il est vaincu
       if (c.hp?.max) { const st = hpState({ hp: c.hp }); if (mine || c.showHp || st === 'down' || st === 'dead') out.hpState = st; }
       if (mine) { out.ac = c.ac ?? null; out.srd = c.srd || null; out.showHp = !!c.showHp; if (c.mon) out.mon = c.mon; }
+      // 4.0 (finitions-b) : visuel de la fiche du monstre que ce lecteur voit (règles de visibilité des visuels : fiche
+      // masquée, statistiques cachées, « montrer aux joueurs ») ; ni l'identifiant de la fiche ni son nom
+      if (c.srd?.id) { const v = visuelDe(c.srd.id); if (v) out.visual = v; }
       if (mine && Array.isArray(c.timers) && c.timers.length) {
         out.timers = c.timers.map((t) => {
           const j = (s.order || []).findIndex((x) => x.id === t.ref);

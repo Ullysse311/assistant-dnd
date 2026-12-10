@@ -106,7 +106,7 @@ function faceOpts(ctx, t, combat, { sel = false, name = false } = {}) {
   // 3.1 : portrait du personnage (liste des personnages telle que le lecteur la reçoit), états animés du combattant
   // projeté (un état ou une concentration que le MJ cache n'y est pas : rien ne les trahit)
   const ch = t.k === 'pc' && t.charId ? (ctx.store.get(charsKey(ctx))?.items || []).find((x) => x.id === t.charId) : null;
-  return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 && first ? P[conditionIcon(first)] || '' : '', turn: !!(combat && c && combat.turnId === c.id), hidden: !!t.hidden, sel, name, etats: etatsAnimes(c), portrait: ch ? portraitJeton(ch, { cid: ctx.cid }) : null, uid: `m-${t.id}` };
+  return { hp: c ? hpRing(c) : null, conds, condPath: conds === 1 && first ? P[conditionIcon(first)] || '' : '', turn: !!(combat && c && combat.turnId === c.id), hidden: !!t.hidden, sel, name, etats: etatsAnimes(c), portrait: ch ? portraitJeton(ch, { cid: ctx.cid }) : c?.visual?.url ? { img: `${c.visual.url}?v=${encodeURIComponent(c.visual.v || '')}` } : null, uid: `m-${t.id}` }; // 4.0 (finitions-b) : visuel du monstre
 }
 /** Nom lisible d'un jeton pour les lecteurs d'écran : nom, genre, taille, PV et états connus, tour, caché. */
 function tokenLabel(ctx, t, combat) {

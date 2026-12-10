@@ -25,6 +25,8 @@ import { commandPreview, runCommand, rollDice, shownChar, writable } from '../vi
 import { results as searchResults, openSrd } from '../views/recherche.js';
 import { chercheur, urlRecherche } from '../views/_recherche.js';
 import { derive } from '../../../shared/rules/index.js';
+import { store } from './store.js';
+import { vignetteHtml, visuelsParFiche } from '../views/_visuels-icones.js'; // 4.0 (finitions-b) : vignettes des fiches
 import { userPrefs } from './prefs.js';
 // 3.2 (lot 10, UX14) : commandes vocales (reconnaissance sur l'appareil seulement ; phrase montrée, puis confirmée)
 import { etatVoix, iconeEtatVoix, surEtatVoix, installerVoix, ecouterVoix } from './voix.js';
@@ -265,6 +267,22 @@ function checkBonus(it) {
 }
 
 /** Dessine la liste (groupes avec titre, option choisie) et annonce le nombre de résultats. */
+/**
+ * 4.0 (finitions-b) : vignette d'une fiche de règles dans les résultats (visuel de la campagne que ce compte voit, sinon
+ * son icône) ; la carte des icônes et les visuels sont lus une fois (cache du store), la liste se redessine à leur arrivée.
+ */
+function srdThumb(it) {
+  const ctx = cur?.ctx;
+  if (it.kind !== 'srd' || !it.srd?.kind || !ctx?.cid || !ctx.role || !ctx.path) return '';
+  const ki = ctx.path('/visuels/icones'), kv = ctx.path('/visuels');
+  const ic = store.get(ki);
+  if (!ic || !store.get(kv)) {
+    if (!cur.visLoading) { cur.visLoading = true; Promise.all([store.fetch(ki), store.fetch(kv)]).then(() => { if (cur?.s?.el?.isConnected) draw(); }).catch(() => {}); }
+    if (!ic) return '';
+  }
+  return vignetteHtml(ic, visuelsParFiche(store.get(kv)), it.srd.kind, it.srd.id, 'pal-vis');
+}
+
 function draw() {
   const list = cur.s.el.querySelector('#pal-list');
   const i = input();
@@ -278,7 +296,8 @@ function draw() {
       html += `<div class="pal-g" role="group" aria-labelledby="pal-g-${group}"><div class="pal-gh" id="pal-g-${group}" role="presentation">${icon(GROUP_ICON[group] || 'right')}<span>${esc(gl)}</span></div>`;
     }
     const f = it.html ? null : face(it);
-    const inner = it.html ? `<span class="pal-r">${it.html}</span>` : `<span class="pal-oi" aria-hidden="true">${icon(f.ic)}</span><span class="grow"><span class="t">${esc(f.label)}</span>${f.sub ? `<span class="s${f.warn ? ' warn' : ''}">${esc(f.sub)}</span>` : ''}</span>`;
+    const vis = srdThumb(it);
+    const inner = it.html ? `${vis}<span class="pal-r">${it.html}</span>` : `${vis || `<span class="pal-oi" aria-hidden="true">${icon(f.ic)}</span>`}<span class="grow"><span class="t">${esc(f.label)}</span>${f.sub ? `<span class="s${f.warn ? ' warn' : ''}">${esc(f.sub)}</span>` : ''}</span>`;
     html += `<div class="pal-o${n === cur.sel ? ' on' : ''}" role="option" id="pal-o-${n}" data-i="${n}" aria-selected="${n === cur.sel}">${inner}</div>`;
   });
   if (group !== null) html += '</div>';
