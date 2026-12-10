@@ -18,6 +18,7 @@ import { pushUndo } from '../core/undo.js';
 import { skelLines, errBox } from './_mj.js';
 import { levelOf, timerLeft, fmtTimer, REGIE, VOICE_HZ } from '../../../shared/cinema.js';
 import { P } from '../core/icons.js';
+import { musiqueBlock, musiqueForms } from './_musique.js'; // 4.0 (musique) : Spotify du MJ et YouTube de l'écran de table
 
 // 3.1 (VP33, carte vivante) : pictogramme du plateau en relief (le même que dans la vue Carte)
 P.cvRelief ||= 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5l9 4.5 9-4.5';
@@ -146,7 +147,7 @@ export function regiePanelBody(ctx) {
     : `<form class="row nowrap cin-rg-form" data-form="rg-timer" data-key="rg-timer"><label class="sr" for="rg-tmin">${th('cin.rg.minutes')}</label><input id="rg-tmin" name="minutes" type="number" min="1" max="${REGIE.timerMin}" value="5" inputmode="numeric" data-keep="1" class="cin-rg-num"><label class="sr" for="rg-tlbl">${th('cin.rg.timerLabel')}</label><input id="rg-tlbl" name="label" maxlength="${REGIE.label}" placeholder="${th('cin.rg.timerLabelPh')}" data-keep="1" autocomplete="off"><button type="submit" class="btn">${icon('hourglass')}<span>${th('cin.rg.timerGo')}</span></button></form>`;
   return `${head}${miniHtml}${quick}
     <section class="mh-sub" aria-labelledby="rg-timer-h" data-key="rg-timer-sec"><h3 id="rg-timer-h" class="cin-rg-h">${th('cin.rg.timer')}</h3>${timer}</section>
-    ${npcBlock(ctx, r)}${queueBlock(ctx, r)}${autoBlock(ctx, r)}`;
+    ${npcBlock(ctx, r)}${queueBlock(ctx, r)}${autoBlock(ctx, r)}${musiqueBlock(ctx)}`;
 }
 
 function npcBlock(ctx, r) {
@@ -270,6 +271,7 @@ export const regieActions = {
 const app_render = (ctx) => ctx.set({ rgTick: Date.now() });
 
 export const regieForms = {
+  ...musiqueForms,
   'rg-timer': async (form, ctx, v) => {
     const minutes = Math.max(1, Math.min(REGIE.timerMin, Math.round(Number(v.minutes) || 0)));
     await send(ctx, { action: 'timer', minutes, label: String(v.label || '').trim() }, { undo: { label: t('cin.rg.timerGo'), run: again(ctx, { action: 'timer', minutes: 0 }) } });

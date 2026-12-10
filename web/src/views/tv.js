@@ -35,6 +35,7 @@ import { tvTimerAttrs, clockNow, ensureTicker } from './_sondage.js'; // sondage
 import { pollSummary } from './_sondage-logic.js';
 import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudioActions } from './_ambiance-tv.js'; // 2.9 (M11)
 import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
+import { tvMusiqueKey, tvMusiqueSync, tvMusiqueDrop } from './_musique-tv.js'; // 4.0 (musique) : lecteur YouTube
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 import { appliquerLumiere, poserFond, lumiereVue } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
@@ -77,13 +78,15 @@ function connect(token) {
   if (esToken === token && es) return;
   disconnect();
   esToken = token;
-  let tm = null, td = null, ta = null;
+  let tm = null, td = null, ta = null, tmu = null;
   // plusieurs avis d'affilée (un tour qui passe, des PV qui changent) : une seule relecture
   const refresh = () => { if (tm) return; tm = setTimeout(() => { tm = null; store.invalidate(keyOf(token), { exact: true }); }, 300); };
   // un jet de dés : seulement la liste des jets, vite (la carte doit arriver avec le jet)
   const refreshDice = () => { if (td) return; td = setTimeout(() => { td = null; store.invalidate(diceKeyOf(token), { exact: true }); }, 80); };
   // ambiance sonore (2.9) : seulement ce que l'écran joue, tout de suite (un bruitage doit partir avec le geste du MJ)
   const refreshAudio = () => { if (ta) return; ta = setTimeout(() => { ta = null; store.invalidate(tvAudioKey(token), { exact: true }); }, 30); };
+  // 4.0 (musique) : la vidéo YouTube du MJ (seulement elle, tout de suite)
+  const refreshMusique = () => { if (tmu) return; tmu = setTimeout(() => { tmu = null; store.invalidate(tvMusiqueKey(token), { exact: true }); }, 30); };
   const onChange = (e) => {
     let kind = '', ev = {};
     try { ev = JSON.parse(e.data || '{}') || {}; kind = ev.kind || ''; } catch (err) { kind = ''; }
@@ -91,12 +94,13 @@ function connect(token) {
     // 3.0 (VP35) : niveau gagné, ponctuation sonore de l'écran (rien à relire)
     if (kind === 'tv' && ev.action === 'sting') { cinemaSting(ev.type === 'level' ? 'level' : 'crit'); if (ev.type === 'level') cinemaNiveau(ev.hero || null); return; }
     if (kind === 'ambiance') { refreshAudio(); return; }
+    if (kind === 'musique') { refreshMusique(); return; }
     refresh();
     // réglages du MJ (campagne) et combat (« seulement pendant un combat ») changent aussi les jets montrés
     if (kind === 'campaign' || kind === 'combat' || !kind) refreshDice();
-    if (kind === 'campaign' || !kind) refreshAudio(); // module « Ambiance sonore » éteint ou rallumé
+    if (kind === 'campaign' || !kind) { refreshAudio(); refreshMusique(); } // module « Ambiance sonore » éteint ou rallumé
   };
-  const both = () => { refresh(); refreshDice(); refreshAudio(); };
+  const both = () => { refresh(); refreshDice(); refreshAudio(); refreshMusique(); };
   try {
     es = new EventSource(`${keyOf(token)}/events`);
     es.addEventListener('change', onChange);
@@ -298,11 +302,14 @@ export default {
     const q = pv ? { ...pq, data: pq.data?.state } : ctx.use(keyOf(token), { ttl: 15000 });
     const dq = pv ? { data: pq.data?.dice } : ctx.use(diceKeyOf(token), { ttl: 15000 });
     const aq = pv ? { data: null } : ctx.use(tvAudioKey(token), { ttl: 15000 });
+    const mq = pv ? { data: null } : ctx.use(tvMusiqueKey(token), { ttl: 15000 });
     if (pv) { if (!q.error) previewConnect(pv[1]); } else if (token && !q.error) connect(token);
     if (token && !q.error && dq.data) setTimeout(() => syncDice(token, dq.data), 0);
     else if (q.error) dropLayer();
     if (!pv && token && !q.error && aq.data) setTimeout(() => tvAudioSync(token, aq.data), 0);
     else if (q.error) setTimeout(tvAudioDrop, 0); // lien révoqué : silence (une coupure passagère garde le son activé)
+    if (!pv && token && !q.error && mq.data) setTimeout(() => tvMusiqueSync(token, mq.data), 0);
+    else if (q.error) setTimeout(tvMusiqueDrop, 0);
     if (!pv) setTimeout(() => holdWake(true), 0);
     // écran cinématique (3.0) : le calque reçoit l'état après le rendu
     if (token && !q.error && q.data) { const st = q.data, dd = dq.data; setTimeout(() => cinemaSync(token, st, { dice: dd, lang: st.campaign?.lang || ctx.lang, preview: !!pv }), 0); } else if (q.error) setTimeout(cinemaDrop, 0);
@@ -343,7 +350,7 @@ export default {
     return `<div class="tv${c ? ' tv-fight cin-tv-fight' : ''}${c?.started ? ' cin-tv-started' : ''}${wait ? ' cin-tv-waiting' : ''}${pv ? ' cin-tv-preview' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}
       <p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
   },
-  onLeave() { disconnect(); previewDisconnect(); dropLayer(); tvAudioDrop(); cinemaDrop(); holdWake(false); appliquerLumiere(null); poserFond(null); },
+  onLeave() { disconnect(); previewDisconnect(); dropLayer(); tvAudioDrop(); tvMusiqueDrop(); cinemaDrop(); holdWake(false); appliquerLumiere(null); poserFond(null); },
   actions: {
     ...tvAudioActions,
     'tv-full': () => {

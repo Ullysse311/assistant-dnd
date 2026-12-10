@@ -101,6 +101,7 @@ export function features(ctx) {
     baseUrl: ctx.config.baseUrl,
     version: ctx.version,
     usage: usageOn(ctx), // 3.2 (lot 8, AD9) : mesures d'usage anonymes permises par l'administrateur
+    spotify: !!ctx.config.spotifyClientId, // 4.0 (musique) : comptes Spotify liables (SPOTIFY_CLIENT_ID réglé)
     // 3.2 (AD10) : identité de l'instance (nom, emblème, couleurs) pour le titre et la marque de l'appli
     identity: pourFonctions(ctx),
   };

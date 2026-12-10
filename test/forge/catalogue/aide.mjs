@@ -176,6 +176,8 @@ export const cas = [
       'aide:tv',
       'aide:ambiance',
       'aide:regie',
+      'aide:musique',
+      'aide:settings/musique',
       'aide:objets-maison',
       'aide:settings/admin',
       'aide:campagnes-serveur',
@@ -219,6 +221,7 @@ export const cas = [
     attendu: 'La même section en français et en anglais (mêmes clés aux mêmes places) ; guide lu seulement par le rôle permis',
     elements: [
       'aide:premier-demarrage',
+      'aide:spotify',
       'aide:deploiement-campagne',
       'aide:restauration',
       'aide:mises-a-jour',

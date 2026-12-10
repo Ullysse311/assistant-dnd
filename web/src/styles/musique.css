@@ -1,0 +1,30 @@
+/* 4.0 (chantier musique) : bloc « Musique » de la régie (Spotify du MJ, YouTube de l'écran de table), musique d'une
+   scène, et lecteur YouTube de l'écran de table : un cadre toujours visible (règles de YouTube : au moins 200 × 200,
+   jamais caché), posé dans le coin choisi par le MJ, hors du rendu de la vue (#gdg-yt). Téléphone d'abord. */
+
+/* ---------------------------------------------------------------- régie */
+.mu-sec { display: grid; gap: var(--esp-2); }
+.mu-h { margin: var(--esp-2) 0 0; font-size: var(--fs-1); }
+.mu-sp, .mu-yt { display: grid; gap: var(--esp-2); min-width: 0; }
+.mu-now { display: flex; align-items: center; gap: var(--esp-2); margin: 0; overflow-wrap: anywhere; }
+.mu-now .ic { color: var(--brand); flex: none; }
+.mu-ctl .btn, .mu-results .btn, .mu-choose .btn, .mu-scenebtn { min-height: 44px; min-width: 44px; }
+.mu-vol input[type="range"] { width: 100%; }
+.mu-pl { display: flex; align-items: center; gap: var(--esp-2); margin: 0; overflow-wrap: anywhere; }
+.mu-search input { flex: 1 1 auto; min-width: 0; }
+.mu-results .t, .mu-choose .t { overflow-wrap: anywhere; }
+.mu-scenebtn small { margin-inline-start: var(--esp-1); opacity: .8; }
+.sc-music .row input { flex: 1 1 auto; min-width: 0; }
+
+/* ---------------------------------------------------------------- écran de table */
+#gdg-yt {
+  position: fixed; z-index: 40; width: max(360px, 30vw); aspect-ratio: 16 / 9; min-height: 200px; min-width: 200px;
+  border-radius: var(--radius, 12px); overflow: hidden; background: var(--bg-ink); box-shadow: var(--elev-3);
+  border: 2px solid var(--border);
+}
+#gdg-yt iframe { display: block; width: 100%; height: 100%; border: 0; }
+#gdg-yt[data-corner="br"] { right: 2vw; bottom: 2vw; }
+#gdg-yt[data-corner="bl"] { left: 2vw; bottom: 2vw; }
+#gdg-yt[data-corner="tr"] { right: 2vw; top: 2vw; }
+#gdg-yt[data-corner="tl"] { left: 2vw; top: 2vw; }
+@media (prefers-reduced-motion: no-preference) { #gdg-yt { transition: left var(--dur-2) var(--ease), right var(--dur-2) var(--ease), top var(--dur-2) var(--ease), bottom var(--dur-2) var(--ease); } }

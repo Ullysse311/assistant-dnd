@@ -424,6 +424,40 @@ Pour couper les courriels : vide `SMTP_URL` et relance (`docker compose up -d`).
 
 ---
 
+### 8.3 Musique : Spotify (facultatif, 4.0)
+<!-- aide: spotify -->
+
+Sans réglage, rien ne change : la musique de la table reste l'ambiance sonore (fichiers du MJ) et les vidéos YouTube sur l'écran de table, qui ne demandent rien à l'hébergeur. Avec une **application Spotify** à toi, chaque membre peut lier **son propre** compte Spotify (Réglages → Musique) ; un MJ pilote alors depuis la régie la lecture sur sa télé ou son enceinte (appareils Spotify Connect), crée la playlist de sa campagne et y ajoute des morceaux. Le Grimoire ne joue jamais la musique lui-même : il commande l'application Spotify de chacun.
+
+Ce qu'il faut savoir avant (règles de Spotify, vérifiées en février 2026) :
+
+- l'application est en **mode développement** : elle appartient à un compte **Premium** (le tien), et seuls les comptes que tu ajoutes à la main dans son tableau de bord peuvent s'y lier (**5 au plus**). Un compte non ajouté reçoit « Spotify refuse ce compte » ;
+- les commandes de lecture (lecture, pause, suivant, volume, choix de l'appareil) demandent un compte **Premium** ; créer et remplir une playlist marche avec un compte gratuit ;
+- **chaque hébergeur** du Grimoire crée sa propre application (jamais celle d'un autre serveur) ;
+- quand Spotify joue, l'ambiance sonore du Grimoire se coupe (Spotify interdit de mélanger sa musique avec un autre son).
+
+Pas à pas :
+
+1. Va sur le tableau de bord des développeurs Spotify (`developer.spotify.com/dashboard`) avec ton compte Premium et accepte les conditions.
+2. **Create app** : un nom (« Grimoire de ma table »), une description ; **Redirect URI** : l'adresse de retour du Grimoire, exactement `https://<ton domaine>/api/spotify/retour` (la même que `BASE_URL`, suivie de `/api/spotify/retour` ; l'administrateur la lit aussi dans **Réglages → Musique**, avec un bouton pour la copier). Spotify n'accepte `http://` que pour la boucle locale (`http://127.0.0.1:<port>/api/spotify/retour`, jamais `localhost`). Coche **Web API**, enregistre.
+3. Dans **Settings** de l'application, recopie le **Client ID** (le « Client secret » ne sert pas : le Grimoire utilise PKCE).
+4. Dans **User Management**, ajoute le nom et l'adresse du compte Spotify de chaque membre qui veut se lier (5 au plus, le tien compris s'il veut se lier aussi).
+5. Sur le serveur :
+
+```bash
+sudo nano /opt/grimoire/deploy/.env
+# SPOTIFY_CLIENT_ID=le_client_id_recopié
+cd /opt/grimoire/deploy && sudo docker compose up -d
+```
+
+6. Vérifie : **Réglages → Musique** → **Lier mon compte Spotify** : Spotify demande l'accord, puis te ramène dans le Grimoire avec « Lié au compte Spotify… ». Ouvre Spotify sur la télé ou l'enceinte, puis dans l'écran du MJ, panneau **Régie**, bloc **Musique** : l'appareil apparaît dans la liste.
+
+Ce que garde le Grimoire : pour chaque compte lié, l'identifiant et le nom du compte Spotify, et ses jetons d'accès **chiffrés** avec le secret du serveur (comme les clés d'API), jamais montrés ni écrits au journal ; pour chaque MJ et chaque campagne, l'identifiant et le nom de la playlist choisie. **Délier** efface tout cela ; supprimer un compte aussi. Les droits demandés à Spotify : lire et commander la lecture, lire et modifier les playlists (rien d'autre : ni adresse, ni abonnement). Dans un environnement d'essai, rien ne part vers Spotify.
+
+Pour couper Spotify : vide `SPOTIFY_CLIENT_ID` et relance ; les comptes liés restent en base sans servir (chacun peut les délier) et la fonction disparaît. Pour qu'un membre retire aussi l'accès chez Spotify : page « Applications » de son compte Spotify.
+
+YouTube sur l'écran de table ne demande aucun réglage : le lecteur vient de `youtube-nocookie.com` (seul cadre extérieur que la politique de sécurité des pages laisse passer), toujours visible, piloté sans aucun script de Google dans les pages du Grimoire.
+
 ## 9. Sauvegardes et restauration
 <!-- aide: restauration -->
 
@@ -1334,6 +1368,7 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | créées au premier démarrage | clés des notifications push (§ 8.1) ; ne plus les changer |
 | `VAPID_SUBJECT` | `mailto:admin@example.com` | contact donné aux services de push : `mailto:` suivi d'une vraie adresse |
 | `SMTP_URL` / `MAIL_FROM` | vide | courriels facultatifs (2.7, § 8.2) ; vide : aucune fonction de courriel |
+| `SPOTIFY_CLIENT_ID` | vide | identifiant client de ton application Spotify (4.0, § 8.3) ; vide : aucune fonction Spotify |
 | `OAUTH_EXTRA_REDIRECT_URIS` | vide | adresses de retour OAuth en plus de claude.ai, claude.com et `http://localhost:*`, séparées par des virgules |
 | `KEEP_APP_BACKUPS` | 5 | sauvegardes faites depuis l'appli gardées dans `deploy/data/backups` (1 à 50, § 9.1) |
 | `ALERTS` / `ALERTS_EVERY_MIN` | `1` / 60 | `ALERTS=0` coupe les alertes automatiques aux administrateurs ; minutes entre deux passages (5 à 1440, § 11) |
@@ -1347,7 +1382,7 @@ Tous les réglages du serveur, avec leur valeur quand la ligne est absente ou vi
 | `UPDATE_MODE` | `bascule` | `classique` : `update.sh` redémarre l'application au lieu de la bascule sans coupure (2.13, § 10.8) |
 | `UPDATE_RETURN_MINUTES` | 10 | durée de la fenêtre de retour après une bascule sans coupure (0 : pas de fenêtre ; 1440 au plus) |
 
-Ne mets pas dans `deploy/.env` : `PORT`, `DATA_DIR`, `TRUST_PROXY` et `NODE_ENV`, imposés par `docker-compose.yml` (ou `grimoire.service` sans Docker) ; `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` et `VAPID_AUTO`, posés par `scripts/serveur.mjs essai` pour l'environnement d'essai seulement (§ 10.7) ; `DB_FILE`, `SRD_DIR`, `WEB_DIST` et `SOURCE_MAPS`, qui servent au développement ; `GRIMOIRE_TEST_GRAINE` et `GRIMOIRE_TEST_HORLOGE` (2.13), hasard et horloge de test pour rejouer un échec à l'identique, et `GRIMOIRE_TEST_DISCORD` (3.2), qui accepte un faux webhook Discord local pour les tests de bout en bout, tous ignorés quand `NODE_ENV=production` (image Docker, `grimoire.service`).
+Ne mets pas dans `deploy/.env` : `PORT`, `DATA_DIR`, `TRUST_PROXY` et `NODE_ENV`, imposés par `docker-compose.yml` (ou `grimoire.service` sans Docker) ; `GRIMOIRE_ESSAI`, `GRIMOIRE_ESSAI_COPIE` et `VAPID_AUTO`, posés par `scripts/serveur.mjs essai` pour l'environnement d'essai seulement (§ 10.7) ; `DB_FILE`, `SRD_DIR`, `WEB_DIST` et `SOURCE_MAPS`, qui servent au développement ; `GRIMOIRE_TEST_GRAINE` et `GRIMOIRE_TEST_HORLOGE` (2.13), hasard et horloge de test pour rejouer un échec à l'identique, `GRIMOIRE_TEST_DISCORD` (3.2), qui accepte un faux webhook Discord local pour les tests de bout en bout, et `GRIMOIRE_TEST_SPOTIFY` (4.0), qui remplace Spotify par une doublure locale pour les tests, tous ignorés quand `NODE_ENV=production` (image Docker, `grimoire.service`).
 
 ---
 

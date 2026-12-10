@@ -52,7 +52,7 @@ export function parseSpotify(input) {
   let m = /^spotify:(playlist|track|album):([A-Za-z0-9]{22})$/.exec(s);
   if (!m) {
     let u;
-    try { u = new URL(s); } catch { return null; }
+    try { u = new globalThis.URL(s); } catch { return null; }
     if (u.protocol !== 'https:' || u.hostname !== 'open.spotify.com') return null;
     const parts = u.pathname.split('/').filter(Boolean);
     if (parts[0] && /^intl-[a-z]{2}(?:-[a-z]{2})?$/i.test(parts[0])) parts.shift();
@@ -73,7 +73,7 @@ export function parseYoutube(input) {
   const s = String(input ?? '').trim();
   if (!s || s.length > 500) return null;
   let u;
-  try { u = new URL(s); } catch { return null; }
+  try { u = new globalThis.URL(s); } catch { return null; }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
   const host = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
   let video = null;
@@ -134,7 +134,7 @@ export const cleanVolume = (v, dflt = 60) => { const n = Math.round(Number(v)); 
  * origin : origine de la page qui l'intègre (l'écran de table).
  */
 export function youtubeEmbedSrc({ video, list }, origin, { autoplay = false } = {}) {
-  const q = new URLSearchParams();
+  const q = new globalThis.URLSearchParams();
   q.set('enablejsapi', '1');
   q.set('playsinline', '1');
   q.set('rel', '0');

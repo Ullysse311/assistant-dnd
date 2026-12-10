@@ -40,6 +40,7 @@ import { annoncesAdminPanel, annoncesCampaignPanel, annoncesForms } from './_ann
 import { tesDonnees, deleteBlock, aiMine, aiCampaign, adminDashboard, adminAiPanel, adminDeleteButton, adminDeleteBlock, compteForms } from './_compte.js'; // 2.8 (A9 + A10 + A12)
 import { adminCan, hasAdminSection, delegueBanner, rolesPanel, demandesPanel, moderationPanel } from './_admin-roles.js'; // 3.2 (lot 8, AD4 + AD7)
 import { usdText } from '../../../shared/aicost.js';
+import { musiqueSection, musiqueVisible } from './_musique-compte.js'; // 4.0 (musique) : compte Spotify lié
 import './_invitation-qr.js'; // 2.8 (A11) : « Montrer le QR code » d'une invitation (action iq-show)
 /** 3.0 (VP6) : l'appareil sait-il vibrer ? (Android ; ni iPhone ni PC) */
 const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
@@ -61,6 +62,7 @@ const SECTIONS = [
   { id: 'securite', icon: 'shield', when: (ctx) => !!ctx.cid && ctx.role !== 'guest' }, // sécurité de la table (2.3)
   { id: 'claude', icon: 'spark' },
   { id: 'api', icon: 'apiCode' }, // jetons d'API personnels pour les scripts du groupe (3.1, lot 7, BK6)
+  { id: 'musique', icon: 'volume', when: musiqueVisible }, // 4.0 (musique) : compte Spotify lié
   { id: 'ia', icon: 'sparkle' },
   { id: 'donnees', icon: 'database' },
   { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
@@ -727,7 +729,7 @@ function apropos(ctx) {
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }
 
-const RENDER = { profil, connexion: mfaSection, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, api: jetonsSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
+const RENDER = { profil, connexion: mfaSection, apparence, des: desSection, confidentialite, notifications, securite: securiteSection, claude: claudeSection, api: jetonsSection, musique: musiqueSection, ia, donnees, campagne, modules: modulesSection, admin, apropos };
 
 /** Navigation interne : la puce de la section visible est mise en avant pendant le défilement. */
 let spying = false;

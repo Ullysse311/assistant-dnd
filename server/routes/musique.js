@@ -11,7 +11,7 @@ import { doublureDe } from '../lib/spotify-doublure.js';
 import { userFromRequest } from '../lib/auth.js';
 import { loginLimit } from '../lib/login-limit.js';
 import { langOf, tr } from '../lib/i18n.js';
-import { bad } from '../lib/errors.js';
+import { bad, notFound } from '../lib/errors.js';
 
 export default function (router, ctx) {
   const { user, actor } = ctx.mw;
@@ -30,15 +30,15 @@ export default function (router, ctx) {
     const r = await spotify.terminerLiaison(ctx, u, { code: req.query.code, state: req.query.state, error: req.query.error });
     res.redirect(303, `/${r.retour}`);
   });
-  if (ctx.config.testSpotify) {
-    // doublure (tests de bout en bout) : « autorise » tout de suite et revient avec un code lié au défi PKCE
-    router.get('/spotify/doublure/authorize', (req, res) => {
-      const q = req.query;
-      if (q.client_id !== ctx.config.spotifyClientId || q.redirect_uri !== spotify.adresseRetour(ctx) || q.response_type !== 'code' || q.code_challenge_method !== 'S256' || !q.code_challenge) throw bad('Requête invalide.');
-      const code = doublureDe(ctx).autoriser({ code_challenge: String(q.code_challenge), code_challenge_method: 'S256' });
-      res.redirect(303, `${q.redirect_uri}?${new URLSearchParams({ code, state: String(q.state || '') }).toString()}`);
-    });
-  }
+  // doublure (tests de bout en bout seulement) : « autorise » tout de suite et revient avec un code lié au défi PKCE ;
+  // toujours montée pour que l'inventaire la voie, elle répond 404 sur un vrai serveur (GRIMOIRE_TEST_SPOTIFY absent)
+  router.get('/spotify/doublure/authorize', (req, res) => {
+    if (!ctx.config.testSpotify) throw notFound();
+    const q = req.query;
+    if (q.client_id !== ctx.config.spotifyClientId || q.redirect_uri !== spotify.adresseRetour(ctx) || q.response_type !== 'code' || q.code_challenge_method !== 'S256' || !q.code_challenge) throw bad('Requête invalide.');
+    const code = doublureDe(ctx).autoriser({ code_challenge: String(q.code_challenge), code_challenge_method: 'S256' });
+    res.redirect(303, `${q.redirect_uri}?${new URLSearchParams({ code, state: String(q.state || '') }).toString()}`);
+  });
 
   // ---- MJ : musique de la campagne
   const B = '/campaigns/:cid/musique';
