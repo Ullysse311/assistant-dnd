@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+/* SRD 5.2.1 officiel en français → données françaises du Grimoire (web/data/fr/*.json), à côté des données anglaises.
+   Usage : node scripts/rulesets/srd-fr.mjs [--pdf <FR_SRD_CC_v5.2.1.pdf>] [--check]
+   (pdftohtml requis ; variable FR_SRD_PDF ou --pdf pour le chemin du PDF ; --check : compare sans écrire).
+
+   - Lecture du PDF avec sa mise en forme (srd-fr-texte.mjs), découpage par genre : sorts, monstres, objets magiques,
+     glossaire de règles.
+   - Rapprochement avec les fiches anglaises par identifiant (les identifiants anglais ne changent pas) : chaque genre a
+     sa signature (sort : niveau, école, classes, dés ; monstre : CA, PV, caractéristiques ; objet : rareté,
+     harmonisation, dés ; règle : étiquette et nom), plus la ressemblance avec l'ancien nom français.
+   - Sorties : web/data/fr/srd-<genre>.json = { id: { n, …textes } } (n = nom officiel) ; les noms français des fichiers
+     anglais (`fr`) deviennent les noms officiels et l'ancien nom reste un alias de recherche (`alias` de srd-index.json,
+     6e colonne). Rien n'est deviné : une fiche sans pendant sûr est une exception listée (EXCEPTIONS). */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { lirePdf, paragraphes, titreEnLigne, mdOf, cle, frPdfPath, recoller } from './srd-fr-texte.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(HERE, '../../web/data');
+
+// ------------------------------------------------------------ outils
+/** Lignes d'une plage de pages (incluses). */
+const pages = (lignes, a, b) => lignes.filter((l) => l.page >= a && l.page <= b);
+/** Découpe en entrées sur un style de titre : [{ titre, lignes }]. */
+function entrees(lignes, st, { stop } = {}) {
+  const out = [];
+  let cur = null;
+  for (const l of lignes) {
+    if (stop && stop(l)) { cur = null; continue; }
+    if (l.st === st) { cur = { titre: l.text, ligne: l, lignes: [] }; out.push(cur); continue; }
+    if (cur) cur.lignes.push(l);
+  }
+  return out;
+}
+const texte = (ps) => ps.map((p) => p.md).join('\n');
+/** Dés et nombres d'un texte (signature indépendante de la langue : « 2d4 + 2 », DD 15…). */
+export function des(s) {
+  const out = [];
+  for (const m of String(s || '').matchAll(/\b(\d+d\d+)\b/gi)) out.push(m[1].toLowerCase());
+  return out;
+}
+const jaccard = (a, b) => {
+  if (!a.length && !b.length) return 1;
+  const A = new Map(); for (const x of a) A.set(x, (A.get(x) || 0) + 1);
+  let inter = 0; const B = new Map(); for (const x of b) B.set(x, (B.get(x) || 0) + 1);
+  for (const [k, v] of A) inter += Math.min(v, B.get(k) || 0);
+  return inter / (a.length + b.length - inter);
+};
+const tri = (s) => { const k = ` ${cle(s)} `; const g = []; for (let i = 0; i < k.length - 2; i++) g.push(k.slice(i, i + 3)); return g; };
+/** Ressemblance de deux noms (trigrammes, 0 à 1). */
+export const ressemblance = (a, b) => (cle(a) === cle(b) ? 1 : jaccard(tri(a), tri(b)));
+
+/** Appariement glouton par score décroissant (score null = impossible). Rend Map(idAnglais → fiche française). */
+export function apparier(en, fr, score, { min = 0.3 } = {}) {
+  const pairs = [];
+  en.forEach((e, i) => fr.forEach((f, j) => { const s = score(e, f); if (s !== null && s >= min) pairs.push([s, i, j]); }));
+  pairs.sort((a, b) => b[0] - a[0]);
+  const ue = new Set(), uf = new Set(), out = new Map();
+  for (const [, i, j] of pairs) { if (ue.has(i) || uf.has(j)) continue; ue.add(i); uf.add(j); out.set(en[i].id, fr[j]); }
+  return out;
+}
+
+// ------------------------------------------------------------ sorts
+const ECOLES = { abjuration: 'Abjuration', invocation: 'Conjuration', divination: 'Divination', enchantement: 'Enchantment', evocation: 'Evocation', illusion: 'Illusion', necromancie: 'Necromancy', transmutation: 'Transmutation' };
+const CLASSES = { barde: 'Bard', clerc: 'Cleric', druide: 'Druid', ensorceleur: 'Sorcerer', magicien: 'Wizard', occultiste: 'Warlock', paladin: 'Paladin', rodeur: 'Ranger' };
+const CHAMPS = { 'temps d incantation': 'ct', portee: 'rng', composantes: 'cmp', duree: 'dur' };
+
+/** Sorts du PDF français : [{ n, lvl, sch, cls, ct, rng, cmp, mat, dur, d, hl, rit, conc }]. */
+export function parseSorts(lignes) {
+  const deb = lignes.find((l) => l.st === 'h2' && l.text === 'Description des sorts');
+  const fin = lignes.find((l) => l.st === 'h1' && l.text === 'Glossaire de règles');
+  const zone = pages(lignes, deb.page, fin.page - 1).filter((l) => !(l.page === deb.page && l.top < deb.top && l.col === deb.col));
+  const out = [];
+  for (const e of entrees(zone, 'h4')) {
+    const ls = e.lignes.filter((l) => l.st === 'txt');
+    const tete = [], champs = [], corps = [];
+    for (const l of ls) {
+      if (!champs.length && !corps.length && /Cambria/.test(l.fam) && l.size >= 15) { tete.push(l.text); continue; }
+      if (!corps.length && /GillSans/.test(l.fam)) { champs.push(l); continue; }
+      corps.push(l);
+    }
+    const t = tete.join(' ').replace(/\s+/g, ' ').replace(/(\d+)\s*(e|er)\s+niveau/, '$1$2 niveau');
+    const m = /^(\S+)\s+(?:du (\d)(?:e|er) niveau|mineure?)\s*\((.+)\)$/.exec(t);
+    if (!m) continue;
+    const s = { n: e.titre, lvl: m[2] ? Number(m[2]) : 0, sch: ECOLES[cle(m[1])] || m[1], cls: m[3].split(/,\s*/).map((c) => CLASSES[cle(c)] || c).sort(), page: e.ligne.page };
+    // champs : « Temps d’incantation : action », « Composantes : V, S, M (…) » sur une ou plusieurs lignes
+    let k = null;
+    for (const l of champs) {
+      const mm = /^(Temps d’incantation|Portée|Composantes|Durée)\s*:\s*(.*)$/.exec(l.text);
+      if (mm) { k = CHAMPS[cle(mm[1])]; s[k] = mm[2].trim(); continue; }
+      if (k) s[k] = recoller(s[k], l.text.trim());
+    }
+    const cm = /^([^()]*?)(?:\s*\((.*)\))?$/s.exec(s.cmp || '');
+    s.cmpTxt = s.cmp || '';
+    s.mat = cm?.[2] || '';
+    s.rit = /\brituel\b/i.test(s.ct || '');
+    s.conc = /^Concentration/i.test(s.dur || '');
+    const ps = paragraphes(corps);
+    const hl = ps.findIndex((p) => /^\*\*Emplacement de niveau supérieur\.?\*\*/.test(p.md));
+    s.d = texte(hl >= 0 ? ps.slice(0, hl) : ps);
+    s.hl = hl >= 0 ? texte(ps.slice(hl)).replace(/^\*\*Emplacement de niveau supérieur\.?\*\*\s*/, '') : '';
+    out.push(s);
+  }
+  return out;
+}
+const scoreSort = (e, f) => {
+  if (e.lvl !== f.lvl || e.sch !== f.sch) return null;
+  const cls = jaccard([...e.cls].sort(), f.cls);
+  return 2 * ressemblance(e.fr, f.n) + cls + 0.5 * jaccard(des(e.d + e.hl), des(f.d + f.hl)) + (e.rit === f.rit ? 0.3 : 0) + (e.conc === f.conc ? 0.3 : 0);
+};
+
+// ------------------------------------------------------------ monstres
+const SECTIONS = { traits: 'tr', actions: 'ac_', 'actions bonus': 'ba', reactions: 're', 'actions legendaires': 'la' };
+const STATS = { ca: 'ac', initiative: 'init', pv: 'hp', vitesse: 'spd', competences: 'sk', sens: 'sen', langues: 'lng', fp: 'cr', resistances: 'res', immunites: 'imm', vulnerabilites: 'vul', equipement: 'gear', js: 'sv' };
+const AB = ['for', 'dex', 'con', 'int', 'sag', 'cha'];
+
+/** Profils de monstres du PDF français : [{ n, ty, ac, hp, ab, spd, sk, sen, lng, res, imm, vul, gear, cr, tr, ac_, ba, re, la }]. */
+export function parseMonstres(lignes) {
+  const deb = lignes.find((l) => l.st === 'h1' && l.text === 'Monstres de A à Z');
+  const obj = lignes.find((l) => l.st === 'h2' && l.text === 'Objets magiques de A à Z');
+  // profils des monstres, et profils joints à un objet magique (figurines merveilleuses : Mouche géante…)
+  const zones = [...entrees(lignes.filter((l) => l.page >= obj.page && l.page < deb.page), 'h3', { stop: (l) => l.st !== 'h3' && l.st !== 'hs' && l.st !== 'txt' }),
+    ...entrees(lignes.filter((l) => l.page >= deb.page), 'h3', { stop: (l) => l.st === 'h1' || l.st === 'h2' })];
+  const out = [];
+  for (const e of zones) {
+    const m = { n: e.titre, page: e.ligne.page, ab: [] };
+    let sec = null, stat = null;
+    const corps = new Map();
+    for (const l of e.lignes) {
+      if (l.st === 'hs') { sec = SECTIONS[cle(l.text)] || null; if (sec) corps.set(sec, []); continue; }
+      if (sec) { if (l.st === 'txt') corps.get(sec).push(l); continue; }
+      if (l.st !== 'txt') continue;
+      if (!m.ty && l.color === '#5a5757') { m.ty = l.text; continue; }
+      if (/GillSans/.test(l.fam) && l.color === '#4a0508') {
+        for (const mm of l.text.replace(/([A-Z])\s(or|ex|on|nt|ag|ha)\b/g, '$1$2').matchAll(/\b(For|Dex|Con|Int|Sag|Cha)\s*(\d+)/g)) m.ab[AB.indexOf(mm[1].toLowerCase())] = Number(mm[2]);
+        continue;
+      }
+      if (l.color === '#4a0508') {
+        const parts = l.html.split(/(?=<b>)/).filter((x) => x.replace(/<[^>]+>/g, '').trim());
+        let lu = false;
+        for (const part of parts) {
+          const mm = /^<b>([^<]+)<\/b>(.*)$/s.exec(part.trim());
+          const lab = mm ? cle(mm[1]) : '';
+          if (mm && STATS[lab]) { stat = STATS[lab]; m[stat] = mdOf(mm[2]).replace(/^\*\*|\*\*$/g, '').trim(); lu = true; continue; }
+          if (stat && !lu) m[stat] = recoller(m[stat], mdOf(part).trim());
+          else if (stat) m[stat] = `${m[stat]} ${mdOf(part).trim()}`.trim();
+        }
+      }
+    }
+    m.ac = Number.parseInt(m.ac, 10);
+    m.hp = Number.parseInt(m.hp, 10);
+    for (const [k, ls] of corps) {
+      const list = [];
+      for (const p of paragraphes(ls)) {
+        // listes de sorts d'« Incantation » (« À volonté : », « 1/jour chacun : ») : suite de l'entrée précédente
+        const sous = list.length && (/^\*\*(À volonté|\d+\/jour( chacun)?)\s*:?\s*\*\*/i.test(p.md) || p.lignes[0].ind >= 7 || /^\*\*\d+(–\d+)?\.?\*\*/.test(p.md));
+        const t = sous ? null : titreEnLigne(p.md);
+        if (t) list.push(t);
+        else if (k === 'la' && /^Utilisations d’action/i.test(p.md)) { const mm = /^(Utilisations d’action légendaire)\s*:\s*(.*)$/is.exec(p.md); list.push(mm ? [mm[1], mm[2]] : ['', p.md]); }
+        else if (list.length) list[list.length - 1][1] = `${list[list.length - 1][1]}\n${p.md}`;
+        else list.push(['', p.md]);
+      }
+      m[k] = list;
+    }
+    if (Number.isFinite(m.ac) && Number.isFinite(m.hp)) out.push(m);
+  }
+  return out;
+}
+const scoreMonstre = (e, f) => {
+  if (e.legacy) return null;
+  if (e.ac !== f.ac || e.hp !== f.hp) return null;
+  const ab = e.ab.filter((x, i) => x === f.ab[i]).length / 6;
+  return 2 * ab + ressemblance(e.fr, f.n) + ressemblance(e.n, f.n) * 0.3;
+};
+
+// ------------------------------------------------------------ objets magiques
+const METAUX = { Silver: 'argent', Brass: 'airain', Bronze: 'bronze', Iron: 'fer' };
+const RARETES = { 'peu courant': 'Uncommon', courant: 'Common', rare: 'Rare', 'tres rare': 'Very Rare', legendaire: 'Legendary', artefact: 'Artifact', 'rarete variable': 'Varies' };
+/** Objets magiques du PDF français : [{ n, ty (ligne en italique), rar, att, d }]. */
+export function parseObjets(lignes) {
+  const deb = lignes.find((l) => l.st === 'h2' && l.text === 'Objets magiques de A à Z');
+  const fin = lignes.find((l) => l.st === 'h1' && l.text === 'Monstres');
+  const zone = lignes.filter((l) => (l.page > deb.page || (l.page === deb.page && (l.col > deb.col || l.top > deb.top))) && l.page < fin.page);
+  const out = [];
+  for (const e of entrees(zone, 'h4', { stop: (l) => l.st === 'h3' || l.st === 'h2' })) {
+    const ls = e.lignes.filter((l) => l.st === 'txt');
+    const tete = [];
+    while (ls.length && /Cambria/.test(ls[0].fam) && ls[0].size >= 15 && /<i>/.test(ls[0].html)) tete.push(ls.shift().text);
+    const ty = tete.join(' ').replace(/\s+/g, ' ').trim();
+    const lc = cle(ty);
+    const rar = Object.entries(RARETES).sort((a, b) => b[0].length - a[0].length).find(([k]) => new RegExp(`\\b${k}e?s?\\b`).test(lc));
+    out.push({ n: e.titre, ty, rar: rar ? rar[1] : '', att: /harmonisation/i.test(ty), d: texte(paragraphes(ls)), page: e.ligne.page });
+  }
+  return out;
+}
+const scoreObjet = (e, f) => {
+  const sim = Math.max(ressemblance(e.fr, f.n), 0.6 * ressemblance(e.n, f.n));
+  const rar = f.rar && e.rar && (e.rar === f.rar || /varie/i.test(e.rar) || f.rar === 'Varies') ? 0.5 : 0;
+  return 2 * sim + rar + (e.att === f.att ? 0.3 : 0) + 0.6 * jaccard(des(e.d), des(f.d));
+};
+
+// ------------------------------------------------------------ glossaire de règles
+const GLOSSAIRE_MAIN = { 'g-save': 'JS', 'g-shape-shifting': 'Métamorphes' };
+const ETIQ = { etat: 'Condition', action: 'Action', attitude: 'Attitude', danger: 'Hazard', 'zone d effet': 'Area of Effect' };
+/** Glossaire de règles du PDF français : [{ n, tag, d }] (« À terre [État] » → n « À terre », tag Condition). */
+export function parseGlossaire(lignes) {
+  const deb = lignes.find((l) => l.st === 'h2' && l.text === 'Définitions des règles');
+  const fin = lignes.find((l) => l.st === 'h1' && /^Boîte à outils/.test(l.text));
+  const zone = lignes.filter((l) => (l.page > deb.page || (l.page === deb.page && (l.col > deb.col || l.top > deb.top))) && l.page < fin.page);
+  const out = [];
+  for (const e of entrees(zone, 'h4')) {
+    const m = /^(.*?)\s*(?:\[(.+)\])?$/.exec(e.titre);
+    out.push({ n: m[1].trim(), tag: m[2] ? ETIQ[cle(m[2])] || m[2] : '', d: texte(paragraphes(e.lignes.filter((l) => l.st === 'txt'))), page: e.ligne.page });
+  }
+  return out;
+}
+const scoreGlossaire = (e, f) => {
+  if ((e.tag || '') !== (f.tag || '')) return null;
+  return 2 * Math.max(...String(e.fr || '').split(' / ').map((x) => ressemblance(x, f.n))) + 0.3 * ressemblance(e.n, f.n) + 0.5 * jaccard(des(e.d), des(f.d));
+};
+
+// ------------------------------------------------------------ export
+export const GENRES = ['sorts', 'monstres', 'objets', 'regles'];
+
+export function extraire(pdf = frPdfPath()) {
+  const { lignes } = lirePdf(pdf);
+  const lire = (f) => JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8'));
+  const res = {};
+  {
+    const en = lire('srd-sorts.json');
+    const fr = parseSorts(lignes);
+    const m = apparier(en, fr, scoreSort, { min: 1 });
+    res.sorts = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, { n: f.n, ct: f.ct, rng: f.rng, cmp: f.cmpTxt, mat: f.mat, dur: f.dur, d: f.d, hl: f.hl }]; })) };
+  }
+  {
+    const en = lire('srd-monstres.json');
+    const fr = parseMonstres(lignes);
+    const m = apparier(en, fr, scoreMonstre, { min: 1.5 });
+    const champs = ['ty', 'spd', 'sk', 'sen', 'lng', 'res', 'imm', 'vul', 'gear', 'sv', 'tr', 'ac_', 'ba', 're', 'la'];
+    res.monstres = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, Object.fromEntries([['n', f.n], ...champs.filter((k) => f[k] !== undefined && f[k] !== '' && !(Array.isArray(f[k]) && !f[k].length)).map((k) => [k, f[k]])])]; })) };
+  }
+  {
+    const en = lire('srd-objets.json');
+    const fr = parseObjets(lignes);
+    // variantes (« Armure +1 », « Cor du Valhalla en argent ») : fiches anglaises séparées d'une seule fiche française,
+    // rapprochées après la fiche générique (« Armure +1, +2 ou +3 ») dont elles reprennent le texte
+    const ids = new Set(en.map((e) => e.id));
+    const baseOf = (e) => { const b = e.id.replace(/-\d$/, ''); return b !== e.id && ids.has(b) ? b : null; };
+    const m = apparier(en.filter((e) => !baseOf(e)), fr, scoreObjet, { min: 0.9 });
+    for (const e of en) {
+      const b = baseOf(e);
+      const f = b && m.get(b);
+      if (!f) continue;
+      const plus = /\+(\d)$/.exec(e.n);
+      const metal = /^(Silver|Brass|Bronze|Iron) /.exec(e.n);
+      const n = plus ? f.n.replace(/\s*\+1, \+2 ou \+3$/, ` +${plus[1]}`) : metal ? `${f.n} en ${METAUX[metal[1]]}` : null;
+      if (n) m.set(e.id, { ...f, n });
+    }
+    res.objets = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, { n: f.n, ty: f.ty, d: f.d }]; })) };
+  }
+  {
+    const en = lire('srd-regles.json').filter((x) => x.id.startsWith('g-'));
+    const fr = parseGlossaire(lignes);
+    const m = apparier(en, fr, scoreGlossaire, { min: 0.6 });
+    // entrées dont le nom français n'a rien de commun avec l'anglais (rapprochement vérifié à la main)
+    for (const [id, n] of Object.entries(GLOSSAIRE_MAIN)) { const f = fr.find((x) => x.n === n); if (f && !m.has(id) && ![...m.values()].includes(f)) m.set(id, f); }
+    res.regles = { en, fr, m, out: Object.fromEntries(en.filter((e) => m.has(e.id)).map((e) => { const f = m.get(e.id); return [e.id, { n: f.n, d: f.d }]; })) };
+  }
+  return res;
+}
+
+/** Fichiers anglais dont les noms français (`fr`) viennent du SRD officiel, par genre extrait. */
+export const FICHIERS = { sorts: 'srd-sorts.json', monstres: 'srd-monstres.json', objets: 'srd-objets.json', regles: 'srd-regles.json' };
+const ecrire = (f, data) => fs.writeFileSync(f, JSON.stringify(data));
+
+/**
+ * Écrit web/data/fr/*.json, puis les noms officiels dans les fichiers anglais (`fr`) et l'index (4e colonne), l'ancien nom
+ * devenant un alias de recherche (6e colonne de srd-index.json, gardée d'une extraction à l'autre).
+ */
+export function ecrireTout(res, dir = DATA, { check = false } = {}) {
+  const lire = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  const index = lire('srd-index.json');
+  const rows = new Map(index.map((r) => [`${r[0]}:${r[1]}`, r]));
+  const changes = [];
+  for (const [g, r] of Object.entries(res)) {
+    const file = FICHIERS[g];
+    const all = lire(file);
+    const noms = new Map(Object.entries(r.out).map(([id, x]) => [id, x.n]));
+    for (const x of all) {
+      const n = noms.get(x.id);
+      if (!n || n === x.fr) continue;
+      const kind = g === 'regles' ? x.k || 'regle' : { sorts: 'sort', monstres: 'monstre', objets: 'objet' }[g];
+      const row = rows.get(`${kind}:${x.id}`);
+      if (row) { if (!row[5] && x.fr && x.fr !== n) row[5] = x.fr; row[3] = n; }
+      changes.push([g, x.id, x.fr, n]);
+      x.fr = n;
+    }
+    if (!check) {
+      fs.mkdirSync(path.join(dir, 'fr'), { recursive: true });
+      ecrire(path.join(dir, 'fr', file), r.out);
+      ecrire(path.join(dir, file), all);
+    }
+  }
+  if (!check) ecrire(path.join(dir, 'srd-index.json'), index);
+  return changes;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const args = process.argv.slice(2);
+  const pdf = args.includes('--pdf') ? args[args.indexOf('--pdf') + 1] : frPdfPath();
+  if (!pdf) { console.error('PDF français introuvable : --pdf <chemin> ou FR_SRD_PDF'); process.exit(1); }
+  const res = extraire(pdf);
+  for (const [g, r] of Object.entries(res)) console.log(`${g} : ${r.fr.length} lus, ${Object.keys(r.out).length}/${r.en.length} rapprochés`);
+  const changes = ecrireTout(res, DATA, { check: args.includes('--check') });
+  console.log(`${changes.length} noms français remplacés par les noms officiels${args.includes('--check') ? ' (--check : rien d’écrit)' : ''}`);
+}
