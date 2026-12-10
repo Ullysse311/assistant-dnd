@@ -1,6 +1,6 @@
 /* Chantier G2 : morceaux d'interface communs à « Mes sorts », à la création guidée et à la montée de niveau
    (feuilles à étapes, segments, fiches de sort FR/EN, données SRD chargées à la demande). */
-import { t, th, termText, term, getLang } from '../core/i18n.js';
+import { t, th, termText, term, getLang, onLang } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { sheet as openSheet, morph } from '../core/dom.js';
 import { store } from '../core/store.js';
@@ -29,7 +29,12 @@ export async function srdData(file) {
  * data-sa (clic), data-sc (changement), data-si (saisie, sans redessin automatique), form[data-sf] (envoi).
  */
 export function flowSheet({ title, wide = false, cls = '', render, handlers = {}, onClose, foot = '' }) {
-  const s = openSheet({ title, wide, cls, body: render(), foot, onClose });
+  // 4.0 (finitions-b) : titre donné par une fonction : recalculé (avec le corps) quand des textes arrivent ou que la langue
+  // change pendant que la feuille est ouverte (jamais de clé brute qui reste dans un titre)
+  const titleOf = typeof title === 'function' ? title : () => title;
+  let off = null;
+  const s = openSheet({ title: titleOf(), wide, cls, body: render(), foot, onClose: (v) => { off?.(); onClose && onClose(v); } });
+  off = onLang(() => { if (!s.el.isConnected) { off?.(); return; } if (typeof title === 'function') s.setTitle(titleOf()); s.redraw(); });
   s.redraw = () => { morph(s.el.querySelector('.sheet-b'), render()); const f = s.el.querySelector('[data-autofocus]'); if (f && !s.el.contains(document.activeElement)) setTimeout(() => f.focus(), 20); };
   s.el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-sa]'); if (b && !b.disabled && handlers[b.dataset.sa]) { ev.preventDefault(); handlers[b.dataset.sa](b, s, ev); } });
   s.el.addEventListener('submit', (ev) => { ev.preventDefault(); const f = ev.target.closest('form[data-sf]'); if (f && handlers[f.dataset.sf]) handlers[f.dataset.sf](f, s, ev); });

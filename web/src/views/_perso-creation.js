@@ -429,7 +429,7 @@ export async function guidedCreation(ctx, o = {}) {
     } catch (e) { st.busy = false; st.errors = [e.message]; s.redraw(); }
   };
   const s = flowSheet({
-    title: `${icon('user')} ${th('g2.cr.title')}`, wide: true, cls: 'g2-sheet g2-create', render,
+    title: () => `${icon('user')} ${th('g2.cr.title')}`, wide: true, cls: 'g2-sheet g2-create', render,
     handlers: {
       next: (b, s2) => { const errs = stepCheck(); if (errs.length) { st.errors = errs; s2.redraw(); s2.el.querySelector('[data-key="step-err"]')?.scrollIntoView?.({ block: 'nearest' }); return; } const ss = steps(); moveTo(s2, ss[Math.min(ss.length - 1, ss.indexOf(st.step) + 1)]); },
       back: (b, s2) => { const ss = steps(); moveTo(s2, ss[Math.max(0, ss.indexOf(st.step) - 1)]); },

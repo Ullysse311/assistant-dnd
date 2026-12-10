@@ -315,7 +315,7 @@ export async function guidedLevelUp(ctx, c0) {
   };
   const toggleIn = (arr, v, on) => (on ? [...new Set([...arr, v])] : arr.filter((x) => x !== v));
   const s = flowSheet({
-    title: `${icon('levelup')} ${th('g2.lvl.title', { name: c.name })}`, wide: true, cls: 'g2-sheet', render,
+    title: () => `${icon('levelup')} ${th('g2.lvl.title', { name: c.name })}`, wide: true, cls: 'g2-sheet', render,
     handlers: {
       cls: (el, s2) => { st.classId = el.value; st.subclass = ''; st.subFree = ''; st.feat = ''; st.skills = []; st.expertise = []; st.cantrips = []; st.spells = []; st.spellbook = []; st.prepare = []; st.options = {}; st.tools = []; st.masteries = []; st.fspells = {}; st.replaceFrom = ''; st.replaceTo = ''; st.error = ''; s2.redraw(); },
       other: (el, s2) => { st.other = el.value; s2.redraw(); },
@@ -447,7 +447,7 @@ export function progressionFlow(ctx, c, classId) {
     return `${ids.length > 1 ? `<div class="chips" role="group" aria-label="${th('g2.prog.class')}">${ids.map((id) => { const k = getClass(id); return `<button type="button" class="chip${id === st.cls ? ' on' : ''}" aria-pressed="${id === st.cls}" data-sa="pcls" data-id="${id}">${esc(termText(k.en, k.fr))}</button>`; }).join('')}</div>` : ''}
       <p class="muted">${th('g2.prog.intro', { name: termText(p.en, p.fr) })}</p><ol class="g2-prog" data-key="prog-${esc(st.cls)}">${p.rows.map(row).join('')}</ol><p class="xsmall muted">${th('g2.srd')}</p>`;
   };
-  return flowSheet({ title: `${icon('scroll')} ${th('g2.prog.title')}`, wide: true, cls: 'g2-sheet', render, handlers: { pcls: (b, s) => { st.cls = b.dataset.id; s.redraw(); } } });
+  return flowSheet({ title: () => `${icon('scroll')} ${th('g2.prog.title')}`, wide: true, cls: 'g2-sheet', render, handlers: { pcls: (b, s) => { st.cls = b.dataset.id; s.redraw(); } } });
 }
 
 // ------------------------------------------------------------ XP côté joueur
@@ -467,7 +467,7 @@ export function xpLogFlow(ctx, c0) {
       ${list.length ? `<ul class="list g2-xplog">${list.map((e) => `<li data-key="x-${esc(e.id)}"><span><b class="num">${e.amount >= 0 ? '+' : '−'}${ctx.fmtNum(Math.abs(e.amount))}</b> ${esc(e.reason || '')}<br><small class="muted">${esc([e.by ? t('g2.xp.by', { name: e.by }) : '', e.session ? t('g2.xp.session', { n: e.session }) : '', e.at ? ctx.fmtDate(e.at, 'medium') : ''].filter(Boolean).join(' · '))}</small></span>${own ? `<button type="button" class="iconbtn" data-sa="rm" data-id="${esc(e.id)}" aria-label="${th('g2.xp.remove', { n: e.amount })}">${icon('trash')}</button>` : ''}</li>`).join('')}</ul>` : `<p class="muted">${th('g2.xp.empty')}</p>`}`;
   };
   return flowSheet({
-    title: `${icon('star')} ${th('g2.xp.logTitle', { name: c0.name })}`, wide: true, cls: 'g2-sheet', render,
+    title: () => `${icon('star')} ${th('g2.xp.logTitle', { name: c0.name })}`, wide: true, cls: 'g2-sheet', render,
     handlers: {
       add: async (f, s) => {
         const n = Number(f.elements.amount.value);
@@ -524,7 +524,7 @@ export async function featTakeFlow(ctx, c0) {
       <div class="row end esp-wiz-f"><button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-sa="go"${st.feat ? '' : ' disabled'}>${icon('check')}<span>${th('g2.feat.take')}</span></button></div>`;
   };
   return flowSheet({
-    title: `${icon('star')} ${th('g2.feat.title', { name: c.name })}`, wide: true, cls: 'g2-sheet', render,
+    title: () => `${icon('star')} ${th('g2.feat.title', { name: c.name })}`, wide: true, cls: 'g2-sheet', render,
     handlers: {
       feat: (el, s) => { st.feat = el.value; st.featAsi = ''; st.asiA = ''; st.asiB = ''; st.featSkills = []; st.featList = ''; st.featAbility = ''; st.featCantrips = []; st.featSpell = ''; st.error = ''; s.redraw(); },
       asiMode: (el, s) => { st.asiMode = el.value; st.asiB = ''; s.redraw(); },
