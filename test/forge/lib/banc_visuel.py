@@ -170,16 +170,15 @@ def planches_galerie(liste, sortie, dest_dir, graines, themes):
         if m and m.group(1) not in cles:
             cles.append(m.group(1))
     out = []
-    for t in themes:
-        for w in (1366, 1920):
-            dest = os.path.join(dest_dir, f'galerie-{t}-{w}.jpg')
-            r = grille(graines, cles, lambda i, j: par_nom.get(f'mj-{cles[j]}-{graines[i]}-{t}-{w}'), dest, titre=f'Générateurs · MJ · {t} · {w} px')
-            if r:
-                out.append(r)
-    dest = os.path.join(dest_dir, 'galerie-cartes-seules.jpg')
-    r = grille(graines, cles, lambda i, j: par_nom.get(f'carte-{cles[j]}-{graines[i]}'), dest, titre='Cartes seules (élément), 1920 px')
-    if r:
-        out.append(r)
+    # une planche par générateur : une ligne par graine, une colonne par thème (1366 px), puis la carte seule (1920 px)
+    for cle in cles:
+        cols = [(t, 1366) for t in themes] + [('seule', 1920)]
+        dest = os.path.join(dest_dir, f'galerie-{cle}.jpg')
+        r = grille(graines, [f'{t} · {w}' if t != 'seule' else 'carte seule' for t, w in cols],
+                   lambda i, j: par_nom.get(f'carte-{cle}-{graines[i]}') if cols[j][0] == 'seule' else par_nom.get(f'mj-{cle}-{graines[i]}-{cols[j][0]}-{cols[j][1]}'),
+                   dest, titre=f'Générateur « {cle} » · MJ')
+        if r:
+            out.append(r)
     reste = [x for x in liste if not x['nom'].startswith(('mj-', 'carte-')) and x['fichier'].endswith('.png')]
     for prefixe, titre in (('joueur-brouillard', 'Brouillard côté joueur'), ('atlas', 'Atlas'), ('plateau', 'Carte vivante (plateau)'),
                            ('tv', 'Écran de table'), ('export', 'Export PNG')):

@@ -187,16 +187,23 @@ def partie_galerie(b, visite, lib, sortie, themes, graines, figer, avertir, prob
                     capture(p, f'plateau-vision-mj-{w}', quoi=f'carte vivante, vision et torche, MJ, {w} px')
             else:
                 avertir(f"galerie : vision refusée ({r1['status']}, {r2['status']})")
-            # écran de table : le plateau, puis la dernière carte révélée
+            # écran de table : le plateau, puis la dernière carte révélée (un sondage en cours passerait devant : retiré,
+            # le serveur de la galerie est une copie jetable)
+            for _ in range(5):
+                cur = (visite.api(p, 'GET', f'{B}/polls/current')['body'] or {}).get('poll')
+                if not cur or not cur.get('id') or visite.api(p, 'DELETE', f"{B}/polls/{cur['id']}")['status'] != 200:
+                    break
             visite.api(p, 'POST', f'{B}/entries/{mid}/board', {'op': 'settings', 'tv': True})
             tok = visite.api(p, 'POST', f'{B}/display-tokens', {'label': 'Banc visuel'})['body']
             ct, pt = lib.new_page(b, w=1920, h=1080, real=True, lang='fr', hash='#/tv/' + tok['token'])
             try:
                 pt.add_style_tag(content=figer)
-                pt.wait_for_selector('.tv-board .tv-map svg, .tv-map svg', timeout=15000); lib.settle(pt, 1200)
+                pt.wait_for_selector('.tv', timeout=15000); lib.settle(pt, 1500)
+                if not pt.locator('.tv-map svg').count():
+                    avertir("galerie : l'écran de table ne montre pas le plateau choisi (capture prise telle quelle)")
                 capture(pt, 'tv-plateau-1920', quoi='écran de table, plateau, 1920 × 1080')
                 visite.api(p, 'POST', f'{B}/entries/{mid}/board', {'op': 'settings', 'tv': False})
-                pt.reload(); pt.wait_for_selector('body.ready', timeout=15000); pt.add_style_tag(content=figer); lib.settle(pt, 1500)
+                pt.reload(); pt.wait_for_selector('.tv', timeout=15000); pt.add_style_tag(content=figer); lib.settle(pt, 1500)
                 capture(pt, 'tv-revelee-1920', quoi='écran de table, dernière carte révélée, 1920 × 1080')
             finally:
                 ct.close()
