@@ -629,6 +629,7 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/table-joueurs.test.js',
+      'e2e:test_table_joueurs.py',
     ],
   },
   {
@@ -647,6 +648,7 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/table-joueurs.test.js',
+      'e2e:test_table_joueurs.py',
     ],
   },
 ];
