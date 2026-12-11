@@ -30,6 +30,15 @@ changées, éléments couverts) ; captures, différences, planche et arbres d'ac
   pas la page d'erreur du navigateur), puis repart quand le réseau revient.
 - moteurs : chaque moteur (chromium, firefox, webkit) est lancé ; un moteur absent de cette machine est signalé
   (avertissement), jamais fatal : Firefox et WebKit tournent sur une machine qui les a.
+Banc visuel (4.0 ; parties hors du passage par défaut, lancées par scripts/banc-visuel.mjs ou à la main) :
+- style : sur chaque écran capturé, inventaire des valeurs calculées (tailles, familles, graisses, hauteurs de ligne,
+  couleurs, rayons, ombres, espacements, bordures, durées ; valeurs hors jetons du thème) et contraste APCA de chaque
+  texte (avertissement seulement : la porte reste le contraste AA) ; banc-page.mjs, injecté dans la page ;
+- axe : axe-core (règles WCAG 2.0 à 2.2, A et AA) sur chaque écran capturé, constats « serious » et « critical » ;
+- planches : une planche JPEG par écran (une ligne par thème, une colonne par largeur) ;
+- galerie : sortie de chaque générateur et rendu de carte (galerie_cartes.py), plusieurs graines (--graines).
+--themes=a,b (avec --largeurs, --langues) remplace les combinaisons par la matrice complète ; --ecrans=cles se limite
+aux écrans clés. Sortie en plus : <sortie>/banc.json (mesures par capture), planches/, galerie/, galerie.json.
 Les mesures de vitesse dépendent de la charge de la machine : seuils larges, plusieurs essais, médiane.
 """
 import argparse
@@ -66,12 +75,18 @@ AP.add_argument('--dist', default='')
 AP.add_argument('--references', action='store_true')
 AP.add_argument('--navigations', type=int, default=200)
 AP.add_argument('--plan', action='store_true', help='montre les combinaisons, rôles et moteur sans rien lancer')
+# 4.0 (banc visuel) : matrice d'apparences (chaque thème × chaque largeur × chaque langue), galerie des cartes
+AP.add_argument('--themes', default='', help='thèmes à capturer (matrice complète thèmes × largeurs × langues)')
+AP.add_argument('--largeurs', default='', help='largeurs de la matrice (défaut 390,1366,1920)')
+AP.add_argument('--langues', default='', help='langues de la matrice (défaut fr)')
+AP.add_argument('--graines', default='grimoire,lanterne,ossuaire', help='graines des générateurs de la galerie')
 ARGS = AP.parse_args() if __name__ == '__main__' else AP.parse_args([])
 
 if ARGS.dist:
     os.environ['GDG_DIST'] = os.path.abspath(ARGS.dist)
 
 import lib  # noqa: E402  (test/e2e/lib.py)
+import banc_visuel  # noqa: E402  (test/forge/lib/banc_visuel.py)
 
 
 def charger_module(nom, chemin):
@@ -289,6 +304,28 @@ def combos_par_defaut(niveau, themes, difficiles=None):
     return out
 
 
+def largeurs_de():
+    return [int(x) for x in (ARGS.largeurs or '390,1366,1920').split(',') if x]
+
+
+def langues_de():
+    return [x for x in (ARGS.langues or 'fr').split(',') if x]
+
+
+def combos_matrice(themes, largeurs, langues):
+    """Banc visuel : la matrice complète thème × largeur × langue (une apparence de plus = un thème de plus)."""
+    return [(lang, w, t, None) for t in themes for w in largeurs for lang in langues]
+
+
+def filtre_ecrans():
+    """--ecrans : expression sur la clé de l'écran ; « cles » : les écrans clés (ECRANS_CLES)."""
+    return ECRANS_CLES if ARGS.ecrans == 'cles' else ARGS.ecrans
+
+
+# banc visuel : index des captures et mesures (style, APCA, axe-core) par capture
+BANC = {'captures': [], 'style': {}, 'apca': {}, 'axe': {}, 'maison': {}, 'erreurs': []}
+
+
 def ouvrir(b, visite, user, w, lang, theme):
     ctx, p, cid = visite.open_as(b, user, w=w, h=844 if w < 600 else (1180 if w < 1000 else (900 if w < 1600 else 1080)), lang=lang)
     assert visite.api(p, 'PATCH', '/api/me', {'lang': lang})['status'] == 200
@@ -305,7 +342,7 @@ def ouvrir(b, visite, user, w, lang, theme):
     return ctx, p, cid
 
 
-def partie_captures(b, visite, combos, roles, sortie, references, faire_acces):
+def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, faire_style=False, faire_axe=False):
     cfg = json.load(open(MASQUES, encoding='utf-8'))
     ref_dir = dossier_references()
     manifeste = json.load(open(MANIFESTE, encoding='utf-8')) if os.path.exists(MANIFESTE) else {'v': 1, 'captures': {}}
@@ -328,7 +365,7 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces):
             ctx, p, cid = ouvrir(b, visite, role, w, lang, theme)
             try:
                 for key, h, _roles in visite.routes_for(p, 'gm' if role == 'noah' else 'player'):
-                    if (ARGS.ecrans and not re.search(ARGS.ecrans, key)) or (filtre and not re.search(filtre, key)):
+                    if (filtre_ecrans() and not re.search(filtre_ecrans(), key)) or (filtre and not re.search(filtre, key)):
                         continue
                     p.errors.clear()
                     p.evaluate(f'location.hash = {json.dumps(h)}')
@@ -345,6 +382,7 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces):
                     masques = masques_de(p, cfg['selecteurs'])
                     p.screenshot(path=chemin, animations='disabled', caret='hide')
                     n += 1
+                    BANC['captures'].append({'cle': cle, 'role': role, 'lang': lang, 'w': w, 'theme': theme, 'key': key, 'rel': rel})
                     v = re.match(r'#/c/[^/]+/([\w-]+)', h)
                     if v:
                         vues_couvertes.add(v.group(1))
@@ -388,6 +426,13 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces):
                         for t in res['petites']:
                             petites.setdefault(t, set()).add(key)
                         acces_n += 1
+                        BANC['maison'][cle] = res['issues'] + [f'contraste : {x}' for x in lc[:3]] + [f'cible de moins de 44 px : {t}' for t in res['petites']]
+                    if faire_style or faire_axe:
+                        m = banc_visuel.mesurer(p, style=faire_style, axe=faire_axe)
+                        for k in ('style', 'apca', 'axe'):
+                            if m[k] is not None:
+                                BANC[k][cle] = m[k]
+                        BANC['erreurs'] += [f'{cle} : {e}' for e in m['erreurs']]
             finally:
                 ctx.close()
     chiffre('captures', n)
@@ -600,6 +645,26 @@ def partie_horsligne(b):
         ctx.close()
 
 
+# --------------------------------------------------------------------------------------------- banc visuel
+def partie_planches(sortie, combos):
+    """Une planche par écran : une ligne par thème, une colonne par largeur (planches/*.jpg)."""
+    themes = list(dict.fromkeys(c[2] for c in combos))
+    largeurs = sorted(set(c[1] for c in combos))
+    faites = banc_visuel.planches_matrice(BANC['captures'], sortie, os.path.join(sortie, 'planches'), themes, largeurs)
+    chiffre('planches', len(faites))
+
+
+def partie_galerie(b, visite, sortie, themes):
+    """Galerie des cartes et des générateurs (galerie_cartes.py), puis ses planches."""
+    import galerie_cartes
+    graines = [g for g in ARGS.graines.split(',') if g]
+    liste = galerie_cartes.partie_galerie(b, visite, lib, sortie, themes, graines, FIGER, avertir, probleme)
+    chiffre('galerie_captures', len(liste))
+    faites = banc_visuel.planches_galerie(liste, sortie, os.path.join(sortie, 'planches'), graines, themes)
+    chiffre('galerie_planches', len(faites))
+    RESULTAT['couvre'].append('ecran:carte')
+
+
 # --------------------------------------------------------------------------------------------- données figées
 # Les captures ne se comparent que sur les mêmes données : --references garde à côté des références une copie des
 # données semées (dev-seed + données de la visite), les identifiants de la visite et l'heure du serveur ; chaque
@@ -633,10 +698,12 @@ def figer_donnees(real, visite):
 # --------------------------------------------------------------------------------------------- lancement
 def plan():
     """Ce qui sera capturé : combinaisons (langue, largeur, thème), rôles, moteur, parties, dossier des références."""
-    themes = [t for t in (os.environ.get('QA9_THEMES') or 'registre,registre-nuit').split(',') if t]
+    themes = [t for t in (ARGS.themes or os.environ.get('QA9_THEMES') or 'registre,registre-nuit').split(',') if t]
     difficiles = [t for t in (os.environ.get('QA9_DIFFICILES') or ','.join(themes[:2])).split(',') if t]
     if ARGS.combos:
         combos = [(c.split(':')[0], int(c.split(':')[1]), c.split(':')[2], None) for c in ARGS.combos.split(',') if c]
+    elif ARGS.themes:
+        combos = combos_matrice(themes, largeurs_de(), langues_de())
     else:
         combos = combos_par_defaut(ARGS.niveau, themes, difficiles)
     roles = [r for r in (ARGS.roles or ('remy,noah' if ARGS.niveau in ('version', 'nuit') else 'remy')).split(',') if r]
@@ -656,6 +723,8 @@ def main():
     run = charger_module('run_e2e', os.path.join(E2E, 'run.py'))
     visite = charger_module('visite_qa9', os.path.join(E2E, 'scenarios', 'test_visite.py'))
     captures = 'captures' in parties or ARGS.references
+    if ('style' in parties or 'axe' in parties) and 'captures' not in parties:
+        parties.append('captures')  # les mesures du banc se prennent sur chaque écran capturé
     fige = donnees_figees() if captures and not ARGS.references else None
     if fige:
         info = json.load(open(os.path.join(fige, 'visite.json'), encoding='utf-8'))
@@ -690,7 +759,10 @@ def main():
                     visite.seed(b)
                     figer_donnees(real, visite)
                 etapes = [
-                    ('captures', lambda: partie_captures(b, visite, combos, roles, sortie, ARGS.references, 'acces' in parties)),
+                    ('captures', lambda: partie_captures(b, visite, combos, roles, sortie, ARGS.references, 'acces' in parties,
+                                                         'style' in parties, 'axe' in parties)),
+                    ('planches', lambda: partie_planches(sortie, combos)),
+                    ('galerie', lambda: partie_galerie(b, visite, sortie, plan()['themes'])),
                     ('acces', lambda: partie_arbres(b, visite, sortie)),
                     ('perf', lambda: partie_perf(b, ARGS.navigations) if chromium else avertir('perf : mesures par le protocole de Chromium seulement')),
                     ('impression', lambda: partie_impression(b, sortie, chromium)),
@@ -711,6 +783,10 @@ def main():
     finally:
         real.close()
     chiffre('secondes', round(time.time() - t0))
+    if BANC['captures'] and ('style' in parties or 'axe' in parties or 'planches' in parties):
+        banc_visuel.ecrire_json(os.path.join(sortie, 'banc.json'), BANC)
+        if BANC['erreurs']:
+            avertir(f"banc visuel : {len(BANC['erreurs'])} mesure(s) en échec, dont {BANC['erreurs'][0][:200]}")
     with open(os.path.join(sortie, 'qa9.json'), 'w', encoding='utf-8') as fh:
         json.dump(RESULTAT, fh, indent=1, ensure_ascii=False)
     for pb in RESULTAT['problemes'][:60]:
