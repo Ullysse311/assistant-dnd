@@ -8,6 +8,9 @@ import { plan, PACES } from '../../../shared/travel.js';
 import { findRations, gameDate, describeDate, addDays, upcomingFestivals, campaignCalendar } from './_soiree-logic.js';
 import { fromMonthDay } from '../../../shared/calendar.js';
 import { tempsCard, tempsActions, clockLine, daysPatch } from './_temps.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs)
+// 4.0 (table-joueurs) : dans une campagne entre joueurs, tout joueur avance la date en jeu
+const peutDater = (ctx) => S.isGm(ctx) || commeMj(ctx, 'date');
 
 const SIZES = ['small', 'medium', 'large', 'huge'];
 const SIZE_TERMS = { small: ['Small', 'Petite'], medium: ['Medium', 'Moyenne'], large: ['Large', 'Grande'], huge: ['Huge', 'Très grande'] };
@@ -79,7 +82,7 @@ export function calendarHtml(ctx, { compact = false } = {}) {
   const { th, esc, icon } = ctx;
   const st = ctx.campaign?.settings || {};
   const date = gameDate(st);
-  const gm = S.isGm(ctx);
+  const gm = peutDater(ctx);
   if (!date) {
     return `<div class="so-cal empty" data-key="cal-none"><p>${th('soiree.cal.none')}</p>${gm ? `<button type="button" class="btn primary" data-a="cal-set">${icon('calendar')}<span>${th('soiree.cal.set')}</span></button>` : `<p class="hint">${th('soiree.cal.noneHint')}</p>`}</div>`;
   }
@@ -99,7 +102,7 @@ function resultHtml(ctx, inp, p) {
   const P = PACES[inp.pace];
   const c = ctx.character;
   const rations = findRations(c?.sheet);
-  const gm = S.isGm(ctx) && gameDate(ctx.campaign?.settings);
+  const gm = peutDater(ctx) && gameDate(ctx.campaign?.settings);
   return `<div class="so-tres" data-key="tres" aria-live="polite">
     <div class="kv so-kv4"><div><span>${th('soiree.travel.days')}</span><b class="num">${esc(ctx.fmtNum(p.days))}</b></div><div><span>${th('soiree.travel.perDay')}</span><b class="num">${esc(ctx.fmtNum(p.milesPerDay))} mi</b></div>
       <div><span>${th('soiree.travel.rations')}</span><b class="num">${esc(ctx.fmtNum(p.rations))}</b></div><div><span>${th('soiree.travel.water')}</span><b class="num">${esc(ctx.fmtNum(p.waterGal))} gal</b></div></div>
@@ -148,7 +151,7 @@ export default {
     return `<header class="view-h" data-key="head"><div><h1>${th('soiree.travel.viewTitle')}</h1><p>${th('soiree.travel.sub')}</p></div>${S.headTools(ctx)}</header>
       <div class="so-grid2">
         <section class="card" data-key="calcard" aria-labelledby="so-cal-h"><div class="card-h"><h2 id="so-cal-h">${icon('calendar')}<span>${th('soiree.cal.title')}</span></h2>${custom && cal.name ? `<span class="pill line">${ctx.esc(cal.name)}</span>` : ''}</div>
-          ${calendarHtml(ctx)}${S.isGm(ctx) ? '' : `<p class="hint">${th('soiree.cal.gmOnly')}</p>`}</section>
+          ${calendarHtml(ctx)}${peutDater(ctx) ? '' : `<p class="hint">${th('soiree.cal.gmOnly')}</p>`}</section>
         <section class="card" data-key="tmcard" aria-labelledby="tm-h"><div class="card-h"><h2 id="tm-h">${icon('clock')}<span>${th('tm.title')}</span></h2></div>${tempsCard(ctx, { eat: true })}</section>
         ${plannerHtml(ctx)}
       </div>`;

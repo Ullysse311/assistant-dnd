@@ -2,6 +2,9 @@
    que seul le MJ tranche (boutons visibles du MJ seulement), tri par votes. */
 import * as W from './_wiki.js';
 import { sortByVotes } from './_wikilib.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs)
+// 4.0 (table-joueurs) : dans une campagne entre joueurs, tout joueur tranche une rumeur
+const peutTrancher = (ctx) => W.isGm(ctx) || commeMj(ctx, 'rumeur');
 
 export const rumorKey = (ctx) => ctx.path('/entries?type=rumor,theory&limit=200&full=1');
 const STATUS = ['open', 'confirmed', 'debunked'];
@@ -15,7 +18,7 @@ function card(ctx, e, det, open) {
   const st = rumorStatus(e);
   const d = e.data || {};
   const comments = det?.comments || [];
-  const gm = W.isGm(ctx) && e.canWrite;
+  const gm = peutTrancher(ctx) && e.canWrite;
   return `<article class="card wk-rumor wk-st-${st}" data-key="r-${esc(e.id)}" aria-labelledby="rh-${esc(e.id)}">
     <div class="chips wk-rpills"><span class="pill">${icon(W.typeIcon(e.type))}<span>${th('wiki.type.' + e.type)}</span></span><span class="pill ${ST_TONE[st]}">${icon(ST_ICON[st])}<span>${th('wiki.rumor.status.' + st)}</span></span>${e.visibility !== 'group' ? W.visChip(ctx, e) : ''}</div>
     <h2 class="wk-h2" id="rh-${esc(e.id)}"><a href="${esc(W.entryHref(ctx, e.id))}">${esc(e.title)}</a></h2>
@@ -72,7 +75,7 @@ export default {
     'wk-r-sort': (el, ctx) => ctx.set({ sort: el.value }),
     'wk-r-comments': (el, ctx) => { const open = { ...(ctx.ui.open || {}) }; open[el.dataset.id] = !open[el.dataset.id]; ctx.set({ open }); },
     'wk-r-status': async (el, ctx) => {
-      if (!W.isGm(ctx)) return;
+      if (!peutTrancher(ctx)) return;
       const e = (ctx.store.get(rumorKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);
       if (!e) return;
       const prev = rumorStatus(e), next = el.dataset.v;

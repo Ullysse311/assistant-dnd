@@ -15,12 +15,14 @@ import { refKey } from '../core/ruleset.js';
 import { resolveRule, srdRef } from './_peek.js';
 import { usesFeet } from '../core/units.js';
 import { esc } from '../core/util.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 
 const RULE_FR = { 'Extreme Cold': 'Froid extrême', 'Extreme Heat': 'Chaleur extrême', 'Heavy Precipitation': 'Fortes précipitations', 'Strong Wind': 'Vent violent', 'Lightly Obscured': 'Visibilité réduite', 'Bright Light': 'Lumière vive', 'Dim Light': 'Lumière faible', Darkness: 'Ténèbres' };
 const LIGHT_RULE = { bright: 'Bright Light', dim: 'Dim Light', darkness: 'Darkness' };
 const LIGHT_NAMES = { torch: ['Torch', 'Torche'], candle: ['Candle', 'Bougie'], lamp: ['Lamp', 'Lampe'], lantern: ['Lantern', 'Lanterne'] };
 const PHASE_ICON = { night: 'night', evening: 'night', dawn: 'sun', dusk: 'sun', morning: 'sun', midday: 'sun', afternoon: 'sun' };
-const isGm = (ctx) => ctx.role === 'gm';
+// 4.0 (table-joueurs) : dans une campagne entre joueurs, tout joueur règle l'heure et la date en jeu
+const isGm = (ctx) => ctx.role === 'gm' || commeMj(ctx, 'date');
 
 /** État du temps de la campagne affichée. */
 export function timeState(ctx) {

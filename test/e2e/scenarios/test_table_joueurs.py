@@ -6,8 +6,8 @@
    Julien (joueurs).
 2. Rémy ajoute depuis Compagnie (« Personnages hors Grimoire ») le personnage d'un joueur qui ne vient pas sur l'appli.
 3. Sarah (anglais, PC 1366) voit la couverture « Run by the players · GM: … », modifie ce personnage (trace de qui),
-   écrit le journal de la session que Rémy a ouverte, et déclare l'XP du groupe depuis Compagnie ; Rémy en reçoit
-   l'avis « déclarée par Sarah ».
+   écrit le journal de la session que Rémy a ouverte, déclare l'XP du groupe depuis Compagnie (Rémy en reçoit
+   l'avis « déclarée par Sarah »), fixe la date en jeu et confirme une rumeur.
 4. Rémy passe la direction à Julien (Réglages → Campagne) : Julien devient MJ, rien n'est perdu.
 Aucun débordement à 390 px, pas d'erreur de console."""
 import re
@@ -158,6 +158,22 @@ def t_table_joueurs(b):
     notes = api(pr, 'GET', '/api/notifications')['body']['items']
     xp = [n for n in notes if n['kind'] == 'xp_award' and n['payload'].get('declared')]
     assert xp and 'déclarée par Sarah' in xp[0]['payload']['title'], xp[:1]
+    # la date en jeu et les rumeurs sont à la main de tous les joueurs (pas de MJ pour trancher)
+    go(ps, f'#/c/{cid}/voyage'); settle(ps, 1000)
+    ps.wait_for_selector('.so-cal [data-a="cal-set"]', timeout=8000)
+    assert ps.locator('text=Only the GM moves time forward.').count() == 0
+    ps.click('.so-cal [data-a="cal-set"] >> nth=0')
+    ps.wait_for_selector(f'{TOP} #f-day', timeout=6000)
+    ps.fill(f'{TOP} #f-year', '1492'); ps.fill(f'{TOP} #f-day', '3')
+    ok(ps, 1200)
+    st = api(ps, 'GET', f'/api/campaigns/{cid}')['body']['settings']
+    assert st.get('gameDate') is not None, st.get('gameDate')
+    rum = api(pr, 'POST', f'/api/campaigns/{cid}/entries', {'type': 'rumor', 'title': 'The ferryman lies', 'body': 'Heard at the ford.', 'visibility': 'group'})
+    assert rum['status'] == 201, rum
+    go(ps, f'#/c/{cid}/rumeurs'); settle(ps, 1000)
+    card = ps.locator('.wk-rumor:has-text("The ferryman lies")')
+    card.locator('[data-a="wk-r-status"][data-v="confirmed"]').click(); settle(ps, 1200)
+    assert 'Confirmed' in card.inner_text(), card.inner_text()
     clean(ps)
     assert_clean(ps, 'Sarah (anglais, 1366)')
 
