@@ -199,7 +199,11 @@ export function inventaireStyle(sels = RACINES) {
   for (const s of figees) s.disabled = true;
   const P = {};
   const add = (prop, v) => { if (v === '' || v == null) return; const p = P[prop] || (P[prop] = {}); p[v] = (p[v] || 0) + 1; };
-  const els = elementsVisibles(sels);
+  // aperçus d'un autre thème (Atelier, choix du thème, fiche aux couleurs d'un personnage : élément « theme-x » dans la
+  // page) : leurs valeurs viennent des jetons de cet autre thème, pas de ceux de la page ; comptés à part
+  const autreTheme = (el) => { const t = el.closest('[class*="theme-"]'); return !!t && t !== document.documentElement && t !== document.body; };
+  const tous = elementsVisibles(sels);
+  const els = tous.filter(([el]) => !autreTheme(el));
   const cotes = ['Top', 'Right', 'Bottom', 'Left'];
   for (const [el, cs] of els) {
     if (texteDirect(el)) {
@@ -237,16 +241,19 @@ export function inventaireStyle(sels = RACINES) {
     'transition-duration': t.durees,
   };
   const proprietes = {};
+  // une couleur d'un jeton rendue translucide (#284d83/30 %) vient du jeton : même teinte, autre opacité
+  const teintes = new Set([...t.couleurs].map((c) => c.split('/')[0]));
+  const COULEURS = new Set(['color', 'background-color', 'border-color']);
   for (const [prop, valeurs] of Object.entries(P)) {
     const ref = reference[prop];
     // un rayon « 8px 8px 0px 0px » est fait de jetons si chacune de ses longueurs en est un
     // un rond (50 %) ou une pilule (rayon de 99 px et plus) sont des formes, pas des valeurs à mettre en jetons
     const rayonOk = (x) => x === '0px' || x === '50%' || parseFloat(x) >= 99 || ref.has(x);
-    const dansJetons = (v) => (prop === 'border-radius' ? v.split(/\s+/).every(rayonOk) : ref.has(v));
+    const dansJetons = (v) => (prop === 'border-radius' ? v.split(/\s+/).every(rayonOk) : ref.has(v) || (COULEURS.has(prop) && teintes.has(v.split('/')[0])));
     const hors = ref && ref.size ? Object.keys(valeurs).filter((v) => !dansJetons(v)) : [];
     proprietes[prop] = { valeurs, distinctes: Object.keys(valeurs).length, hors, verifiable: !!(ref && ref.size) };
   }
-  return { elements: els.length, jetons: t.noms, proprietes };
+  return { elements: els.length, autresThemes: tous.length - els.length, jetons: t.noms, proprietes };
 }
 
 /** Fond effectif uni sous un élément ([r, g, b] opaque), ou null (image, dégradé, fond inconnu). */

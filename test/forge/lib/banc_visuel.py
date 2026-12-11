@@ -182,16 +182,19 @@ def planches_galerie(liste, sortie, dest_dir, graines, themes):
     reste = [x for x in liste if not x['nom'].startswith(('mj-', 'carte-')) and x['fichier'].endswith('.png')]
     for prefixe, titre in (('joueur-brouillard', 'Brouillard côté joueur'), ('atlas', 'Atlas'), ('plateau', 'Carte vivante (plateau)'),
                            ('tv', 'Écran de table'), ('export', 'Export PNG'), ('texte', 'Générateurs de texte du MJ')):
-        lot = [x for x in reste if x['nom'].startswith(prefixe)]
-        if not lot:
-            continue
-        cols = min(4, len(lot))
-        lignes = [''] * ((len(lot) + cols - 1) // cols)
-        dest = os.path.join(dest_dir, f'galerie-{prefixe}.jpg')
-        r = grille([''] * len(lignes), [''] * cols, lambda i, j: (os.path.join(sortie, lot[i * cols + j]['fichier']) if i * cols + j < len(lot) else None),
-                   dest, titre=titre + ' : ' + ', '.join(x['nom'] for x in lot)[:150])
-        if r:
-            out.append(r)
+        # téléphone (390 px, en hauteur) et écrans larges à part : une même grille les rendrait illisibles
+        for suffixe, lot in (('-390', [x for x in reste if x['nom'].startswith(prefixe) and x['nom'].endswith('-390')]),
+                             ('', [x for x in reste if x['nom'].startswith(prefixe) and not x['nom'].endswith('-390')])):
+            if not lot:
+                continue
+            cols = min(7 if suffixe else 3, len(lot))
+            n_lignes = (len(lot) + cols - 1) // cols
+            dest = os.path.join(dest_dir, f'galerie-{prefixe}{suffixe}.jpg')
+            r = grille([''] * n_lignes, [''] * cols,
+                       lambda i, j, lot=lot, cols=cols: (os.path.join(sortie, lot[i * cols + j]['fichier']) if i * cols + j < len(lot) else None),
+                       dest, titre=titre + (' (390 px)' if suffixe else '') + ' : ' + ', '.join(x['nom'] for x in lot)[:140])
+            if r:
+                out.append(r)
     return out
 
 

@@ -216,7 +216,7 @@ export function rapportMarkdown(o) {
   if (Object.keys(ecrans).length) {
     const { lignes, cumul } = syntheseEcrans(ecrans);
     L.push('## Inventaire de style : cumul du site (valeurs calculées des éléments visibles)', '');
-    L.push(`${cumul.ecrans} écrans relevés, ${cumul.elements} éléments visibles. ${cumul.couleursDistinctes} couleurs différentes (texte, fond, bordure), dont ${cumul.couleursHorsJetons} ne correspondent à aucune variable du thème.`, '');
+    L.push(`${Object.keys(ecrans).length} écrans relevés (${cumul.elements} éléments visibles, toutes captures réunies). ${cumul.couleursDistinctes} couleurs différentes (texte, fond, bordure), dont ${cumul.couleursHorsJetons} ne correspondent à aucune variable du thème, même rendue translucide.`, '');
     L.push('| Propriété | valeurs différentes | hors jetons (valeurs) | occurrences hors jetons | les plus fréquentes |', '|---|---:|---:|---:|---|');
     for (const [p, nom] of PROPRIETES) {
       const q = cumul.proprietes[p];
@@ -224,7 +224,7 @@ export function rapportMarkdown(o) {
       const verif = Object.values(ecrans).some((inv) => inv?.proprietes?.[p]?.verifiable);
       L.push(`| ${nom} (\`${p}\`) | ${q.distinctes} | ${verif ? q.hors.length : 'n. d.'} | ${verif ? q.occurrencesHors : 'n. d.'} | ${cellule(top(q.valeurs, 6).map(([v, n]) => `${v} ×${n}`).join(', '))} |`);
     }
-    L.push('', '« hors jetons » : la valeur calculée ne correspond à la valeur d’aucune variable CSS déclarée sur la page (n. d. : pas de jeton de ce genre à comparer).', '');
+    L.push('', '« hors jetons » : la valeur calculée ne correspond à la valeur d’aucune variable CSS déclarée sur la page (n. d. : pas de jeton de ce genre à comparer). Les aperçus d’un autre thème (Atelier, choix du thème) ne sont pas relevés.', '');
     L.push('## Inventaire de style : par écran (nombre de valeurs différentes)', '');
     const cols = ['font-size', 'font-family', 'font-weight', 'line-height', 'color', 'background-color', 'border-color', 'border-radius', 'box-shadow', 'margin', 'padding', 'gap'];
     L.push(`| Écran | éléments | ${cols.join(' | ')} | hors jetons |`, `|---|---:|${cols.map(() => '---:').join('|')}|---:|`);
