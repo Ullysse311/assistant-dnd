@@ -2,6 +2,7 @@
    état en un mot) et synergies (shared/synergies.js) : ce que mes alliés apportent à mon personnage, ce qui manque. */
 import * as S from '../views/_soiree.js';
 import { allies, synergyBlock } from './synergies.js';
+import { horsSous, horsBouton, horsEditBouton, xpBouton } from '../views/_table-joueurs.js'; // 4.0 (table-joueurs) : personnages hors Grimoire
 
 export default {
   id: 'groupe',
@@ -20,9 +21,11 @@ export default {
       const hp = c.sheet?.hp;
       const state = hp && c.access !== 'status' ? `<span class="num small"><b>${esc(hp.current)}</b>/${esc(hp.max)} ${th('w.perso.hp')}</span>` : c.hpState ? `<span class="pill ${S.hpTone(c.hpState)}">${S.hpWord(c.hpState)}</span>` : `<span class="muted small">${th('soiree.combat.notShared')}</span>`;
       const conds = (c.conditions || []).length ? `<span class="s"> · ${esc(c.conditions.map(S.condText).join(', '))}</span>` : '';
-      return `<li data-key="g-${esc(c.id)}"><span><span class="t">${esc(c.name)}</span> <span class="s">${esc(c.ownerName || '')}</span>${conds}</span>${state}</li>`;
+      // 4.0 (table-joueurs) : un personnage hors Grimoire montre son joueur (texte libre) et se modifie d'ici
+      return `<li data-key="g-${esc(c.id)}"><span><span class="t">${esc(c.name)}</span> <span class="s">${esc(c.hors ? horsSous(c) : c.ownerName || '')}</span>${conds}</span>${state}${horsEditBouton(ctx, c)}</li>`;
     }).join('')}</ul>` : `<p class="muted small">${th('soiree.w.groupe.none')}</p>`;
     const syn = ctx.size === 'l' ? synergyBlock(ctx, list, { max: 6 }) : synergyBlock(ctx, list, { max: 3 });
-    return { body: `<p class="hint">${th(tonight ? 'soiree.w.groupe.tonight' : 'soiree.w.groupe.all')}</p>${rows}${syn}` };
+    const add = `${horsBouton(ctx)}${xpBouton(ctx)}`;
+    return { body: `<p class="hint">${th(tonight ? 'soiree.w.groupe.tonight' : 'soiree.w.groupe.all')}</p>${rows}${add ? `<div class="row wrap">${add}</div>` : ''}${syn}` };
   },
 };

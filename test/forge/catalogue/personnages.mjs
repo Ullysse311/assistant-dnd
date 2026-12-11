@@ -617,4 +617,23 @@ export const cas = [
       'e2e:test_joueurs_ponctuels.py',
     ],
   },
+  // 4.0 (table-joueurs) : personnage d'un joueur qui ne vient pas sur le Grimoire
+  {
+    id: 'personnages.hors-grimoire',
+    titre: { fr: 'Ajouter et tenir le personnage d’un joueur hors Grimoire' },
+    acteur: 'joueur',
+    etapes: [
+      'Module « Groupe » : « Ajouter un perso hors Grimoire » (nom, joueur en texte libre, espèce, classe, niveau, PV max, notes)',
+      'Un autre joueur le modifie (trace de qui), l’inscrit au combat, prend sa part du butin',
+    ],
+    attendu: 'Fiche visible de toute la table, modifiable par tout joueur ou MJ, jamais par un invité ; pas de compte, pas d’adresse ; la marque hors Grimoire ne se pose que par sa route',
+    elements: [
+      'route:POST /campaigns/:cid/hors-grimoire',
+      'route:PATCH /campaigns/:cid/hors-grimoire/:id',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs.test.js',
+    ],
+  },
 ];

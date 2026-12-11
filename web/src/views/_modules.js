@@ -11,7 +11,9 @@ import { hooks } from '../core/shell.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { currentOff } from '../core/modules.js';
 
-const isGm = (ctx) => ctx.role === 'gm'; // comme la section des réglages (un administrateur joueur n'y touche pas d'ici)
+// comme la section des réglages (un administrateur joueur n'y touche pas d'ici) ; 4.0 (table-joueurs) : ou l'organisateur
+// d'une campagne tenue par les joueurs
+const isGm = (ctx) => ctx.role === 'gm' || (ctx.role === 'player' && !!ctx.campaign?.tenue?.organise);
 const settingsHref = (ctx) => ctx.href({ cid: ctx.cid, view: 'settings', id: 'modules' });
 
 /** Enregistre la liste des modules éteints (et propose d'annuler). */
@@ -75,7 +77,7 @@ export function modulesSection(ctx) {
   const eff = offModules(st);
   const cur = new Set(presetsOf(off));
   const presets = `<div class="mod-presets" role="group" aria-label="${th('mod.presets')}">${PRESETS.map((p) => `<button type="button" class="btn mod-preset${cur.has(p) ? ' on' : ''}" data-a="mod-preset" data-p="${p}" aria-pressed="${cur.has(p)}" data-key="pre-${p}">
-      <span class="mod-preset-t">${icon(p === 'classic' ? 'castle' : p === 'wm' ? 'map' : 'star')}<b>${th('mod.preset.' + p)}</b>${cur.has(p) ? `<span class="pill line">${th('mod.preset.current')}</span>` : ''}</span>
+      <span class="mod-preset-t">${icon(p === 'classic' ? 'castle' : p === 'wm' ? 'map' : p === 'joueurs' ? 'users' : 'star')}<b>${th('mod.preset.' + p)}</b>${cur.has(p) ? `<span class="pill line">${th('mod.preset.current')}</span>` : ''}</span>
       <small>${th('mod.preset.' + p + '.d')}</small></button>`).join('')}</div>`;
   const group = (title, hint, list, key) => `<fieldset class="field mod-group" data-key="${key}"><legend>${title}</legend><p class="hint">${hint}</p>
     <ul class="mod-list">${list.map((m) => moduleRow(ctx, m, off, eff)).join('')}</ul></fieldset>`;

@@ -8,6 +8,7 @@ import { compteRebours } from '../../../shared/couverture.js';
 import { themeInfo } from '../core/theme.js';
 import { emblem } from '../core/icons.js';
 import { views } from '../core/app.js';
+import { tenueLigne } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 
 const EVENT_ICON = { loot: 'coin', kill: 'sword', quote: 'chat', clue: 'search', npc: 'user', place: 'map', death: 'x', level: 'star', rest: 'moon', session: 'campfire' };
 export const CITATION_KEY = 'gdg.citation';
@@ -87,13 +88,14 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '' } = {}
   const q = ctx.use(couvKey(ctx), { ttl: 60000 });
   const b = q.data || {};
   const name = b.name || ctx.campaign?.name || '';
+  const tj = tenueLigne(ctx); // 4.0 (table-joueurs) : tenue par les joueurs, MJ hors Grimoire
   if (q.data) { retenirCitation(ctx.t, ctx.cid, b.citation); if (b.prochaine) animerRebours(ctx.t, b.today); }
   const fond = b.fond?.assetId ? `<img class="couv-img" src="${esc(ctx.path('/assets/' + b.fond.assetId))}" alt="" decoding="async" data-fond="${esc(b.fond.entryId)}">` : emblem(themeInfo(ctx.theme).motif, 'xl');
   const cit = b.citation ? `<blockquote class="couv-cit couv-m"><p>${th('couv.quote', { text: b.citation.text })}</p>${b.citation.author ? `<footer>${esc(b.citation.author)}</footer>` : ''}</blockquote>` : '';
   const body = q.loading && !q.data ? `<span class="skel" style="width:60%"></span>` : `${prochaineHtml(ctx, b)}${friseHtml(ctx, b)}`;
   return `<header class="view-h couv${b.fond ? ' couv-a-fond' : ''}" data-key="head" data-vt="camp-${esc(ctx.cid)}" aria-label="${th('couv.label')}">
     <div class="couv-fond" aria-hidden="true">${fond}</div>
-    <div class="couv-tete"><div class="couv-titre"><p class="couv-k c-sc">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${cit}</div>
+    <div class="couv-tete"><div class="couv-titre"><p class="couv-k c-sc">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${tj ? `<p class="greet couv-tenue" data-key="couv-tenue">${esc(tj)}</p>` : ''}${cit}</div>
       ${boutons ? `<div class="row couv-btns">${boutons}</div>` : ''}</div>
     <div class="couv-bas">${body}</div></header>`;
 }

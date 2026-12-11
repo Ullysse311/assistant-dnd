@@ -265,7 +265,9 @@ export function marchesNotif(n, t) {
   const p = n?.payload || {};
   const body = String(p.title || '');
   switch (n?.kind) {
-    case 'xp_award': return { title: t(p.action === 'removed' ? 'marches.notif.xpRemoved' : p.levelUpAvailable ? 'marches.notif.xpLevel' : 'marches.notif.xp'), body };
+    // 4.0 (table-joueurs) : XP de groupe déclarée par un joueur (jamais « du MJ »)
+    case 'xp_award': return p.declared ? { title: t(p.action === 'removed' ? 'tj.xp.notifRemoved' : p.levelUpAvailable ? 'tj.xp.notifLevel' : 'tj.xp.notif', { by: p.by || '' }), body }
+      : { title: t(p.action === 'removed' ? 'marches.notif.xpRemoved' : p.levelUpAvailable ? 'marches.notif.xpLevel' : 'marches.notif.xp'), body };
     case 'milestone': return { title: t('marches.notif.milestone'), body };
     case 'chronicle': return p.action === 'published' ? { title: t('marches.notif.report'), body: [body, p.by].filter(Boolean).join(' — ') } : { title: t('marches.notif.chronicler'), body };
     case 'gm_bonus': return { title: t(p.action === 'removed' ? 'marches.notif.bonusRemoved' : 'marches.notif.bonus'), body: [p.name, body].filter(Boolean).join(' — ') };
