@@ -117,6 +117,20 @@ export function horsEditBouton(ctx, c) {
   if (!c?.hors || !c.canEdit) return '';
   return `<button type="button" class="iconbtn sm" data-a="tj-hors-edit" data-id="${esc(c.id)}" aria-label="${th('tj.hors.editOf', { name: c.name })}" title="${th('tj.hors.editOf', { name: c.name })}">${icon('edit')}</button>`;
 }
+/**
+ * Carte « Personnages hors Grimoire » du hub Compagnie (#/c/<cid>/compagnie) : la liste de la table, l'ajout, la
+ * modification ; dans une campagne entre joueurs, « Déclarer l'XP du groupe ». Rien pour un invité.
+ */
+export function horsCarte(ctx) {
+  if (!peutAjouterHors(ctx)) return '';
+  const q = ctx.use(ctx.path('/characters'));
+  const hors = (q.data?.items || []).filter((c) => c.hors && c.status === 'active');
+  const line = (c) => [c.hors.joueur ? t('tj.hors.by', { name: c.hors.joueur }) : t('tj.hors.pill'), [c.species, classeTexte(c), c.level ? t('tj.hors.levelN', { n: c.level }) : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+  const rows = hors.length ? `<ul class="list tj-hors" data-key="tj-hors">${hors.map((c) => `<li data-key="tjh-${esc(c.id)}"><span class="grow"><span class="t">${esc(c.name)}</span><br><span class="s">${esc(line(c))}</span>${c.hors.modifiePar ? `<br><span class="s">${th('tj.hors.lastBy', { name: c.hors.modifiePar })}</span>` : ''}</span>${horsEditBouton(ctx, c)}</li>`).join('')}</ul>`
+    : `<p class="muted small">${th('tj.hors.none')}</p>`;
+  return `<section class="card tj-carte" data-key="tj-carte" aria-labelledby="tj-carte-h"><h2 id="tj-carte-h">${icon('users')} ${th('tj.hors.title')}</h2>
+    <p class="hint">${th('tj.hors.intro')}</p>${q.loading ? '' : rows}<div class="row wrap">${horsBouton(ctx)}${xpBouton(ctx)}</div></section>`;
+}
 const classeTexte = (c) => c?.hors?.classe || (c?.classes || []).map((x) => x.name || x.id).join(' / ') || '';
 function horsChamps(c = null) {
   return [

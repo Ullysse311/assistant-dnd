@@ -85,7 +85,7 @@ The **GM screen** is arranged like your Home (see "Customizing your interface" i
 
 **Taking it back**: in a campaign run by the players, an organizer chooses **Hand over to a GM** and picks a member (invited as a player first); they become GM (notice “You now run …”), the GM tools come back on, and everything the players wrote stays theirs, with its visibility. In a campaign run by the players, nobody becomes GM any other way (not by an invitation, a role or a handover).
 
-**Off-Grimoire characters**: in your campaign too, a player who does not come to the app can have a light sheet, added by anyone from the **Group** panel; you see all of it and enter it in fights like the others.
+**Off-Grimoire characters**: in your campaign too, a player who does not come to the app can have a light sheet, added by anyone from **Company** → **Off-Grimoire characters**; you see all of it and enter it in fights like the others.
 
 ### Campaign modules and vocabulary
 <!-- aide: settings/modules -->

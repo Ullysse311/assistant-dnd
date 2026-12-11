@@ -85,7 +85,7 @@ L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interfa
 
 **Reprendre la direction** : dans une campagne tenue par les joueurs, un organisateur choisit **Passer la direction à un MJ** et désigne un membre (invité d'abord en joueur) ; il devient MJ (avis « Tu mènes maintenant … »), les outils du MJ se rallument, et tout ce que les joueurs ont écrit leur reste, avec sa visibilité. Dans une campagne tenue par les joueurs, personne ne devient MJ autrement (ni par une invitation, ni par un rôle, ni par la transmission).
 
-**Personnages hors Grimoire** : dans ta campagne aussi, un joueur qui ne vient pas sur l'appli peut avoir sa fiche légère, ajoutée par n'importe qui depuis le module **Groupe** ; tu la vois en entier et tu l'inscris en combat comme les autres.
+**Personnages hors Grimoire** : dans ta campagne aussi, un joueur qui ne vient pas sur l'appli peut avoir sa fiche légère, ajoutée par n'importe qui depuis **Compagnie** → **Personnages hors Grimoire** ; tu la vois en entier et tu l'inscris en combat comme les autres.
 
 ### Modules de la campagne et vocabulaire
 <!-- aide: settings/modules -->

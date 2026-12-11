@@ -623,7 +623,7 @@ export const cas = [
     titre: { fr: 'Ajouter et tenir le personnage d’un joueur hors Grimoire' },
     acteur: 'joueur',
     etapes: [
-      'Module « Groupe » : « Ajouter un perso hors Grimoire » (nom, joueur en texte libre, espèce, classe, niveau, PV max, notes)',
+      'Compagnie → Personnages hors Grimoire : « Ajouter un perso hors Grimoire » (nom, joueur en texte libre, espèce, classe, niveau, PV max, notes)',
       'Un autre joueur le modifie (trace de qui), l’inscrit au combat, prend sa part du butin',
     ],
     attendu: 'Fiche visible de toute la table, modifiable par tout joueur ou MJ, jamais par un invité ; pas de compte, pas d’adresse ; la marque hors Grimoire ne se pose que par sa route',
