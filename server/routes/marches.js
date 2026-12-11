@@ -8,7 +8,7 @@ export default function (router, ctx) {
   const base = '/campaigns/:cid';
   // XP : MJ de la campagne seulement (le joueur lit son registre dans sa fiche)
   router.post(`${base}/xp-awards`, user, actor, async (req, res) => res.status(201).json(await xp.award(ctx, req.actor, req.body || {})));
-  router.get(`${base}/xp-awards`, user, actor, (req, res) => res.json({ items: xp.journal(ctx, req.actor, req.query), progression: xp.progressionOf(ctx, req.actor.campaignId), playerChanges: xp.playerChanges(ctx, req.actor) }));
+  router.get(`${base}/xp-awards`, user, actor, (req, res) => res.json({ items: xp.journal(ctx, req.actor, req.query), progression: xp.progressionOf(ctx, req.actor.campaignId), playerChanges: req.actor.isGm ? xp.playerChanges(ctx, req.actor) : [] })); // 4.0 (table-joueurs) : journal lu par un joueur d'une campagne entre joueurs, jamais les fiches
   router.delete(`${base}/xp-awards/:id`, user, actor, async (req, res) => res.json(await xp.removeAward(ctx, req.actor, req.params.id)));
   router.post(`${base}/milestones`, user, actor, (req, res) => res.status(201).json(xp.milestone(ctx, req.actor, req.body || {})));
   // expéditions : clôture et chroniqueur, matière du rapport, rapport relié

@@ -2,7 +2,7 @@
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, notFound, forbidden } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
-import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES, leadsExpedition, inGuestScope } from '../lib/perms.js';
+import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES, leadsExpedition, inGuestScope, peutCommeMj } from '../lib/perms.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { logActivity } from './activity.js';
 import { notifyUser, notifyMembers } from './notifications.js';
@@ -379,7 +379,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   const row = rowById(ctx, id);
   afterMapWrite(ctx, actor, row, parseJson(row.data));
   notify(ctx, row, 'created');
-  if (actor.isGm && visibility === 'group' && input.announce) notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: row.title, type: row.type }, { except: [actor.userId] });
+  if ((actor.isGm || peutCommeMj(ctx, actor, 'annonce')) && visibility === 'group' && input.announce) notifyMembers(ctx, actor.campaignId, 'revealed', { entryId: id, title: row.title, type: row.type }, { except: [actor.userId] });
   notifyMentions(ctx, actor, row, '');
   return present(ctx, actor, row);
 }
@@ -406,7 +406,8 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   const ownerOnly = ['visibility', 'type', 'parent_id', 'collab'];
   if (row.owner_id !== actor.userId && ownerOnly.some((k) => v[k] !== undefined && v[k] !== row[k])) throw forbidden('Seul l’auteur peut changer la visibilité ou la nature de cet élément.');
   // boutique du marchand : tenue et modifiée par le MJ seul (prix et stock ; les achats passent par services/shops.js)
-  if (!actor.isGm && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
+  // 4.0 (table-joueurs) : dans une campagne tenue par les joueurs, une boutique notée par un joueur (peutCommeMj 'boutique')
+  if (!actor.isGm && !peutCommeMj(ctx, actor, 'boutique') && ((v.type === 'shop' && row.type !== 'shop') || (row.type === 'shop' && v.data !== undefined))) throw forbidden('Seul le MJ tient une boutique.');
   // intermède (2.4, J1) : données, nature et visibilité tenues par services/downtime.js ; le texte reste modifiable
   // préparatifs d'une expédition (2.4, J2) : tenus par services/packing.js. Les données envoyées gardent toujours ceux
   // du serveur (une copie client un peu ancienne, à l'inscription par exemple, ne les écrase pas)
@@ -567,8 +568,9 @@ function guardCreate(actor, type, data) {
     if (data.status !== undefined && data.status !== null && !['proposed', 'cancelled'].includes(data.status)) gmOnly();
     if ((Array.isArray(data.signups) ? data.signups : []).some((x) => x && x.userId !== actor.userId)) throw forbidden('Tu ne peux inscrire que toi-même.');
   }
-  if ((type === 'rumor' || type === 'theory') && data.status !== undefined && data.status !== null && data.status !== 'open') gmOnly();
-  if (type === 'shop') throw forbidden('Seul le MJ ouvre une boutique.');
+  // 4.0 (table-joueurs) : acteur de actorFor (tenue connue) : rumeurs tranchées et boutiques notées par les joueurs
+  if ((type === 'rumor' || type === 'theory') && data.status !== undefined && data.status !== null && data.status !== 'open' && !peutCommeMj(null, actor, 'rumeur')) gmOnly();
+  if (type === 'shop' && !peutCommeMj(null, actor, 'boutique')) throw forbidden('Seul le MJ ouvre une boutique.');
 }
 
 function guardData(actor, row, before, after) {
@@ -580,7 +582,7 @@ function guardData(actor, row, before, after) {
   };
   switch (row.type) {
     case 'rumor': case 'theory':
-      if (!same(before.status ?? 'open', after.status ?? 'open')) gmOnly();
+      if (!same(before.status ?? 'open', after.status ?? 'open') && !peutCommeMj(null, actor, 'rumeur')) gmOnly();
       break;
     case 'expedition': {
       if (!same(before.gmApproved, after.gmApproved)) gmOnly();

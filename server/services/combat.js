@@ -3,7 +3,7 @@ import { newId, now } from '../lib/ids.js';
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int, oneOf } from '../lib/validate.js';
 import { parseJson, toJson, prep } from '../db/index.js';
-import { hpState, applyAction, loadRules, rulesSync, onCharacterPublished } from './characters.js';
+import { hpState, applyAction, loadRules, rulesSync, onCharacterPublished, estHors } from './characters.js';
 import { notifyUser } from './notifications.js';
 import { findCondition } from '../../shared/i18n-terms.js';
 import { mapsOfCombat } from './board.js';
@@ -347,10 +347,11 @@ function normalizeCombatant(ctx, actor, input) {
   const kind = oneOf(c.kind || (c.characterId ? 'pc' : 'npc'), ['pc', 'npc', 'ally', 'lair'], { name: 'type' });
   const out = { id: newId(8), kind, addedBy: actor.userId, name: str(c.name || '', { name: 'nom', max: 80 }), init: c.init === undefined || c.init === null || c.init === '' ? null : int(c.init, { min: -20, max: 60, name: 'initiative' }), conditions: [] };
   if (kind === 'pc') {
-    const ch = ctx.db.prepare('SELECT id, owner_id, name FROM characters WHERE id = ? AND campaign_id = ?').get(c.characterId, actor.campaignId);
+    const ch = ctx.db.prepare('SELECT id, owner_id, name, sheet FROM characters WHERE id = ? AND campaign_id = ?').get(c.characterId, actor.campaignId);
     if (!ch) throw bad('Personnage introuvable.');
     // un joueur n'inscrit que son propre personnage ; le MJ inscrit tout le monde
-    if (!actor.isGm && ch.owner_id !== actor.userId && !_byDriver) throw forbidden('Tu ne peux inscrire que ton personnage.');
+    // 4.0 (table-joueurs) : un personnage hors Grimoire (tenu par la table) s'inscrit par tout joueur
+    if (!actor.isGm && ch.owner_id !== actor.userId && !_byDriver && !(actor.role === 'player' && estHors(ch))) throw forbidden('Tu ne peux inscrire que ton personnage.');
     out.characterId = ch.id; out.ownerId = ch.owner_id; out.name = out.name || ch.name;
   } else {
     if (!out.name) throw bad('Nom requis.');

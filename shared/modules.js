@@ -131,17 +131,22 @@ export const offTools = (settings) => collect(settings, 'tools');
 export const offNotifs = (settings) => collect(settings, 'notifs');
 
 // ------------------------------------------------------------ préréglages
-export const PRESETS = Object.freeze(['classic', 'wm', 'all']);
+export const PRESETS = Object.freeze(['classic', 'wm', 'all', 'joueurs']);
+/** 4.0 (table-joueurs) : outils du MJ éteints par le préréglage « Entre joueurs » (avec la famille West Marches). */
+export const OUTILS_MJ = Object.freeze(['scenes', 'ambiance', 'suivants']);
 /**
  * Applique un préréglage à la liste des modules désactivés :
  * - classic (« Campagne classique ») : la famille West Marches s'éteint, le reste ne bouge pas ;
  * - wm (« West Marches ») : la famille West Marches se rallume, le reste ne bouge pas ;
- * - all (« Tout ») : tout se rallume.
+ * - all (« Tout ») : tout se rallume ;
+ * - joueurs (« Entre joueurs », 4.0, table-joueurs) : famille West Marches et outils du MJ (plan de session, ambiance,
+ *   suivants) éteints ; le reste ne bouge pas.
  */
 export function applyPreset(off, preset) {
   const cur = new Set(cleanOff(off));
   if (preset === 'all') return [];
   if (preset === 'classic') for (const id of WM_MODULES) cur.add(id);
+  else if (preset === 'joueurs') for (const id of [...WM_MODULES, ...OUTILS_MJ]) cur.add(id);
   else if (preset === 'wm') for (const id of WM_MODULES) cur.delete(id);
   return cleanOff([...cur]);
 }

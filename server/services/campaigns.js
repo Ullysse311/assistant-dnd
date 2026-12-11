@@ -7,7 +7,8 @@ import { bad, forbidden, notFound, conflict } from '../lib/errors.js';
 import { str, oneOf, obj, int } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { createUser } from './users.js';
-import { ROLES } from '../lib/perms.js';
+import { ROLES, peutCommeMj } from '../lib/perms.js';
+import { estJoueurs, estOrganisateur, organisateursDe, nettoyerMjHors, tenuePublique } from '../../shared/tenue.js';
 import { rolesDe } from '../lib/roles-admin.js';
 import { invalidateNames } from './entries.js';
 import { RULESET_IDS, DEFAULT_RULESET } from '../../shared/rulesets.js';
@@ -77,6 +78,10 @@ export function checkSettings(settings, { creating = false } = {}) {
   delete s.layoutTemplates;
   // 3.2 (lot 10, UX7) : campagne d'essai : seulement par services/bacasable.js (jamais retirée ni posée par les réglages)
   delete s.bac;
+  // 4.0 (table-joueurs) : tenue et organisateurs seulement par services/tablejoueurs.js (création, bascule) ; le MJ
+  // hors Grimoire est un simple texte (vide : retiré)
+  delete s.tenue; delete s.organisateurs;
+  if (s.mjHors !== undefined) { const m = nettoyerMjHors(s.mjHors); if (m) s.mjHors = m; else s.mjHors = null; }
   return s;
 }
 /** Réglage « dés sur l'écran de table » : { show, combatOnly, duration (3 à 15 s), size: s|m|l } (remplace tout l'objet). */
@@ -112,7 +117,7 @@ export function listCampaigns(ctx, user) {
   return ctx.db.prepare(`SELECT c.id, c.name, c.settings, c.created_at, c.archived_at, m.role,
       (SELECT COUNT(*) FROM memberships mm WHERE mm.campaign_id = c.id) AS members
     FROM campaigns c JOIN memberships m ON m.campaign_id = c.id AND m.user_id = ? ORDER BY c.created_at`).all(user.id)
-    .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), createdAt: r.created_at, archivedAt: r.archived_at || null }));
+    .map((r) => ({ id: r.id, name: r.name, role: r.role, members: r.members, settings: publicSettings(parseJson(r.settings)), tenue: tenuePublique(parseJson(r.settings), user.id), createdAt: r.created_at, archivedAt: r.archived_at || null }));
 }
 /** Réglages lisibles par tous les membres (jamais de secret ici). */
 function publicSettings(s) { const { ...rest } = s || {}; delete rest.secret; delete rest.layoutTemplates; return rest; }
@@ -123,10 +128,16 @@ export function getCampaign(ctx, user, id) {
   if (!c || !m) throw notFound('Campagne introuvable.');
   // 2.6 (A8) : campagne archivée (lecture seule), avec qui l'a archivée
   const by = c.archived_by ? ctx.db.prepare('SELECT display_name FROM users WHERE id = ?').get(c.archived_by)?.display_name || null : null;
-  return { id: c.id, name: c.name, settings: publicSettings(parseJson(c.settings)), createdAt: c.created_at, archivedAt: c.archived_at || null, archivedByName: c.archived_at ? by : null, role: m.role, prefs: parseJson(m.prefs), members: listMembers(ctx, id) };
+  return { id: c.id, name: c.name, settings: publicSettings(parseJson(c.settings)), tenue: tenuePublique(parseJson(c.settings), user.id), createdAt: c.created_at, archivedAt: c.archived_at || null, archivedByName: c.archived_at ? by : null, role: m.role, prefs: parseJson(m.prefs), members: listMembers(ctx, id) };
 }
+/** 4.0 (table-joueurs) : réglages de la date et de l'heure en jeu, ouverts à tous les joueurs d'une campagne entre joueurs. */
+export const DATE_KEYS = Object.freeze(['clock', 'gameDate', 'calendar', 'weather']);
 export function updateCampaign(ctx, actor, { name, settings }) {
-  if (!actor.isGm && !actor.user.isAdmin) throw forbidden('Réservé au MJ.');
+  if (!actor.isGm && !actor.user.isAdmin) {
+    // 4.0 (table-joueurs) : la date en jeu par tout joueur ; le reste par un organisateur
+    const dateSeule = name === undefined && settings && typeof settings === 'object' && Object.keys(settings).length > 0 && Object.keys(settings).every((k) => DATE_KEYS.includes(k));
+    if (!peutCommeMj(ctx, actor, dateSeule ? 'date' : 'reglages')) throw forbidden('Réservé au MJ.');
+  }
   const c = ctx.db.prepare('SELECT * FROM campaigns WHERE id = ?').get(actor.campaignId);
   const nextSettings = settings ? { ...parseJson(c.settings), ...checkSettings(obj(settings, { name: 'réglages', maxBytes: 50000 })) } : parseJson(c.settings);
   ctx.db.prepare('UPDATE campaigns SET name = ?, settings = ? WHERE id = ?').run(name !== undefined ? str(name, { name: 'nom', min: 1, max: 120 }) : c.name, toJson(nextSettings), actor.campaignId);
@@ -142,12 +153,32 @@ export function listMembers(ctx, campaignId) {
   return ctx.db.prepare(`SELECT u.id, u.username, u.display_name AS displayName, m.role, m.joined_at AS joinedAt, u.last_seen_at AS lastSeenAt
     FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? ORDER BY CASE m.role WHEN 'gm' THEN 0 WHEN 'player' THEN 1 ELSE 2 END, u.display_name COLLATE NOCASE`).all(campaignId);
 }
-function canManage(actor) { return actor.isGm || actor.user.isAdmin; }
+/** 4.0 (table-joueurs) : un organisateur gère les membres et les invitations d'une campagne tenue par les joueurs. */
+function canManage(ctx, actor, geste = 'membres') { return actor.isGm || actor.user.isAdmin || peutCommeMj(ctx, actor, geste); }
+const settingsOf = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings);
+/**
+ * Campagne tenue par les joueurs : personne n'y devient MJ autrement que par la bascule ; le dernier organisateur reste.
+ * @param {any} ctx
+ * @param {string} campaignId
+ * @param {string} userId
+ * @param {{ role?: string, leaving?: boolean }} [o]
+ */
+function gardeTenue(ctx, campaignId, userId, { role = undefined, leaving = false } = {}) {
+  const st = settingsOf(ctx, campaignId);
+  if (!estJoueurs(st)) return;
+  if (role === 'gm') throw bad('Campagne tenue par les joueurs : pour donner la direction à un MJ, passe-la en mode normal (Réglages → Campagne).', 'players_mode');
+  const orgs = organisateursDe(st);
+  if (orgs.includes(userId) && (leaving || role !== 'player') && orgs.length <= 1) throw bad('La campagne doit garder au moins un organisateur.', 'last_organizer');
+  if (orgs.includes(userId) && (leaving || role !== 'player')) {
+    ctx.db.prepare('UPDATE campaigns SET settings = ? WHERE id = ?').run(toJson({ ...st, organisateurs: orgs.filter((x) => x !== userId) }), campaignId);
+  }
+}
 export function setMemberRole(ctx, actor, userId, role) {
-  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  if (!canManage(ctx, actor)) throw forbidden('Réservé au MJ.');
   oneOf(role, ROLES, { name: 'rôle' });
   const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, userId);
   if (!m) throw notFound('Membre introuvable.');
+  gardeTenue(ctx, actor.campaignId, userId, { role });
   if (m.role === 'gm' && role !== 'gm') {
     const gms = ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n;
     if (gms <= 1) throw bad('La campagne doit garder au moins un MJ.');
@@ -158,9 +189,10 @@ export function setMemberRole(ctx, actor, userId, role) {
   return listMembers(ctx, actor.campaignId);
 }
 export function removeMember(ctx, actor, userId) {
-  if (!canManage(actor) && userId !== actor.userId) throw forbidden('Réservé au MJ.');
+  if (!canManage(ctx, actor) && userId !== actor.userId) throw forbidden('Réservé au MJ.');
   const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(actor.campaignId, userId);
   if (!m) throw notFound('Membre introuvable.');
+  gardeTenue(ctx, actor.campaignId, userId, { leaving: true });
   if (m.role === 'gm' && ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(actor.campaignId).n <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('DELETE FROM memberships WHERE campaign_id = ? AND user_id = ?').run(actor.campaignId, userId);
   // ses lignes et voiles (sécurité de la table, 2.3) partent avec lui ; les réponses anonymes aux bilans restent
@@ -193,7 +225,11 @@ export function setMemberPrefs(ctx, actor, prefs, { merge = true } = {}) {
 export function createInvite(ctx, user, { campaignId = null, role = 'player', days = 14, note = '', makeAdmin = false }) {
   if (campaignId) {
     const m = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(campaignId, user.id);
-    if (!user.isAdmin && m?.role !== 'gm') throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');
+    // 4.0 (table-joueurs) : dans une campagne tenue par les joueurs, l'organisateur invite (joueur ou invité, jamais MJ)
+    const st = settingsOf(ctx, campaignId);
+    const orga = estJoueurs(st) && m?.role === 'player' && estOrganisateur(st, user.id);
+    if (!user.isAdmin && m?.role !== 'gm' && !orga) throw forbidden('Seul le MJ ou l’administrateur invite dans cette campagne.');
+    if (estJoueurs(st) && role === 'gm') throw bad('Campagne tenue par les joueurs : on n’y invite pas de MJ (passe-la d’abord en mode normal).', 'players_mode');
   } else if (!user.isAdmin) throw forbidden('Réservé à l’administrateur.');
   // 3.2 (AD4) : un co-administrateur (user.delegue) ne crée jamais un administrateur
   if (makeAdmin && (!user.isAdmin || user.delegue)) throw forbidden('Réservé à l’administrateur.');
@@ -207,12 +243,12 @@ export function createInvite(ctx, user, { campaignId = null, role = 'player', da
   return { token, ref: sha256(token).slice(0, 12), url: `${ctx.config.baseUrl}/#/invite/${token}`, role, campaignId, makeAdmin: !!makeAdmin, expiresAt: addSeconds(t, days * 86400) };
 }
 export function listInvites(ctx, actor) {
-  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  if (!canManage(ctx, actor, 'inviter')) throw forbidden('Réservé au MJ.');
   return ctx.db.prepare(`SELECT substr(i.token_hash, 1, 12) AS ref, i.role, i.note, i.created_at AS createdAt, i.expires_at AS expiresAt, i.used_at AS usedAt, u.display_name AS usedBy
     FROM invites i LEFT JOIN users u ON u.id = i.used_by WHERE i.campaign_id = ? ORDER BY i.created_at DESC`).all(actor.campaignId);
 }
 export function revokeInvite(ctx, actor, ref) {
-  if (!canManage(actor)) throw forbidden('Réservé au MJ.');
+  if (!canManage(ctx, actor, 'inviter')) throw forbidden('Réservé au MJ.');
   const r = ctx.db.prepare('DELETE FROM invites WHERE campaign_id = ? AND substr(token_hash, 1, 12) = ? AND used_at IS NULL').run(actor.campaignId, String(ref));
   if (!r.changes) throw notFound('Invitation introuvable ou déjà utilisée.');
   // 2.8 (A11) : une invitation montrée sur l'écran de table en disparaît tout de suite (l'écran se relit)
@@ -236,7 +272,11 @@ export function inviteIssuerOk(ctx, i) {
   if (roles.portees.includes('comptes')) return true;
   if (!i.campaign_id) return false;
   if (roles.campagnes.includes(i.campaign_id)) return true;
-  return ctx.db.prepare("SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?").get(i.campaign_id, i.created_by)?.role === 'gm';
+  const role = ctx.db.prepare("SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?").get(i.campaign_id, i.created_by)?.role;
+  if (role === 'gm') return true;
+  // 4.0 (table-joueurs) : invitation d'un organisateur, tant qu'il l'est
+  const st = settingsOf(ctx, i.campaign_id);
+  return role === 'player' && estJoueurs(st) && estOrganisateur(st, i.created_by) && i.role !== 'gm';
 }
 /** Infos publiques d'une invitation (avant inscription) : compte seul (sans campagne) et administrateur distingués. */
 export function peekInvite(ctx, token) {
@@ -258,7 +298,9 @@ export function acceptInvite(ctx, token, { user = null, account = null }) {
     if (i.campaign_id) {
       const exists = ctx.db.prepare('SELECT 1 FROM memberships WHERE campaign_id = ? AND user_id = ?').get(i.campaign_id, u.id);
       if (exists) throw conflict('Tu fais déjà partie de cette campagne.');
-      ctx.db.prepare('INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(i.campaign_id, u.id, i.role, now());
+      // 4.0 (table-joueurs) : une invitation « MJ » faite avant le passage aux joueurs fait entrer en joueur
+      const role = i.role === 'gm' && estJoueurs(settingsOf(ctx, i.campaign_id)) ? 'player' : i.role;
+      ctx.db.prepare('INSERT INTO memberships (campaign_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(i.campaign_id, u.id, role, now());
     }
     ctx.db.prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE token_hash = ?').run(u.id, now(), i.token_hash);
     // premier administrateur créé : les autres liens de démarrage deviennent inutilisables

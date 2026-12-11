@@ -6,7 +6,7 @@
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, tenueDe } from '../lib/perms.js';
 import { assertModule } from '../lib/modules.js';
 import { present, notify } from './entries.js';
 import * as characters from './characters.js';
@@ -31,7 +31,8 @@ function loadShop(ctx, actor, id, i) {
   if (!row || row.type !== 'shop' || row.deleted_at || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Boutique introuvable.');
   // seule une boutique tenue par un MJ de la campagne vend (un joueur ne fabrique pas de marchand pour les autres)
   const owner = ctx.db.prepare('SELECT role FROM memberships WHERE campaign_id = ? AND user_id = ?').get(row.campaign_id, row.owner_id);
-  if (owner?.role !== 'gm') throw forbidden('Cette boutique n’est pas tenue par le MJ.');
+  // 4.0 (table-joueurs) : dans une campagne tenue par les joueurs, une boutique notée par un joueur vend aussi
+  if (owner?.role !== 'gm' && !(owner?.role === 'player' && tenueDe(ctx, row.campaign_id))) throw forbidden('Cette boutique n’est pas tenue par le MJ.');
   const data = parseJson(row.data) || {};
   const lines = Array.isArray(data.lines) ? data.lines : [];
   const k = int(i);

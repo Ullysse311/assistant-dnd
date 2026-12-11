@@ -16,7 +16,7 @@ import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { str, int } from '../lib/validate.js';
 import { parseJson } from '../db/index.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, peutCommeMj } from '../lib/perms.js';
 import { assertModule } from '../lib/modules.js';
 import { loadRules, saveSheetAs } from './characters.js';
 import { notifyUser } from './notifications.js';
@@ -33,6 +33,18 @@ export function progressionOf(ctx, campaignId) {
 }
 // l'acteur « affichage » de l'écran de table (rôle invité, isGm false) et tout non-MJ sont refusés ici
 const gmOnly = (actor) => { if (!actor?.isGm || actor.role !== 'gm') throw forbidden('Réservé au MJ.'); };
+/**
+ * 4.0 (table-joueurs) : XP de groupe d'une campagne tenue par les joueurs : déclarée par un joueur (geste `xp` ou
+ * `xp.journal` de shared/tenue.js). Renvoie true pour un MJ, false pour un joueur qui déclare (jamais signé « MJ »).
+ * @param {any} ctx
+ * @param {any} actor
+ * @param {string} geste
+ */
+const gmOrDeclare = (ctx, actor, geste = 'xp') => {
+  if (actor?.isGm && actor.role === 'gm') return true;
+  if (!peutCommeMj(ctx, actor, geste)) throw forbidden('Réservé au MJ.');
+  return false;
+};
 
 function rowOf(ctx, actor, id) {
   const row = ctx.db.prepare('SELECT c.*, u.display_name AS owner_name, u.lang AS owner_lang FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(String(id || ''));
@@ -95,11 +107,12 @@ async function applyXp(ctx, actor, characterId, args, attempt = 0) {
 /**
  * Lignes de notification « XP du MJ », dans la langue du joueur.
  * @param {string} lang
- * @param {{ name: string, amount: number, reason?: string, removed?: boolean }} o
+ * @param {{ name: string, amount: number, reason?: string, removed?: boolean, by?: string }} o
  */
-function awardTitle(lang, { name, amount, reason, removed }) {
-  if (lang === 'en') return removed ? `XP removed by the GM: ${sign(-amount)} XP for ${name}` : `${sign(amount)} XP for ${name}${reason ? ` (${reason})` : ''}`;
-  return removed ? `XP retirée par le MJ : ${sign(-amount)} XP pour ${name}` : `${sign(amount)} XP pour ${name}${reason ? ` (${reason})` : ''}`;
+function awardTitle(lang, { name, amount, reason, removed, by = '' }) {
+  // 4.0 (table-joueurs) : by = nom du joueur qui a déclaré l'XP de groupe (jamais « le MJ »)
+  if (lang === 'en') return removed ? (by ? `XP removed by ${by}: ${sign(-amount)} XP for ${name}` : `XP removed by the GM: ${sign(-amount)} XP for ${name}`) : `${sign(amount)} XP for ${name}${reason ? ` (${reason})` : ''}${by ? `, declared by ${by}` : ''}`;
+  return removed ? (by ? `XP retirée par ${by} : ${sign(-amount)} XP pour ${name}` : `XP retirée par le MJ : ${sign(-amount)} XP pour ${name}`) : `${sign(amount)} XP pour ${name}${reason ? ` (${reason})` : ''}${by ? `, déclarée par ${by}` : ''}`;
 }
 
 /**
@@ -109,7 +122,7 @@ function awardTitle(lang, { name, amount, reason, removed }) {
  * le total n'est renvoyé que pour une fiche que le joueur montre en entier au MJ (partage « état » respecté).
  */
 export async function award(ctx, actor, input = {}) {
-  gmOnly(actor);
+  const gm = gmOrDeclare(ctx, actor);
   if (progressionOf(ctx, actor.campaignId) === 'milestones') throw bad('Cette campagne progresse aux jalons : pas d’attribution d’XP.', 'progression_milestones');
   const list = Array.isArray(input.awards) ? input.awards : null;
   if (!list || !list.length) throw bad('Choisis au moins un personnage.', 'no_target');
@@ -130,8 +143,10 @@ export async function award(ctx, actor, input = {}) {
   const batchId = newId();
   const items = [];
   for (const { row, amount } of targets) {
-    const logId = `gm${newId(10)}`;
-    const args = { amount, reason, by: gmName || 'MJ', id: logId, ...(session ? { session: String(session.number ?? session.title).slice(0, 40) } : {}) };
+    // 4.0 (table-joueurs) : XP déclarée par un joueur : ligne ordinaire (id « x… », sans « by ») que le joueur du
+    // personnage garde la main de retirer ; « déclarée par X » est dans le journal (actor_name) et l'avis
+    const logId = gm ? `gm${newId(10)}` : `x${newId(10)}`;
+    const args = { amount, reason, ...(gm ? { by: gmName || 'MJ' } : {}), id: logId, ...(session ? { session: String(session.number ?? session.title).slice(0, 40) } : {}) };
     const { res } = await applyXp(ctx, actor, row.id, args);
     const xp = (await loadRules()).derive(res.sheet).xp;
     const id = newId();
@@ -140,15 +155,15 @@ export async function award(ctx, actor, input = {}) {
     if (row.owner_id !== actor.userId) {
       const lang = langOf(row);
       notifyUser(ctx, row.owner_id, actor.campaignId, 'xp_award', {
-        characterId: row.id, name: row.name, action: 'added', amount, reason, by: gmName, total: xp.total, level: xp.level,
-        levelUpAvailable: !!xp.levelUpAvailable, nextLevel: xp.levelUpAvailable ? xp.xpLevel : null, title: awardTitle(lang, { name: row.name, amount, reason }),
+        characterId: row.id, name: row.name, action: 'added', amount, reason, by: gmName, total: xp.total, level: xp.level, ...(gm ? {} : { declared: true }),
+        levelUpAvailable: !!xp.levelUpAvailable, nextLevel: xp.levelUpAvailable ? xp.xpLevel : null, title: awardTitle(lang, { name: row.name, amount, reason, by: gm ? '' : gmName }),
       });
     }
     const out = { id, characterId: row.id, name: row.name, amount };
-    if (gmSeesSheet(actor, row)) Object.assign(out, { total: xp.total, levelUpAvailable: !!xp.levelUpAvailable });
+    if (gm ? gmSeesSheet(actor, row) : row.owner_id === actor.userId) Object.assign(out, { total: xp.total, levelUpAvailable: !!xp.levelUpAvailable });
     items.push(out);
   }
-  return { batchId, reason, session, expedition, items };
+  return { batchId, reason, session, expedition, items, ...(gm ? {} : { declaredBy: gmName }) };
 }
 
 /**
@@ -158,7 +173,7 @@ export async function award(ctx, actor, input = {}) {
  * @param {{ limit?: number|string, characterId?: string }} [options]
  */
 export function journal(ctx, actor, { limit = 50, characterId } = {}) {
-  gmOnly(actor);
+  gmOrDeclare(ctx, actor, 'xp.journal');
   const n = int(limit ?? 50, { name: 'limite', min: 1, max: 200 });
   const where = ['a.campaign_id = ?']; const p = [actor.campaignId];
   if (characterId) { where.push('a.character_id = ?'); p.push(String(characterId)); }
@@ -191,9 +206,11 @@ export function playerChanges(ctx, actor, { limit = 30 } = {}) {
  * est prévenu.
  */
 export async function removeAward(ctx, actor, awardId) {
-  gmOnly(actor);
+  const gm = gmOrDeclare(ctx, actor);
   const a = ctx.db.prepare('SELECT * FROM xp_awards WHERE id = ? AND campaign_id = ?').get(String(awardId || ''), actor.campaignId);
   if (!a || a.removed_at) throw notFound('Attribution introuvable.');
+  // 4.0 (table-joueurs) : un joueur ne retire que l'XP qu'il a déclarée (un organisateur : toute XP déclarée)
+  if (!gm && a.actor_id !== actor.userId && !actor.tenue?.organise) throw forbidden('Seul celui qui a déclaré cette XP (ou un organisateur) la retire.');
   let touched = false;
   if (a.character_id) {
     const row = ctx.db.prepare('SELECT sheet FROM characters WHERE id = ? AND campaign_id = ?').get(a.character_id, actor.campaignId);
@@ -206,7 +223,7 @@ export async function removeAward(ctx, actor, awardId) {
   ctx.db.prepare('UPDATE xp_awards SET removed_at = ?, removed_by = ? WHERE id = ?').run(now(), actor.userId, a.id);
   const owner = a.character_id ? ctx.db.prepare('SELECT c.owner_id, c.name, u.lang FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(a.character_id) : null;
   if (touched && owner && owner.owner_id !== actor.userId) {
-    notifyUser(ctx, owner.owner_id, actor.campaignId, 'xp_award', { characterId: a.character_id, name: owner.name, action: 'removed', amount: a.amount, reason: a.reason, by: actor.user?.displayName || '', title: awardTitle(owner.lang === 'en' ? 'en' : 'fr', { name: owner.name, amount: a.amount, removed: true }) });
+    notifyUser(ctx, owner.owner_id, actor.campaignId, 'xp_award', { characterId: a.character_id, name: owner.name, action: 'removed', amount: a.amount, reason: a.reason, by: actor.user?.displayName || '', ...(gm ? {} : { declared: true }), title: awardTitle(owner.lang === 'en' ? 'en' : 'fr', { name: owner.name, amount: a.amount, removed: true, by: gm ? '' : actor.user?.displayName || '' }) });
   }
   return { ok: true, sheetChanged: touched };
 }
@@ -216,7 +233,7 @@ export async function removeAward(ctx, actor, awardId) {
  * dans les fiches (le joueur fait sa montée de niveau lui-même). input : { characterIds, note? }.
  */
 export function milestone(ctx, actor, input = {}) {
-  gmOnly(actor);
+  const gm = gmOrDeclare(ctx, actor);
   const ids = Array.isArray(input.characterIds) ? [...new Set(input.characterIds.map(String))] : [];
   if (!ids.length) throw bad('Choisis au moins un personnage.', 'no_target');
   if (ids.length > MAX_TARGETS) throw bad('Trop de personnages à la fois.', 'too_many');
@@ -226,8 +243,10 @@ export function milestone(ctx, actor, input = {}) {
   for (const row of rows) {
     if (row.owner_id === actor.userId) continue;
     const lang = langOf(row);
-    const title = lang === 'en' ? `${row.name}: the GM announces a level up${note ? ` (${note})` : ''}` : `${row.name} : le MJ annonce une montée de niveau${note ? ` (${note})` : ''}`;
-    notifyUser(ctx, row.owner_id, actor.campaignId, 'milestone', { characterId: row.id, name: row.name, note, by: gmName, title });
+    // 4.0 (table-joueurs) : annoncée par un joueur, elle porte son nom (jamais « le MJ »)
+    const who = gm ? (lang === 'en' ? 'the GM' : 'le MJ') : gmName;
+    const title = lang === 'en' ? `${row.name}: ${who} announces a level up${note ? ` (${note})` : ''}` : `${row.name} : ${who} annonce une montée de niveau${note ? ` (${note})` : ''}`;
+    notifyUser(ctx, row.owner_id, actor.campaignId, 'milestone', { characterId: row.id, name: row.name, note, by: gmName, title, ...(gm ? {} : { declared: true }) });
   }
   return { ok: true, items: rows.map((r) => ({ characterId: r.id, name: r.name })) };
 }

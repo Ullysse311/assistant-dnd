@@ -51,7 +51,9 @@ const TEXT = {
     session: (p) => ({ title: p.action === 'started' ? 'La session commence' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'Bonus du MJ retiré' : 'Bonus accordé par le MJ', body: [p.name, p.title].filter(Boolean).join(' — ') }),
     // 2.0 (chantier H) : XP du MJ, montée de niveau aux jalons, chronique d'expédition
-    xp_award: (p) => ({ title: p.action === 'removed' ? 'XP retirée par le MJ' : p.levelUpAvailable ? 'XP du MJ : montée de niveau possible' : 'XP accordée par le MJ', body: p.title || '' }),
+    // 4.0 (table-joueurs) : XP de groupe déclarée par un joueur (p.declared) : jamais « du MJ »
+    xp_award: (p) => (p.declared ? { title: p.action === 'removed' ? `XP de groupe retirée par ${p.by || ''}` : p.levelUpAvailable ? `XP de groupe déclarée par ${p.by || ''} : montée de niveau possible` : `XP de groupe déclarée par ${p.by || ''}`, body: p.title || '' }
+      : { title: p.action === 'removed' ? 'XP retirée par le MJ' : p.levelUpAvailable ? 'XP du MJ : montée de niveau possible' : 'XP accordée par le MJ', body: p.title || '' }),
     milestone: (p) => ({ title: 'Montée de niveau annoncée', body: p.title || '' }),
     chronicle: (p) => ({ title: p.action === 'published' ? 'Rapport d’expédition publié' : 'Tu es chroniqueur', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
     init_call: (p) => ({ title: 'Lancez l’initiative !', body: p.name ? `${p.name} : saisis ton dé ou lance` : '' }),
@@ -75,6 +77,8 @@ const TEXT = {
     safety_x: (p) => ({ title: 'Carte X à la table', body: p.paused ? 'Quelqu’un a besoin qu’on change de direction. La session est en pause.' : 'Quelqu’un a besoin qu’on change de direction, sans en parler.' }),
     // 2.6 (A8) : campagne transmise à un nouveau MJ (services/lifecycle.js)
     campaign_transferred: (p) => ({ title: `Tu mènes maintenant « ${p.campaign || ''} »`, body: p.by ? `${p.by} t’a transmis la campagne : tu en es le MJ.` : 'La campagne t’a été transmise : tu en es le MJ.' }),
+    // 4.0 (table-joueurs) : le MJ passe la campagne aux joueurs (services/tablejoueurs.js)
+    campaign_players: (p) => ({ title: `« ${p.campaign || ''} » est maintenant tenue par les joueurs`, body: p.by ? `${p.by} a passé la campagne aux joueurs : chacun peut tenir le journal, la date, le butin et l’XP.` : 'Chacun peut tenir le journal, la date, le butin et l’XP.' }),
     // 2.6 (M13) : MJ d'une sortie, passation après la sortie (aux autres MJ)
     exp_gm: EXP_GM.fr,
     handover: (p) => ({ title: `Passation de ${p.by || 'un MJ'}`, body: p.title || '' }),
@@ -101,7 +105,8 @@ const TEXT = {
     expedition: (p) => ({ title: p.reminder ? REMIND.en(p) : 'Expedition', body: `${p.title || ''}${p.missing?.length ? ` · Still missing: ${missingText(p.missing, 'en')}` : ''}` }),
     session: (p) => ({ title: p.action === 'started' ? 'The session is starting' : 'Session', body: p.title || '' }),
     gm_bonus: (p) => ({ title: p.action === 'removed' ? 'GM bonus removed' : 'Bonus granted by the GM', body: [p.name, p.title].filter(Boolean).join(' — ') }),
-    xp_award: (p) => ({ title: p.action === 'removed' ? 'XP removed by the GM' : p.levelUpAvailable ? 'XP from the GM: you can level up' : 'XP granted by the GM', body: p.title || '' }),
+    xp_award: (p) => (p.declared ? { title: p.action === 'removed' ? `Group XP removed by ${p.by || ''}` : p.levelUpAvailable ? `Group XP declared by ${p.by || ''}: you can level up` : `Group XP declared by ${p.by || ''}`, body: p.title || '' }
+      : { title: p.action === 'removed' ? 'XP removed by the GM' : p.levelUpAvailable ? 'XP from the GM: you can level up' : 'XP granted by the GM', body: p.title || '' }),
     milestone: (p) => ({ title: 'Level up announced', body: p.title || '' }),
     chronicle: (p) => ({ title: p.action === 'published' ? 'Expedition report published' : 'You are the chronicler', body: p.action === 'published' ? [p.title, p.by].filter(Boolean).join(' — ') : p.title || '' }),
     init_call: (p) => ({ title: 'Roll initiative!', body: p.name ? `${p.name}: enter your die or roll` : '' }),
@@ -116,6 +121,7 @@ const TEXT = {
     follower: (p) => ({ title: { pay: `Wages to pay: ${p.name || ''} · ${p.amount?.en || ''}`, paid: `${p.by} paid ${p.name || ''}: ${p.amount?.en || ''}`, refused: `${p.by} refuses to pay ${p.name || ''}`, entrusted: `You control ${p.name || ''}` }[p.action] || 'Follower', body: p.action === 'pay' ? `From ${p.char || ''}’s purse: accept or decline in the Grimoire.` : p.action === 'entrusted' ? `Entrusted by ${p.by || ''}: in combat and on the board.` : '' }),
     safety_x: (p) => ({ title: 'X-card at the table', body: p.paused ? 'Someone needs the story to change direction. The session is on a break.' : 'Someone needs the story to change direction, no questions asked.' }),
     campaign_transferred: (p) => ({ title: `You now run “${p.campaign || ''}”`, body: p.by ? `${p.by} handed the campaign over to you: you are its GM.` : 'The campaign was handed over to you: you are its GM.' }),
+    campaign_players: (p) => ({ title: `“${p.campaign || ''}” is now run by the players`, body: p.by ? `${p.by} handed the campaign to the players: everyone can keep the log, the date, the loot and the XP.` : 'Everyone can keep the log, the date, the loot and the XP.' }),
     exp_gm: EXP_GM.en,
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
     access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),

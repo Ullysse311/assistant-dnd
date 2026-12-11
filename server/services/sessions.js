@@ -5,7 +5,7 @@ import { now } from '../lib/ids.js';
 import { str } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { notifyMembers, notifyUser } from './notifications.js';
-import { canReadEntry, leadsExpedition } from '../lib/perms.js';
+import { canReadEntry, leadsExpedition, peutCommeMj } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { listActivity } from './activity.js';
 import { closeForSession as closePolls } from './polls.js';
@@ -139,7 +139,7 @@ export function end(ctx, actor, id, { summary } = {}) {
  */
 export function pause(ctx, actor, id, { on = true } = {}) {
   const prow = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
-  if (!actor.isGm && !(prow && prow.campaign_id === actor.campaignId && leadsSession(actor, prow))) throw forbidden('Seul le MJ met la session en pause.');
+  if (!actor.isGm && !peutCommeMj(ctx, actor, 'session.pause') && !(prow && prow.campaign_id === actor.campaignId && leadsSession(actor, prow))) throw forbidden('Seul le MJ met la session en pause.');
   let paused = null;
   const out = mergeData(ctx, actor, id, (d) => {
     if (d.status !== 'live') throw bad('Cette session n’est pas en cours.');

@@ -71,6 +71,8 @@ export const DOMAINES = {
       'bacasable',
       // 3.2 (lot 10, BK9) : annonces vers Discord (soirée planifiée, résumé publié), toujours confirmées
       'discord',
+      // 4.0 (table-joueurs) : campagne tenue par les joueurs (création, organisateurs, bascule), personnages hors Grimoire
+      'tablejoueurs',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage
@@ -107,9 +109,11 @@ export const DOMAINES = {
     interface: {
       // la fiche ne change que par applyAction (moteur, historique, annulation) ; lecture selon le partage
       // 3.1 (VP3) : portrait selon le partage (écran de table)
-      characters: ['applyAction', 'createSync', 'get', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync',
-        // 3.2 (AD3) : une fiche rendue par l'administration passe par la fiche (révision, journal, annulable)
-        'saveSheetAs'],
+      // 3.2 (AD3) : saveSheetAs, une fiche rendue par l'administration passe par la fiche (révision, journal, annulable)
+      // 4.0 (table-joueurs) : estHors, horsModifiable, updateSheet : personnage hors Grimoire (fiche légère tenue par la
+      // table, écrite par updateSheet), inscrit au combat par tout joueur
+      characters: ['applyAction', 'createSync', 'estHors', 'get', 'horsModifiable', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync',
+        'saveSheetAs', 'updateSheet'],
       // livre de campagne (exports)
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés
