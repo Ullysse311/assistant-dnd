@@ -11,7 +11,8 @@ Ce qui est capturé, chaque fois avec plusieurs graines (--graines, trois par d�
 - l'atlas (monde → région → donjon, repères) ;
 - la carte vivante (plateau : jetons, gabarit de sort, lumière) à 390, 1366 et 1920 px ;
 - l'écran de table (télévision 1920 × 1080) avec le plateau, puis avec la dernière carte révélée ;
-- l'export PNG du MJ et du joueur (fichier téléchargé, gardé tel quel).
+- l'export PNG du MJ et du joueur (fichier téléchargé, gardé tel quel) ;
+- les générateurs de texte du MJ (écran Générateurs : chaque onglet, un tirage).
 Sortie : <sortie>/galerie/*.png et planches/galerie-*.jpg (une ligne par graine) ; la liste dans galerie.json.
 """
 import json
@@ -115,6 +116,22 @@ def partie_galerie(b, visite, lib, sortie, themes, graines, figer, avertir, prob
                     capture(p, f"mj-{c['cle']}-{c['graine']}-{t}-{w}", quoi=f"{c['titre']}, MJ, {t}, {w} px")
                     if w == 1920 and t == themes[0]:
                         capture(p, f"carte-{c['cle']}-{c['graine']}", element='.ct-pz', quoi=f"{c['titre']} (carte seule, 1920 px)")
+        # générateurs de texte du MJ (noms de PNJ, tavernes, rumeurs, trésors, trésor selon le FP, marchand, tables) :
+        # chaque onglet, un tirage, à 1366 px dans le premier thème (le hasard du navigateur : pas de graine)
+        theme(p, lib, themes[0])
+        p.set_viewport_size({'width': 1366, 'height': 900})
+        p.evaluate(f"location.hash = '#/c/{cid}/generateurs'")
+        p.wait_for_selector('[data-a="gen-kind"]', timeout=15000)
+        lib.settle(p, 400)
+        for k in p.eval_on_selector_all('[data-a="gen-kind"]', 'els => els.map((e) => e.dataset.kind)'):
+            p.click(f'[data-a="gen-kind"][data-kind="{k}"]')
+            lib.settle(p, 400)
+            roll = p.locator(f'[data-a="gen-roll"][data-kind="{k}"]')
+            if roll.count():
+                roll.first.click()
+                lib.settle(p, 600)
+            p.evaluate('window.scrollTo(0, 0)')
+            capture(p, f'texte-{k}', quoi=f'générateur « {k} », MJ, {themes[0]}, 1366 px')
         # export PNG (MJ) : donjon, région et plan de la première graine
         theme(p, lib, themes[0])
         p.set_viewport_size({'width': 1366, 'height': 900})

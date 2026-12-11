@@ -1,3 +1,4 @@
+/* eslint-env browser */
 // Banc visuel (4.0, chantier banc-visuel) : fonctions exécutées DANS LA PAGE par la partie navigateur de QA9
 // (test/forge/lib/affichage.py, parties « style » et « apca »), et testées telles quelles par Node
 // (test/server/banc-visuel.test.js). Aucun import : affichage.py lit ce fichier, retire les « export » et l'injecte dans

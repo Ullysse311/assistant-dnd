@@ -181,7 +181,7 @@ def planches_galerie(liste, sortie, dest_dir, graines, themes):
             out.append(r)
     reste = [x for x in liste if not x['nom'].startswith(('mj-', 'carte-')) and x['fichier'].endswith('.png')]
     for prefixe, titre in (('joueur-brouillard', 'Brouillard côté joueur'), ('atlas', 'Atlas'), ('plateau', 'Carte vivante (plateau)'),
-                           ('tv', 'Écran de table'), ('export', 'Export PNG')):
+                           ('tv', 'Écran de table'), ('export', 'Export PNG'), ('texte', 'Générateurs de texte du MJ')):
         lot = [x for x in reste if x['nom'].startswith(prefixe)]
         if not lot:
             continue
