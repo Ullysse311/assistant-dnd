@@ -48,6 +48,12 @@ export function analyserDeclaration(prop, valeur, acc = vide()) {
   const brut = String(valeur).replace(/!important/g, '').trim();
   if (/\$\{/.test(brut)) return acc; // valeur calculée par le JS : ni jeton ni dur
   const v = sansVar(brut);
+  // calc(var(--r) - 2px) : un décalage autour d'un jeton, pas une longueur en dur (les couleurs restent comptées)
+  const derive = /calc\([^;]*var\(/.test(brut);
+  if (derive) {
+    if (PROPS_COULEUR.test(p)) for (const m of v.match(RE_COULEUR) || []) ajoute(acc, 'couleurs', m.toLowerCase());
+    return acc;
+  }
   if (PROPS_COULEUR.test(p)) for (const m of v.match(RE_COULEUR) || []) ajoute(acc, 'couleurs', m.toLowerCase());
   if (p === 'font-size') { const l = v.match(RE_LONGUEUR) || v.match(/\b(x?x-small|small|medium|large|x?x-large|smaller|larger)\b/g); if (l) ajoute(acc, 'tailles', v); }
   if (p === 'font') { const l = v.match(RE_LONGUEUR); if (l) ajoute(acc, 'tailles', l[0]); }
@@ -276,6 +282,11 @@ export function rapportMarkdown(o) {
     }
     L.push('## Contraste APCA (avertissement ; la porte reste WCAG AA)', '');
     L.push(`${mesures} textes mesurés sur fond uni. Sous le seuil de leur rôle (75 courant, 60 secondaire, 45 gros titres) : **${insuff}** (${mesures ? Math.round((insuff / mesures) * 100) : 0} %), dont ${aa} qui passent pourtant AA. Sous Lc 75 : ${sous[75]} ; sous 60 : ${sous[60]} ; sous 45 : ${sous[45]} ; sous 30 : ${sous[30]}.`, '');
+    if (o.apcaTheme && Object.keys(o.apcaTheme).length > 1) {
+      L.push('Par thème (toutes les captures du thème) :', '', '| Thème | textes | sous le seuil du rôle | dont AA | sous Lc 75 | sous Lc 60 | le plus faible |', '|---|---:|---:|---:|---:|---:|---|');
+      for (const [t, q] of Object.entries(o.apcaTheme)) L.push(`| ${t} | ${q.mesures} | ${q.insuffisants} | ${q.aaMaisApcaFaible} | ${q.sous75} | ${q.sous60} | ${q.pire ? cellule(`Lc ${q.pire.lc} « ${q.pire.texte} » (${q.pire.ecran}, ${q.pire.ou})`) : ''} |`);
+      L.push('', `Détail du thème de référence :`, '');
+    }
     L.push('| Écran | élément | texte | taille | Lc | seuil | WCAG | où |', '|---|---|---|---:|---:|---:|---:|---|');
     const vus = new Set();
     for (const x of pires.sort((a, b) => Math.abs(a.lc) - Math.abs(b.lc))) {
@@ -304,7 +315,12 @@ export function rapportMarkdown(o) {
     L.push('| Règle | impact | écrans | nœuds | aussi vu par les règles maison | exemple |', '|---|---|---:|---:|---|---|');
     for (const r of regles) L.push(`| \`${r.id}\` ${cellule(r.aide || '')} | ${r.impact} | ${r.ecrans.size} | ${r.noeuds} | ${r.maison ? 'oui (' + r.maison + ')' : 'non'} | \`${cellule((r.cible || '').slice(0, 70))}\` |`);
     L.push('');
-    L.push('### Par écran', '');
+    if (o.axeTheme && Object.keys(o.axeTheme).length > 1) {
+      L.push('Par thème (nombre de captures où la règle est en défaut) :', '');
+      for (const [t, m] of Object.entries(o.axeTheme)) L.push(`- ${t} : ${Object.entries(m).map(([id, n]) => `${id} ×${n}`).join(', ') || 'aucune'}`);
+      L.push('');
+    }
+    L.push('### Par écran (thème de référence)', '');
     for (const [k, l] of Object.entries(axe).sort()) if (l && l.length) L.push(`- ${k} : ${l.map((v) => `${v.id} (${v.impact[0]}, ${v.noeuds})`).join(', ')}`);
     L.push('');
   }
@@ -362,9 +378,14 @@ export function syntheseBanc(bancs, themeRef) {
   const ecrans = Object.fromEntries(Object.entries(parEcran).map(([k, l]) => [k, cumulerInventaires(l)]));
   const themes = Object.fromEntries(Object.entries(parTheme).map(([k, l]) => [k, cumulerInventaires(l)]));
   const apcaEcran = {};
+  const apcaTheme = {};
   for (const [cle, r] of Object.entries(apca)) {
     const d = decouperCle(cle);
-    if (d.theme !== ref || !r) continue;
+    if (!r) continue;
+    const qt = apcaTheme[d.theme] ||= { mesures: 0, insuffisants: 0, aaMaisApcaFaible: 0, sous75: 0, sous60: 0, pire: null };
+    qt.mesures += r.mesures; qt.insuffisants += r.insuffisants; qt.aaMaisApcaFaible += r.aaMaisApcaFaible; qt.sous75 += r.sous[75]; qt.sous60 += r.sous[60];
+    for (const x of r.pires || []) if (!qt.pire || Math.abs(x.lc) < Math.abs(qt.pire.lc)) qt.pire = { ...x, ecran: d.ecran, ou: `${d.w} px, ${d.role}` };
+    if (d.theme !== ref) continue;
     const q = apcaEcran[d.ecran] ||= { mesures: 0, sansFond: 0, sous: { 75: 0, 60: 0, 45: 0, 30: 0 }, insuffisants: 0, aaMaisApcaFaible: 0, pires: [] };
     q.mesures += r.mesures; q.sansFond += r.sansFond; q.insuffisants += r.insuffisants; q.aaMaisApcaFaible += r.aaMaisApcaFaible;
     for (const s of [75, 60, 45, 30]) q.sous[s] += r.sous[s];
@@ -388,7 +409,7 @@ export function syntheseBanc(bancs, themeRef) {
     }
   }
   return {
-    themeRef: ref, captures: caps.length, ecrans, themes, apca: apcaEcran,
+    themeRef: ref, captures: caps.length, ecrans, themes, apca: apcaEcran, apcaTheme,
     axe: Object.fromEntries(Object.entries(axeEcran).map(([k, m]) => [k, Object.values(m)])), axeTheme,
   };
 }

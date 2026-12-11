@@ -60,7 +60,7 @@ const dureeNav = qa9.reduce((s, q) => s + (q.chiffres?.secondes || 0), 0);
 const md = rapportMarkdown({
   titre: 'Banc visuel', date: new Date().toISOString().slice(0, 16).replace('T', ' '), duree: drapeau('rapport-seul') ? dureeNav : secondes,
   commande: `npm run banc:visuel -- ${process.argv.slice(2).join(' ')}`.trim(), statique, ecrans: synthese.ecrans, themes: synthese.themes,
-  apca: synthese.apca, axe: synthese.axe, maison, captures: synthese.captures,
+  apca: synthese.apca, apcaTheme: synthese.apcaTheme, axe: synthese.axe, axeTheme: synthese.axeTheme, maison, captures: synthese.captures,
   planches: sources.reduce((s, d) => s + (fs.existsSync(path.join(d, 'planches')) ? fs.readdirSync(path.join(d, 'planches')).length : 0), 0),
 });
 const galerie = galeries.length ? `\n## Galerie des cartes\n\n${galeries.map((g) => `${g.captures.length} captures (graines ${g.graines.join(', ')} ; thèmes ${g.themes.join(', ')} ; ${g.secondes} s) :\n\n${g.captures.map((c) => `- \`${c.fichier}\` : ${c.quoi}`).join('\n')}`).join('\n\n')}\n` : '';

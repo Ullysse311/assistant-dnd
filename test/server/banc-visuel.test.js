@@ -68,6 +68,8 @@ test('analyse statique : une valeur passée par var() n’est pas en dur, son re
   assert.deepEqual(analyserDeclaration('border-radius', '0').rayons, {});
   assert.deepEqual(analyserDeclaration('transition', 'opacity .2s ease, transform 180ms').durees, { '.2s': 1, '180ms': 1 });
   assert.deepEqual(analyserDeclaration('--x', '#fff').couleurs, {}, 'définition de jeton');
+  assert.deepEqual(analyserDeclaration('border-radius', 'calc(var(--r) - 2px)').rayons, {}, 'décalage autour d’un jeton');
+  assert.deepEqual(analyserDeclaration('padding', 'calc(var(--pad) * 2) 4px').espacements, {}, 'calc autour d’un jeton');
   assert.deepEqual(analyserDeclaration('color', 'rgb(${r}, 0, 0)').couleurs, {}, 'valeur calculée par le JS');
 });
 
