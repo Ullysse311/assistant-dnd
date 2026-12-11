@@ -242,7 +242,7 @@ export function rapportMarkdown(o) {
   if (Object.keys(th).length > 1) {
     L.push('## Inventaire de style : par thème (cumul des écrans capturés dans chaque thème)', '');
     const cols = [['font-size', 'tailles'], ['font-family', 'familles'], ['color', 'couleurs de texte'], ['background-color', 'fonds'], ['border-color', 'bordures'], ['border-radius', 'rayons'], ['box-shadow', 'ombres'], ['padding', 'rembourrages']];
-    L.push(`| Thème | écrans | ${cols.map((c) => c[1]).join(' | ')} | couleurs hors jetons |`, `|---|---:|${cols.map(() => '---:').join('|')}|---:|`);
+    L.push(`| Thème | captures | ${cols.map((c) => c[1]).join(' | ')} | couleurs hors jetons |`, `|---|---:|${cols.map(() => '---:').join('|')}|---:|`);
     for (const [t, c] of Object.entries(th)) {
       const hors = new Set(['color', 'background-color', 'border-color'].flatMap((p) => c.proprietes[p]?.hors || []));
       L.push(`| ${t} | ${c.ecrans} | ${cols.map(([p]) => c.proprietes[p]?.distinctes ?? 0).join(' | ')} | ${hors.size} |`);
