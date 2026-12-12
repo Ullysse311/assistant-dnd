@@ -358,6 +358,28 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.lieux-generes',
+    titre: { fr: 'Générer un lieu : taverne, auberge, boutique, maison, temple, prêt à jouer (4.0)' },
+    acteur: 'mj',
+    etapes: [
+      'Carte → « Générer un lieu » : type, variante, taille, niveaux (cave, étage, cour), graine, nom ; aperçu de chaque niveau',
+      '« Préparer » : cartes, fiche du lieu, PNJ et boutique privés ; « Ouvrir en jeu » : cartes montrées sous brouillard, jetons du groupe devant l’entrée, vision allumée',
+      'Depuis un repère d’atlas : « Générer un lieu ici »',
+      'Poser une retouche puis « Générer » de nouveau le bâtiment (autre graine) : retouche et escaliers gardés, tous les niveaux suivent',
+    ],
+    attendu: 'Plans reproductibles par graine, chaque case libre atteignable, aucune porte bloquée par un meuble ; tout reste privé au MJ tant qu’il ne publie pas (fiche, PNJ, stock, repère caché) ; un joueur ne reçoit rien de ce qui est derrière une porte fermée ; carte des consommations aux prix du SRD 5.2.1 avec son attribution',
+    elements: [
+      'ecran:carte',
+      'route:POST /campaigns/:cid/entries',
+      'route:POST /campaigns/:cid/entries/:id/board',
+    ],
+    verifie_par: [
+      'unit:test/shared/lieux.test.js',
+      'unit:test/web/lieux-batiments.test.js',
+      'e2e:test_lieux_batiments.py',
+    ],
+  },
+  {
     id: 'monde.carte-vivante-sorts',
     titre: { fr: 'Carte vivante : effets de sorts sur le plateau (3.1, VP8, VP29, VP31)' },
     acteur: 'mj',

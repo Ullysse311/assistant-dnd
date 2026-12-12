@@ -8,6 +8,7 @@ import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cell
 import { reliefOmbre } from '../core/carte-fx/relief-region.js';
 // 4.0 (plans-lieux) : plan d'un bâtiment (sols, mobilier, murs fins, portes) dessiné par-dessus la grille
 import { planSvg, PLAN_RULES } from './_carte-plan.js';
+import { estBatiment, batimentSvg, BAT_RULES } from './_carte-batiment.js'; // 4.0 (lieux-batiments) : bâtiments générés
 // 4.0 (cartes-v4) : encres par apparence, dessin de cartographe des souterrains, habillage (cartouche, échelle, rose…)
 import { varsEncre } from '../../../shared/encres.js';
 import { encreActive } from './_carte-encre.js';
@@ -79,7 +80,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}`;
+${PLAN_RULES}${BAT_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -568,7 +569,9 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4) : encre de l'apparence (o.encre, sinon celle de la page) ; dessin de cartographe des souterrains
   const e = o.encre || encreActive();
   const showGm = o.showGm !== false && o.view !== 'player';
-  const carto = !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
+  // 4.0 (lieux-batiments) : bâtiment généré (taverne, boutique…) : son propre dessin à la place des cases et du plan simple
+  const BT = !o.overlay && estBatiment(m) ? batimentSvg(m, e, { key, view: o.view, showGm, doors: o.doors || null, lang: o.lang }) : null;
+  const carto = !BT && !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
   const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm, lang: o.lang, t: o.t }) : null;
   const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
   const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
@@ -583,11 +586,12 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4-2) : sans sol choisi, le sol de l'encre (papier, ardoise, planche ou vélin qui transparaît), puis lavis et quadrillage
   const solMj = o.sol && SOLS.includes(o.sol);
   const apresSol = (solSalles ? `<path class="c4-salle" ${solMj ? `style="fill:url(#${key}-sol)"` : U.solOp < 1 ? `fill-opacity="${U.solOp}"` : ''} d="${solSalles}"/>` : '') + (U && carto === 'donjon' ? U.lavis + U.grille : '');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${BT ? BT.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, papierDessous(key, e, m));
   if (U) parts.push(U.dessous);
   if (RG) parts.push(RG.fond);
-  parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
+  if (BT) parts.push(BT.dessous, BT.sols, BT.dessus);
+  else parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
   if (RG) parts.push(RG.dessus);
   if (U?.grotte && m.kind === 'square' && U.grille) parts.push(U.grille);
   else if (U?.grotte && m.kind === 'square' && (e.dessin?.grille || 'lignes') === 'lignes') {
@@ -598,9 +602,9 @@ export function mapSvg(m, o = {}) {
   }
   if (U) parts.push(U.dessus);
   // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
-  if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
-  if (!o.overlay && !RG) parts.push(reliefHtml(m, key));
-  if (o.relief && !o.overlay) parts.push(mursRelief(m));
+  if (m.plan && !BT) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
+  if (!o.overlay && !RG && !BT) parts.push(reliefHtml(m, key));
+  if (o.relief && !o.overlay && !BT) parts.push(mursRelief(m));
   // 4.0 (cartes-v4-2) : matière du papier par-dessus (régions) et bords brunis ou assombris de la feuille
   if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG }));
   // symboles et étiquettes
@@ -617,6 +621,7 @@ export function mapSvg(m, o = {}) {
     parts.push(nums.svg);
     numIds = nums.ids;
   } else {
+    if (BT) numIds = BT.ids;
     const sz = S * 0.84, sc = sz / 24;
     for (const s of m.symbols || []) {
       if (!SYM_PATHS[s.s] || !(s.i >= 0 && s.i < m.n) || m.cells[s.i] === UNKNOWN || (s.gm && !showGm)) continue;
@@ -647,6 +652,8 @@ export function mapSvg(m, o = {}) {
       // vélin pâli ; hachures gravées sinon) et bord doux (trois passes de plus en plus larges et légères)
       const motifFog = styleBrouillard(e) === 'hachures' ? pat : `${key}-c42-fog`;
       parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${motifFog})" fill-rule="evenodd" d="${d}"/>${edge ? `${bordDoux(edge, S)}<path class="cv-volute" stroke-width="${f(S * 0.46)}" stroke-dasharray="0 ${f(S * 0.62)}" style="--cv-vol:${f(S * 0.62 * 4)}px" d="${edge}"/>` : ''}`);
+      // 4.0 (lieux-batiments) : murs et portes d'un bâtiment au bord du brouillard, redessinés par-dessus son bord doux
+      if (BT?.brume) parts.push(BT.brume);
     } else {
       const d = cellsPath(m, (i) => m.rev[i] !== 'r');
       if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);

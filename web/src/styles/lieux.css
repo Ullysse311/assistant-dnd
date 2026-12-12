@@ -1,0 +1,20 @@
+/* 4.0 (chantier lieux-batiments) : feuille « Générer un lieu » (écran Carte). Au téléphone, une colonne (réglages, puis
+   aperçu) ; sur un écran large, les réglages à gauche et l'aperçu du plan à droite, toujours visible. */
+.lieu-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--esp-4); }
+.lieu-gauche { display: grid; gap: var(--esp-3); align-content: start; }
+.lieu-gauche .field { margin: 0; }
+.lieu-champs { align-content: start; }
+.lieu-apercu { display: grid; gap: var(--esp-2); align-content: start; }
+.lieu-apercu .field { margin: 0; }
+.lieu-apercu .hint { margin: 0; }
+.lieu-contenu ul { margin: var(--esp-1) 0 0; }
+.lieu-new .lieu-champs .seg { flex-wrap: wrap; }
+@media (min-width: 1000px) {
+  dialog.sheet.lieu-new { width: min(1180px, calc(100vw - var(--esp-7))); }
+  .lieu-grille { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+  .lieu-apercu { position: sticky; top: 0; }
+}
+@media (max-width: 600px) {
+  .lieu-new .ct-seedrow { flex-wrap: wrap; }
+  .lieu-new .ct-seedrow .field { flex-basis: 100%; }
+}
