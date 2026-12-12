@@ -554,7 +554,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .tpl b .ic { color: var(--brand); }
 .tpl span { color: var(--muted); font-size: var(--t-s); }
 .tpl-mini { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--esp-1); margin-top: auto; }
-.tpl-mini i { height: 12px; border-radius: var(--r-1); background: var(--brand-soft); border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); }
+.tpl-mini i { height: 12px; border-radius: var(--r-1); background: var(--brand-soft); }
 .tpl-mini .s { grid-column: span 2; } .tpl-mini .m { grid-column: span 3; } .tpl-mini .l { grid-column: span 6; }
 .cat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--esp-2); }
 .cat li { display: flex; flex-direction: column; gap: var(--esp-1); padding: var(--esp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -672,9 +672,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 .hp-amt label { font-weight: 700; flex: none; }
 .hp-amt input { min-height: 56px; text-align: center; font-size: var(--t-2xl); font-weight: 800; font-variant-numeric: tabular-nums; }
 .hp-keys { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--esp-2); }
-.hp-k { min-height: 56px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 800 1.35rem/1 var(--font-body); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
+.hp-k { min-height: 56px; border-radius: var(--r-3); border: 0; background: var(--surface-2, var(--surface2)); color: var(--text, var(--ink)); font: 600 var(--t-20, 1.25rem)/1 var(--sans, var(--font-body)); font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }
 .hp-k:hover { background: color-mix(in srgb, var(--brand) 12%, var(--surface2)); }
-.hp-k:active { transform: translateY(1px); }
+.hp-k:active { transform: scale(.97); }
 .hp-k.hp-add { color: var(--brand); }
 .hp-keys.hp-compact { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--esp-1); }
 .hp-compact .hp-k { min-height: 44px; font-size: var(--t-m); }

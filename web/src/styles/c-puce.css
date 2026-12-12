@@ -1,6 +1,5 @@
-/* Composant « puce » et « pastille » (3.0, VP1) : .chip (filtres, choix, aria-pressed), .chips, .pill (brand, ok, warn,
-   bad, line). Définition dans base.css (même raison que les boutons) ; ici, la couche « Atelier » : relief léger des puces
-   cliquables, chiffres alignés dans les pastilles (compteurs). */
-:where(.chip:not(.esp-dashed)) { box-shadow: var(--reflet), var(--prof-0); }
-:where(.chip[aria-pressed="true"], .chip.on) { box-shadow: inset 0 1px 2px color-mix(in oklch, var(--ombre) 30%, transparent); }
-:where(.pill) { font-variant-numeric: tabular-nums lining-nums; letter-spacing: .01em; }
+/* Composant « puce » et « pastille » (3.0, VP1 ; charte haut de gamme 4.0 : premium-composants) : .chip (filtres,
+   choix, aria-pressed), .chips, .pill (brand, ok, warn, bad, info, line). Définition dans base.css ; dessin de la charte
+   (pastilles de 24 px en pilule, fond doux et texte de la même famille ; puces de filtre --surface-3) dans
+   apparences/composants.css. Ici : chiffres alignés dans les pastilles (compteurs). */
+:where(.pill) { font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0; }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { apcaLc, apcaY, wcagRatio, seuilApca, normLongueur, hexDe, cumulerInventaires, APCA_SEUILS } from '../forge/lib/banc-page.mjs';
+import { apcaLc, apcaY, wcagRatio, seuilApca, normLongueur, hexDe, cumulerInventaires, APCA_SEUILS, ECHELLE_TEXTE, surEchelle, chiffresCharte } from '../forge/lib/banc-page.mjs';
 import {
   sansVar, analyserDeclaration, analyserCss, analyserJs, declarationsCss, inventaireStatique, chiffresDe, syntheseEcrans,
   syntheseBanc, decouperCle, maisonPour, rapportMarkdown, CATEGORIES,
@@ -52,6 +52,33 @@ test('inventaire : longueurs et couleurs ramenées à une forme stable, cumul de
   assert.equal(c.proprietes['font-size'].occurrencesHors, 2);
   assert.equal(c.proprietes['font-size'].verifiable, true);
   assert.equal(c.proprietes.color.verifiable, false);
+});
+
+test('charte haut de gamme (premium-composants) : échelle de texte, part d’éléments bordés, ombres hors élévations, cumul et rapport', () => {
+  assert.deepEqual([...ECHELLE_TEXTE], [12, 13, 14, 15, 16, 17, 20, 24, 32, 40, 56]);
+  assert.ok(surEchelle('15px') && surEchelle('17px') && surEchelle('13.0px') && surEchelle('56px'));
+  assert.ok(!surEchelle('18px') && !surEchelle('12.5px') && !surEchelle('22px') && !surEchelle(''));
+  const inv = (bordes, horsEchelle, ombresHors, tailles) => ({ elements: 100, proprietes: {}, charte: { elements: 100, bordes, textes: 50, horsEchelle, ombres: 10, ombresHors, taillesHors: tailles, bordesPar: { 'li.x': bordes } } });
+  const c = cumulerInventaires([inv(10, 5, 2, { '18px': 5 }), inv(2, 0, 0, {}), { elements: 3, proprietes: {} }]);
+  assert.equal(c.charte.elements, 200);
+  assert.equal(c.charte.bordes, 12);
+  assert.deepEqual(c.charte.taillesHors, { '18px': 5 });
+  assert.deepEqual(c.charte.bordesPar, { 'li.x': 12 });
+  const x = chiffresCharte(c.charte);
+  assert.equal(x.partBordes, 6, '12 sur 200');
+  assert.equal(x.partHorsEchelle, 5, '5 textes sur 100');
+  assert.equal(x.partOmbresHors, 10, '2 ombres sur 20');
+  assert.equal(chiffresCharte(null), null);
+  const md = rapportMarkdown({ titre: 'Banc', ecrans: { fiche: c }, themes: { 'topo@jour': c, 'topo@nuit': c } });
+  assert.ok(md.includes('## Charte haut de gamme : bordures, échelle de texte, élévations'));
+  assert.ok(md.includes('| topo@nuit | 200 | 12 (6 %) | 5 / 100 (5 %) | 2 / 20 (10 %) | 18px ×5 |'), md);
+  assert.ok(md.includes('`li.x` ×12'));
+  // les anneaux (couches sans décalage ni flou) sont comptés à part, et les sources des textes et des ombres hors charte listées
+  const avecAnneaux = cumulerInventaires([{ elements: 10, proprietes: {}, charte: { elements: 10, bordes: 0, textes: 4, horsEchelle: 1, ombres: 3, ombresHors: 2, anneaux: 1, taillesHors: { '18px': 1 }, bordesPar: {}, horsEchellePar: { 'b.y 18px': 1 }, ombresHorsPar: { 'input.z': 2 } } }]);
+  assert.equal(chiffresCharte(avecAnneaux.charte).anneaux, 1);
+  const md2 = rapportMarkdown({ titre: 'Banc', ecrans: { fiche: avecAnneaux }, themes: { 'topo@jour': avecAnneaux } });
+  assert.ok(md2.includes('| topo@jour | 10 | 0 (0 %) | 1 / 4 (25 %) | 2 / 3 (66.7 %), dont 1 anneaux | 18px ×1 |'), md2);
+  assert.ok(md2.includes('`b.y 18px` ×1') && md2.includes('`input.z` ×2'), md2);
 });
 
 test('analyse statique : une valeur passée par var() n’est pas en dur, son repli non plus', () => {

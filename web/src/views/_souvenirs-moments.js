@@ -113,7 +113,7 @@ export function jouerQuete(quest, { names = () => [], campaign = '' } = {}) {
   const souv = quest.visibility === 'group';
   const el = calque('ssm-quete', m, { labelId: 'ssm-h' });
   el.innerHTML = `<div class="ssm-in">
-      <div class="ssm-parch"><p class="ssm-k c-sc">${th('ssm.quest.kicker')}</p><h2 class="ssm-t" id="ssm-h">${esc(quest.title || '')}</h2>
+      <div class="ssm-parch"><p class="ssm-k">${th('ssm.quest.kicker')}</p><h2 class="ssm-t" id="ssm-h">${esc(quest.title || '')}</h2>
         ${reward ? `<p class="ssm-reward"><span class="ssm-chip" data-ssm-fly>${icon('bag')}<span>${esc(reward)}</span></span></p>` : ''}
         ${or ? `<p class="ssm-or" aria-hidden="true">${icon('coin')}<b class="ssm-count">${esc(fmtOr(m === 'fixed' ? or : 0))}</b></p>` : ''}
         <span class="ssm-cachet" aria-hidden="true">${icon('check')}</span></div>
@@ -164,7 +164,7 @@ export function jouerButin(loot, { nom = (it) => it.name } = {}) {
   const el = calque('ssm-butin', m, { labelId: 'ssm-h' });
   el.innerHTML = `<div class="ssm-in">
       <div class="ssm-coffre" aria-hidden="true"><span class="ssm-couvercle"></span><span class="ssm-caisse"></span><span class="ssm-lueur"></span></div>
-      <p class="ssm-k c-sc">${th('ssm.loot.kicker')}</p><h2 class="ssm-t" id="ssm-h">${esc(loot.title || '')}</h2>
+      <p class="ssm-k">${th('ssm.loot.kicker')}</p><h2 class="ssm-t" id="ssm-h">${esc(loot.title || '')}</h2>
       ${montres.length ? `<ul class="ssm-objs">${montres.map(li).join('')}</ul>` : ''}${items.length > montres.length ? `<p class="small muted">${th('ssm.loot.more', { n: items.length - montres.length })}</p>` : ''}
       ${or ? `<p class="ssm-or">${icon('coin')}<b class="ssm-count">${esc(fmtOr(m === 'fixed' ? or : 0))}</b></p>` : ''}
       <div class="ssm-acts"><button type="button" class="btn primary" data-ssm-close>${th(m === 'fixed' ? 'ssm.continue' : 'ssm.skip')}</button></div>

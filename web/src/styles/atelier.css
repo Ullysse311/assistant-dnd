@@ -15,16 +15,15 @@
 .at-in > p { margin: 0; }
 .at-in .card { margin: 0; }
 .at-fam-h { color: var(--bg-muted); font-size: var(--fs-0); }
-.at-h1 { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: var(--fs-5); line-height: 1.15; letter-spacing: var(--titre-approche); color: var(--bg-ink); }
+.at-h1 { font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: var(--t-32); line-height: 1.1; letter-spacing: -0.02em; color: var(--text); }
 .at-h2 { font-family: var(--font-titre-petit); font-weight: var(--titre-petit-graisse); font-size: var(--fs-3); color: var(--bg-ink); }
 .at-profs { display: flex; flex-wrap: wrap; gap: var(--esp-3); padding: var(--esp-2) 0 var(--esp-3); }
-.at-prof { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius); background: var(--surface); color: var(--ink); font-weight: 700; }
-.at-sheet { --on-ink: var(--ink); --on-muted: var(--muted); --on-brand: var(--brand); --on-bad: var(--bad); background: var(--surface); background-image: var(--matiere-carte); color: var(--ink); border-radius: var(--sheet-radius) var(--sheet-radius) var(--radius) var(--radius);
-  padding: var(--esp-4); box-shadow: inset 0 1px 0 color-mix(in oklch, var(--or) 45%, transparent), var(--prof-3); display: grid; gap: var(--esp-3); }
+.at-prof { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-3); background: var(--surface); color: var(--text); font-weight: 600; }
+/* aperçu de feuille : la feuille de la charte (dialog.sheet, c-feuille.css) : surface, --r-5, --e-3, sans filet */
+.at-sheet { --on-ink: var(--ink); --on-muted: var(--muted); --on-brand: var(--brand); --on-bad: var(--bad); background: var(--surface); color: var(--text); border-radius: var(--r-5);
+  padding: var(--s-5); box-shadow: var(--e-3); display: grid; gap: var(--s-3); }
 .at-sheet p { margin: 0; color: var(--muted); }
-.at-sheet-h { font-family: var(--font-title); font-size: var(--fs-3); padding-bottom: var(--esp-2); border-bottom: 1px solid var(--line); }
+.at-sheet-h { font-family: var(--sans); font-size: var(--t-20); font-weight: 600; }
 .at-in .bar + .bar { margin-top: var(--esp-2); }
 .at-in .kv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.at-orn { align-items: center; gap: var(--esp-4); }
-.at-grave { font-size: var(--t-3xl); font-weight: 700; color: var(--bg-ink); }
 .at-in .c-vide { padding: var(--esp-4) var(--esp-3); }

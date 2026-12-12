@@ -259,7 +259,10 @@ def t_apparence_enseigne(b):
             assert couleur(p, 'body', 'fontFamily').startswith('"Instrument Sans"')
             # quêtes : les colonnes sont des surfaces de la charte (plus d'ardoise sombre encadrée de bois, plus de craie)
             go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 400)
-            assert lum(couleur(p, '.wk-col')) > 500, 'colonne claire de jour'
+            # premium-composants : au téléphone la colonne n'est plus une surface (une colonne à la fois, posée sur la page) ;
+            # au PC elle est l'aplat --surface-2 de la charte (test adapté : il demandait une surface claire aux deux largeurs)
+            fond_col = couleur(p, '.wk-col')
+            assert fond_col == 'rgba(0, 0, 0, 0)' or lum(fond_col) > 500, f'colonne claire de jour ({fond_col})'
             assert couleur(p, '.wk-col', 'borderTopWidth') in ('0px', '1px'), 'plus de cadre de bois'
             assert 'Piazzolla' not in couleur(p, '.wk-colh', 'fontFamily') and 'Shantell' not in couleur(p, '.wk-colh', 'fontFamily'), 'titre de colonne sobre'
             assert 'Piazzolla' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page dans la serif de Veillée'

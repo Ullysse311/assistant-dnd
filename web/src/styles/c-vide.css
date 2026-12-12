@@ -4,8 +4,8 @@
    views/_vide.js (videHtml, erreurHtml) et core/erreurs-aide.js. */
 .c-vide { display: grid; justify-items: center; gap: var(--esp-2); padding: var(--esp-5) var(--esp-4); }
 .c-vide > p { margin: 0; max-width: 46ch; }
-.c-vide .c-vide-t { color: var(--ink); font-weight: 700; font-size: var(--fs-2); }
-.c-vide .c-vide-ex { color: var(--muted); font-size: var(--fs-1); font-style: italic; }
+.c-vide .c-vide-t { color: var(--text); font-weight: 600; font-size: var(--t-15); }
+.c-vide .c-vide-ex { color: var(--text-3); font-size: var(--t-14); font-style: italic; }
 .c-vide .c-vide-ex::before { content: "« "; } .c-vide .c-vide-ex::after { content: " »"; }
 :lang(en) .c-vide .c-vide-ex::before { content: "“"; } :lang(en) .c-vide .c-vide-ex::after { content: "”"; }
 .c-vide .btn { margin-top: var(--esp-1); }
@@ -15,15 +15,15 @@
 .c-vide[data-sujet="carte"] { --empty-art: var(--empty-marches); }
 .c-vide[data-sujet="mj"] { --empty-art: var(--empty-mj); }
 
-.card.c-erreur { display: flex; gap: var(--esp-3); align-items: flex-start; border-left: 3px solid var(--bad); }
-.card.c-erreur > .ic { flex: none; color: var(--bad); width: 22px; height: 22px; margin-top: 2px; }
+.card.c-erreur { display: flex; gap: var(--esp-3); align-items: flex-start; background: linear-gradient(var(--low-soft), var(--low-soft)), var(--surface); }
+.card.c-erreur > .ic { flex: none; color: var(--danger); width: 20px; height: 20px; margin-top: 2px; }
 .c-erreur p { margin: 0; }
-.c-erreur .c-erreur-cause { color: inherit; font-weight: 700; }
-.card.c-erreur .c-erreur-cause { color: var(--ink); }
+.c-erreur .c-erreur-cause { color: inherit; font-weight: 600; }
+.card.c-erreur .c-erreur-cause { color: var(--text); }
 .c-erreur .c-erreur-remede { margin-top: var(--esp-1); }
-.card.c-erreur .c-erreur-remede { color: var(--muted); }
+.card.c-erreur .c-erreur-remede { color: var(--text-2); }
 .c-erreur .c-erreur-a { display: flex; flex-wrap: wrap; gap: var(--esp-2); margin-top: var(--esp-2); }
-.c-erreur details { margin-top: var(--esp-1); font-size: var(--fs-0); }
+.c-erreur details { margin-top: var(--esp-1); font-size: var(--t-12); }
 .c-erreur details summary { cursor: pointer; }
 
 @media print { .c-vide .btn, .c-erreur .c-erreur-a { display: none; } }

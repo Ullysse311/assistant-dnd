@@ -1,11 +1,13 @@
-/* Centre de notifications repensé et réglages par type (3.2, lot 10, UX8 : web/src/views/_notifs.js, _notifs-reglages.js). */
+/* Centre de notifications repensé et réglages par type (3.2, lot 10, UX8 : web/src/views/_notifs.js, _notifs-reglages.js).
+   Charte haut de gamme 4.0 : « À faire » et « pendant ton absence » sur fond --accent-soft, sans liseré ; réglages en
+   lignes séparées par un filet --line (tableau léger, admis par le contrat). */
 
 /* ------------------------------------------------------------ centre : groupes, « À faire », « pendant ton absence » */
-.nc-h { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-3) 0 var(--esp-1); font-size: var(--t-m); }
+.nc-h { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-3) 0 var(--esp-1); font-size: var(--t-15); font-weight: 600; }
 .nc-h .pill { margin-left: auto; }
 .nc-group:first-child .nc-h, .nc-away:first-child .nc-h, .nc-todo:first-child .nc-h { margin-top: 0; }
 .nc-count { margin-left: var(--esp-1); font-weight: 700; }
-.nc-todo, .nc-away { padding: var(--esp-2) var(--esp-2) var(--esp-2); margin-bottom: var(--esp-2); border-radius: var(--radius); background: var(--surface2); border-left: 4px solid var(--brand); }
+.nc-todo, .nc-away { padding: var(--s-3) var(--s-4); margin-bottom: var(--s-3); border-radius: var(--r-3); background: var(--accent-soft); }
 .nc-todo-list > li { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; padding: var(--esp-2) 0; }
 .nc-todo-list > li > .grow { min-width: 12rem; flex: 1 1 12rem; overflow-wrap: anywhere; }
 .nc-todo-list > li .btn { min-height: 44px; }
@@ -20,6 +22,6 @@
 .nct-row { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2) var(--esp-4); flex-wrap: wrap; padding: var(--esp-2) 0; border-bottom: 1px solid var(--line); }
 .nct-row:last-child { border-bottom: 0; }
 .nct-l { display: flex; flex-direction: column; gap: 2px; flex: 1 1 14rem; min-width: 0; }
-.nct-l small { color: var(--muted); }
+.nct-l small { color: var(--text-3); }
 .nct-seg label { min-height: 44px; }
 .nct-seg label.dis { opacity: .6; }

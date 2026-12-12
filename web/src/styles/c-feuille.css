@@ -1,7 +1,7 @@
-/* Composant « feuille » et « dialogue » (3.0, VP1 ; docs/DIRECTION_ARTISTIQUE.md § 12) : dialog.sheet et ses parties
+/* Composant « feuille » et « dialogue » (3.0, VP1 ; docs/DIRECTION_ARTISTIQUE.md § 12 ; charte haut de gamme 4.0) : dialog.sheet et ses parties
    (.sheet-h, .sheet-b, .sheet-f, poignée). Feuille du bas au téléphone, dialogue centré au PC (≥ 720 px).
    Définition reprise telle quelle de base.css (même cascade : aucune feuille chargée avant celle-ci ne la surcharge),
-   puis la couche « Atelier » : matière de la famille, profondeur 4, filet de lumière sur l'arête haute. */
+   puis la charte haut de gamme : surface, --e-3, rayon --r-5, voile neutre, sortie 150 ms. */
 dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-width: 100%; max-height: 92dvh; border-radius: var(--sheet-radius) var(--sheet-radius) 0 0; background: var(--surface); color: var(--ink);
   box-shadow: var(--elev-3); display: flex; flex-direction: column; animation: up var(--dur-2) var(--ease); font-family: var(--font-body); transition: max-height var(--dur-2) var(--ease); }
 /* feuille du bas : poignée visible ; glisser vers le bas ferme, vers le haut passe en plein écran (core/dom.js) */
@@ -11,11 +11,11 @@ dialog.sheet .sheet-grip::before { content: ""; position: absolute; left: 14px; 
 dialog.sheet.full { max-height: 100dvh; height: 100dvh; border-radius: 0; }
 dialog.sheet.dragging { transition: none; animation: none; }
 dialog.sheet:not([open]) { display: none; }
-dialog.sheet::backdrop { background: rgb(10 8 6 / .5); }
-dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: var(--dur-1); }
+dialog.sheet::backdrop { background: oklch(0.2 0.01 75 / 0.4); }
+dialog.sheet.out { opacity: 0; transform: translateY(12px); transition: opacity 150ms var(--ease), transform 150ms var(--ease); }
 @keyframes up { from { transform: translateY(30px); opacity: .4; } }
 @media (min-width: 720px) {
-  dialog.sheet { margin: auto; width: min(580px, calc(100vw - 48px)); border-radius: var(--sheet-radius); max-height: 86dvh; border: var(--border); box-shadow: var(--elev-2), 0 24px 60px rgb(0 0 0 / .25); }
+  dialog.sheet { margin: auto; width: min(580px, calc(100vw - 48px)); border-radius: var(--sheet-radius); max-height: 86dvh; border: var(--border); box-shadow: var(--e-3); }
   dialog.sheet .sheet-grip { display: none; }
   dialog.sheet.full { max-height: 86dvh; height: auto; border-radius: var(--sheet-radius); }
   dialog.sheet.wide { width: min(900px, calc(100vw - 48px)); }
@@ -26,11 +26,6 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: var(--du
 .sheet-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--esp-2); padding: var(--esp-3) var(--esp-4) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .sheet-f .danger:first-child { margin-right: auto; }
 
-/* ---- Atelier (3.0) : la feuille est une page posée au-dessus de tout (profondeur 4), dans la matière de la famille */
-dialog.sheet { background-image: var(--matiere-carte); }
-dialog.sheet { box-shadow: inset 0 1px 0 color-mix(in oklch, var(--or) 45%, transparent), var(--elev-3); }
-@media (min-width: 720px) { dialog.sheet { box-shadow: inset 0 1px 0 color-mix(in oklch, var(--or) 45%, transparent), var(--prof-3), 0 24px 60px rgb(0 0 0 / .25); } }
-dialog.sheet .sheet-h h2 { letter-spacing: var(--titre-approche); text-wrap: balance; }
-@media print { dialog.sheet { background-image: none; } }
-/* nuit (VP42) : la feuille ouverte reçoit la lueur de la bougie */
-:root[data-ambient="night"] dialog.sheet[open] { box-shadow: inset 0 1px 0 color-mix(in oklch, var(--or) 45%, transparent), var(--elev-3), 0 0 60px -18px rgb(255 176 96 / .3); }
+/* charte haut de gamme (premium-composants) : la matière, le filet d'or et la lueur de bougie de la 3.0 sont retirés ;
+   --e-3, --r-5, fond voilé à 40 %, 480 à 640 px de large : apparences/composants.css */
+dialog.sheet .sheet-h h2 { text-wrap: balance; }

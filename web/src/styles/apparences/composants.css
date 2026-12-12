@@ -1,32 +1,42 @@
-/* Composants communs 4.0 (chantier socle-v4 ; contrat design/systeme-v4.md § 1-2, docs/DIRECTION_ARTISTIQUE.md § Composants).
-   Remis à plat sur les jetons : mêmes dessins dans toutes les apparences, seules les valeurs des jetons changent.
+/* Composants communs, charte haut de gamme 4.0 (chantier premium-composants ; design/premium/contrat.md § 2 et § 5,
+   valeurs exactes du prototype design/premium/prototype/css). Un seul dessin pour les cinq apparences : seules les
+   valeurs des rôles changent (--bg, --surface*, --text*, --accent*, --e-1/2/3, --r-*, --s-*, --t-*).
    Assemblé à la fin d'app.css (après les feuilles communes des écrans) ; « :root » en tête d'un sélecteur lui donne le
    poids nécessaire face aux feuilles d'écran chargées ensuite (même dessin partout : c'est le contrat).
-   Hiérarchie : un seul bouton plein par écran (l'action principale) ; contour pour le reste ; discret dans les barres. */
+   Règles de la charte : la structure se lit par les fonds, l'espace et trois élévations ; les bordures ne séparent plus
+   que les lignes d'une liste ou d'un tableau ; tailles de l'échelle seulement (12 13 14 15 17 20 24 32 40 56, corps 15,
+   16 au téléphone) ; graisses 400, 500, 600 (700 pour les chiffres vedettes) ; un seul bouton plein par zone ; la nuit,
+   les élévations sont un liseré blanc de 6 à 9 % (porté par --e-1/2/3, shared/apparences.js). */
 
 /* ------------------------------------------------------------ typographie */
-html { background: var(--fond); }
-body { font-family: var(--police-texte); font-size: var(--t-m); line-height: var(--ht-texte); color: var(--texte); font-variant-numeric: lining-nums; }
-body::before { background: var(--fond); }
-h1, h2, h3, h4 { font-family: var(--police-titre); line-height: var(--ht-titre); letter-spacing: var(--titre-approche-app, 0); text-wrap: balance; }
-h3, h4 { font-family: var(--police-texte); font-weight: 700; letter-spacing: 0; }
-h1 { font-size: var(--t-2xl); } h2 { font-size: var(--t-l); } h3 { font-size: var(--t-m); } h4 { font-size: var(--t-m); }
+html { background: var(--bg); }
+body { font-family: var(--sans); font-size: var(--t-m); line-height: 1.5; color: var(--text); font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+body::before { background: var(--bg); }
+h1, h2, h3, h4 { line-height: 1.2; text-wrap: balance; }
+h2, h3, h4 { font-family: var(--sans); font-weight: 600; letter-spacing: -0.005em; }
+h1 { font-size: var(--t-32); } h2 { font-size: var(--t-17); } h3 { font-size: var(--t-15); } h4 { font-size: var(--t-14); }
 p, li { text-wrap: pretty; }
-small, .small { font-size: var(--t-s); } .xsmall { font-size: var(--t-xs); }
-.muted { color: var(--texte-2); }
+small, .small { font-size: var(--t-13); } .xsmall { font-size: var(--t-12); }
+.muted { color: var(--text-2); }
+:root .hint { font-size: var(--t-13); color: var(--text-3); }
 :where(.prose, .md, .wk-body) { max-width: var(--mesure); }
 /* chiffres : égaux et alignés partout où ils s'alignent ; zéro barré seulement dans les champs de saisie */
 .num, table, td, th, .kv b, output, time, [role="timer"], .pill, .hud, .stat, .badge, kbd { font-variant-numeric: tabular-nums lining-nums; }
 input, textarea, select { font-variant-numeric: tabular-nums lining-nums slashed-zero; }
-code, kbd, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-s); }
-a { color: var(--action-texte); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-::selection { background: var(--action-doux-2); color: var(--texte); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 4px var(--surface); border-radius: var(--r-1); }
+code, kbd, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-13); }
+:root kbd { border: 0; border-radius: 5px; padding: 1px 6px; background: var(--surface-2); color: var(--text-3); font: 500 var(--t-12) var(--sans); box-shadow: none; }
+a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--accent-line); }
+a:hover { text-decoration-color: currentColor; }
+::selection { background: color-mix(in oklch, var(--accent) 22%, transparent); color: var(--text); }
+/* focus : un anneau de l'accent décalé de 2 px, sur tout élément interactif (contrat § 5) */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; border-radius: var(--r-1); }
+:root hr { border: 0; height: 1px; background: var(--line); margin: var(--s-4) 0; }
 
-/* termes de jeu bilingues : le second terme en retrait (plus petit, --texte-3), jamais une pilule qui passe à la ligne */
+/* termes de jeu bilingues : le second terme en retrait (plus petit, --text-3), jamais une pilule qui passe à la ligne */
 .term { white-space: normal; }
 .term > b { font-weight: inherit; }
-.term-fr { font-size: .86em; font-weight: 400; color: var(--texte-3); }
+.term-fr { font-size: var(--t-13); font-weight: 400; color: var(--text-3); }
+:is(small, .small, .hint, .pill, .chip, .xsmall) .term-fr { font-size: inherit; }
 :is(.pill, .chip, .btn, .hud-chip) .term { white-space: nowrap; }
 :is(.pill, .chip, .hud-chip) .term-fr { display: none; }
 
@@ -35,143 +45,258 @@ a { color: var(--action-texte); text-decoration-thickness: 1px; text-underline-o
 .tronque { white-space: nowrap; }
 .extrait, .list .s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
-/* ------------------------------------------------------------ boutons : plein, contour, discret (36 / 44 px) */
+/* ------------------------------------------------------------ boutons : plein, secondaire, discret (38 / 34 / 44 px) */
 :root .btn {
-  min-height: var(--h-ctrl); padding: 0 var(--esp-4); gap: var(--esp-2);
-  border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte);
-  font-family: var(--police-texte); font-size: var(--t-s); font-weight: 600; line-height: 1.2; letter-spacing: 0;
-  box-shadow: none; text-shadow: none; white-space: nowrap; filter: none;
-  transition: background-color var(--dur-1) var(--courbe), border-color var(--dur-1) var(--courbe), color var(--dur-1) var(--courbe);
+  min-height: var(--h-ctrl); padding: 0 var(--s-4); gap: var(--s-2);
+  border: 0; border-radius: var(--r-2); background: var(--surface); color: var(--text); box-shadow: var(--e-1);
+  font-family: var(--sans); font-size: var(--t-14); font-weight: 600; line-height: 1.2; letter-spacing: 0;
+  text-shadow: none; white-space: nowrap; filter: none;
+  transition: background-color var(--dur-1) var(--ease), box-shadow var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
 }
 :root .btn > span { overflow: hidden; text-overflow: ellipsis; }
-:root .btn .ic { width: 1.125rem; height: 1.125rem; }
-:root .btn:hover { background: var(--surface-2); border-color: var(--bord-fort); }
-:root .btn:active { transform: none; background: var(--surface-3); }
-:root .btn.primary { background: var(--action); border-color: var(--action); color: var(--sur-action); box-shadow: none; }
-:root .btn.primary:hover { background: var(--action-survol); border-color: var(--action-survol); }
-:root .btn.ghost, :root .btn.onbg { background: transparent; border-color: transparent; color: var(--texte); }
-:root .btn.ghost:hover, :root .btn.onbg:hover { background: var(--surface-2); border-color: transparent; }
-:root .btn.chipbtn { background: var(--surface-2); border-color: transparent; color: var(--texte); }
-/* danger et succès : contour et mot, jamais un aplat (le seul plein est l'action principale) */
-:root .btn.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
-:root .btn.danger:hover { background: var(--danger-doux); }
-:root .btn.ghost.danger { background: transparent; border-color: transparent; color: var(--danger); }
-:root .btn.okb { background: var(--surface); border-color: var(--succes); color: var(--succes); }
-:root .btn.sm { min-height: var(--h-ctrl); padding: 0 var(--esp-3); font-size: var(--t-s); }
-:root .btn.lg { min-height: var(--h-ctrl-l); padding: 0 var(--esp-5); font-size: var(--t-m); }
+:root .btn .ic { width: 1rem; height: 1rem; }
+:root .btn:hover { background: var(--surface-2); border-color: transparent; }
+:root .btn:active { transform: scale(0.97); background: var(--surface-2); }
+/* plein : l'accent, un seul par zone (l'action principale) */
+:root .btn.primary {
+  background: var(--accent); color: var(--on-accent);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.18), 0 1px 2px color-mix(in oklch, var(--ombre) 25%, transparent), 0 0 0 1px color-mix(in oklch, var(--accent) 80%, black);
+}
+:root .btn.primary:hover { background: var(--accent-hover); }
+/* discret : du texte, un fond au survol */
+:root .btn.ghost, :root .btn.onbg { background: transparent; box-shadow: none; color: var(--text-2); }
+:root .btn.ghost:hover, :root .btn.onbg:hover { background: var(--surface-3); color: var(--text); }
+:root .btn.chipbtn { background: var(--surface-2); box-shadow: none; color: var(--text); }
+:root .btn.chipbtn:hover { background: var(--surface-3); }
+/* danger et succès : le mot dans sa couleur sur un bouton secondaire, jamais un aplat */
+:root .btn.danger { background: var(--surface); color: var(--danger); box-shadow: var(--e-1); }
+:root .btn.danger:hover { background: var(--low-soft); }
+:root .btn.ghost.danger { background: transparent; box-shadow: none; color: var(--danger); }
+:root .btn.okb { background: var(--surface); color: var(--succes); box-shadow: var(--e-1); }
+:root .btn.okb:hover { background: var(--ok-soft); }
+/* petit (34) et grand (44) ; au téléphone, toujours 44 au doigt */
+/* petit : 36 px (le contrat dit 34 ; la règle d'accessibilité du projet tient toute cible à 36 px au moins au PC,
+   test/e2e/scenarios/test_base.py) */
+:root .btn.sm { min-height: 36px; padding: 0 var(--s-3); font-size: var(--t-13); }
+:root .btn.lg { min-height: var(--h-ctrl-l); padding: 0 var(--s-5); font-size: var(--t-15); }
+@media (max-width: 899px) { :root .btn.sm { min-height: 44px; } }
 /* pied des feuilles : les actions qui valident ou annulent gardent une cible de 44 px, même au PC (QA R23) */
 :root .sheet-f .btn { min-height: var(--h-ctrl-l); }
 @media (min-width: 900px) { :root .btn.block { width: auto; } :root .btn.block.sheet-ok, :root .sheet .btn.block { width: 100%; } }
-:root .btn:disabled, :root .btn[aria-disabled="true"] { opacity: 1; color: var(--texte-3); background: var(--surface-2); border-color: var(--surface-2); cursor: default; }
-:root .iconbtn { width: var(--h-ctrl-l); height: var(--h-ctrl-l); border-radius: var(--r-2); color: var(--texte-2); }
-:root .iconbtn:hover { background: var(--surface-2); color: var(--texte); }
-:root .iconbtn.sm { width: var(--h-ctrl); height: var(--h-ctrl); }
-:root .iconbtn.bordered { border-color: var(--bord-2); background: var(--surface); box-shadow: none; }
-@media (max-width: 899px) { :root .iconbtn.sm { width: 44px; height: 44px; } }
+:root .btn:disabled, :root .btn[aria-disabled="true"] { opacity: 1; color: var(--text-3); background: var(--surface-2); box-shadow: none; cursor: default; transform: none; }
+:root .btn.dashed { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--text-2); }
+/* boutons d'icône : 38 au PC (34 petit), 44 au téléphone */
+:root .iconbtn { width: var(--h-ctrl); height: var(--h-ctrl); border: 0; border-radius: var(--r-2); color: var(--text-2); transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease); }
+:root .iconbtn:hover { background: var(--surface-3); color: var(--text); }
+:root .iconbtn:active { transform: scale(0.97); }
+:root .iconbtn.sm { width: 36px; height: 36px; }
+:root .iconbtn.bordered { background: var(--surface); box-shadow: var(--e-1); }
+:root .iconbtn.bordered:hover { background: var(--surface-2); }
+/* bouton bascule enfoncé (épingle, favori, concentration…) : fond doux de l'accent, sans anneau (contrat : la sélection
+   se lit par le fond) */
+:root .iconbtn[aria-pressed="true"], :root .btn[aria-pressed="true"]:not(.primary) { background: var(--accent-soft); color: var(--accent-text); box-shadow: none; }
+@media (max-width: 899px) { :root .iconbtn, :root .iconbtn.sm { width: 44px; height: 44px; } }
 
-/* ------------------------------------------------------------ choix : segments (exclusif), puces (filtres), onglets soulignés */
-:root .seg { gap: 2px; padding: 2px; border-radius: var(--r-2); background: var(--surface-2); border: 1px solid var(--bord); box-shadow: none; }
-:root .seg span { min-height: var(--h-ctrl); padding: 0 var(--esp-3); border-radius: var(--r-1); color: var(--texte-2); font-size: var(--t-s); font-weight: 600; background: transparent; box-shadow: none; }
-:root .seg input:checked + span { background: var(--surface); color: var(--texte); box-shadow: var(--elev-1), inset 0 -2px 0 var(--action); }
-:root .seg.sm span { min-height: var(--h-ctrl); }
-:root .chip { min-height: var(--h-ctrl); padding: 0 var(--esp-3); border-radius: var(--r-pilule, var(--r-1)); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte); font-size: var(--t-s); font-weight: 600; box-shadow: none; }
-:root .chip:hover { background: var(--surface-2); }
-:root .chip[aria-pressed="true"], :root .chip.on { background: var(--action-doux); color: var(--texte); border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
-:root .chip[aria-pressed="true"] .ic, :root .chip.on .ic { color: var(--action-texte); }
-/* onglets (navigation) : soulignés, la marque de l'apparence sous l'onglet actif */
-:root .ptabs { gap: 0; padding: 0; border-bottom: 1px solid var(--bord); overflow-x: auto; scrollbar-width: none; }
-:root .ptab { position: relative; min-height: var(--h-ctrl-l); padding: 0 var(--esp-4); border: 0; border-radius: 0; background: transparent; color: var(--texte-2); font-size: var(--t-s); font-weight: 600; box-shadow: none; }
-:root .ptab:hover { color: var(--texte); background: transparent; }
-:root .ptab[aria-selected="true"] { background: transparent; color: var(--texte); border: 0; }
-:root .ptab[aria-selected="true"]::after { content: ""; position: absolute; left: var(--esp-3); right: var(--esp-3); bottom: -1px; height: 3px; background: var(--marque); }
-.stab { border-radius: 0; color: var(--texte-2); font-size: var(--t-s); font-weight: 600; }
-.stab:hover { background: transparent; color: var(--texte); }
-.stab.on { color: var(--texte); }
-.stab.on::after { left: var(--esp-3); right: var(--esp-3); bottom: 0; height: 3px; border-radius: 0; background: var(--marque); }
+/* ------------------------------------------------------------ choix : segments (exclusif), puces (filtres), onglets */
+/* sélecteur segmenté : piste --surface-3, choix actif --surface + --e-1 */
+:root .seg { gap: 2px; padding: 3px; border: 0; border-radius: var(--r-3); background: var(--surface-3); box-shadow: none; }
+:root .seg span { min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-2); color: var(--text-2); font-size: var(--t-14); font-weight: 500; background: transparent; box-shadow: none; }
+:root .seg label:hover span { color: var(--text); }
+:root .seg input:checked + span { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+:root .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root .seg.sm span { min-height: 36px; font-size: var(--t-13); }
+@media (max-width: 899px) { :root .seg span, :root .seg.sm span { min-height: 38px; } }
+/* puces de filtre : pilules --surface-3 ; choisie : fond doux et texte de l'accent */
+:root .chip {
+  min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-plein); background: var(--surface-3); color: var(--text-2);
+  font-size: var(--t-13); font-weight: 500; box-shadow: none; transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease), transform var(--dur-1) var(--ease);
+}
+:root .chip:hover { background: color-mix(in oklch, var(--surface-3) 70%, var(--text) 6%); color: var(--text); }
+:root .chip:active { transform: scale(0.97); }
+:root .chip[aria-pressed="true"], :root .chip.on { background: var(--accent-soft); color: var(--accent-text); box-shadow: none; }
+:root .chip[aria-pressed="true"] .ic, :root .chip.on .ic { color: var(--accent-text); }
+:root .chip.esp-dashed { background: transparent; box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* au téléphone : 44 au doigt, la pilule visible garde 32 (bandes transparentes au-dessus et au-dessous) */
+@media (max-width: 899px) {
+  :root .chip { min-height: 44px; border-block: 6px solid transparent; background-clip: padding-box; }
+}
+/* onglets de page (role=tablist) : segmentés au PC (piste --surface-3, actif --surface + --e-1) ; pilules au téléphone,
+   l'active en --text plein */
+:root .ptabs { display: flex; gap: 2px; padding: 3px; border: 0; border-radius: var(--r-3); background: var(--surface-3); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+:root .ptab { position: relative; min-height: 30px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-2); font-size: var(--t-14); font-weight: 500; box-shadow: none; white-space: nowrap; transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease); }
+:root .ptab:hover { color: var(--text); background: transparent; }
+:root .ptab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+:root .ptab[aria-selected="true"]::after { display: none; }
+@media (max-width: 899px) {
+  :root .ptabs { gap: 6px; padding: 0; border-radius: 0; background: transparent; width: auto; }
+  :root .ptab { min-height: 44px; padding: 0 14px; border-block: 6px solid transparent; border-radius: var(--r-plein); background: var(--surface-3); background-clip: padding-box; }
+  :root .ptab[aria-selected="true"] { background: var(--text); color: var(--bg); box-shadow: none; }
+}
+/* onglets de la sous-navigation (coquille : chantier premium-coquille) : soulignés de l'accent */
+.stab { border-radius: 0; color: var(--text-2); font-size: var(--t-14); font-weight: 500; }
+.stab:hover { background: transparent; color: var(--text); }
+.stab.on { color: var(--text); }
+.stab.on::after { left: var(--s-3); right: var(--s-3); bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
 /* bande d'onglets qui défile : fondu au bord et indication qu'il y en a d'autres */
 .subnav-tabs, :root .ptabs, .chips.scroll, .subnav-seg {
   mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000);
 }
 .subnav-tabs[data-fin], :root .ptabs[data-fin] { mask-image: none; -webkit-mask-image: none; }
-.subnav { border-bottom: 1px solid var(--bord); background: var(--surface); padding-top: 0; }
+@media (min-width: 900px) { :root .ptabs:not([data-fin]) { mask-image: none; -webkit-mask-image: none; } }
+.subnav { border-bottom: 1px solid var(--line); background: var(--bg); padding-top: 0; }
 .subnav-tabs { gap: 0; }
 
-/* ------------------------------------------------------------ champs et menus déroulants (dessinés, plus de <select> brut) */
+/* ------------------------------------------------------------ champs et menus déroulants (40 px, 44 au téléphone) */
 :root :is(input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=date], input[type=time], input[type=url], input[type=datetime-local], input:not([type]), select, textarea) {
-  min-height: var(--h-ctrl); padding: 0 var(--esp-3); border: 1px solid var(--bord-fort); border-radius: var(--r-1);
-  background-color: var(--surface); color: var(--texte); font-size: var(--t-m); box-shadow: none;
+  min-height: 40px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2);
+  background-color: var(--surface-2); color: var(--text); font-size: var(--t-m); box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease);
 }
-:root textarea { padding: var(--esp-2) var(--esp-3); line-height: var(--ht-texte); }
+@media (max-width: 899px) { :root :is(input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=date], input[type=time], input[type=url], input[type=datetime-local], input:not([type]), select, textarea) { min-height: 44px; } }
+:root textarea { padding: var(--s-2) var(--s-3); line-height: 1.5; }
 /* champ de recherche précédé de sa loupe (.wk-search, .ou-search, .aide-search : l'icône est posée en absolu à gauche du
-   champ) : le texte saisi commence après l'icône (la règle des champs ci-dessus, plus forte que celles des écrans, lui
-   rendait le retrait d'un champ ordinaire) */
-:root :is(.wk-search, .ou-search, .aide-search) > .ic { left: var(--esp-3); }
-:root .ou-search.card > .ic { left: calc(var(--esp-2) + var(--esp-3)); }
-:root :is(.wk-search, .ou-search, .aide-search) > input { padding-inline-start: calc(var(--esp-3) + 1.25rem + var(--esp-2)); }
-:root select {
-  appearance: none; -webkit-appearance: none; padding-right: var(--esp-7); cursor: pointer;
-  background-image: linear-gradient(45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px)), linear-gradient(-45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px));
+   champ) : le texte saisi commence après l'icône */
+:root :is(.wk-search, .ou-search, .aide-search) > .ic { left: var(--s-3); color: var(--text-3); }
+:root .ou-search.card > .ic { left: calc(var(--s-2) + var(--s-3)); }
+:root :is(.wk-search, .ou-search, .aide-search) > input { padding-inline-start: calc(var(--s-3) + 1.25rem + var(--s-2)); }
+/* liste déroulante : chevron dessiné, place réservée à droite (sélecteur à égalité avec la règle des champs, après elle) */
+:root select:not([multiple]) {
+  appearance: none; -webkit-appearance: none; padding-right: var(--s-7); cursor: pointer;
+  background-image: linear-gradient(45deg, #0000 50%, var(--text-3) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px)), linear-gradient(-45deg, #0000 50%, var(--text-3) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px));
   background-size: 6px 6px, 6px 6px; background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-repeat: no-repeat;
 }
-:root select:hover { border-color: var(--texte-2); }
-:root :is(input, select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); box-shadow: none; }
-:root :is(input, textarea)::placeholder { color: var(--texte-3); opacity: 1; }
-.field > label, .field > legend { font-size: var(--t-s); font-weight: 600; color: var(--texte); }
-.check input, input[type=checkbox], input[type=radio] { accent-color: var(--action); }
+:root :is(input, select, textarea):hover:not(:focus-visible, :disabled, [type=checkbox], [type=radio], [type=range], [type=color]) { box-shadow: inset 0 0 0 1px var(--line-strong); }
+/* focus : anneau de l'accent et halo doux (contrat § 5, Formulaires) */
+:root :is(input, select, textarea):focus-visible { outline: 0; background-color: var(--surface); box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
+:root :is(input[type=checkbox], input[type=radio], input[type=range], input[type=color]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+:root :is(input, textarea)::placeholder { color: var(--text-3); opacity: 1; }
+:root :is(input, select, textarea):disabled { color: var(--text-3); background-color: var(--surface-3); box-shadow: none; }
+.field > label, .field > legend { font-size: var(--t-13); font-weight: 500; color: var(--text-2); }
+.check input, input[type=checkbox], input[type=radio], input[type=range] { accent-color: var(--accent); }
 
-/* ------------------------------------------------------------ cartes et panneaux : trois poids */
-/* niveau 2 (contenu) : surface, filet, élévation 1 */
-:root .card { background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--r-3); padding: var(--pad); box-shadow: var(--elev-1); background-image: none; }
-/* niveau 3 (accessoires) : à plat sur le fond doux, sans filet */
-:root .card.inner, :root .card.flat, :root .card.accessoire { background: var(--surface-2); border-color: transparent; box-shadow: none; }
-/* niveau 1 (bloc héroïque de l'écran) : plus d'air, titre plus grand, repère de la marque */
-:root .heros, :root .card.heros { padding: var(--esp-5); border-color: var(--bord-2); box-shadow: var(--elev-2); }
-:root .heros > .card-h h2, :root .card.heros > .card-h h2 { font-size: var(--t-xl); }
-:root .card-h { margin-bottom: var(--esp-3); gap: var(--esp-3); }
-:root .card-h h2 { font-family: var(--police-titre); font-size: var(--t-l); font-weight: 700; }
-:root .card-h h2 .ic, :root .card-h h3 .ic { color: var(--texte-2); width: 1.125rem; height: 1.125rem; }
+/* ------------------------------------------------------------ cartes : trois poids (traitements.css : héros, section, accessoire) */
+/* carte : --surface, --r-4, --e-1, marge 20 ; pas de bordure ; un seul niveau d'imbrication */
+:root .card { background: var(--surface); color: var(--text); border: 0; border-radius: var(--r-4); padding: var(--pad); box-shadow: var(--e-1); background-image: none; }
+:root .card.inner, :root .card.flat, :root .card.accessoire { background: var(--surface-2); border: 0; border-radius: var(--r-3); box-shadow: none; }
+:root .card .card:not(.empty, .heros) { background: var(--surface-2); border-radius: var(--r-3); box-shadow: none; }
+:root .card-h { margin-bottom: var(--s-4); gap: var(--s-3); border-bottom: 0; }
+:root .card-h h2 { font-family: var(--sans); font-size: var(--t-17); font-weight: 600; letter-spacing: -0.005em; }
+:root .card-h h3 { font-family: var(--sans); font-size: var(--t-15); font-weight: 600; }
+:root .card-h h2 .ic, :root .card-h h3 .ic { color: var(--text-3); width: 18px; height: 18px; }
 .card-h h2, .card-h h3 { min-width: 0; }
+/* cartes cliquables : posées plus haut au survol */
+:root :is(a.card, a.ccard, button.ccard, .tpl):hover { box-shadow: var(--e-2); }
+/* modules du tableau de bord et petites cartes : même dessin que la carte */
+:root .wd, :root .tc-card, :root .cat li { border: 0; border-radius: var(--r-4); background: var(--surface); box-shadow: var(--e-1); }
+:root .note-i { border: 0; border-radius: var(--r-3); background: var(--surface-2); }
+/* blocs séparés dans une carte (.sec) : l'espace, plus le filet */
+:root .sec + .sec { border-top: 0; padding-top: 0; margin-top: var(--s-5); }
+/* bloc privé (notes du MJ, du joueur) : un fond doux de l'accent, sans pointillés */
+:root .priv { border: 0; border-radius: var(--r-3); background: color-mix(in oklch, var(--accent-soft) 70%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent-soft); }
 
-/* pastilles : plaquettes (rayon de l'apparence), états codés forme + couleur + mot */
-:root .pill { padding: 1px var(--esp-2); border-radius: var(--r-1); background: var(--surface-2); color: var(--texte); font-size: var(--t-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-:root .pill.brand { background: var(--action-doux); color: var(--action-texte); }
-:root :is(.pill.ok, .pill.warn, .pill.bad, .pill.info) { padding-left: var(--esp-3); box-shadow: inset 3px 0 0 var(--etat); background: var(--etat-doux); color: var(--etat-texte); }
-:root .pill.ok { --etat: var(--succes); --etat-doux: var(--succes-doux); --etat-texte: var(--succes); }
-:root .pill.warn { --etat: var(--avert-plein); --etat-doux: var(--avert-doux); --etat-texte: var(--avert); }
-:root .pill.bad { --etat: var(--danger); --etat-doux: var(--danger-doux); --etat-texte: var(--danger); }
-:root .pill.info { --etat: var(--info); --etat-doux: var(--info-doux); --etat-texte: var(--info); }
-:root .pill.line { background: transparent; border: 1px solid var(--bord-2); color: var(--texte-2); }
+/* ------------------------------------------------------------ puces d'état : 24 px, pilule, fond doux et texte de la même famille */
+:root .pill {
+  min-height: 24px; padding: 0 9px; border: 0; border-radius: var(--r-plein); background: var(--surface-3); color: var(--text-2);
+  font-size: var(--t-12); font-weight: 500; line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-shadow: none;
+}
+:root .pill .ic { width: 13px; height: 13px; }
+:root .pill.brand { background: var(--accent-soft); color: var(--accent-text); }
+:root :is(.pill.ok, .pill.warn, .pill.bad, .pill.info) { padding-left: 9px; box-shadow: none; background: var(--etat-doux); color: var(--etat-texte); }
+:root .pill.ok { --etat-doux: var(--ok-soft); --etat-texte: var(--succes); }
+:root .pill.warn { --etat-doux: var(--mid-soft); --etat-texte: var(--avert); }
+:root .pill.bad { --etat-doux: var(--low-soft); --etat-texte: var(--danger); }
+:root .pill.info { --etat-doux: var(--accent-soft); --etat-texte: var(--accent-text); }
+/* puce « au trait » : plus de trait (charte : la structure se lit par les fonds) ; un fond plus discret que la puce neutre */
+:root .pill.line { background: var(--surface-2); border: 0; box-shadow: none; color: var(--text-2); }
+/* puce cliquable : 36 px au PC (cible minimale du projet) ; au téléphone, cible de 44 px dont 6 px de bord transparent
+   en haut et en bas (la puce se voit à 32 px ; un bord transparent ne compte pas comme bordure) */
+:root :is(button, a, label, summary).pill { min-height: 36px; min-width: 36px; justify-content: center; cursor: pointer; }
+:root :is(button, a).pill:hover { background: color-mix(in oklch, var(--surface-3), var(--text) 6%); }
+@media (max-width: 599px), (pointer: coarse) {
+  :root :is(button, a, label, summary).pill { min-height: 44px; border-block: 6px solid transparent; background-clip: padding-box; }
+}
 .badge, .tab-dot { font-variant-numeric: tabular-nums; }
 
-/* jauges */
-.jauge, .gauge, .hp-bar, progress { accent-color: var(--pv); }
-progress { height: 8px; border-radius: var(--r-1); }
+/* ------------------------------------------------------------ jauges : 8 px, piste --surface-3, remplissage en dégradé */
+.jauge, .gauge, .hp-bar, progress { accent-color: var(--ok); }
+progress { height: 8px; border-radius: 4px; }
 
-/* listes */
-.list > li { padding: var(--esp-3) 0; border-bottom-color: var(--bord); gap: var(--esp-3); }
-.list .t { font-weight: 600; }
-.list .s { font-size: var(--t-s); color: var(--texte-2); }
-.kv { gap: var(--esp-2); }
-.kv > div { background: var(--surface-2); border-radius: var(--r-2); padding: var(--esp-2) var(--esp-3); }
-.kv span { font-size: var(--t-xs); color: var(--texte-2); }
-.kv b { font-size: var(--t-l); }
+/* ------------------------------------------------------------ listes : lignes de 44 à 52 px, séparées par l'espace */
+:root .list > li { min-height: 44px; padding: var(--s-2) 0; border-bottom: 0; gap: var(--s-3); }
+:root .list > li + li { margin-top: 2px; }
+.list .t { font-size: var(--t-14); font-weight: 600; }
+.list .s { font-size: var(--t-13); color: var(--text-3); }
+:root .li-link { border-radius: var(--r-2); }
+:root .li-link:hover { background: var(--surface-2); }
+:root .tabsel li { border-bottom: 0; }
+/* valeurs clés : des tuiles à plat */
+.kv { gap: var(--s-2); }
+.kv > div { background: var(--surface-2); border-radius: var(--r-3); padding: var(--s-2) var(--s-3); }
+.kv span { font-size: var(--t-12); font-weight: 500; color: var(--text-3); }
+.kv b { font-family: var(--sans); font-size: var(--t-17); font-weight: 600; text-shadow: none; }
 
-/* bandeaux */
-:root .banner { border-radius: var(--r-2); padding: var(--esp-3) var(--esp-4); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--bord-fort); }
-:root .banner.warn { background: var(--avert-doux); box-shadow: inset 3px 0 0 var(--avert-plein); }
-:root .banner.bad { background: var(--danger-doux); box-shadow: inset 3px 0 0 var(--danger); }
-:root .banner.ok { background: var(--succes-doux); box-shadow: inset 3px 0 0 var(--succes); }
+/* ------------------------------------------------------------ tableaux : en-tête 13/500 --text-3, filets --line, chiffres tabulaires */
+:root :is(table.tbl, .ou-table, .mj-table, .sc-table, .so-table, .rc-table) th { font-weight: 500; }
+:root :is(table.tbl, .ou-table, .mj-table, .sc-table, .so-table, .rc-table) thead th { font-size: var(--t-13); font-weight: 500; color: var(--text-3); }
+:root :is(table.tbl, .ou-table, .mj-table, .sc-table, .so-table, .rc-table) :is(th, td) { border-color: var(--line); }
+:root :is(table.tbl, .ou-table, .mj-table, .sc-table, .so-table, .rc-table) tbody tr:hover > * { background: var(--surface-2); }
 
-/* feuilles et dialogues */
-:root dialog.sheet { background: var(--surface); color: var(--texte); border: 1px solid var(--bord); box-shadow: var(--elev-3); }
-@media (max-width: 899px) { :root dialog.sheet { border-radius: var(--r-feuille) var(--r-feuille) 0 0; } }
-@media (min-width: 900px) { :root dialog.sheet { border-radius: var(--r-feuille); } }
-.sheet-h h2 { font-size: var(--t-l); }
+/* ------------------------------------------------------------ bandeaux : un fond doux, l'icône dans la couleur de l'état */
+:root .banner { border: 0; border-radius: var(--r-3); padding: var(--s-3) var(--s-4); background: var(--surface-2); color: var(--text); box-shadow: none; }
+:root .banner.warn { background: var(--mid-soft); box-shadow: none; }
+:root .banner.bad { background: var(--low-soft); box-shadow: none; }
+:root .banner.ok { background: var(--ok-soft); box-shadow: none; }
+:root .banner > .ic { color: var(--text-2); }
+:root .banner.warn > .ic { color: var(--avert); } :root .banner.bad > .ic { color: var(--danger); } :root .banner.ok > .ic { color: var(--succes); }
 
-/* états vides : une phrase, une action, un pictogramme de l'apparence */
-:root .card.empty { padding: var(--esp-6) var(--esp-4); text-align: center; color: var(--texte-2); background: var(--surface); border-style: dashed; border-color: var(--bord-2); box-shadow: none; }
-:root .card.empty::before { width: 48px; height: 48px; margin: 0 auto var(--esp-3); background: var(--texte-3); opacity: 1; mask: var(--picto-vide, none) center / contain no-repeat; -webkit-mask: var(--picto-vide, none) center / contain no-repeat; }
-:root .card.empty .btn { margin-top: var(--esp-3); }
+/* ------------------------------------------------------------ messages (toasts) : en bas à droite, --e-2, sortie 150 ms */
+:root .toast {
+  background: var(--surface); color: var(--text); border: 0; border-radius: var(--r-3); box-shadow: var(--e-2);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4); font-size: var(--t-14); font-weight: 500;
+}
+:root .toast.warn { background: linear-gradient(var(--mid-soft), var(--mid-soft)), var(--surface); color: var(--text); }
+:root :is(.toast.error, .toast.danger) { background: linear-gradient(var(--low-soft), var(--low-soft)), var(--surface); color: var(--text); }
+:root .toast.ok { background: linear-gradient(var(--ok-soft), var(--ok-soft)), var(--surface); color: var(--text); }
+:root .toast .toast-a { color: var(--accent-text); font-weight: 600; text-decoration: none; }
+:root .toast .toast-a:hover { text-decoration: underline; }
+:root .toast .btn { background: transparent; box-shadow: none; color: var(--accent-text); }
+:root .toast .iconbtn { color: var(--text-2); }
+:root .toast.out { transition: opacity 150ms var(--ease), transform 150ms var(--ease); }
+
+/* ------------------------------------------------------------ feuilles et dialogues : --e-3, --r-5, fond voilé à 40 % */
+:root dialog.sheet { background: var(--surface); color: var(--text); border: 0; box-shadow: var(--e-3); background-image: none; }
+:root dialog.sheet::backdrop { background: oklch(0.2 0.01 var(--nh, 75) / 0.4); }
+/* la nuit, le fond est déjà sombre : le voile assombrit davantage (sinon la feuille ne se détache pas de l'écran) */
+:root[data-mode="nuit"] dialog.sheet::backdrop { background: oklch(0.08 0.01 var(--nh, 75) / 0.6); }
+@media (max-width: 719px) { :root dialog.sheet { border-radius: var(--r-5) var(--r-5) 0 0; } }
+@media (min-width: 720px) {
+  :root dialog.sheet { border-radius: var(--r-5); width: min(560px, calc(100vw - 48px)); box-shadow: var(--e-3); }
+  :root dialog.sheet.wide { width: min(900px, calc(100vw - 48px)); }
+}
+:root dialog.sheet.full { border-radius: 0; }
+@media (min-width: 720px) { :root dialog.sheet.full { border-radius: var(--r-5); } }
+:root .sheet-h { padding: var(--s-5) var(--s-4) var(--s-2) var(--s-6); border-bottom: 0; }
+:root .sheet-h h2 { font-family: var(--sans); font-size: var(--t-20); font-weight: 600; letter-spacing: -0.01em; }
+:root .sheet-b { padding: var(--s-3) var(--s-6) var(--s-5); }
+:root .sheet-f { padding: var(--s-3) var(--s-6) calc(var(--s-5) + env(safe-area-inset-bottom)); border-top: 0; gap: var(--s-2); }
+@media (max-width: 719px) { :root .sheet-h { padding-left: var(--s-5); } :root .sheet-b, :root .sheet-f { padding-left: var(--s-5); padding-right: var(--s-5); } }
+:root dialog.sheet .sheet-grip::before { background: var(--line-strong); }
+
+/* ------------------------------------------------------------ états vides : un emblème 48 px en --text-3, une phrase, une action */
+:root .card.empty { padding: var(--s-8) var(--s-4); text-align: center; color: var(--text-2); background: transparent; border: 0; box-shadow: none; }
+:root .card.empty::before { width: 48px; height: 48px; margin: 0 auto var(--s-3); background: var(--text-3); opacity: 1; mask: var(--picto-vide, none) center / contain no-repeat; -webkit-mask: var(--picto-vide, none) center / contain no-repeat; }
+:root .card.empty .btn { margin-top: var(--s-4); }
+/* l'action d'un état vide ne double pas le bouton plein de l'écran : bouton secondaire au texte de l'accent (pas de
+   contour : la règle d'ecrans.css qui le dessinait au trait est reprise ici, sélecteur plus précis) */
+:root :is(.card.empty, .c-vide, .empty) :is(button, a).btn.primary { background: var(--surface); color: var(--accent-text); border: 0; box-shadow: var(--e-1); }
+:root :is(.card.empty, .c-vide, .empty) :is(button, a).btn.primary:hover { background: var(--surface-2); }
+:root .empty { color: var(--text-2); }
+
+/* ------------------------------------------------------------ squelettes de chargement : aplats qui respirent */
+:root .skel { border-radius: var(--r-2); background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; }
+:root .skel.lg { border-radius: var(--r-3); }
+@media (prefers-reduced-motion: reduce) { :root .skel { animation: none; background: var(--surface-2); } }
+:root:is([data-motion="reduced"], [data-motion="none"]) .skel { animation: none; background: var(--surface-2); }
 
 /* ------------------------------------------------------------ coquille : en-tête, onglets, barre, rail */
 /* en-tête : 48 px, une seule ligne de contexte ; plus de double filet */
