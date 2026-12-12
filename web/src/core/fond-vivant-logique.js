@@ -14,6 +14,15 @@ export const PAR_FAMILLE = Object.freeze({
   feerique: 'aurore',
   'antre-mj': 'brume',
   taverne: 'rayon', // poussière dans un rayon de lumière
+  // apparences 4.0 (famille = apparence, « @nuit » pour la nuit ; sans entrée de nuit, celle du jour sert)
+  topo: 'nuages', // ombres de nuages sur la carte d'altitude
+  'topo@nuit': 'etoiles',
+  'taille-douce': 'lumiere',
+  'taille-douce@nuit': 'etoiles',
+  enseigne: 'rayon', // la poussière dans le rayon de la fenêtre de la taverne
+  carnet: 'lumiere', // taches de soleil du sous-bois
+  'carnet@nuit': 'brume',
+  codex: 'poussiere-or', // poussière d'or qui monte des pages enluminées
 });
 const METEO = { pluie: 'pluie', orage: 'orage', neige: 'neige', 'neige-fondue': 'neige-fondue', brume: 'brume' };
 /** Opacité la plus forte de chaque mode (avant la limite de contraste). */
@@ -42,7 +51,8 @@ const COULEURS2 = { aurore: [[176, 120, 255], [120, 80, 200]], braises: [[255, 2
 export function modeDe(v) {
   if (!v) return null;
   const g = v.meteo?.genre;
-  const mode = g ? METEO[g] : PAR_FAMILLE[v.famille || ''] || null;
+  const f = v.famille || '';
+  const mode = g ? METEO[g] : PAR_FAMILLE[f] || PAR_FAMILLE[f.split('@')[0]] || null;
   if (!mode) return null;
   const borne = (x, d) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : d);
   return { mode, indice: MODES.indexOf(mode), force: g ? borne(v.meteo.force, 0.6) : 0.5, vent: g ? borne(v.meteo.vent, 0) : 0.1 };

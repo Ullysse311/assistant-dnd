@@ -2,9 +2,12 @@
 // gardé pour le texte posé sur le fond, décision après la mesure des images par seconde).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { apparencesActives } from '../../shared/apparences.js';
 import { MODES, PAR_FAMILLE, modeDe, couleursDe, contraste, melange, plancher, alphaSur, decision, QUALITES, IPS_MIN } from '../../web/src/core/fond-vivant-logique.js';
 
-const FAMILLES = ['registre', 'registre-nuit', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne'];
+// les apparences 4.0 actives (famille = apparence, « @nuit » la nuit) : une apparence ajoutée sans effet fait échouer ce test
+const FAMILLES = ['registre', 'registre-nuit', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj', 'taverne',
+  ...apparencesActives().flatMap((a) => [a.id, a.id + '@nuit'])];
 
 test('chaque famille de thème a son effet, la météo du jour passe devant', () => {
   for (const f of FAMILLES) {

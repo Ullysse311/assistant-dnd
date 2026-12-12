@@ -129,7 +129,8 @@ function voulu(l) {
   const r = route();
   if (r?.name !== 'campaign' || (r.view && r.view !== 'dashboard')) return null;
   if (l?.effet?.genre) return { meteo: l.effet };
-  return { famille: document.documentElement.dataset.famille || 'registre' };
+  const d = document.documentElement.dataset;
+  return { famille: (d.famille || 'registre') + (d.apparence && d.mode === 'nuit' ? '@nuit' : '') };
 }
 /**
  * Pose (ou retire) le fond : animé (WebGL, à la demande) quand c'est permis, sinon la version fixe de la météo (calque
