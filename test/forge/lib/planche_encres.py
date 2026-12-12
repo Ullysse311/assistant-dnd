@@ -31,9 +31,9 @@ def main():
         p = b.new_page(viewport={'width': 1000, 'height': 800})
         p.goto('file://' + os.path.join(sortie, 'planche.html'))
         p.wait_for_timeout(300)
-        ids = p.eval_on_selector_all('figure', 'els => els.map(e => e.id)')
+        ids = p.eval_on_selector_all('body > figure[id]', 'els => els.map(e => e.id)')
         for i in ids:
-            p.locator('#' + i.replace('--', '\\-\\-')).screenshot(path=os.path.join(sortie, i + '.png'))
+            p.locator(f'[id="{i}"]').screenshot(path=os.path.join(sortie, i + '.png'))
         b.close()
     print(len(ids), 'captures dans', sortie)
     if '--assembler' in sys.argv:

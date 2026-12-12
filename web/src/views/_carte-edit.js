@@ -12,6 +12,9 @@ import { newRoomId } from '../../../shared/rooms.js';
 // 4.0 (plans-lieux) : plan d'un bâtiment (murs fins, portes, mobilier, sols)
 import { emptyPlan, edgeNear, edgesAlong, vertexNear, hIndex, vIndex, itemAt, itemBox, itemCells, MOBILIER, PLAN_LIMITS, isDoorCode, solCode } from '../../../shared/plan.js';
 import { mapSvg, SVG_RULES, CT_VARS } from './_carte-render.js';
+import { encreActive } from './_carte-encre.js';
+import { bandeauExport } from './_carte-habillage.js';
+import { varsEncre } from '../../../shared/encres.js';
 import { esc } from '../core/util.js';
 
 // ------------------------------------------------------------ outils
@@ -718,18 +721,27 @@ export async function exportPng(m, o = {}) {
   const longest = Math.max(m.width, m.height);
   const k = Math.min(4096 / longest, Math.max(1, 2400 / longest));
   const W = Math.round(m.width * k), H = Math.round(m.height * k);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  // 4.0 (cartes-v4) : encre de l'apparence ; bandeau sous la carte (cartouche, légende, rose) : l'image se suffit
+  const e = o.encre || encreActive();
+  const bande = o.imageUrl ? null : bandeauExport(m, e, W, { titre: o.title || '', t: o.t, lang: o.lang, showGm: o.view !== 'player' });
+  const HB = bande ? Math.round(bande.h) : 0;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H + HB;
   const c2 = cv.getContext('2d');
-  if (o.imageUrl) { try { c2.drawImage(await loadImage(o.imageUrl), 0, 0, W, H); } catch (e) { /* image absente : la grille seule */ } }
+  if (o.imageUrl) { try { c2.drawImage(await loadImage(o.imageUrl), 0, 0, W, H); } catch (e2) { /* image absente : la grille seule */ } }
   const style = resolvedStyle();
   const pinMarks = (o.pins || []).map((p) => {
     const x = p.x * m.width, y = p.y * m.height, r = Math.max(m.cell * 0.32, longest / 160);
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--ct-gm)" stroke="var(--ct-paper)" stroke-width="${r * 0.35}"/><text class="ct-label" x="${x}" y="${y - r * 2.1}" font-size="${r * 1.6}" stroke-width="${r * 0.35}">${esc(p.title)}</text>`;
   }).join('');
-  let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
+  let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, encre: e, t: o.t, lang: o.lang, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
   svg = svg.replace(/<\/svg>\s*$/, `${o.layer || ''}${pinMarks}</svg>`);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try { c2.drawImage(await loadImage(url), 0, 0, W, H); } finally { URL.revokeObjectURL(url); }
+  if (bande) {
+    const sb = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${HB}" viewBox="0 0 ${W} ${HB}" style="${varsEncre(e)}"><style>${style}</style>${bande.svg}</svg>`;
+    const u2 = URL.createObjectURL(new Blob([sb], { type: 'image/svg+xml' }));
+    try { c2.drawImage(await loadImage(u2), 0, H, W, HB); } catch { /* bandeau illisible : la carte seule */ } finally { URL.revokeObjectURL(u2); }
+  }
   return toBlob(cv, 'image/png');
 }
 
@@ -775,7 +787,7 @@ export function bindGenPreview(ctx, root, onType) {
     const m = generate(p);
     m.fogOn = false;
     box.style.aspectRatio = `${m.width} / ${m.height}`;
-    box.innerHTML = mapSvg(m, { key: 'gen-prev', view: 'full', showGm: false });
+    box.innerHTML = mapSvg(m, { key: 'gen-prev', view: 'full', showGm: false, echelle: false });
     const txt = root.querySelector('[data-ct-prevtxt]');
     if (txt) txt.textContent = ctx.t(p.grid === 'hex' ? 'cartes.gen.previewHex' : 'cartes.gen.previewTxt', { cols: m.cols, rows: m.rows, seed: p.seed });
   };

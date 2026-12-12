@@ -33,6 +33,11 @@ import { alleger } from '../core/alleger.js'; // 3.2 (SV8) : images allégées
 // 4.0 (plans-lieux) : plans de bâtiments (mobilier, sols, étages) et import Universal VTT
 import { MOBILIER } from '../../../shared/plan.js';
 import * as PLX from './_carte-plan-ed.js';
+// 4.0 (cartes-v4) : encre de l'apparence, habillage (cartouche, rose, légende) posé sur le cadre de la carte
+import { encreActive, surChangementEncre } from './_carte-encre.js';
+import { habillageHtml } from './_carte-habillage.js';
+import { varsEncre } from '../../../shared/encres.js';
+import { getLang } from '../core/i18n.js';
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -193,7 +198,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
       relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
-      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"',
+      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), milles: rg?.r?.miles || undefined,
     });
   } else if (!imgSrc) {
     grid = `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
@@ -219,7 +224,18 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
     <div class="ct-pz mj-pz-map${cls}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
       <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
+      ${m && !imgSrc && !map.data?.image ? habillage(ctx, map, m, s) : ''}
     </div></div>`;
+}
+
+/** 4.0 (cartes-v4) : cartouche, rose et légende posés sur le cadre (repliables, choix gardé sur cet appareil). */
+const HAB_CLE = 'grimoire.carte.habillage';
+const habReplie = () => { try { return globalThis.localStorage?.getItem(HAB_CLE) === 'replie'; } catch { return false; } };
+let encreSuivie = false;
+function habillage(ctx, map, m, s) {
+  if (!encreSuivie) { encreSuivie = true; surChangementEncre(() => app.render()); }
+  const e = encreActive();
+  return habillageHtml(m, e, { titre: map.title, t: ctx.t, lang: getLang(), replie: habReplie(), showGm: s.view === 'full', vars: varsEncre(e) });
 }
 
 /**
@@ -1141,6 +1157,7 @@ export default {
     }),
     ...DJ.dungeonActions({ curMap, model: (ctx, map) => shown(ctx, map).m, scheduleSave, flush: flushEditor, historyStep }),
     'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
+    'c4-hab': (el, ctx) => { const r = !habReplie(); try { globalThis.localStorage?.setItem(HAB_CLE, r ? 'replie' : ''); } catch { /* stockage refusé */ } ctx.announce?.(ctx.t(r ? 'c4.hab.montrer' : 'c4.hab.replier')); app.render(); },
     'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },
     'map-new': (el, ctx) => newMapSheet(ctx),
     'map-pick': (el, ctx) => { const prev = curMap(ctx); if (prev && ED.peekEditor(prev.id)) flushEditor(ctx, prev.id); ctx.set({ mapId: el.value, sel: null, mode: '', draft: [], cell: null, ct: '', calib: null, asPlayers: false, pal: null, tool: null, tok: null, bt: '', ruler: null, tplDraft: null, djRoom: null, djTrap: null }); },
@@ -1357,7 +1374,7 @@ export default {
         const m = s.m || { kind: 'square', cols: 1, rows: 1, n: 1, cell: 32, ox: 0, oy: 0, cells: SQ.empty, feat: '', rev: 'r', fogOn: false, labels: [], symbols: [], width: Number(map.data?.width) || 1200, height: Number(map.data?.height) || 900 };
         // plateau de jeu (2.2) : jetons et gabarits ; un export « comme les joueurs » n'a jamais un jeton caché
         const layer = s.m && !(s.editing && s.view === 'full') ? BD.exportLayer(ctx, map, s.m, { full: s.view === 'full' }) : '';
-        const blob = await ED.exportPng(m, { imageUrl: s.image ? assetUrl(ctx, s.image) : '', pins, view: s.view, layer });
+        const blob = await ED.exportPng(m, { imageUrl: s.image ? assetUrl(ctx, s.image) : '', pins, view: s.view, layer, title: map.title, t: ctx.t, lang: getLang() });
         if (!blob) throw new Error('PNG');
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);

@@ -13,6 +13,7 @@ import { varsEncre } from '../../../shared/encres.js';
 import { encreActive } from './_carte-encre.js';
 import { souterrainSvg, symbolesSvg, numerosSvg, sallesD, DESSIN_RULES, estGrotte } from './_carte-dessin.js';
 import { palOf } from '../../../shared/mapdata.js';
+import { echelleSvg, HABILLAGE_RULES } from './_carte-habillage.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -74,7 +75,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${DESSIN_RULES}`;
+${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -587,6 +588,8 @@ export function mapSvg(m, o = {}) {
     const fs = S * (LS[l.size] || LS[2]);
     parts.push(`<text class="ct-label${l.gm ? ' gm' : ''}" x="${f(l.x)}" y="${f(l.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.22)}">${escX(l.text)}</text>`);
   }
+  // 4.0 (cartes-v4) : échelle graphique dans la carte (juste à tout zoom), sauf aperçu réduit ou image dessous
+  if (!o.overlay && o.echelle !== false) parts.push(echelleSvg(m, e, { t: o.t, lang: o.lang, milles: o.milles }));
   // brouillard
   if (m.fogOn) {
     if (o.view === 'player') {
@@ -630,7 +633,11 @@ export function mapSvg(m, o = {}) {
   if (o.sel != null && o.sel >= 0 && o.sel < m.n) parts.push(`<path class="ct-sel" stroke-width="${f(S * 0.14)}" d="${polyD(cellCorners(m, o.sel))}"/>`);
   if (o.cursor != null && o.cursor >= 0 && o.cursor < m.n) parts.push(`<path class="ct-cur" stroke-width="${f(S * 0.1)}" d="${polyD(cellCorners(m, o.cursor))}"/>`);
   if (o.kc) parts.push(kcMark(o.kc[0], o.kc[1], Math.max(S, Math.min(W, H) / 30)));
-  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${varsEncre(e)}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${o.attrs || 'aria-hidden="true" focusable="false"'}>${parts.join('')}</svg>`;
+  // variables de l'encre en style de l'élément (un style déjà donné dans o.attrs y est ajouté)
+  let attrs = o.attrs || 'aria-hidden="true" focusable="false"';
+  let style = varsEncre(e);
+  attrs = attrs.replace(/\sstyle="([^"]*)"/, (_, st) => { style += ';' + st; return ''; });
+  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
 }
 /** Réticule (placement au clavier d'un repère sur n'importe quelle carte). */
 export function kcMark(x, y, s) {

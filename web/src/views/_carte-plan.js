@@ -6,16 +6,19 @@
    game-icons.net (CC BY 3.0, web/icones, crédits dans l'aide). */
 import { MOBILIER, SOLS_PLAN, itemBox, effectiveEdges, edgeCells, isDoorCode, edgeBetween } from '../../../shared/plan.js';
 import { esc } from '../core/util.js';
+import { meuble } from './_carte-meubles.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 
 /** Règles des classes du plan (ajoutées à SVG_RULES : écran et export PNG). */
 export const PLAN_RULES = `
 .pl-wall{fill:none;stroke:var(--ct-ink);stroke-linecap:square}
-.pl-wall-sh{fill:none;stroke:#000;stroke-opacity:.24;stroke-linecap:square}
-.pl-door{fill:var(--ct-floor);stroke:var(--ct-ink)}
-.pl-door.lk{fill:color-mix(in oklch,var(--ct-ink) 35%,var(--ct-floor))}
-.pl-door.sec{fill:none;stroke:var(--ct-gm);stroke-dasharray:3 2}
+.pl-wall-sh{fill:none;stroke:#000;stroke-opacity:.12;stroke-linecap:square}
+.pl-door{fill:var(--ct-symbg,var(--ct-floor));stroke:var(--ct-door,var(--ct-ink))}
+.pl-door.lk{fill:var(--ct-symbg,var(--ct-floor));stroke:var(--ct-lock,var(--ct-ink))}
+.pl-key{fill:var(--ct-lock,var(--ct-ink))}
+.pl-sec{fill:var(--ct-secret,var(--ct-gm));font-family:var(--ct-font-title,serif);font-weight:800;text-anchor:middle;dominant-baseline:central;stroke:var(--ct-symbg,var(--ct-floor));paint-order:stroke}
+.pl-door.sec{fill:none;stroke:var(--ct-secret,var(--ct-gm));stroke-dasharray:3 2}
 .pl-leaf{fill:none;stroke:var(--ct-ink);stroke-linecap:round}
 .pl-arc{fill:none;stroke:var(--ct-ink);stroke-opacity:.45;stroke-dasharray:2 2}
 .pl-win{fill:var(--ct-water);stroke:var(--ct-ink)}
@@ -23,8 +26,12 @@ export const PLAN_RULES = `
 .pl-flat{fill:color-mix(in oklch,var(--ct-gm) 18%,var(--ct-floor));stroke:var(--ct-ink);stroke-opacity:.55;stroke-dasharray:4 3}
 .pl-obj.gm,.pl-flat.gm{stroke:var(--ct-gm);stroke-dasharray:5 3}
 .pl-ico{fill:var(--ct-ink);fill-opacity:.82}
+.pl-mc{fill:var(--ct-symbg,var(--ct-floor));stroke:var(--ct-sym,var(--ct-ink));stroke-linejoin:round;stroke-linecap:round}
+.pl-md{fill:none;stroke:var(--ct-sym,var(--ct-ink));stroke-linejoin:round;stroke-linecap:round}
+.pl-m.plat .pl-mc{fill:none}
+.pl-m.gm .pl-mc,.pl-m.gm .pl-md{stroke:var(--ct-gm)}
 .pl-lum{fill:var(--ct-sel);fill-opacity:.85;stroke:var(--ct-ink);stroke-linejoin:round}
-.pl-s-tapis{fill:color-mix(in oklch,var(--ct-gm) 30%,var(--ct-floor))}
+.pl-s-tapis{fill:color-mix(in oklch,var(--ct-accent,var(--ct-gm)) 14%,var(--ct-floor))}
 .pl-s-eau{fill:var(--ct-water)}
 .pl-s-marbre{fill:color-mix(in oklch,var(--ct-paper) 70%,var(--ct-floor))}
 .pl-s-paille{fill:color-mix(in oklch,var(--ct-t-h) 55%,var(--ct-floor))}
@@ -65,7 +72,7 @@ export function planSvg(m, o = {}) {
   if (!pl || m.kind !== 'square' || (!/[^_]/.test(pl.eh) && !/[^_]/.test(pl.ev) && !/[^_]/.test(pl.sol) && !pl.items?.length && !pl.lights?.length)) return '';
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
   const showGm = o.showGm !== false && o.view !== 'player';
-  const sig = `${pl.eh}|${pl.ev}|${pl.sol}|${JSON.stringify(pl.items)}|${JSON.stringify(pl.lights)}|${JSON.stringify(o.doors || null)}|${showGm}|${o.overlay ? 1 : 0}|${m.cells.length}|${m.cell}|${m.ox}|${m.oy}`;
+  const sig = `${o.encre?.cle || ''}|${pl.eh}|${pl.ev}|${pl.sol}|${JSON.stringify(pl.items)}|${JSON.stringify(pl.lights)}|${JSON.stringify(o.doors || null)}|${showGm}|${o.overlay ? 1 : 0}|${m.cells.length}|${m.cell}|${m.ox}|${m.oy}`;
   const hit = CACHE.get(key);
   if (hit && hit.sig === sig && hit.cells === m.cells) return hit.html;
   const S = m.cell;
@@ -84,25 +91,19 @@ export function planSvg(m, o = {}) {
   if (defs.length) parts.unshift(`<defs>${defs.join('')}</defs>`);
   // mobilier : à plat d'abord (tapis, cercle, escalier), puis le reste
   const items = [...(pl.items || [])].filter((it) => MOBILIER[it.t] && (showGm || !it.gm)).sort((a, b) => (MOBILIER[a.t].forme === 'flat' ? 0 : 1) - (MOBILIER[b.t].forme === 'flat' ? 0 : 1));
+  // 4.0 (cartes-v4) : vus de dessus, au trait de l'encre (contour plein du sol, détails au trait fin)
   for (const it of items) {
     const d = MOBILIER[it.t];
     const b = itemBox(it);
-    const x = m.ox + b.c * S, y = m.oy + b.r * S, w = b.w * S, h = b.h * S;
-    const pad = d.forme === 'flat' ? S * 0.04 : S * 0.12;
-    const cls = `${d.forme === 'flat' ? 'pl-flat' : 'pl-obj'}${it.gm ? ' gm' : ''}`;
-    const sw = f(S * 0.05);
-    const shape = d.forme === 'round'
-      ? `<ellipse class="${cls}" stroke-width="${sw}" cx="${f(x + w / 2)}" cy="${f(y + h / 2)}" rx="${f(w / 2 - pad)}" ry="${f(h / 2 - pad)}"/>`
-      : `<rect class="${cls}" stroke-width="${sw}" x="${f(x + pad)}" y="${f(y + pad)}" width="${f(w - 2 * pad)}" height="${f(h - 2 * pad)}" rx="${f(S * 0.08)}"/>`;
-    const k = Math.min(w, h) * 0.62;
-    const cx = x + w / 2, cy = y + h / 2;
-    const rot = it.rot ? ` transform="rotate(${it.rot} ${f(cx)} ${f(cy)})"` : '';
-    parts.push(`<g data-key="pli-${esc(it.id)}" data-pl-item="${esc(it.id)}">${shape}<svg class="pl-ico" x="${f(cx - k / 2)}" y="${f(cy - k / 2)}" width="${f(k)}" height="${f(k)}" viewBox="0 0 512 512"${rot}><use href="/icones/${esc(d.icone)}.svg#i"/></svg></g>`);
+    const cx = m.ox + (b.c + b.w / 2) * S, cy = m.oy + (b.r + b.h / 2) * S;
+    const g = meuble(it.t, d.w * S, d.h * S, S);
+    const rot = it.rot ? ` rotate(${it.rot})` : '';
+    parts.push(`<g data-key="pli-${esc(it.id)}" data-pl-item="${esc(it.id)}" class="pl-m${g.plat ? ' plat' : ''}${it.gm ? ' gm' : ''}" transform="translate(${f(cx)} ${f(cy)})${rot}"><path class="pl-mc" stroke-width="${f(S * 0.05)}" d="${g.c}"/><path class="pl-md" stroke-width="${f(S * 0.028)}" d="${g.d}"/></g>`);
   }
   // arêtes en vigueur (portes en jeu appliquées)
   // vue d'un joueur (ou « comme les joueurs ») : une porte secrète y est un mur ; ouverte ou montrée en jeu, elle apparaît
   const { eh, ev } = effectiveEdges(pl, o.doors || null, !showGm);
-  const walls = [], doors = [], leaves = [], arcs = [], wins = [], locks = [], secrets = [];
+  const walls = [], doors = [], leaves = [], arcs = [], wins = [], locks = [], secrets = [], keys = [], secretS = [];
   const isW = (ch) => ch === 'w' || (ch === 's' && !showGm);
   // murs consécutifs sur une même ligne (horizontales) ou une même colonne (verticales) : un seul trait
   for (let r = 0; r <= m.rows; r++) for (let c = 0; c < m.cols;) {
@@ -137,7 +138,7 @@ export function planSvg(m, o = {}) {
         continue;
       }
       const r = rectAlong(ax, ay, ux, uy, L, T);
-      if (ch === 's') { walls.push(`M${f(ax)} ${f(ay)}l${f(ux * L)} ${f(uy * L)}`); secrets.push(r); } else if (ch === 'l' && showGm) locks.push(r); else doors.push(r);
+      if (ch === 's') { walls.push(`M${f(ax)} ${f(ay)}l${f(ux * L)} ${f(uy * L)}`); secrets.push(r); secretS.push([ax + (ux * L) / 2, ay + (uy * L) / 2]); } else if (ch === 'l' && showGm) { locks.push(r); keys.push(circleD(ax + (ux * L) / 2, ay + (uy * L) / 2, S * 0.06)); } else doors.push(r);
     }
   }
   const ww = f(S * (o.overlay ? 0.12 : 0.16));
@@ -149,7 +150,9 @@ export function planSvg(m, o = {}) {
   if (wins.length) parts.push(`<path class="pl-win" stroke-width="${f(S * 0.035)}" d="${wins.join('')}"/>`);
   if (doors.length) parts.push(`<path class="pl-door" data-key="pld" stroke-width="${f(S * 0.05)}" d="${doors.join('')}"/>`);
   if (locks.length) parts.push(`<path class="pl-door lk" stroke-width="${f(S * 0.05)}" d="${locks.join('')}"/>`);
+  if (keys.length) parts.push(`<path class="pl-key" d="${keys.join('')}"/>`);
   if (secrets.length) parts.push(`<path class="pl-door sec" stroke-width="${f(S * 0.05)}" d="${secrets.join('')}"/>`);
+  for (const [sx, sy] of secretS) parts.push(`<text class="pl-sec" x="${f(sx)}" y="${f(sy)}" font-size="${f(S * 0.5)}" stroke-width="${f(S * 0.1)}">S</text>`);
   if (leaves.length) parts.push(`<path class="pl-leaf" data-key="plo" stroke-width="${f(S * 0.07)}" d="${leaves.join('')}"/><path class="pl-arc" stroke-width="${f(S * 0.03)}" d="${arcs.join('')}"/>`);
   // lumières du plan (import) : petite flamme
   const fz = S * 0.5, sc = Math.round((fz / 24) * 1000) / 1000;
@@ -160,6 +163,7 @@ export function planSvg(m, o = {}) {
   if (CACHE.size > 12) CACHE.delete(CACHE.keys().next().value);
   return html;
 }
+const circleD = (x, y, r) => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0z`;
 /** Segment d'une arête (unités de carte). */
 function segOf(m, o, k) {
   const S = m.cell;
