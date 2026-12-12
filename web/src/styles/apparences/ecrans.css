@@ -110,7 +110,8 @@
 :root .wide-auth > .auth-h h1 { font-size: var(--t-3xl); }
 @media (min-width: 900px) { :root .wide-auth > .auth-h h1 { font-size: var(--t-4xl); } }
 :root .wide-auth > .auth-h p { color: var(--texte-2); font-size: var(--t-m); }
-:root .wide-auth .clist { grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: var(--esp-4); }
+/* auto-fit : une seule table occupe toute la largeur (la table du soir en grand), deux se partagent la ligne */
+:root .wide-auth .clist { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--esp-4); }
 :root .ccard {
   position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto;
   align-items: center; gap: var(--esp-3); padding: calc(var(--couv-h, 176px) + var(--esp-3)) var(--esp-4) var(--esp-4) calc(var(--esp-4) + 56px + var(--esp-4));
@@ -123,8 +124,8 @@
 :root .ccard::before { background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 16%, var(--surface)); border-bottom: 1px solid var(--bord); }
 :root .ccard::after {
   background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 55%, var(--surface));
-  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / 720px auto no-repeat;
-  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / 720px auto no-repeat;
+  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
+  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
 }
 :root .clist > .ccard:nth-child(8n+2) { --ccard-teinte: var(--joueur-5); --ccard-x: 70%; }
 :root .clist > .ccard:nth-child(8n+3) { --ccard-teinte: var(--joueur-4); --ccard-x: 10%; }
