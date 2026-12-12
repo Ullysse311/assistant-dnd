@@ -79,14 +79,15 @@ export function portraitHtml(ctx, c, cls = '') {
   return corePortrait(c, { taille: /\besp-plg\b/.test(cls) ? 'l' : 'm', cid: ctx.cid, cls });
 }
 /**
- * En-tête « parchemin vivant » (3.1, VP9) : grand portrait encadré selon le niveau, ruban du niveau (le métal du cadre
+ * En-tête « parchemin vivant » (3.1, VP9) : grand portrait encadré selon le niveau, pastille du niveau (le métal du cadre
  * dit en toutes lettres pour les lecteurs d'écran), emblème de la classe principale devant la ligne de classe.
  */
 function enteteHtml(ctx, c, d) {
   const { esc } = ctx;
   const n = niveauDe(c) || d.level || 0;
   const metal = cadreDuNiveau(n);
-  const ruban = n ? `<span class="fss-ruban" data-cadre="${metal}" title="${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}"><span aria-hidden="true">${esc(ctx.t('fss.h.lvl', { n }))}</span><span class="sr">${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}</span></span>` : '';
+  // 4.0 premium : une pastille au chiffre du niveau (le niveau et le métal du cadre restent dits en toutes lettres)
+  const ruban = n ? `<span class="fss-ruban" data-cadre="${metal}" title="${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}"><span aria-hidden="true">${n}</span><span class="sr">${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}</span></span>` : '';
   return `<span class="fss-h-pt">${portraitHtml(ctx, c, 'esp-plg')}${ruban}</span>`;
 }
 /**
@@ -103,7 +104,9 @@ const classEmbleme = (c) => { const k = classKey(c.sheet?.classes || c.classes);
 const statusPill = (ctx, c) => (c.status === 'active' ? '' : `<span class="pill ${c.status === 'dead' ? 'bad' : 'line'}">${ctx.icon(c.status === 'dead' ? 'skull' : 'moon')}${ctx.th('espace.status.' + c.status)}</span>`);
 
 // ------------------------------------------------------------ blocs
-function hpBlock(ctx, c, d, { big = true } = {}) {
+// 4.0 premium (premium-ecrans) : apresJauge, posé juste sous la jauge (CA, initiative et vitesse de la fiche complète,
+// comme le prototype : en cartes sous le nombre de PV, avant la saisie des dégâts ; ordre de lecture = ordre visuel)
+function hpBlock(ctx, c, d, { big = true, apresJauge = '' } = {}) {
   const { th, icon } = ctx;
   const hp = d.hp;
   const pct = hp.max ? Math.round((100 * hp.current) / hp.max) : 0;
@@ -113,7 +116,7 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
     <div class="hp"><div><span class="hp-n esp-hp-n">${odometerHtml(hp.current, { places: digitsOf(hp.max) })}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
       ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : `<span class="hp-etat">${th(hp.current >= hp.max ? 'aa.pv.indemne' : 'aa.pv.blesse')}</span>`}</div>
     <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}">${bleedHtml(pct)}<i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
-    ${own && d.dead ? deadBlock(ctx, c) : ''}${own && !d.dead ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
+    ${apresJauge}${own && d.dead ? deadBlock(ctx, c) : ''}${own && !d.dead ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
       <label class="sr" for="hp-amt">${th('w.perso.amount')}</label>
       <input id="hp-amt" name="amount" type="number" inputmode="numeric" min="0" max="999" placeholder="${th('espace.hp.amountPh')}" data-keep="1" data-hp-amount autocomplete="off"${big ? '' : ' class="sm"'}>
       <button type="submit" class="btn chipbtn esp-dmg" name="kind" value="damage">${icon('minus')}<span>${th('w.perso.damage')}</span></button>
@@ -666,7 +669,7 @@ function render(ctx) {
       <button type="button" class="iconbtn bordered" data-a="f-menu" aria-haspopup="dialog" aria-label="${th('fd.fiche.menu')}" title="${th('fd.fiche.menu')}">${icon('more')}</button></header>`;
   const roll = ctx.ui.lastRoll && ctx.ui.lastRoll.cid === c.id ? rollHtml(ctx, ctx.ui.lastRoll, { key: 'lastroll' }) : '';
   const vitals = `<section class="card esp-card esp-vitals" data-key="vitals" aria-labelledby="vt-h"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><button type="button" class="pill g1-acpill" data-a="g1-explain" data-k="ac">${th('w.perso.ac')} ${d.ac}<span class="sr"> — ${th('g1.ex.tap', { what: explainLabel('ac'), value: d.ac })}</span></button></div>
-      ${hpBlock(ctx, c, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${mode === 'full' ? statsRow(ctx, d) : ''}</section>${offersHtml(ctx, c, { key: 'g1-offers' })}${wildFormHtml(ctx, c)}`;
+      ${hpBlock(ctx, c, d, { apresJauge: mode === 'full' ? statsRow(ctx, d) : '' })}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}</section>${offersHtml(ctx, c, { key: 'g1-offers' })}${wildFormHtml(ctx, c)}`;
   const cmd = own ? `<div class="fd-cmd" data-key="fd-cmd">${commandBar(ctx, { id: 'fiche', hint: false })}</div>` : '';
   // avantage / désavantage pour le prochain d20 de la fiche (ex. le nain contre Empoisonné), remis à « normal » après le jet
   const rm = ['normal', 'adv', 'dis'].includes(ctx.ui.rollMode) ? ctx.ui.rollMode : 'normal';

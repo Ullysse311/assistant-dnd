@@ -25,7 +25,6 @@ const fr = {
   'fss.pt.metal.or': 'd’or',
   'fss.pt.metal.enlumine': 'enluminé',
   // VP9 — fiche « parchemin vivant »
-  'fss.h.lvl': 'Niv. {n}',
   // JO1 — sac visuel et silhouette d'équipement
   'fss.sac.view': 'Affichage du sac',
   'fss.sac.view.liste': 'Liste',
@@ -105,7 +104,6 @@ const en = {
   'fss.pt.metal.argent': 'Silver',
   'fss.pt.metal.or': 'Gold',
   'fss.pt.metal.enlumine': 'Illuminated',
-  'fss.h.lvl': 'Lvl {n}',
   'fss.sac.view': 'Bag view',
   'fss.sac.view.liste': 'List',
   'fss.sac.view.grille': 'Grid',

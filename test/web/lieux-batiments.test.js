@@ -160,14 +160,27 @@ test('dessin : un bâtiment se dessine en quelques millisecondes', () => {
   assert.ok(durees[2] < 150, `médiane ${durees[2].toFixed(1)} ms`);
 });
 
-test('cartouche : le nom d’un lieu tient dans le cartouche de chaque encre (enseigne : police de titre large), jamais coupé', () => {
+test('cartouche : le nom d’un lieu tient dans le cartouche de chaque encre (chasse mesurée de la serif de chaque apparence), jamais coupé', () => {
   const res = genererBatiment({ type: 'taverne', variante: 'taverne', taille: 'm', graine: 'cartouche' });
   const m = decodeMap(modelToData(res.niveaux.find((x) => x.n === 0).model, { fog: false }));
   const largeur = (h) => Number(/class="c4-hab-cart" viewBox="0 0 ([\d.]+)/.exec(h)[1]);
   const titre = 'Au Tonneau Hurlant';
-  const enseigne = largeur(habillageHtml(m, encreDe('enseigne', 'nuit'), { titre, lang: 'fr' }));
-  assert.ok(enseigne >= titre.length * 18 * 0.77 + 14, `enseigne : ${enseigne}`);
-  assert.ok(largeur(habillageHtml(m, encreDe('topo', 'jour'), { titre, lang: 'fr' })) < enseigne, 'les autres encres restent plus étroites');
-  const long = habillageHtml(m, encreDe('enseigne', 'jour'), { titre: 'À la Lanterne du Vieux Pont des Tanneurs et des Teinturiers', lang: 'fr' });
-  assert.match(long, /class="c4-ctit"[^>]*textLength="[\d.]+" lengthAdjust="spacingAndGlyphs"/, 'trop long : resserré, pas coupé');
+  // 4.0 premium (premium-ecrans) : le titre du cartouche prend la serif de l'apparence, en graisse 700. Chasse moyenne de
+  // ce titre mesurée dans Chrome (largeur / (lettres × corps)) : Literata .576, Piazzolla .521, Alegreya .473,
+  // Brygada 1918 .544 (plus la lettrine rubriquée d'Arcanes, 1,45 fois), Libre Caslon Text .588. Avant la charte,
+  // l'enseigne seule avait une police de titre large (.77) : le test d'origine ne portait que sur elle.
+  const MESURE = { topo: 0.576, enseigne: 0.521, carnet: 0.473, codex: 0.544, 'taille-douce': 0.588 };
+  const w = {};
+  for (const [id, em] of Object.entries(MESURE)) {
+    for (const mode of ['jour', 'nuit']) {
+      const l = largeur(habillageHtml(m, encreDe(id, mode), { titre, lang: 'fr' }));
+      const besoin = titre.length * 18 * em + (id === 'codex' ? 0.45 * 0.7 * 18 : 0) + 14;
+      assert.ok(l >= besoin, `${id} ${mode} : ${l} < ${besoin.toFixed(1)}`);
+      assert.ok(l <= besoin + 80, `${id} ${mode} : ${l}, cartouche trop large pour ce titre`);
+      w[id] = l;
+    }
+    const long = habillageHtml(m, encreDe(id, 'jour'), { titre: 'À la Lanterne du Vieux Pont des Tanneurs et des Teinturiers', lang: 'fr' });
+    assert.match(long, /class="c4-ctit"[^>]*textLength="[\d.]+" lengthAdjust="spacingAndGlyphs"/, `${id} : trop long, resserré, pas coupé`);
+  }
+  assert.ok(w['taille-douce'] > w.carnet, 'la serif la plus large (Estampe) a un cartouche plus large que la plus étroite (Sylve)');
 });

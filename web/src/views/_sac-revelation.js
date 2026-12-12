@@ -38,7 +38,7 @@ export function reveler(items, { nom, rarete, toast } = {}) {
   return 'big';
 }
 
-/** Teinte de la lueur de chaque rareté (jetons du thème, comme le liseré du sac : fiche-parchemin.css). */
+/** Teinte de la lueur de chaque rareté (jetons du thème, comme le liseré du sac : mise-en-page-fiche.css). */
 const TEINTE = {
   common: 'color-mix(in oklch, var(--ink) 45%, var(--surface))',
   uncommon: 'color-mix(in oklch, var(--ok) 85%, var(--ink))',

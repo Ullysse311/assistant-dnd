@@ -1,0 +1,153 @@
+/* 4.0 premium (chantier premium-ecrans) : Réglages → Apparence (views/_apparence-reglages.js), comme le prototype
+   (design/premium/prototype, écran « Réglages ») : chaque apparence est une carte (vignette de carte dessinée à son encre,
+   coche, nom dans sa serif, ce qu'elle évoque) ; l'aperçu vivant pose l'extrait de fiche en verre sur la carte ; jour ou
+   nuit, couleur, densité et contraste en rangées. Les vignettes et les aperçus portent data-apparence / data-mode : leurs
+   rôles (--bg, --marque, --accent…) sont ceux de leur apparence (feuilles générées) ; le reste suit la page.
+   Sélecteurs en :root … (et doublés au besoin) pour passer devant les traitements communs (traitements.css : .card.heros)
+   et les dernières feuilles de personnalité (*-perso.css : .ap-vignette). */
+
+:root .ap-intro { margin: 0 0 var(--s-5); color: var(--text-2); font-size: var(--t-15); max-width: var(--lecture); }
+
+/* ------------------------------------------------------------ rangées : libellé et aide à gauche, réglage à droite */
+:root .sec.ap-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-3) var(--s-6); align-items: center; }
+:root .sec.ap-ligne > .ap-ligne-t > h3 { margin: 0; font-size: var(--t-15); font-weight: 600; }
+:root .sec.ap-ligne > .ap-ligne-t > .hint { margin: 2px 0 0; color: var(--text-2); font-size: var(--t-14); max-width: 52ch; }
+:root .sec.ap-ligne > .ap-ligne-r { display: flex; justify-content: flex-end; min-width: 0; }
+:root .sec.ap-ligne .seg .ic { width: 16px; height: 16px; flex: none; }
+:root .sec.ap-ligne .seg label > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ------------------------------------------------------------ cinq apparences, chacune sur sa carte */
+:root .ap-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 156px), 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
+:root .ap-choix .ap-carte-choix {
+  position: relative; display: flex; flex-direction: column; padding: 0; border: 0; border-radius: var(--r-4); overflow: hidden;
+  background: var(--surface); box-shadow: var(--e-1); cursor: pointer; text-align: left;
+  transition: box-shadow var(--dur-2) var(--ease), transform var(--dur-2) var(--ease);
+}
+:root .ap-choix .ap-carte-choix:hover { box-shadow: var(--e-2); transform: translateY(-1px); }
+:root .ap-choix .ap-carte-choix:has(input:checked) { background: var(--surface); box-shadow: 0 0 0 2px var(--accent), var(--e-2); }
+:root .ap-choix .ap-carte-choix:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 4px; }
+:root .ap-choix .ap-carte-choix > input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+:root .ap-choix .ap-carte-choix .ap-vignette {
+  position: relative; display: block; width: auto; height: 112px; padding: 0; border: 0; border-radius: 0; overflow: hidden;
+  background: var(--bg); box-shadow: none;
+}
+:root .ap-choix .ap-vignette::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 -1px 0 var(--line); }
+:root .ap-vignette .ap-vignette-carte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* trois couleurs de l'apparence : sa marque, son accent, son texte, sur une pastille de verre */
+:root .ap-choix .ap-vignette .ap-palette {
+  position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; padding: 4px 6px; border-radius: var(--r-plein);
+  background: var(--verre); box-shadow: var(--e-1); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+:root .ap-choix .ap-vignette .ap-palette i { display: block; width: 10px; height: 10px; border: 0; border-radius: var(--r-plein); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ombre) 18%, transparent); }
+:root .ap-choix .ap-vignette .ap-palette i:first-child { background: var(--marque); }
+:root .ap-choix .ap-vignette .ap-palette i:nth-child(2) { background: var(--accent); }
+:root .ap-choix .ap-vignette .ap-palette i:last-child { background: var(--text); }
+:root .ap-choix .ap-coche {
+  position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: var(--r-plein); display: none; place-items: center;
+  background: var(--accent); color: var(--on-accent); box-shadow: var(--e-2);
+}
+:root .ap-choix .ap-coche .ic { width: 14px; height: 14px; stroke-width: 2.5; }
+:root .ap-choix .ap-carte-choix:has(input:checked) .ap-coche { display: grid; }
+:root .ap-choix .ap-carte-t { display: flex; flex-direction: column; gap: 2px; padding: var(--s-3) var(--s-4) var(--s-4); min-width: 0; }
+:root .ap-choix .ap-carte-t b { font-family: var(--ap-serif, var(--serif)); font-size: var(--t-20); font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; color: var(--text); }
+:root .ap-choix .ap-carte-t small { font-size: var(--t-13); line-height: 1.4; color: var(--text-3); }
+
+/* ------------------------------------------------------------ aperçu vivant : la fiche en verre sur la carte */
+:root .ap-apercus { container-type: inline-size; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
+:root .ap-apercus .ap-apercu {
+  position: relative; margin: 0; display: grid; min-height: 280px; padding: 0; border: 0; border-radius: var(--r-4); overflow: hidden;
+  background: var(--bg); color: var(--text); font-family: var(--sans); box-shadow: var(--e-1), inset 0 0 0 1px var(--line);
+}
+:root .ap-apercu .ap-carte { position: absolute; inset: 0; height: auto; border: 0; border-radius: 0; background: var(--bg); overflow: hidden; }
+:root .ap-apercu .ap-carte::before { content: none; }
+:root .ap-apercu .ap-carte > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+:root .ap-apercu figcaption {
+  position: absolute; z-index: 1; top: var(--s-3); left: var(--s-3); display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px;
+  border-radius: var(--r-plein); background: var(--verre); color: var(--text); font-size: var(--t-13); font-weight: 600; box-shadow: var(--e-1);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+}
+:root .ap-apercu figcaption .ic { width: 14px; height: 14px; }
+:root .ap-apercus .ap-apercu .ap-fiche.ap-fiche {
+  position: relative; z-index: 1; align-self: end; justify-self: end; display: grid; gap: var(--s-2); width: min(288px, calc(100% - 2 * var(--s-3)));
+  margin: var(--s-3); padding: var(--s-3) var(--s-4) var(--s-4); border: 0; border-radius: var(--r-4); background: var(--verre); color: var(--text);
+  box-shadow: var(--e-3), var(--halo); -webkit-backdrop-filter: blur(20px) saturate(1.2); backdrop-filter: blur(20px) saturate(1.2);
+}
+:root .ap-apercus .ap-apercu .ap-fiche.ap-fiche::before, :root .ap-apercus .ap-apercu .ap-fiche.ap-fiche::after { content: none; }
+:root .ap-apercu .ap-tete { display: flex; flex-direction: column; }
+:root .ap-apercu .ap-nom { font-family: var(--serif); font-size: var(--t-20); font-weight: 500; letter-spacing: -0.01em; line-height: 1.2; }
+:root .ap-apercu .ap-classe { font-size: var(--t-13); color: var(--text-2); }
+:root .ap-apercu .ap-pv { display: flex; align-items: baseline; gap: var(--s-1); }
+:root .ap-apercu .ap-pv-n { font-family: var(--sans); font-size: var(--t-32); font-weight: 600; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+:root .ap-apercu .ap-pv-m { font-size: var(--t-13); color: var(--text-2); }
+:root .ap-apercu .ap-barre { height: 6px; border-radius: var(--r-plein); background: color-mix(in oklch, var(--text) 10%, transparent); overflow: hidden; }
+:root .ap-apercu .ap-barre i { display: block; height: 100%; width: 79%; border-radius: inherit; background: var(--ok); }
+:root .ap-apercu .ap-cars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-1); }
+:root .ap-apercu .ap-cars span { display: flex; flex-direction: column; align-items: center; padding: var(--s-1) 0; border: 0; border-radius: var(--r-2); background: color-mix(in oklch, var(--surface-2) 70%, transparent); }
+:root .ap-apercu .ap-cars small { font-size: 11px; letter-spacing: 0.04em; color: var(--text-3); font-weight: 600; }
+:root .ap-apercu .ap-cars b { font-size: var(--t-17); font-weight: 600; font-variant-numeric: tabular-nums; }
+:root .ap-apercu .ap-actes { display: flex; flex-wrap: wrap; gap: var(--s-2) 6px; align-items: center; }
+:root .ap-apercu .ap-actes .btn { pointer-events: none; }
+/* étroit (téléphone) : la carte en bandeau, la fiche dessous, posée sur la carte */
+@container (max-width: 459.98px) {
+  :root .ap-apercus .ap-apercu { min-height: 0; grid-template-rows: 120px auto; }
+  :root .ap-apercu .ap-carte { inset: 0 0 auto; height: 160px; }
+  :root .ap-apercus .ap-apercu .ap-fiche.ap-fiche { grid-row: 2; justify-self: stretch; width: auto; margin: 0 var(--s-2) var(--s-2); }
+}
+
+/* ------------------------------------------------------------ couleur des actions : pastilles rondes, nom de la teinte choisie */
+:root .ap-accents-l { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s-2) var(--s-3); }
+:root .ap-accents { display: flex; flex-wrap: wrap; gap: 2px; }
+:root .ap-accents .ap-accent {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border: 0;
+  border-radius: var(--r-plein); background: none; box-shadow: none; cursor: pointer;
+}
+:root .ap-accents .ap-accent > input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+:root .ap-accents .ap-pastille {
+  width: 28px; height: 28px; border-radius: var(--r-plein); background: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ombre) 16%, transparent); transition: transform var(--dur-1) var(--ease);
+}
+:root .ap-accents .ap-accent:hover .ap-pastille { transform: scale(1.08); }
+:root .ap-accents .ap-accent:has(input:checked) { box-shadow: inset 0 0 0 2px var(--text); }
+:root .ap-accents .ap-accent:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root .ap-accent-nom { font-size: var(--t-13); font-weight: 500; color: var(--text-2); min-width: 9em; }
+
+/* ------------------------------------------------------------ contraste renforcé : un interrupteur */
+:root .ap-ligne label.check.ap-switch { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0; margin: 0; gap: 0; cursor: pointer; }
+:root .ap-ligne label.check.ap-switch > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+:root .ap-switch-piste {
+  position: relative; display: block; width: 44px; height: 26px; border-radius: var(--r-plein); background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color var(--dur-2) var(--ease);
+}
+:root .ap-switch-piste::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: var(--r-plein);
+  background: var(--surface); box-shadow: var(--e-1); transition: transform var(--dur-2) var(--ease);
+}
+:root .ap-switch input:checked + .ap-switch-piste { background: var(--accent); box-shadow: none; }
+:root .ap-switch input:checked + .ap-switch-piste::after { transform: translateX(18px); background: var(--on-accent); }
+:root .ap-switch input:focus-visible + .ap-switch-piste { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------ téléphone */
+@media (max-width: 719.98px) {
+  :root .sec.ap-ligne { grid-template-columns: minmax(0, 1fr); }
+  :root .sec.ap-ligne > .ap-ligne-r { justify-content: flex-start; }
+  :root .sec.ap-ligne[data-key="a-mode"] .seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  :root .sec.ap-ligne[data-key="a-mode"] .seg label > span { justify-content: center; width: 100%; }
+  :root .sec.ap-ligne[data-key="a-contraste"] { grid-template-columns: minmax(0, 1fr) auto; }
+  :root .ap-accents-l { justify-content: flex-start; }
+  :root .ap-accents .ap-accent { width: 44px; height: 44px; }
+  :root .ap-choix { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+  :root .ap-choix .ap-carte-choix .ap-vignette { height: 88px; }
+  :root .ap-choix .ap-carte-t { padding: var(--s-2) var(--s-3) var(--s-3); }
+  :root .ap-choix .ap-carte-t b { font-size: var(--t-17); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root .ap-choix .ap-carte-choix, :root .ap-switch-piste, :root .ap-switch-piste::after, :root .ap-accents .ap-pastille { transition: none; }
+  :root .ap-choix .ap-carte-choix:hover { transform: none; }
+}
+@media (forced-colors: active) {
+  :root .ap-choix .ap-carte-choix { border: 1px solid CanvasText; }
+  :root .ap-choix .ap-carte-choix:has(input:checked) { outline: 3px solid Highlight; }
+  :root .ap-switch-piste { border: 1px solid CanvasText; }
+  :root .ap-switch input:checked + .ap-switch-piste { background: Highlight; }
+  :root .ap-accents .ap-accent:has(input:checked) { outline: 2px solid Highlight; }
+}

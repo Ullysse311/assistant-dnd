@@ -10,7 +10,8 @@
     { "fichier": "web/src/views/_objets-inconnus.js", "extrait": "h", "raison": "Même liste <datalist> que ci-dessus : rendue par srdDatalist() de _g1-flows.js, qui échappe chaque nom (aucune donnée de membre)." },
     { "fichier": "web/src/views/_peek.js", "extrait": "html", "raison": "render() de l'aperçu : reçoit les cartes fabriquées par _peek-logic.js (textes passés par esc()/md())." },
     { "fichier": "web/src/views/_cinema-tv.js", "extrait": "html", "raison": "Grand moment de l'écran de table : HTML fabriqué juste au-dessus par build() (chaque valeur passe par esc()/th()/icon(), gabarits analysés là où ils sont écrits)." },
-    { "fichier": "web/src/core/debutant.js", "extrait": "html", "raison": "Bulle du mode débutant (3.1, JO6) : HTML fabriqué juste au-dessus par expliquerCible() (chaque valeur passe par esc()/th()/term()/icon()/srdRef(), gabarits analysés là où ils sont écrits)." }
+    { "fichier": "web/src/core/debutant.js", "extrait": "html", "raison": "Bulle du mode débutant (3.1, JO6) : HTML fabriqué juste au-dessus par expliquerCible() (chaque valeur passe par esc()/th()/term()/icon()/srdRef(), gabarits analysés là où ils sont écrits)." },
+    { "fichier": "web/src/views/_apparence-reglages.js", "extrait": "svg", "raison": "vignetteUrl() : SVG produit par le moteur de cartes (mapSvg, qui échappe ses textes) à partir de la carte d'aperçu figée dans le code, sans texte de membre ; il va dans un <template> inerte pour être réécrit en XML dans une image (URL de Blob), jamais inséré dans la page." }
   ],
   "migrations": [
     { "fichier": "001_init.sql", "regle": "if-not-exists", "raison": "Migration de la 1.0, appliquée par tous les serveurs : une migration publiée ne se modifie jamais ; elle ne passe qu'une fois (table _migrations)." },

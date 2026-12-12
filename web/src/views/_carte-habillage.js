@@ -8,13 +8,14 @@ import parts from '../i18n/parts/cartes-v4.js';
 import partsCartes from '../i18n/parts/cartes.js';
 import partsC42 from '../i18n/parts/cartes-v4-2.js';
 import partsVille from '../i18n/parts/lieux-ville.js';
+import partsPe from '../i18n/parts/premium-ecrans.js'; // 4.0 premium : échelle sur deux lignes, singulier
 import { SYM4 } from './_carte-dessin.js';
 import { pastilleRelief } from './_carte-relief.js'; // 4.0 (cartes-montagnes) : relief en légende
 import { REGION_DEFAULTS } from '../../../shared/region.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 /** Traducteur : celui de la page (ctx.t) ou, hors de l'appli (export, planches), le dictionnaire de cette partie. */
-const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? partsC42[l]?.[k] ?? partsVille[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
+const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? partsC42[l]?.[k] ?? partsVille[l]?.[k] ?? partsPe[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
 const nombre = (v, lang) => String(Math.round(v * 10) / 10).replace('.', lang === 'en' ? '.' : ',');
 
 /** Genre de la carte pour l'habillage : donjon, grotte, plan, region, ville (4.0, lieux-ville). */
@@ -30,7 +31,9 @@ export function genreCarte(m) {
 // ------------------------------------------------------------ échelle (dans la carte)
 /**
  * Échelle graphique en unités de carte, en bas à gauche, sur une plaque du papier. Souterrains : 5 ou 10 cases,
- * en mètres (FR) ou en pieds (EN). Région : cases et jours de marche (o.milles : milles par case).
+ * en mètres (FR) ou en pieds (EN). Région : cases et jours de marche (o.milles : milles par case), sur deux lignes.
+ * 4.0 premium (premium-ecrans) : la plaque tient dans les 40 % de gauche de la carte (corps réduit au besoin, jamais
+ * sous 0,24 case) : la légende, posée en bas à droite du cadre, ne la recouvre plus ; « 1 case » au singulier.
  */
 export function echelleSvg(m, e, o = {}) {
   const t = tr(o), lang = o.lang || 'fr';
@@ -41,19 +44,26 @@ export function echelleSvg(m, e, o = {}) {
   let n = Math.max(1, Math.min(10, Math.round((W * 0.22) / pas)));
   n = n >= 8 ? 10 : n >= 4 ? 5 : n;
   const L = n * pas, h = Math.max(m.cell * 0.22, W * 0.006), x0 = m.cell * 0.9, y0 = m.height - m.cell * 0.9;
-  const fs = Math.max(m.cell * 0.42, W * 0.011);
-  let label;
+  let lignes;
   if (region) {
     // monde : dix fois l'échelle d'une région par défaut (une case, une journée de navire ou trois de marche)
     const milles = o.milles || REGION_DEFAULTS.miles * (m.gen?.type === 'world' ? 10 : 1);
     const jours = (n * milles) / 24;
-    label = t('c4.ech.region', { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) });
-  } else if (genreCarte(m) === 'ville') label = t('c4.ech.cases', { n, m: nombre(n * 3, lang), ft: n * 10 }); // une case de ville : 3 m, 10 pieds
-  else label = t('c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 });
+    const v = { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) };
+    // singulier : jusqu’à 1 en français (« 0,5 jour »), seulement 1 en anglais (« 0.5 days », « 1 day »)
+    lignes = [t(n === 1 ? 'pe.ech.dist1' : 'pe.ech.dist', v), t((lang === 'en' ? jours === 1 : jours <= 1) ? 'pe.ech.jour' : 'pe.ech.jours', v)];
+  } else if (genreCarte(m) === 'ville') lignes = [t(n === 1 ? 'pe.ech.case1' : 'c4.ech.cases', { n, m: nombre(n * 3, lang), ft: n * 10 })]; // une case de ville : 3 m, 10 pieds
+  else lignes = [t(n === 1 ? 'pe.ech.case1' : 'c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 })];
+  // chasse d'un chiffre ou d'une lettre de la serif de l'apparence en graisse 600 : 0,6 em (voir EM_TITRE)
+  const long = Math.max(...lignes.map((l) => l.length));
+  const fsMax = (W * 0.4 - x0) / (0.6 * long + 0.7);
+  const fs = Math.max(m.cell * 0.24, Math.min(Math.max(m.cell * 0.42, W * 0.011), fsMax));
+  const ih = fs * 1.25, k = lignes.length - 1;
   let blocs = '';
-  for (let k = 0; k < n; k++) blocs += `<rect class="${k % 2 ? 'c4-eb' : 'c4-en'}" x="${f(x0 + k * pas)}" y="${f(y0 - h)}" width="${f(pas)}" height="${f(h)}"/>`;
-  const plaqueW = Math.max(L, fs * 0.55 * label.length) + fs * 1.4;
-  return `<g class="c4-echelle" data-key="c4-ech"><rect class="c4-plaque" x="${f(x0 - fs * 0.7)}" y="${f(y0 - h - fs * 1.75)}" width="${f(plaqueW)}" height="${f(h + fs * 2.3)}" rx="${f(fs * 0.2)}"/>${blocs}<rect class="c4-ecadre" x="${f(x0)}" y="${f(y0 - h)}" width="${f(L)}" height="${f(h)}" stroke-width="${f(h * 0.18)}"/><text class="c4-etxt" x="${f(x0)}" y="${f(y0 - h - fs * 0.55)}" font-size="${f(fs)}">${esc(label)}</text></g>`;
+  for (let b = 0; b < n; b++) blocs += `<rect class="${b % 2 ? 'c4-eb' : 'c4-en'}" x="${f(x0 + b * pas)}" y="${f(y0 - h)}" width="${f(pas)}" height="${f(h)}"/>`;
+  const plaqueW = Math.max(L, fs * 0.6 * long) + fs * 1.4;
+  const txt = lignes.map((l, i) => `<text class="c4-etxt" x="${f(x0)}" y="${f(y0 - h - fs * 0.55 - (k - i) * ih)}" font-size="${f(fs)}">${esc(l)}</text>`).join('');
+  return `<g class="c4-echelle" data-key="c4-ech"><rect class="c4-plaque" x="${f(x0 - fs * 0.7)}" y="${f(y0 - h - fs * 1.75 - k * ih)}" width="${f(plaqueW)}" height="${f(h + fs * 2.3 + k * ih)}" rx="${f(fs * 0.2)}"/>${blocs}<rect class="c4-ecadre" x="${f(x0)}" y="${f(y0 - h)}" width="${f(L)}" height="${f(h)}" stroke-width="${f(h * 0.18)}"/>${txt}</g>`;
 }
 
 // ------------------------------------------------------------ rose des vents (repère 100 × 100)
@@ -144,9 +154,12 @@ function pastille(k, e) {
 }
 
 // ------------------------------------------------------------ cartouche
-/** 4.0 (lieux-batiments) : chasse moyenne d'une lettre du titre (em) selon le style du cartouche, mesurée dans le
- *  navigateur sur les polices de titre des encres (Holtwood One SC de l'enseigne : 0,77 em ; les autres ≈ 0,54–0,62). */
-const EM_TITRE = { balise: 0.64, grave: 0.56, ardoise: 0.8, etiquette: 0.64, enlumine: 0.6 };
+/** 4.0 (lieux-batiments) : chasse moyenne d'une lettre du titre (em) selon le style du cartouche. 4.0 premium
+ *  (premium-ecrans) : le titre est dans la serif de l'apparence (shared/encres.js), en graisse 700 ; chasses mesurées
+ *  dans le navigateur sur des titres de cartes français et anglais (Literata 0,55 ; Libre Caslon Text 0,56 ; Piazzolla
+ *  0,49 ; Alegreya 0,45 ; Brygada 1918 0,52), plus 10 % de marge (capitales, lettrine du codex). Plus de Holtwood One SC
+ *  (0,77 em), qui élargissait le cartouche de l'enseigne. */
+const EM_TITRE = { balise: 0.6, grave: 0.62, ardoise: 0.54, etiquette: 0.5, enlumine: 0.58 };
 /** Largeur d'un cartouche à l'écran pour ce titre (le titre tient, sans être coupé, jusqu'à 320). */
 const largeurCartouche = (e, titre) => Math.max(150, Math.min(320, Math.max(titre.length * 9 + 60, titre.length * 18 * (EM_TITRE[e.cartouche?.style] || 0.64) + 40)));
 /** Cartouche (titre et sous-titre) au style de l'encre, en SVG dans un cadre w × h. */
@@ -247,11 +260,12 @@ export const HABILLAGE_RULES = `
 .c4-route{fill:none;stroke:var(--ct-road);stroke-linecap:round}
 .c4-riv{fill:none;stroke:var(--ct-river);stroke-linecap:round}
 .c4-filet{stroke:var(--ct-ink)}
-.c4-hab{position:absolute;inset:0;pointer-events:none;z-index:3}
+.c4-hab{position:absolute;inset:0;pointer-events:none;z-index:3;container-type:size}
 .c4-hab>*{pointer-events:none}.c4-hab>.c4-hab-btn{pointer-events:auto}
 .c4-hab-cart{position:absolute;left:8px;top:8px;max-width:calc(100% - 140px);height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
 .c4-hab-rose{position:absolute;right:8px;top:56px}
 .c4-hab-leg{position:absolute;right:8px;bottom:8px;margin:0}
+@container (max-width:559.98px){.c4-hab-leg{right:auto;bottom:auto;left:8px;top:66px}}
 .c4-hab-btn{position:absolute;right:8px;top:8px;width:44px;height:44px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--ct-cartline);background:var(--ct-cart);color:var(--ct-cartline);cursor:pointer;padding:0}
 .c4-hab-btn svg{width:20px;height:20px}
 .c4-hab.replie .c4-hab-btn{opacity:.85}
