@@ -26,7 +26,7 @@ export function optionsChateau(variante, taille) {
 // ------------------------------------------------------------ noms des pièces (langue du MJ à la génération)
 export const NOMS_CHATEAU = {
   fr: {
-    porche: 'Passage de la porte', corpsGarde: 'Corps de garde', tour: 'Tour', tourNO: 'Tour nord-ouest', tourNE: 'Tour nord-est', tourSO: 'Tour sud-ouest', tourSE: 'Tour sud-est',
+    porche: 'Passage de la porte', corpsGarde: 'Garde', tour: 'Tour', tourNO: 'Tour nord-ouest', tourNE: 'Tour nord-est', tourSO: 'Tour sud-ouest', tourSE: 'Tour sud-est',
     salleBasse: 'Salle basse', celDonjon: 'Réserve du donjon', grandeSalle: 'Grande salle', cuisine: 'Cuisines', chapelle: 'Chapelle', ecurie: 'Écuries',
     forge: 'Forge', caserne: 'Logis de la garnison', grenier: 'Grenier', magasin: 'Magasin aux vivres', cour: 'Cour', jardin: 'Potager', douves: 'Douves', lice: 'Lice',
     ronde: 'Chemin de ronde', salleArmes: 'Salle d’armes', salleHerse: 'Salle de la herse', chambreSeigneur: 'Chambre du seigneur', cabinet: 'Cabinet du seigneur',
@@ -37,7 +37,7 @@ export const NOMS_CHATEAU = {
     sommetN: 'Sommet', etageN: 'Étage et chemin de ronde', remparts: 'Remparts', porterie: 'Porterie',
   },
   en: {
-    porche: 'Gate passage', corpsGarde: 'Guardroom', tour: 'Tower', tourNO: 'North-west tower', tourNE: 'North-east tower', tourSO: 'South-west tower', tourSE: 'South-east tower',
+    porche: 'Gate passage', corpsGarde: 'Guards', tour: 'Tower', tourNO: 'North-west tower', tourNE: 'North-east tower', tourSO: 'South-west tower', tourSE: 'South-east tower',
     salleBasse: 'Lower hall', celDonjon: 'Keep storeroom', grandeSalle: 'Great hall', cuisine: 'Kitchens', chapelle: 'Chapel', ecurie: 'Stables',
     forge: 'Smithy', caserne: 'Garrison quarters', grenier: 'Granary', magasin: 'Victual store', cour: 'Bailey', jardin: 'Kitchen garden', douves: 'Moat', lice: 'Lists',
     ronde: 'Wall walk', salleArmes: 'Armoury', salleHerse: 'Portcullis chamber', chambreSeigneur: 'Lord’s chamber', cabinet: 'Lord’s study',
@@ -154,18 +154,27 @@ function parapets0(L, O) {
     }
   }
 }
-/** Étage : le côté « cour » d'un chemin de ronde reste ouvert (vide) ; seuls les côtés dehors gardent le parapet. */
-function ouvrirCoteCour(L, O, ronde, interieur) {
-  for (const x of O.murCommun(L, ronde, null)) {
-    if (!O.dedans(L, x.c2, x.r2)) continue;
-    const j = O.idx(L, x.c2, x.r2);
-    if (L.cells[j] === '#' && L.sol[j] !== 'k' && interieur(x.c2, x.r2)) O.ecrireArete(L, x.e, '_');
-  }
-}
 /** Étiquette d'un lieu du dehors (cour, potager, douves) au centre d'un rectangle libre, petite. */
 function etiquetteDehors(L, ctx, id, txt, c, r, w = 4, size = 1) {
   const s = ctx.cell;
+  if (c && typeof c === 'object') { w = c.w; r = c.r; c = c.c; }
   L.labels.push({ id, x: Math.round((c + 0.5) * s * 10) / 10, y: Math.round((r + 0.5) * s * 10) / 10, text: txt.slice(0, 120), size, k: 'p', lw: w, lh: 1 });
+}
+/**
+ * Place libre pour un nom du dehors : une suite de w cases libres sur une ligne (ni mur, ni pièce, ni meuble, ni objet à
+ * plat) qui passe `dans`, la plus proche de (c, r). Renvoie { c (milieu), r, w } ou, faute de place, la position donnée.
+ */
+function placeLibre(L, O, c, r, w, dans) {
+  const ok = (x, y) => { if (!O.dedans(L, x, y) || !dans(x, y)) return false; const i = O.idx(L, x, y); return L.cells[i] !== '#' && L.pieceDe[i] === -1 && !L.occ[i] && !L.plat[i]; };
+  let best = null;
+  for (let y = 0; y < L.rows; y++) for (let x = 0; x + w <= L.cols; x++) {
+    let tout = true;
+    for (let k = 0; k < w && tout; k++) if (!ok(x + k, y)) tout = false;
+    if (!tout) continue;
+    const d = Math.abs(x + w / 2 - 0.5 - c) + Math.abs(y - r) * 1.5;
+    if (!best || d < best.d) best = { c: x + w / 2 - 0.5, r: y, w, d };
+  }
+  return best || { c, r, w };
 }
 /** Arbres, buissons et rochers dehors, loin des murs, des douves, de l'approche et des cases réservées. */
 function semerDehors(L, O, R, n, interdit) {
@@ -500,8 +509,9 @@ function planChateauFort(ctx, O, T) {
   meurtrieres(L, O, grande, 'n');
   // 10. noms
   for (const p of L.pieces) O.etiqueter(L, p, ctx.cell, p.nom);
-  etiquetteDehors(L, ctx, 'ncour', T.cour, cx - (m ? -1 : 1), cy + 2, 5, 2);
-  etiquetteDehors(L, ctx, 'njardin', T.jardin, zj.x + Math.floor(zj.w / 2), y1 - 1, zj.w);
+  const dansCour = (c, r) => c > x0 && c < x1 && r > y0 && r < y1;
+  etiquetteDehors(L, ctx, 'ncour', T.cour, placeLibre(L, O, cx, cy + 1, 5, dansCour), 0, 0, 2);
+  etiquetteDehors(L, ctx, 'njardin', T.jardin, placeLibre(L, O, zj.x + (zj.w - 1) / 2, y1 - 1, Math.min(5, zj.w), (c, r) => c >= zj.x && c < zj.x + zj.w && r >= ys && r < y1), 0, 0, 1);
   if (dw) etiquetteDehors(L, ctx, 'ndouves', T.douves, x0 + Math.floor(W / 4), y1 + e1 + 1 + Math.floor(dw / 2), 6);
   ctx.chateau = { tours, esc, I, bx, by, KD, gc, gb, grande, cuisine, chapelle, caserne, ecurie, forge, garde1, garde2, porche, salleBasse, resDonjon, nl, dPorte };
   if (etage) etageChateau(ctx, O, T);
@@ -539,10 +549,8 @@ function etageChateau(ctx, O, T) {
   segs.push(O.piece(L, 'ronde', x1, tE[0], 1, tE[1] - tE[0] + 1, 'k', { nom: T.ronde }));
   segs.push(O.piece(L, 'ronde', x0 + 2, y1, gb.x - (x0 + 2) + 1, 1, 'k', { nom: T.ronde }));
   segs.push(O.piece(L, 'ronde', gb.x + gb.w - 1, y1, x1 - 2 - (gb.x + gb.w - 1) + 1, 1, 'k', { nom: T.ronde }));
+  // côté cour du chemin de ronde : un mur bas (arête « w », que le dessin trace en garde-corps léger)
   O.murer(L);
-  // côté cour du chemin de ronde : ouvert sur le vide
-  const interieur = (c, r) => c > x0 && c < x1 && r > y0 && r < y1;
-  for (const s of segs) ouvrirCoteCour(L, O, s, interieur);
   // portes entre le chemin de ronde et les ouvrages (au bout de chaque tronçon, vers l'intérieur de l'ouvrage)
   const relie = (seg, piece2) => {
     for (const x of O.murCommun(L, seg, piece2)) { porteIci(L, O, seg, x.c, x.r, x.c2, x.r2, 'd'); return true; }
@@ -578,7 +586,6 @@ function etageChateau(ctx, O, T) {
   // noms (un seul « Chemin de ronde » : sur le plus long tronçon)
   const long = segs.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
   for (const p of L.pieces) if (p.role !== 'ronde' || p === long) O.etiqueter(L, p, ctx.cell, p.nom);
-  for (const s of segs) if (s !== long) s.cache = false;
   ctx.chateau.etage = { armes, chambre, cabinet, segs };
 }
 
@@ -730,7 +737,7 @@ function planManoir(ctx, O, T) {
   O.garnir(L, R, vest, ['statue', 'plante'], 'ew');
   if (ecurie) { for (let r = ecurie.y; r < ecurie.y + ecurie.h; r += 2) O.poser(L, ecurie, 'botte-de-foin', m ? ecurie.x + ecurie.w - 1 : ecurie.x, r); O.garnir(L, R, ecurie, ['tonneau', 'sac'], 'nsew'); }
   O.garnir(L, R, tour.p, ['tonneau', 'coffre'], 'nsew');
-  for (let r = y0 + D + 3; r < y1 - 2; r += 2) for (let c = xj + 1; c + 2 <= xj + 4; c += 3) O.poser(L, null, 'potager', c, r, 0);
+  for (let r = y0 + D + 3; r < y1 - 2; r += 2) for (const c of [xj, xj + 3]) O.poser(L, null, 'potager', c, r, 0);
   const cx = x0 + Math.floor(W / 2), cy = y0 + D + 3 + Math.floor((y1 - y0 - D - 4) / 2);
   O.poser(L, null, 'puits', cx + (m ? 1 : -2), cy);
   O.lanterne(L, ctx, gc - 1, y1 + 1, 15, 15);
@@ -740,8 +747,9 @@ function planManoir(ctx, O, T) {
   O.fenetres(L, salle, 3, 's');
   O.fenetres(L, cuisine, 3, 's');
   for (const p of L.pieces) O.etiqueter(L, p, ctx.cell, p.nom);
-  etiquetteDehors(L, ctx, 'ncour', T.cour, cx, cy + 2, 4, 2);
-  etiquetteDehors(L, ctx, 'njardin', T.jardin, xj + 2, y1 - 1, 5);
+  const dansCour = (c, r) => c > x0 && c < x1 && r > y0 && r < y1;
+  etiquetteDehors(L, ctx, 'ncour', T.cour, placeLibre(L, O, cx, cy, 4, (c, r) => dansCour(c, r) && (c < xj || c >= xj + 5)), 0, 0, 2);
+  etiquetteDehors(L, ctx, 'njardin', T.jardin, placeLibre(L, O, xj + 2, y1 - 1, 5, (c, r) => c >= xj && c < xj + 5 && r > y0 + D && r < y1), 0, 0, 1);
   void dw; void e1;
   ctx.chateau = { tour, esc, salle, cuisine, vest, ecurie, porche, gc };
   if (etage) etageManoir(ctx, O, T);
@@ -937,7 +945,7 @@ function planCitadelle(ctx, O, T) {
   meurtrieres(L, O, garde1, 'w'); meurtrieres(L, O, garde2, 'e');
   O.fenetres(L, cdt, 3, 's'); O.fenetres(L, chapelle, 2, 's'); O.fenetres(L, dortoir, 3, cW); O.fenetres(L, refect, 3, cW);
   for (const p of L.pieces) O.etiqueter(L, p, ctx.cell, p.nom);
-  etiquetteDehors(L, ctx, 'ncour', T.placeArmes, cx, cy + 1, 6, 2);
+  etiquetteDehors(L, ctx, 'ncour', T.placeArmes, placeLibre(L, O, cx, cy + 1, 6, (c, r) => c > x0 && c < x1 && r > y0 && r < y1), 0, 0, 2);
   if (dw) etiquetteDehors(L, ctx, 'ndouves', T.fosse, x0 + Math.floor(W / 4), y1 + e1 + 1 + Math.floor(dw / 2), 6);
   void e2;
   ctx.chateau = { bastions, esc, gc, gb, cdt, chapelle, dortoir, refect, arsenal, magasin, ecurie, forge, garde1, garde2, porche, nl };
@@ -955,7 +963,7 @@ function etageCitadelle(ctx, O, T) {
   const h3 = Math.floor(BASTION / 2);
   const { gc, gb } = C;
   macon(L, O, gb.x, gb.y, gb.w, gb.h);
-  const herse = O.piece(L, 'salleHerse', gb.x + 1, y1 - 2, gb.w - 2, 3, 'k', { nom: T.salleHerse });
+  const herse = O.piece(L, 'salleHerse', gb.x + 1, y1 - 2, gb.w - 2, 3, 'p', { nom: T.salleHerse });
   for (const b of C.bastions) b.p1 = O.piece(L, 'bastion', b.cx - h3, b.cy - h3, BASTION, BASTION, 'k', { nom: T.bastion });
   const segs = [
     O.piece(L, 'ronde', x0 + h3 + 1, y0, W - 2 * h3 - 2, 1, 'k', { nom: T.ronde }),
@@ -969,8 +977,6 @@ function etageCitadelle(ctx, O, T) {
   for (const s of segs) for (const b of C.bastions) O.ouvrir(L, s, b.p1);
   percer(L, O, herse, gb.x, y1); percer(L, O, herse, gb.x + gb.w - 1, y1);
   O.murer(L);
-  const interieur = (c, r) => c > x0 && c < x1 && r > y0 && r < y1;
-  for (const p of [...segs, ...C.bastions.map((b) => b.p1)]) ouvrirCoteCour(L, O, p, interieur);
   porteIci(L, O, herse, gb.x, y1, gb.x - 1, y1, 'd');
   porteIci(L, O, herse, gb.x + gb.w - 1, y1, gb.x + gb.w, y1, 'd');
   O.depart(L, gc, y1 - 1);
@@ -1024,6 +1030,34 @@ function souterrainsCitadelle(ctx, O, T) {
   ctx.chateau.cave = { cachots, tunnel, mag, citerne, couloir };
 }
 
+/** Pièces à l'air libre (chemin de ronde, plates-formes) : vues d'en haut, elles montrent leur dallage, pas un toit. */
+const A_L_AIR = ['ronde', 'bastion', 'sommet', 'sommetTour'];
+/** Pièces d'un ouvrage de pierre (tour, châtelet) : toit d'ardoise vu d'en haut. */
+const OUVRAGES = ['tour', 'salleTir', 'salleArmes', 'salleHerse', 'bibliotheque', 'corpsGarde', 'porche', 'casemate'];
+/**
+ * Aux étages, le sol des cases de vide (« # ») dit ce qu'on voit en contrebas : la cour (v), l'herbe, l'eau des douves,
+ * l'approche (h, e, t, p), un toit de tuiles (c, logis), de chaume (y, écuries) ou d'ardoise (m, tours et ouvrages de
+ * pierre). Le dessin s'en sert (vue plongeante, toits) ; rien d'autre ne lit le sol d'une case « # ».
+ */
+function vueDessous(ctx) {
+  const L0 = ctx.niveaux[0];
+  const toit = (role) => (role === 'ecurie' ? 'y' : OUVRAGES.includes(role) ? 'm' : 'c');
+  let bas = L0.sol.map((s, i) => {
+    if (L0.pieceDe[i] >= 0) return toit(L0.pieces[L0.pieceDe[i]].role);
+    if (L0.cells[i] === '#') return s === 'v' ? 'v' : 'm';
+    return s;
+  });
+  for (let n = 1; ctx.niveaux[n]; n++) {
+    const L = ctx.niveaux[n];
+    for (let i = 0; i < L.N; i++) if (L.cells[i] === '#' && L.sol[i] === '_') L.sol[i] = bas[i] === '_' ? 'h' : bas[i];
+    bas = L.sol.map((s, i) => {
+      if (L.pieceDe[i] >= 0) { const role = L.pieces[L.pieceDe[i]].role; return A_L_AIR.includes(role) ? 'v' : toit(role); }
+      if (L.cells[i] === '#') return s === 'k' ? 'm' : s;
+      return s;
+    });
+  }
+}
+
 /** Plan d'un château (appelé par genererBatiment de shared/lieux.js avec ses outils). */
 export function planChateau(ctx, O) {
   const T = NOMS_CHATEAU[ctx.P.lang === 'en' ? 'en' : 'fr'];
@@ -1031,4 +1065,8 @@ export function planChateau(ctx, O) {
   if (v === 'manoir') planManoir(ctx, O, T);
   else if (v === 'citadelle') planCitadelle(ctx, O, T);
   else planChateauFort(ctx, O, T);
+  vueDessous(ctx);
+  // enceinte (dans plan.etage.enc) : le dessin y lit le dedans (cour) et le dehors (créneaux, parapets)
+  const { K } = ctx;
+  for (const L of Object.values(ctx.niveaux)) L.enc = [K.F.x, K.F.y, K.X.W, K.X.H];
 }

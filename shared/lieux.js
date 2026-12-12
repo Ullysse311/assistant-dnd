@@ -639,7 +639,7 @@ function versModele(ctx, L) {
     labels: L.labels.map((l) => ({ ...l, id: `${l.id}n${L.n < 0 ? 'm' + -L.n : L.n}` })), symbols: [], rooms, notes: {},
     width: Math.round(ext.w), height: Math.round(ext.h),
     gen: genDe(res, L.n),
-    plan: { eh: L.eh.join(''), ev: L.ev.join(''), sol: L.sol.join(''), items: L.items, lights: L.lights, etage: { b: P.b, n: L.n, ...(L.nomNiveau ? { nom: L.nomNiveau } : {}), bat: P.type } },
+    plan: { eh: L.eh.join(''), ev: L.ev.join(''), sol: L.sol.join(''), items: L.items, lights: L.lights, etage: { b: P.b, n: L.n, ...(L.nomNiveau ? { nom: L.nomNiveau } : {}), bat: P.type, ...(L.enc ? { enc: L.enc } : {}) } },
   };
 }
 
