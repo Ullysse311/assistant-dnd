@@ -123,10 +123,15 @@ PAIRS += [('--texte', '--fond', 7.0), ('--texte', '--surface', 7.0), ('--texte-2
           ('--action-texte', '--surface', TEXT), ('--sur-action', '--action', TEXT), ('--danger', '--surface', TEXT), ('--marque', '--surface', UI)]
 
 
-def contrast_failures(p, night=False):
+# 4.0 (apparences-b) : L'Enseigne et Carnet de rôdeur mesurées de même (chacune posée sur la page, avec ses six couleurs d'action)
+AUTRES = {'enseigne': ('laiton', 'cuivre', 'etain', 'vert-de-gris', 'bouteille', 'prunelle'),
+          'carnet': ('mousse', 'riviere', 'lichen', 'myrtille', 'ecorce', 'bruyere')}
+
+
+def contrast_failures(p, night=False, liste=None):
     names = sorted({x for pr in PAIRS for x in pr[:2]})
     fails = []
-    for th in APPARENCE:
+    for th in liste or APPARENCE:
         v = p.evaluate(RESOLVE % json.dumps(names), [th, night])
         bg = parse(v['bg'])
         for fg, bk, need in PAIRS:
@@ -143,6 +148,11 @@ def t_contrast(b):
     ctx, p = new_page(b)
     # 4.0 (socle-v4) : l'ambiance de nuit passe l'apparence en mode nuit (mesuré ci-dessus avec chaque couleur d'action)
     fails = contrast_failures(p)
+    for app, accents in AUTRES.items():
+        set_prefs(p, look={'jour': app, 'nuit': app, 'mode': 'jour'})
+        p.wait_for_function(f"document.documentElement.dataset.apparence === '{app}'", timeout=8000)
+        fails += [f'{app} {x}' for x in contrast_failures(p, liste=[f'{m}/{a}' for m in ('jour', 'nuit') for a in accents])]
+    set_prefs(p, look=None)
     p.evaluate("() => window.__GDG.theme.setAmbient(true)"); p.wait_for_timeout(200)
     assert p.evaluate("document.documentElement.dataset.mode") == 'nuit', 'ambiance de nuit : mode nuit'
     p.evaluate("() => window.__GDG.theme.setAmbient(false)")
