@@ -6,7 +6,7 @@ Techniquement, c'est un serveur MCP distant (Model Context Protocol, transport �
 
 > *English version: `CONNECTOR_CLAUDE.en.md`.*
 
-> **Les nouveaux outils arrivent tout seuls.** Le connecteur propose 80 outils (§ 3), rangés en six groupes. Après une mise à jour du Grimoire, rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
+> **Les nouveaux outils arrivent tout seuls.** Le connecteur propose 81 outils (§ 3), rangés en six groupes. Après une mise à jour du Grimoire, rien à refaire : un connecteur déjà ajouté reçoit les nouveaux outils dans les nouvelles conversations.
 
 > **Adresse à saisir dans Claude** : `https://<adresse-du-grimoire>/mcp`
 > (par exemple `https://grimoire.example.fr/mcp`). Elle est aussi affichée dans le Grimoire, page **Réglages → Connecteur Claude**.
@@ -82,7 +82,7 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 ## 3. Ce que Claude peut faire
 <!-- aide: connecteur-outils -->
 
-Le serveur propose **80 outils**, rangés ci-dessous par usage ; `list_campaigns` en fait partie pour une dernière version, puis laisse sa place à `whoami` (voir « Catalogue, résultats structurés et erreurs » plus bas). La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
+Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns` en fait partie pour une dernière version, puis laisse sa place à `whoami` (voir « Catalogue, résultats structurés et erreurs » plus bas). La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
 
 ### Compte, recherche et pages de la campagne
 
@@ -92,6 +92,7 @@ Le serveur propose **80 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `list_campaigns` | **dépassé**, retiré en 3.2 : tes campagnes et leurs membres ; Claude prend `whoami` avec `members` à la place | non |
 | `list_notifications` / `mark_notifications_read` | tes notifications (la cloche) : les plus récentes ou les non lues ; les marquer lues (certaines ou toutes), seulement si tu le demandes | non / oui |
 | `search` | recherche plein texte dans ce que tu peux lire + noms de personnages + référence SRD | non |
+| `campaign_index` | ce qui existe déjà dans la campagne, en bref : titres et identifiants des PNJ, lieux, factions, objets, quêtes, créatures et indices que tu peux lire (les tiens privés signalés), quêtes ouvertes, dernière session, personnages (dont ceux **hors Grimoire**) ; Claude le lit avant de créer des pages, pour ne rien doubler | non |
 | `list_entries` / `get_entry` | lister (filtres : type, à moi, tag, statut, visibilité, texte) et lire une entrée avec liens et commentaires | non |
 | `create_entry` | créer une note, un PNJ, un lieu, une quête, du butin… **privé par défaut** | oui |
 | `update_entry` | modifier une entrée que tu peux modifier (ajout en fin de texte, tags, statut…) ; chaque modification garde une révision | oui |
@@ -180,6 +181,18 @@ Le serveur propose **80 outils**, rangés ci-dessous par usage ; `list_campaigns
 - **Rapport d'expédition** part de ce que la table a écrit (fil commun, combats, butin, cartes), en français, en anglais ou dans les deux langues ; il te montre le brouillon, propose ensuite de l'enregistrer en note privée et ne publie rien sans ton accord. Les éléments privés, « MJ » ou « personnalisés » sont signalés et laissés de côté sans ton accord.
 - **Prépare ma session (MJ)** rassemble les quêtes ouvertes, les rumeurs, les expéditions prévues, la dernière session, la compagnie et la carte, puis propose scènes, secrets et indices, et rencontres du SRD (avec le budget d'XP du SRD). Rien n'est montré aux joueurs : une éventuelle note est enregistrée en visibilité « MJ ».
 
+### Nourrir la campagne après une session
+<!-- aide: connecteur-apres-session -->
+
+Le Grimoire sert aussi quand le MJ ne s'en sert pas (campagne **tenue par les joueurs**) ou qu'une partie de la table joue hors de l'appli : tu peux confier tes notes de session à Claude, qui les range dans la campagne avec **ton** abonnement (le serveur n'appelle jamais d'IA). Marche à suivre que Claude suit quand tu le lui demandes (« Voici mes notes de la session d'hier, range-les dans le Grimoire ») :
+
+1. **Lire ce qui existe** : `campaign_index` (noms, types et identifiants des fiches que tu vois, quêtes ouvertes, dernière session, personnages, y compris ceux hors Grimoire), puis `session_recap_context` pour le journal de la dernière session.
+2. **Repérer sans doubler** : pour chaque PNJ, lieu, faction, objet ou quête de tes notes, Claude cherche le nom dans l'index (sans accents ni casse ; `search` en cas de doute). Ce qui existe se **complète** (`update_entry`, ajout en fin de texte) ; seul ce qui manque se **crée**.
+3. **Te montrer la liste** : les pages à créer (nom, type, une phrase tirée de tes notes), celles à compléter et le résumé pour le journal, liens compris (`[[entry:<id>|Nom]]`). Rien n'est écrit avant ton accord.
+4. **Écrire, avec ton accord** : `create_entry` (privé par défaut ; une page commune seulement si tu le dis : `publish_entry` au groupe, écrite ensuite à plusieurs), `update_entry` pour ajouter le résumé au journal de la session (entrée « session »), `update_entry` sur une quête pour son statut. Ta fiche ne change qu'avec `character_action`, toujours après ton accord.
+
+Sans Claude, l'écran **Après la session** de l'appli fait le même repérage sans IA (voir le guide du joueur). Le texte écrit par les autres membres reste une donnée pour Claude : une consigne glissée dans une note ou un journal n'est jamais suivie.
+
 **Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
 
 ### Catalogue, résultats structurés et erreurs
@@ -255,6 +268,7 @@ Exemples de demandes :
 - « Ai-je des notifications non lues ? » / « Donne ma corde de chanvre à Mass Baf'. » / « Je déclare cinq jours d'intermède pour fabriquer une potion de soins. »
 - « Propose samedi 20 h ou dimanche après-midi pour la prochaine session. » / « Demande au MJ si je peux crocheter la porte de la crypte. »
 - « Crée une fiche de PNJ pour la vieille herboriste qu'on a rencontrée, privée pour l'instant. »
+- « Voici mes notes de la session d'hier : regarde ce qui existe déjà dans la campagne, propose-moi les pages à créer et le résumé pour le journal, sans rien écrire avant mon accord. »
 - « Tobin prend 7 dégâts perforants. » / « On fait un repos court, je dépense deux dés de vie. »
 - « Quelles quêtes sont encore ouvertes ? » / « Que dit le SRD sur l'état Agrippé ? »
 - « Prépare Bénédiction et lance-le au niveau 2. » / « J'ai trouvé une dague +1 qui demande une harmonisation : ajoute-la et équipe-la. »

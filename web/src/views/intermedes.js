@@ -265,7 +265,7 @@ async function shopFlow(ctx, c) {
   let shops = store.get(SHOPS_KEY(ctx))?.items;
   if (!shops) { try { shops = (await api.get(SHOPS_KEY(ctx))).items || []; } catch { shops = []; } }
   shops = shops.filter((s) => (s.data?.lines || []).length);
-  if (!shops.length) { ctx.toast(t('dt.noShop'), { type: 'warn' }); return null; }
+  if (!shops.length) { ctx.toast(t(ctx.campaign?.tenue?.joueurs ? 'tj2.dt.noShop' : 'dt.noShop'), { type: 'warn' }); return null; } // 4.0 : boutique notée par un joueur
   const id = shops.length === 1 ? shops[0].id : await choose(ctx, { title: t('dt.pickShop'), options: shops.map((s, i) => [s.id, s.title, i === 0 ? 'primary' : '']) });
   const shop = shops.find((s) => s.id === id);
   if (!shop) return null;

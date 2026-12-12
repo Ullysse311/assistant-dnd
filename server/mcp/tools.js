@@ -42,6 +42,7 @@ import { TITLES_V3 } from './v3-text.js';
 import { registerDungeon, TITLES_DJ } from './donjons.js';
 import { registerPolls, TITLES_PO } from './sondages.js'; // 2.8 (J8) : sondage éclair à la table
 import { registerV4, TITLES_V4, SORTIES_V4 } from './v4.js'; // 3.1 (IA2) : vingt et un outils de plus
+import { registerIndex, TITLES_IX, SORTIES_IX } from './index-campagne.js'; // 4.0 (table-joueurs-2) : index de la campagne
 import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
@@ -52,6 +53,7 @@ import { SORTIES, sortieJson, ecartSortie, ajouterSorties } from './sorties.js';
 /** Hors production (tests, banc QA6, démo) : une sortie qui s'écarte de son schéma devient une erreur visible. */
 const SORTIES_STRICTES = process.env.NODE_ENV !== 'production';
 ajouterSorties(SORTIES_V4);
+ajouterSorties(SORTIES_IX);
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -353,7 +355,7 @@ export function buildServer(ctx, user, conn = {}) {
   }
   function tool(name, { description, input = {}, hints }, fn) {
     if (!toolOffered(name)) return;
-    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name] || TITLES_V4[name])[lang];
+    const title = (TITLES[name] || TITLES_V2[name] || TITLES_V3[name] || TITLES_CR[name] || TITLES_DJ[name] || TITLES_PO[name] || TITLES_V4[name] || TITLES_IX[name])[lang];
     // 3.1 (IA7) : un outil dépassé l'annonce au début de sa description (le seul texte que le modèle lit)
     const desc = avisDepasse(name, lang) + description;
     const annotations = { title, ...hints };
@@ -924,6 +926,8 @@ export function buildServer(ctx, user, conn = {}) {
   // 3.1 (IA2) : notifications, question au MJ, dons, intermèdes, suivants, combat, fil, créneaux, brouillard, temps,
   // horloges, scènes, ambiance
   registerV4({ ctx, user, lang, T, F, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD, EDIT, myCampaigns, combatVue, slimChar, when });
+  // 4.0 (table-joueurs-2) : ce qui existe déjà dans la campagne (avant de la nourrir après une session)
+  registerIndex({ ctx, lang, F, tool, ok, actorIn, campaignArg, RO });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

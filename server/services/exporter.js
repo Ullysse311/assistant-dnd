@@ -31,7 +31,7 @@ export function jsonBackup(ctx, actor, { scope = 'mine' } = {}) {
     app: 'Grimoire de la Guilde', v: 1, date: new Date().toISOString(), scope,
     user: { id: actor.userId, username: actor.user.username, displayName: actor.user.displayName },
     campaign: camp,
-    characters: listChars(ctx, actor, { owner: 'me' }),
+    characters: listChars(ctx, actor, { owner: 'me', avecHors: true }),
     entries: list.map((e) => ({ id: e.id, type: e.type, title: e.title, body: e.body, data: projectEntryData(actor, e, parseJson(e.data), ctx), visibility: e.visibility, collab: !!e.collab, parentId: e.parent_id, sessionId: e.session_id, characterId: e.character_id, ownerName: e.owner_name, mine: e.owner_id === actor.userId, createdAt: e.created_at, updatedAt: e.updated_at, comments: listComments(ctx, actor, e.id).map(({ authorName, body, createdAt }) => ({ authorName, body, createdAt })) })),
     links: ctx.db.prepare(`SELECT l.from_id AS fromId, l.to_id AS toId, l.kind FROM entry_links l JOIN entries a ON a.id = l.from_id JOIN entries b ON b.id = l.to_id WHERE a.campaign_id = ?`).all(actor.campaignId).filter((l) => ids.has(l.fromId) && ids.has(l.toId)),
   };
@@ -65,7 +65,7 @@ export function markdownZip(ctx, actor, { scope = 'mine' } = {}) {
     const parent = e.parent_id && names.get(e.parent_id) ? `\n${en ? 'Parent:' : 'Parent :'} [[${names.get(e.parent_id).base}]]\n` : '';
     return { name: `Grimoire/${folder}/${base}.md`, data: `---\n${fm}\n---\n# ${e.title || untitled}\n${parent}\n${linkify(e.body)}\n` };
   });
-  for (const c of listChars(ctx, actor, { owner: 'me' })) {
+  for (const c of listChars(ctx, actor, { owner: 'me', avecHors: true })) {
     files.push({ name: `Grimoire/${en ? 'Characters' : 'Personnages'}/${safe(c.name)}.json`, data: JSON.stringify(c.sheet || {}, null, 2) });
   }
   if (en) files.push({ name: 'Grimoire/README.md', data: `# Grimoire de la Guilde export\n\nExported on ${new Date().toLocaleString('en-GB')} by ${actor.user.displayName}.\nOpen the "Grimoire" folder as a vault in Obsidian. [[…]] links connect the pages.\n` });

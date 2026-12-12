@@ -56,7 +56,7 @@ export function etat(ctx, actor, { lang } = {}) {
   const catalogue = {};
   for (const g of GENRES) catalogue[g] = COSMETIQUES[g].map((c) => ({ id: c.id, by: c.by, earned: earned.has(c.by) }));
   const titres = entreesTitres(ctx, actor.campaignId);
-  const mine = ctx.db.prepare("SELECT id, name, status, sheet FROM characters WHERE campaign_id = ? AND owner_id = ? ORDER BY status = 'active' DESC, updated_at DESC").all(actor.campaignId, actor.userId)
+  const mine = ctx.db.prepare("SELECT id, name, status, sheet FROM characters WHERE campaign_id = ? AND owner_id = ? AND json_extract(sheet, '$.hors') IS NULL ORDER BY status = 'active' DESC, updated_at DESC").all(actor.campaignId, actor.userId)
     .map((c) => ({ id: c.id, name: c.name, status: c.status, vitrine: lireVitrine(parseJson(c.sheet).vitrine), maison: titresMaison(titres, c.id) }));
   const out = { off: !moduleOn(ctx, actor.campaignId, 'trophees'), unlocked, names, catalogue, characters: mine };
   if (actor.isGm) out.titles = titres.filter((t) => t.ownerIsGm).map((t) => ({ id: t.id, text: t.title, chars: (t.data.chars || []).filter((x) => typeof x === 'string') }));

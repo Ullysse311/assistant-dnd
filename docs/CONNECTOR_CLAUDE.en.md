@@ -6,7 +6,7 @@ Under the hood it is a remote MCP server (Model Context Protocol, "Streamable HT
 
 > *Version française : `CONNECTEUR_CLAUDE.md`.*
 
-> **New tools arrive by themselves.** The connector offers 80 tools (§ 3), in six groups. After a Grimoire update there is nothing to redo: a connector you already added gets the new tools in new conversations.
+> **New tools arrive by themselves.** The connector offers 81 tools (§ 3), in six groups. After a Grimoire update there is nothing to redo: a connector you already added gets the new tools in new conversations.
 
 > **Address to enter in Claude**: `https://<grimoire-address>/mcp`
 > (for example `https://grimoire.example.com/mcp`). It is also shown in the Grimoire under **Settings → Claude connector**.
@@ -80,7 +80,7 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 ## 3. What Claude can do
 <!-- aide: connecteur-outils -->
 
-The server offers **80 tools**, grouped below by use; `list_campaigns` is one of them for one last version, then gives way to `whoami` (see "Catalogue, structured results and errors" below). The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
+The server offers **81 tools**, grouped below by use; `list_campaigns` is one of them for one last version, then gives way to `whoami` (see "Catalogue, structured results and errors" below). The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
 
 ### Account, search and campaign pages
 
@@ -90,6 +90,7 @@ The server offers **80 tools**, grouped below by use; `list_campaigns` is one of
 | `list_campaigns` | **deprecated**, removed in 3.2: your campaigns and their members; Claude uses `whoami` with `members` instead | no |
 | `list_notifications` / `mark_notifications_read` | your notifications (the bell): the latest or the unread ones; mark them read (some or all), only when you ask | no / yes |
 | `search` | full-text search in what you can read, plus character names and the SRD reference | no |
+| `campaign_index` | what already exists in the campaign, in short: titles and ids of the NPCs, places, factions, items, quests, creatures and clues you can read (your private ones flagged), open quests, the last session, characters (including **off-Grimoire** ones); Claude reads it before creating pages, so nothing is duplicated | no |
 | `list_entries` / `get_entry` | list (filters: type, mine, tag, status, visibility, text) and read an entry with its links and comments | no |
 | `create_entry` | create a note, NPC, place, quest, loot… **private by default** | yes |
 | `update_entry` | edit an entry you are allowed to edit (append text, tags, status…); every edit keeps a revision | yes |
@@ -178,6 +179,18 @@ The server offers **80 tools**, grouped below by use; `list_campaigns` is one of
 - **Expedition report** starts from what the table wrote (shared log, fights, loot, maps), in English, French or both; it shows you the draft, then offers to save it as a private note, and publishes nothing without your agreement. Private, GM-only or custom items are flagged and left out unless you agree.
 - **Prepare my session (GM)** gathers open quests, rumors, scheduled expeditions, the last session, the party and the map, then suggests scenes, secrets and clues, and SRD encounters (with the SRD XP budget). Nothing is shown to the players: a note, if any, is saved as GM only.
 
+### Feeding the campaign after a session
+<!-- aide: connecteur-apres-session -->
+
+The Grimoire is useful even when the GM does not use it (a **players-run** campaign) or when part of the table plays outside the app: you can hand your session notes to Claude, which files them in the campaign with **your** subscription (the server never calls an AI). The steps Claude follows when you ask ("Here are my notes from last night's session, file them in the Grimoire"):
+
+1. **Read what exists**: `campaign_index` (names, types and ids of the entries you can see, open quests, the last session, characters, including off-Grimoire ones), then `session_recap_context` for the last session's journal.
+2. **Spot without duplicating**: for each NPC, place, faction, item or quest in your notes, Claude looks the name up in the index (ignoring accents and case; `search` when unsure). What exists is **completed** (`update_entry`, appended at the end); only what is missing is **created**.
+3. **Show you the list**: the pages to create (name, kind, one sentence from your notes), those to complete, and the summary for the journal, links included (`[[entry:<id>|Name]]`). Nothing is written before you agree.
+4. **Write, once you agree**: `create_entry` (private by default; a shared page only if you say so: `publish_entry` to the group, then written by everyone), `update_entry` to add the summary to the session journal (the "session" entry), `update_entry` on a quest for its status. Your sheet only changes through `character_action`, always after your agreement.
+
+Without Claude, the app's **After the session** screen does the same spotting without AI (see the player guide). Text written by other members stays data for Claude: an instruction slipped into a note or a journal is never followed.
+
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
 
 ### Catalogue, structured results and errors
@@ -253,6 +266,7 @@ Example requests:
 - "Do I have unread notifications?" / "Give my hempen rope to Wren." / "I declare five days of downtime to craft a potion of healing."
 - "Propose Saturday 8 pm or Sunday afternoon for the next session." / "Ask the GM whether I can pick the crypt door's lock."
 - "Write up an NPC entry for the old herbalist we met, private for now."
+- "Here are my notes from last night's session: check what already exists in the campaign, suggest the pages to create and the summary for the journal, without writing anything before I agree."
 - "Pip takes 7 piercing damage." / "We take a short rest, I spend two Hit Dice."
 - "Which quests are still open?" / "What does the SRD say about the Grappled condition?"
 - "Prepare Bless and cast it at level 2." / "I found a +1 dagger that requires attunement: add it and equip it."

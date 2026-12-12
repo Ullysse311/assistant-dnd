@@ -318,7 +318,7 @@ function ia(ctx) {
     else if (st.error) status = loadError(st.error, ctx.path('/ai'));
     else {
       const d = st.data || {};
-      status = `<p data-key="ai-st"><span class="pill${d.available ? ' ok' : ' line'}">${th(d.available ? 'outils.ia.on' : 'outils.ia.off')}</span>${d.available && d.source ? ` <span class="small muted">${th('outils.ia.source.' + d.source)}</span>` : ''}${d.off ? ` <span class="small muted" data-key="ai-off">${th('mod.iaOff')}</span>` : ''}</p>`;
+      status = `<p data-key="ai-st"><span class="pill${d.available ? ' ok' : ' line'}">${th(d.available ? 'outils.ia.on' : 'outils.ia.off')}</span>${d.available && d.source ? ` <span class="small muted">${th('outils.ia.source.' + d.source)}</span>` : ''}${d.off ? ` <span class="small muted" data-key="ai-off">${th(modeJoueurs(ctx) ? 'tj2.iaOff' : 'mod.iaOff')}</span>` : ''}</p>`;
     }
   }
   const s = ctx.use('/api/me/secrets');

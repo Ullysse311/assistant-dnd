@@ -249,13 +249,17 @@ function addPcHtml(ctx) {
   return `<button type="button" class="btn ghost sm" data-a="cb-addpc">${ctx.icon('users')}<span>${ctx.th('soiree.combat.addPc')}</span></button>`;
 }
 
+/** 4.0 (table-joueurs-2) : le personnage hors Grimoire de ce combattant (tenu par la table, pas par son créateur), ou null. */
+const horsDe = (ctx, c) => (c.kind === 'pc' && c.characterId ? S.useChars(ctx).list.find((x) => x.id === c.characterId && x.hors) || null : null);
+const horsQui = (ctx, h) => (h.hors.joueur ? ctx.th('tj.hors.by', { name: h.hors.joueur }) : ctx.th('tj.hors.pill'));
+
 function alliesHtml(ctx, combat) {
   const { th, esc, icon } = ctx;
-  const allies = combat.order.filter((c) => (c.kind === 'pc' || c.kind === 'ally') && c.ownerId !== ctx.me?.id);
+  const allies = combat.order.filter((c) => (c.kind === 'pc' || c.kind === 'ally') && (c.ownerId !== ctx.me?.id || horsDe(ctx, c)));
   if (!allies.length) return '';
   // pour le MJ, ce sont les personnages des joueurs (pas « ses » alliés)
   return `<section class="card so-allies" data-key="allies" aria-labelledby="so-al-h"><div class="card-h"><h2 id="so-al-h">${icon('users')}<span>${th(S.isGm(ctx) ? 'table.combat.characters' : 'soiree.combat.allies')}</span></h2></div>
-    <ul class="list">${allies.map((c) => `<li data-key="a-${esc(c.id)}"><span><span class="t">${esc(c.name)}</span>${c.ownerId ? `<span class="s"> · ${esc(S.memberName(ctx, c.ownerId))}</span>` : ''}<br>${condsHtml(ctx, c)}</span>${hpHtml(ctx, c, false) || `<span class="muted small">${th('soiree.combat.notShared')}</span>`}</li>`).join('')}</ul>
+    <ul class="list">${allies.map((c) => `<li data-key="a-${esc(c.id)}"><span><span class="t">${esc(c.name)}</span>${horsDe(ctx, c) ? `<span class="s"> · ${horsQui(ctx, horsDe(ctx, c))}</span>` : c.ownerId ? `<span class="s"> · ${esc(S.memberName(ctx, c.ownerId))}</span>` : ''}<br>${condsHtml(ctx, c)}</span>${hpHtml(ctx, c, false) || `<span class="muted small">${th('soiree.combat.notShared')}</span>`}</li>`).join('')}</ul>
     <p class="hint">${th('soiree.combat.alliesHint')}</p></section>`;
 }
 
@@ -776,7 +780,7 @@ export default {
       if (!rest.length) return;
       const v = await ctx.form({
         title: ctx.t('soiree.combat.addPc'),
-        fields: [{ id: 'characterId', label: ctx.t('soiree.combat.who'), type: 'select', options: rest.map((c) => [c.id, `${c.name} (${c.ownerName})`]), value: rest[0].id }, { id: 'init', label: ctx.t('soiree.combat.init'), type: 'number', min: -20, max: 60, required: true, autofocus: true }],
+        fields: [{ id: 'characterId', label: ctx.t('soiree.combat.who'), type: 'select', options: rest.map((c) => [c.id, `${c.name} (${c.hors ? (c.hors.joueur ? ctx.t('tj.hors.by', { name: c.hors.joueur }) : ctx.t('tj.hors.pill')) : c.ownerName})`]), value: rest[0].id }, { id: 'init', label: ctx.t('soiree.combat.init'), type: 'number', min: -20, max: 60, required: true, autofocus: true }],
         ok: ctx.t('soiree.combat.addGo'),
       });
       if (!v) return;

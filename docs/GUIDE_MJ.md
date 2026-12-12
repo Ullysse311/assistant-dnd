@@ -211,6 +211,8 @@ Une seule corbeille pour toute la campagne (3.0, **☰ → Corbeille**). Ce que 
    - **Publier dans le journal** : une note publiée au groupe (liens vers les quêtes et le butin cités), modifiable ensuite comme toute note ; les joueurs sont prévenus et le relisent depuis **Session → Précédemment…** ou **Bilans de session**. Retirer ou remettre une ligne ensuite met aussi le journal à jour, sauf si tu as modifié le texte à la main (il est alors gardé, seuls les chiffres suivent). Avant publication, les joueurs ne voient rien.
    - **Statistiques** (onglet de **Bilans de session**) : toutes les sessions de la campagne en tuiles et en graphiques (jets, moyenne du d20 face aux 10,5 attendus, dégâts, créatures vaincues, or, temps de jeu ; **Voir les chiffres** sous chaque graphique), et une carte par joueur.
 
+8. **Après la session** (4.0, onglet de **Session**) : chacun (toi comme un joueur) colle ses notes ou repart d'une note vocale ; les noms déjà connus sont reliés, les nouveaux proposés par type, et ce qui est coché devient des pages communes, le résumé allant au journal de la session (voir le guide du joueur). Rien de « MJ » ni de privé d'un autre n'est montré ni relié à un joueur ; toi, tu vois aussi tes pages « MJ » dans le repérage, mais le journal (lu par toute la table) ne relie que des pages communes.
+
 ### Annonces sur Discord (3.2)
 <!-- aide: discord -->
 
@@ -582,7 +584,7 @@ Dans la **Base commune**, une fiche de type objet a un formulaire **Caractérist
 
 - **Donner** : **Ajouter à un butin** (existant, ou **Nouveau butin** publié au groupe), ou **Révéler la fiche**.
 - Les joueurs touchent **Prendre** (sur la fiche ou la ligne de butin) : l'objet arrive dans leur sac, relié à sa fiche, avec seulement les effets que tu as déclarés (lisibles : « Vitesse de nage +9 m »). Rien ne s'applique hors du sac d'un personnage. **Prendre** n'apparaît pas à qui n'a pas de personnage actif (toi, en général).
-- Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin.
+- Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin. **Rendre au butin**, sous la ligne, efface une prise (celle de n'importe qui pour toi) : l'objet redevient à prendre, mais reste dans le sac où il est tant que son joueur ne l'en retire pas.
 
 ### Objets non identifiés
 <!-- aide: objets-inconnus -->

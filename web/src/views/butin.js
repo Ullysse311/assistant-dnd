@@ -15,6 +15,7 @@ import { srdRef, ruleOf } from './_peek.js';
 import { shopsTab, shopActions } from './_marchand.js';
 import { giveMoneyFlow } from './_dons.js'; // 2.4 (J4) : rembourser une dette d'un geste
 import { moduleOn } from '../core/modules.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs-2) : « Rendre au butin »
 
 /** Nom d'un objet du butin relié à sa règle (référence enregistrée, sinon objet magique ou équipement du même nom). */
 function lootRef(ctx, it) {
@@ -204,7 +205,9 @@ function lootCard(ctx, l, hl) {
     // « porté par Tobin » dit déjà tout quand Tobin a tout pris
     const who = left === 0 && (it.taken || []).every((x) => x.characterId === it.carrier) ? '' : takenText(ctx, it);
     const btn = canTake ? (left > 0 ? `<button type="button" class="btn sm ghost" data-a="item-take" data-loot="${esc(l.id)}" data-i="${i}" aria-label="${th('marches.item.takeOf', { name: it.name })}">${icon('bag')}<span>${th('marches.item.take')}</span></button>` : `<span class="pill ok q1-taken">${icon('check')}${th('q1.loot.takenShort')}</span>`) : '';
-    return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}</span>${btn}`;
+    // 4.0 (table-joueurs-2) : rendre une prise (la sienne ; celle d'un autre pour le MJ, ou tout joueur en mode joueurs)
+    const rendre = (it.taken || []).filter((x) => x && x.id && (x.by === me || commeMj(ctx, 'butin'))).map((x) => `<button type="button" class="btn sm ghost" data-a="tj2-untake" data-loot="${esc(l.id)}" data-i="${i}" data-take="${esc(x.id)}" aria-label="${th('tj2.loot.giveBackOf', { name: it.name, who: x.name || '?' })}">${icon('undo')}<span>${th('tj2.loot.giveBack')}</span></button>`).join('');
+    return `${who ? `<br><span class="small q1-takenby">${esc(who)}</span>` : ''}${rendre ? `<br><span class="row">${rendre}</span>` : ''}</span>${btn}`;
   };
   const itemRows = items.map((it, i) => `<li><span class="grow"><b>${it.qty > 1 ? `${esc(it.qty)} × ` : ''}${it.unknown ? esc(it.name) : lootRef(ctx, it)}</b>${it.unknown ? ` <span class="pill line">${icon('question')}${th('ssm.loot.unknown')}</span>` : ''}${it.magic ? ` <span class="pill brand">${icon('spark')}${th('wiki.loot.magicShort')}</span>` : ''}${it.keep ? ` <span class="pill line">${th('wiki.loot.kept')}</span>` : ''}
       <br><span class="small muted">${it.value ? th('wiki.loot.valueEach', { v: W.coins(ctx, Math.round(Number(it.value) * 100)) }) : ''}${it.carrier ? `${it.value ? ' · ' : ''}${th('wiki.loot.carriedBy', { name: W.whoName(ctx, it.carrier) })}` : ''}${it.attuned ? ` · ${th('wiki.loot.attunedTo', { name: W.whoName(ctx, it.attuned) })}` : ''}</span>${take(it, i)}</li>`).join('');
@@ -371,6 +374,15 @@ export default {
       ctx.play('ok');
       // 3.0 (UX6) : rétablissable (même partage)
       ctx.pushUndo(t('wiki.loot.undoSettle'), () => W.mutateData(ctx, res, (d) => ({ ...d, settled: false })), { redo: () => W.mutateData(ctx, res, settle) });
+    },
+    'tj2-untake': async (el, ctx) => {
+      const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.loot);
+      const it = l?.data?.items?.[Number(el.dataset.i)];
+      const tk = (it?.taken || []).find((x) => x.id === el.dataset.take);
+      if (!tk || !(await ctx.confirm(t('tj2.loot.giveBackQ', { name: it.name, who: tk.name || '?' }), { ok: t('tj2.loot.giveBack') }))) return;
+      await ctx.api.post(ctx.path(`/loot/${encodeURIComponent(l.id)}/untake`), { i: Number(el.dataset.i), takeId: tk.id }, { queue: false });
+      ctx.store.invalidate(ctx.path('/entries'));
+      ctx.toast(t('tj2.loot.givenBack', { name: it.name }), { type: 'ok' });
     },
     'wk-loot-unsettle': async (el, ctx) => {
       const l = (ctx.store.get(lootKey(ctx))?.items || []).find((x) => x.id === el.dataset.id);

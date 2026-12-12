@@ -62,7 +62,7 @@ function prochaineHtml(ctx, b) {
       <b class="couv-next-v couv-m">${esc(b.enCours.title || '')}</b>${href && ctx.role !== 'guest' ? `<a class="btn sm" href="${esc(href)}">${icon('campfire')}<span>${th('couv.live.open')}</span></a>` : ''}</div>`;
   }
   const p = b.prochaine;
-  if (!p) return `<div class="couv-next couv-none" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.next')}</span><span class="couv-next-w">${th(ctx.role === 'gm' ? 'couv.next.noneGm' : 'couv.next.none')}</span></div>`;
+  if (!p) return `<div class="couv-next couv-none" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.next')}</span><span class="couv-next-w">${th(ctx.role === 'gm' ? 'couv.next.noneGm' : ctx.campaign?.tenue?.joueurs ? 'tj2.couv.next.none' : 'couv.next.none')}</span></div>`;
   const when = p.time ? ctx.t('couv.next.at', { date: ctx.fmtDate(p.date + 'T12:00:00', 'long'), time: p.time }) : ctx.fmtDate(p.date + 'T12:00:00', 'long');
   const txt = reboursTexte(ctx.t, p, { today: b.today });
   return `<div class="couv-next" data-key="couv-next" role="group" aria-labelledby="couv-next-k"><span class="couv-next-k c-sc" id="couv-next-k">${th('couv.next')}</span>

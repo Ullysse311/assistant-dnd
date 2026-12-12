@@ -140,7 +140,9 @@ export const DOMAINES = {
       // 3.2 (lot 9, JO9) : notes vocales de session (privées à leur auteur, partageables au MJ)
       'notesvocales',
       // 3.2 (lot 9, VP14) : rétrospective « La saison » (agrégats du bilan avec les droits du lecteur)
-      'saison'],
+      'saison',
+      // 4.0 (table-joueurs-2) : « Après la session » (repérage sans IA, création en lot, journal) et index pour Claude
+      'apres-session'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau
       board: ['get', 'op'],

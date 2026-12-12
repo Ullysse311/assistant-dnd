@@ -211,6 +211,8 @@ A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete 
    - **Publish to the journal**: a note shared with the group (links to the quests and loot it mentions), editable afterwards like any note; players are notified and read it from **Session → Previously…** or **Session recaps**. Removing or restoring a line afterwards also updates the journal, unless you edited the text by hand (it is then kept, only the figures follow). Before it is published, players see nothing.
    - **Statistics** (tab of **Session recaps**): every session of the campaign as tiles and charts (rolls, d20 average against the expected 10.5, damage, creatures defeated, gold, play time; **See the figures** under each chart), and one card per player.
 
+8. **After the session** (4.0, tab of **Session**): anyone (you as well as a player) pastes their notes or starts again from a voice note; names already known are linked, new ones suggested by kind, and what is ticked becomes shared pages, the summary going to the session journal (see the player guide). Nothing "GM" or private to someone else is shown or linked for a player; you also see your "GM" pages when spotting, but the journal (read by the whole table) only links shared pages.
+
 ### Announcements on Discord (3.2)
 <!-- aide: discord -->
 
@@ -582,7 +584,7 @@ In the **Campaign wiki**, an item page has an **Item details** form (everything 
 
 - **Give**: **Add to a loot** (an existing one, or a **New loot** shared with the group), or **Reveal the page**.
 - Players tap **Take** (on the page or the loot line): the item goes into their bag, linked to its page, with only the effects you declared (in plain words: "Swim Speed +30 ft"). Nothing applies outside a character's bag. **Take** does not show for someone without an active character (usually you).
-- A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot.
+- A loot line that was taken shows "Taken by Tobin (3), Mass Baf' (1)" and only offers what is left; your loot editor keeps those takes. The player who has just taken something can **Undo**: the item goes back to the loot. **Return to the loot**, under the line, clears a take (anyone's, for you): the item can be taken again, but stays in the bag it is in until its player removes it.
 
 ### Unidentified items
 <!-- aide: objets-inconnus -->

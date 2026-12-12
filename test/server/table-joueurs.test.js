@@ -222,7 +222,12 @@ test('personnages hors Grimoire : fiche légère tenue par la table, dans les de
   assert.equal(h.body.hors.joueur, 'Le cousin de Bea');
   assert.equal(h.body.level, 4);
   assert.equal(h.body.classes[0].id, 'fighter', 'classe reconnue en français');
-  const vu = (await cyr.get(C(T, `/characters/${h.body.id}`))).body;
+  // table-joueurs-2 : les listes « mes personnages » ne le comptent pas chez celui qui l'a ajouté (route, connecteur)
+  const miens = (await bea.get(C(T, '/characters?owner=me'))).body.items;
+  assert.ok(!miens.some((x) => x.id === h.body.id), 'pas dans « mes personnages »');
+  assert.ok((await bea.get(C(T, '/characters'))).body.items.some((x) => x.id === h.body.id && x.hors), 'mais bien dans la table');
+  assert.ok(!(await bea.get(C(T, `/characters?owner=${bea.user.id}`))).body.items.some((x) => x.id === h.body.id), 'ni « à Bea »');
+  const vu =(await cyr.get(C(T, `/characters/${h.body.id}`))).body;
   assert.equal(vu.access, 'full');
   assert.equal(vu.canEdit, true);
   const ed = await cyr.patch(C(T, `/hors-grimoire/${h.body.id}`), { level: 5, classe: 'Chevalier runique', notes: 'Absent la prochaine fois.' });

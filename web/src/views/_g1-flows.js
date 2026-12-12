@@ -436,8 +436,11 @@ export function itemSheet(ctx, c, id) {
 }
 
 // ------------------------------------------------------------ « Prendre » un objet de la campagne (fiche du wiki, butin)
-/** Mes personnages avec une fiche (actifs d'abord). */
-const myCharsWithSheet = (ctx) => (store.get(charsKey(ctx))?.items || []).filter((x) => x.mine && x.sheet && x.access === 'owner' && x.status !== 'dead');
+/** Mes personnages avec une fiche (actifs d'abord), puis ceux hors Grimoire que la table tient (table-joueurs-2). */
+const myCharsWithSheet = (ctx) => {
+  const all = (store.get(charsKey(ctx))?.items || []).filter((x) => x.sheet && x.status !== 'dead');
+  return [...all.filter((x) => x.mine && x.access === 'owner'), ...all.filter((x) => x.hors && x.canEdit)];
+};
 async function pickCharacter(ctx) {
   let list = myCharsWithSheet(ctx);
   if (!list.length) {
@@ -447,7 +450,7 @@ async function pickCharacter(ctx) {
   if (list.length === 1) return list[0];
   const active = list.find((x) => x.id === ctx.character?.id);
   const ordered = active ? [active, ...list.filter((x) => x !== active)] : list;
-  const id = await choose(ctx, { title: t('g1.take.pickChar'), options: ordered.map((x, i) => [x.id, x.name, i === 0 ? 'primary' : '']) });
+  const id = await choose(ctx, { title: t('g1.take.pickChar'), options: ordered.map((x, i) => [x.id, x.hors ? `${x.name} (${t('tj.hors.pill')})` : x.name, i === 0 ? 'primary' : '']) });
   return id ? list.find((x) => x.id === id) : null;
 }
 /** Confirme et ajoute au sac (quantité modifiable) ; args : arguments de itemAdd. */

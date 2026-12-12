@@ -178,4 +178,25 @@ export const cas = [
       'e2e:test_mcp_apps.py',
     ],
   },
+  // 4.0 (table-joueurs-2) : ce qui existe déjà dans la campagne, avant de la nourrir après une session
+  {
+    id: 'connecteur.index-campagne',
+    titre: { fr: 'Claude fait le point sur la campagne (index en peu de mots) avant de créer des pages après une session' },
+    acteur: 'connecteur',
+    etapes: [
+      'Demander à Claude de ranger ses notes de la session dans la campagne',
+      'Claude appelle campaign_index (types et nombre facultatifs), puis propose les pages à créer et les liens',
+      'Accepter ou refuser chaque création (create_entry, update_entry)',
+    ],
+    attendu: 'Lecture seule ; seulement ce que le membre lit (jamais le privé d’un autre ni une entrée « MJ » pour un joueur) ; quêtes ouvertes, dernière session, personnages hors Grimoire ; texte libre des membres entre balises member_content ; anglais sans français ; aucun appel à l’API Claude par le serveur',
+    elements: [
+      'outil:campaign_index',
+      'aide:connecteur-apres-session',
+    ],
+    verifie_par: [
+      'QA5',
+      'unit:test/server/mcp-index.test.js',
+      'unit:test/server/apres-session.test.js',
+    ],
+  },
 ];

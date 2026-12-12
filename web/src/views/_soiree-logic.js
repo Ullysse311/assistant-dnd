@@ -53,13 +53,15 @@ export function coinsText(coins = {}, t) {
  * dégâts infligés et subis visibles), les butins de la session (publiés au groupe seulement) et les documents révélés.
  * t est la traduction dans la langue du CONTENU de la campagne (le résumé est publié au groupe).
  */
-export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d).slice(0, 10), names = {}, chars = {}, digest = null }) {
+export function recapTemplate({ session, feed = [], t, fmtDate = (d) => String(d).slice(0, 10), names = {}, chars = {}, digest = null, mjHors = '' }) {
   const lines = [];
   const date = session?.data?.date || (session?.createdAt || '').slice(0, 10);
   lines.push(`# ${session?.title || t('soiree.recap.untitled')}${date ? ` · ${fmtDate(date)}` : ''}`);
   const present = (session?.data?.present || []).map((u) => names[u]).filter(Boolean);
   const heroes = (session?.data?.characters || []).map((c) => chars[c]).filter(Boolean);
   if (present.length) lines.push('', `${t('soiree.recap.present')} ${present.join(', ')}${heroes.length ? ` (${heroes.join(', ')})` : ''}`);
+  // 4.0 (table-joueurs-2) : le MJ nommé sans compte (campagne tenue par les joueurs) figure au journal de la session
+  if (String(mjHors || '').trim()) lines.push('', t('tj.mjHors.line', { name: String(mjHors).trim() }));
   const pub = feed.filter((e) => e && e.visibility === 'group' && e.type === 'event' && String(e.body || e.title || '').trim());
   const extra = { loot: [], story: [] };
   // QA B-17 : les dégâts subis hors combat ne sont pas rangés dans « Combat »
