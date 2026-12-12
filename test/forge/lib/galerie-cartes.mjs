@@ -107,7 +107,8 @@ export function cartesGalerie(graines) {
 export function atlasGalerie(graine) {
   const carte = (p, niveau) => ({ ...modelToData(generate({ ...p, density: 0.5 }), { fog: false }), level: niveau });
   return {
-    monde: carte({ type: 'hex', grid: 'hex', cols: 36, rows: 27, seed: `${graine}|monde` }, 'world'),
+    // 4.0 (cartes-v4-2) : le monde de l'atlas sort du générateur du monde (continents, mers)
+    monde: carte({ type: 'world', grid: 'hex', cols: 40, rows: 28, seed: `${graine}|monde` }, 'world'),
     region: carte({ type: 'hex', grid: 'hex', cols: 24, rows: 18, seed: `${graine}|region` }, 'region'),
     donjon: carte({ type: 'dungeon', grid: 'square', cols: 40, rows: 30, seed: `${graine}|crypte` }, 'dungeon'),
   };
