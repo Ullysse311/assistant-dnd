@@ -445,6 +445,8 @@ function extras(t, W, H, S, sd) {
 }
 
 // ------------------------------------------------------------ dessin complet
+// abréviations d'une pièce numérotée trop étroite, comme sur un plan de jeu (autres mots : deux lettres et un point)
+const ABREGE = { chambre: 'Ch.', bedroom: 'Rm.', cachot: 'Cach.' };
 const CACHE = new Map();
 /**
  * Dessin d'un bâtiment généré. m : modèle décodé (plan en clair) ; e : encre ; o : { key, view, showGm, doors, lang }.
@@ -684,7 +686,7 @@ function dessiner(m, e, o) {
     let fs = Math.min(...lignes.map(taille), lignes.length > 1 ? deuxMax : max);
     // pièce numérotée trop étroite (« Chambre 4 ») : abrégée (« Ch. 4 »), comme sur un plan de jeu
     const num = fs < S * 0.34 && /^(\p{L}{3,})\s+(\d+)$/u.exec(txt);
-    if (num) { const ab = `${num[1].slice(0, 2)}. ${num[2]}`; if (taille(ab) > fs) { lignes = [ab]; fs = taille(ab); } }
+    if (num) { const ab = `${ABREGE[num[1].toLowerCase()] || `${num[1].slice(0, 2)}.`} ${num[2]}`; if (taille(ab) > fs) { lignes = [ab]; fs = taille(ab); } }
     fs = Math.max(min, fs);
     // vue des joueurs : un nom ne s'écrit que si toute sa place est levée (jamais coupé par le brouillard)
     const demi = (Math.max(...lignes.map((t) => t.length)) * fs * largeurLettre) / 2, haut = (lignes.length * fs * 1.05) / 2;
