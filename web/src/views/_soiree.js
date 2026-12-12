@@ -18,7 +18,7 @@ import { annoncerCombat } from './_combat-annonces.js'; // 3.2 (lot 10, UX9)
 import { route, go, href } from '../core/router.js';
 import { play } from '../core/sound.js';
 import { userPrefs } from '../core/prefs.js';
-import { openHpPad, hpAction } from '../core/hppad.js';
+import { openHpPad, hpAction, hpPads } from '../core/hppad.js';
 import { esc, rand, ls } from '../core/util.js';
 import { pushUndo } from '../core/undo.js';
 import { actionsGestes } from '../core/gestes.js';
@@ -618,6 +618,7 @@ shellHooks.banner = (ctx) => turnBanner(ctx);
 shellHooks.liveCombat = (ctx) => !!useCombat(ctx).combat;
 
 /** Pavé de PV pour mon personnage (combattant c) : dégâts par défaut ; moteur de règles, toast, annulation. */
+hpPads.mine = (ctx, char, mode) => myHpPad(ctx, char, mode); // mode une main (core/pouce.js)
 export async function myHpPad(ctx, char, mode = 'damage') {
   if (!char?.sheet) return null;
   const r = await openHpPad({ title: `${icon('heart')} ${th('table.hp.title', { name: char.name })}`, mode, hp: char.sheet.hp });

@@ -10,6 +10,10 @@ import { sheet } from './dom.js';
 import { ls } from './util.js';
 
 export const MODES = ['damage', 'heal', 'temp'];
+/** Pavé des PV de mon personnage (myHpPad de views/_soiree.js, posé par le noyau de campagne) : le bouton du mode une main
+ *  (core/pouce.js) l'appelle sans importer _soiree.js (4.0, poids-3 : un import() de ce module du noyau créait un cycle
+ *  d'évaluation avec le noyau). */
+export const hpPads = { mine: null };
 const RECENT_KEY = 'gdg.hppad.recent';
 const MODE_ICON = { damage: 'minus', heal: 'plus', temp: 'shield' };
 

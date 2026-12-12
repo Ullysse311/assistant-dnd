@@ -14,6 +14,7 @@ import { t, getLang } from './i18n.js';
 import { esc } from './util.js';
 import { icon } from './icons.js';
 import { userPrefs, onPrefs } from './prefs.js';
+import { hpPads } from './hppad.js';
 import { canUndo, lastUndoLabel } from './undo.js';
 import { undoLast, openPalette } from './actions.js';
 import { pouceFor, sideOf, hiddenFor, ACTIONS } from './pouce-logic.js';
@@ -156,8 +157,7 @@ async function run(id) {
       case 'hp': {
         const c = shownChar(ctx);
         if (!c?.sheet) return openPalette(ctx, {});
-        const { myHpPad } = await import('../views/_soiree.js');
-        return await myHpPad(ctx, c, 'damage');
+        return hpPads.mine ? await hpPads.mine(ctx, c, 'damage') : undefined;
       }
       case 'next': {
         const fn = ctx.view?.actions?.['cb-next'];
