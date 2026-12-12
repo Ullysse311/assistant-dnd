@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apparencesActives, rolesDe, APPARENCE_DEFAUT } from '../shared/apparences.js';
+import { APPARENCE_DEFAUT, apparencesActives, rolesDe } from '../shared/apparences.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DOSSIER = path.join(ROOT, 'web', 'src', 'styles', 'apparences');
@@ -14,14 +14,15 @@ const DEBUT = '/* <couleurs générées> */', FIN = '/* </couleurs générées> 
 
 const bloc = (sel, r) => `${sel} {\n${Object.entries(r).map(([k, v]) => `  ${k}: ${v};`).join('\n')}\n}`;
 
-/** Bloc des couleurs d'une apparence : jour (sans attribut de mode), nuit, puis chaque autre accent par mode. */
+/** Bloc des couleurs d'une apparence : jour (sans attribut de mode), nuit, puis chaque autre accent par mode. Seule l'apparence
+ *  par défaut pose aussi ses couleurs de jour sur `:where(:root)` (avant que le thème ne pose `data-apparence`) : un paquet
+ *  d'apparence chargé plus tard ne doit pas remplacer ce repli. */
 export function couleursCss(app) {
   const sel = `[data-apparence="${app.id}"]`;
   const out = [];
   for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
     const base = rolesDe(app.id, mode, app.accents[0].id);
-    // les couleurs de jour de l'apparence par défaut valent aussi sans attribut (:where(:root)) ; pas celles des autres
-    out.push(bloc(mode === 'jour' ? `${app.id === APPARENCE_DEFAUT ? ':where(:root), ' : ''}${sel}` : `${sel}[data-mode="nuit"]`, base));
+    out.push(bloc(mode === 'nuit' ? `${sel}[data-mode="nuit"]` : app.id === APPARENCE_DEFAUT ? `:where(:root), ${sel}` : sel, base));
     for (const ac of app.accents.slice(1)) {
       const r = rolesDe(app.id, mode, ac.id);
       const diff = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));

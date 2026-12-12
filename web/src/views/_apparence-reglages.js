@@ -5,8 +5,8 @@
 // feuilles générées, rien n'est écrit en dur). La préférence vit dans prefs.look (nettoyée par le serveur).
 import { registerGlobalActions } from '../core/actions.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
+import { prechargerApparences } from '../core/theme.js';
 import { apparencesActives, accentsDe, lookDesPrefs, MODES, DENSITES } from '../../../shared/apparences.js';
-import { preparerApparence } from '../core/theme.js';
 
 const nomDe = (a, lang) => a.noms[lang === 'en' ? 'en' : 'fr'];
 const parleDe = (a, lang) => a.parle[lang === 'en' ? 'en' : 'fr'];
@@ -53,9 +53,7 @@ function apercu(ctx, look, mode) {
 /** Bloc « Apparence » des réglages (rendu par views/settings.js). */
 export function apparenceBloc(ctx, sub) {
   const look = lookDesPrefs(ctx.prefs || {});
-  // 4.0 (apparences-b) : les vignettes, pastilles et aperçus de chaque apparence lisent ses jetons : ses feuilles et ses
-  // polices sont chargées ici (sans la poser sur la page)
-  for (const a of apparencesActives()) preparerApparence(a.id);
+  prechargerApparences();
   const modeVu = document.documentElement.dataset.mode === 'nuit' ? 'nuit' : 'jour';
   return `${sub(th0(ctx, 'socle.ap.apercu'), `<p class="hint">${ctx.th('socle.ap.apercuHint')}</p><div class="ap-apercus" data-key="ap-apercus">${apercu(ctx, look, 'jour')}${apercu(ctx, look, 'nuit')}</div>`, 'a-apercu')}
     ${sub(th0(ctx, 'socle.ap.mode'), `${segLook(ctx, 'mode', MODES.map((m) => [m, 'socle.ap.mode.' + m]), look.mode, 'socle.ap.mode')}${look.mode === 'horaire' ? `<p class="hint">${ctx.th('socle.ap.modeHint', { debut: look.heures[0], fin: look.heures[1] })}</p>` : ''}`, 'a-mode')}
