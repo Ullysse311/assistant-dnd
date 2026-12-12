@@ -14,6 +14,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { inventaireStatique, syntheseBanc, rapportMarkdown, chiffresDe, PROPRIETES } from '../test/forge/lib/banc-visuel.mjs';
+import { chiffresCharte } from '../test/forge/lib/banc-page.mjs';
 
 const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (n, d) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split('=').slice(1).join('=') ?? d;
@@ -70,6 +71,8 @@ const site = synthese.themes[synthese.themeRef];
 const cumul = site ? Object.fromEntries(PROPRIETES.map(([p]) => [p, { distinctes: site.proprietes[p]?.distinctes || 0, hors: (site.proprietes[p]?.hors || []).length }])) : null;
 fs.writeFileSync(path.join(sortie, 'rapport.json'), JSON.stringify({
   sortie, sources, secondes, themeRef: synthese.themeRef, captures: synthese.captures, cumul,
+  // premium-composants : part d'éléments bordés, textes hors échelle, ombres hors élévations, par thème
+  charte: Object.fromEntries(Object.entries(synthese.themes).filter(([, c]) => c.charte).map(([t, c]) => [t, chiffresCharte(c.charte)])),
   statique: { horsThemes: chiffresDe(statique.cumul.horsThemes), js: chiffresDe(statique.cumul.js), themes: chiffresDe(statique.cumul.themes) },
   problemes: qa9.flatMap((q) => q.problemes || []).length, avertissements: qa9.flatMap((q) => q.avertissements || []).length,
 }, null, 1));

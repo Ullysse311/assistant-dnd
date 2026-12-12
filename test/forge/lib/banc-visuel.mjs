@@ -9,7 +9,7 @@
 //   banc (scripts/banc-visuel.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { cumulerInventaires } from './banc-page.mjs';
+import { cumulerInventaires, chiffresCharte } from './banc-page.mjs';
 
 /** Catégories relevées, dans l'ordre du rapport. */
 export const CATEGORIES = ['couleurs', 'tailles', 'familles', 'graisses', 'hauteurs', 'rayons', 'ombres', 'espacements', 'bordures', 'durees'];
@@ -254,6 +254,29 @@ export function rapportMarkdown(o) {
       L.push(`| ${t} | ${c.ecrans} | ${cols.map(([p]) => c.proprietes[p]?.distinctes ?? 0).join(' | ')} | ${hors.size} |`);
     }
     L.push('');
+  }
+  // ---- charte haut de gamme (premium-composants) : bordures, échelle de texte, élévations, par thème et par écran
+  const avecCharte = Object.entries(th).filter(([, c]) => c?.charte);
+  const ecransCharte = Object.entries(ecrans).filter(([, c]) => c?.charte);
+  if (avecCharte.length || ecransCharte.length) {
+    L.push('## Charte haut de gamme : bordures, échelle de texte, élévations', '');
+    L.push('Cible du contrat (design/premium/contrat.md) : moins de 8 % d’éléments visibles bordés ; aucune taille de texte hors de l’échelle 12 13 14 15 (16 au téléphone) 17 20 24 32 40 56 ; ombres prises parmi `--e-1`, `--e-2`, `--e-3`, reconnues à leur géométrie, quelle que soit leur teinte (les « anneaux », couches sans décalage ni flou, sont des filets : anneau de champ, puce au trait).', '');
+    const ligne = (nom, c) => { const x = chiffresCharte(c); return `| ${cellule(nom)} | ${x.elements} | ${x.bordes} (${x.partBordes} %) | ${x.horsEchelle} / ${x.textes} (${x.partHorsEchelle} %) | ${x.ombresHors} / ${x.ombres} (${x.partOmbresHors} %)${x.anneaux ? `, dont ${x.anneaux} anneaux` : ''} | ${cellule(top(c.taillesHors, 5).map(([v, n]) => `${v} ×${n}`).join(', '))} |`; };
+    const tete = (q) => [`| ${q} | éléments | bordés | textes hors échelle | ombres hors élévations | tailles hors échelle les plus fréquentes |`, '|---|---:|---:|---:|---:|---|'];
+    if (avecCharte.length) { L.push(...tete('Thème')); for (const [t, c] of avecCharte) L.push(ligne(t, c.charte)); L.push(''); }
+    if (ecransCharte.length) {
+      L.push(...tete('Écran (thème de référence)'));
+      for (const [e, c] of ecransCharte.sort((a, b) => a[0].localeCompare(b[0]))) L.push(ligne(e, c.charte));
+      L.push('');
+      const sources = (cle) => {
+        const o = {};
+        for (const [, c] of ecransCharte) for (const [k, n] of Object.entries(c.charte[cle] || {})) o[k] = (o[k] || 0) + n;
+        return top(o, 20).map(([k, n]) => `\`${k}\` ×${n}`).join(', ') || 'aucun';
+      };
+      L.push(`Éléments bordés les plus fréquents (thème de référence) : ${sources('bordesPar')}.`, '');
+      L.push(`Textes hors échelle les plus fréquents : ${sources('horsEchellePar')}.`, '');
+      L.push(`Ombres hors élévations les plus fréquentes : ${sources('ombresHorsPar')}.`, '');
+    }
   }
   // ---- inventaire statique
   if (st) {

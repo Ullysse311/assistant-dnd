@@ -68,13 +68,44 @@ export function hexDe(c) {
   return c[3] < 0.999 ? `${base}/${Math.round(c[3] * 100)}%` : base;
 }
 
+/** 4.0 premium (premium-composants) : échelle de texte du contrat (design/premium/contrat.md § 2), en px ; 16 = corps du
+    téléphone (pas de zoom automatique des champs). */
+export const ECHELLE_TEXTE = Object.freeze([12, 13, 14, 15, 16, 17, 20, 24, 32, 40, 56]);
+
+/** Une taille calculée (« 14.5px ») est-elle sur l'échelle du contrat (au quart de pixel près) ? */
+export function surEchelle(taille) {
+  const px = parseFloat(taille);
+  return Number.isFinite(px) && ECHELLE_TEXTE.some((t) => Math.abs(t - px) <= 0.25);
+}
+
+/** Mesures de la charte (premium-composants) d'une capture ou d'un cumul : part des éléments visibles bordés (au moins un
+    côté à bordure visible), part des textes hors de l'échelle, part des ombres hors des trois élévations (--e-1/2/3),
+    dont les « anneaux » (ombres faites seulement de couches sans décalage ni flou : anneau d'un champ, d'une puce au
+    trait, filet intérieur ; ce sont des filets, comptés à part pour ne pas les confondre avec une vraie ombre).
+    Pourcentages arrondis au dixième. */
+export function chiffresCharte(c) {
+  const pc = (n, d) => (d ? Math.round((1000 * n) / d) / 10 : 0);
+  if (!c) return null;
+  return {
+    elements: c.elements, bordes: c.bordes, partBordes: pc(c.bordes, c.elements),
+    textes: c.textes, horsEchelle: c.horsEchelle, partHorsEchelle: pc(c.horsEchelle, c.textes),
+    ombres: c.ombres, ombresHors: c.ombresHors, partOmbresHors: pc(c.ombresHors, c.ombres), anneaux: c.anneaux || 0,
+  };
+}
+
 /** Fusionne des inventaires (un par écran) en un cumul : mêmes clés, occurrences additionnées. */
 export function cumulerInventaires(liste) {
-  const out = { ecrans: 0, elements: 0, proprietes: {} };
+  const out = { ecrans: 0, elements: 0, proprietes: {}, charte: null };
   for (const inv of liste) {
     if (!inv || !inv.proprietes) continue;
     out.ecrans++;
     out.elements += inv.elements || 0;
+    if (inv.charte) {
+      const c = out.charte || (out.charte = { elements: 0, bordes: 0, textes: 0, horsEchelle: 0, ombres: 0, ombresHors: 0, anneaux: 0, taillesHors: {}, bordesPar: {}, horsEchellePar: {}, ombresHorsPar: {} });
+      for (const k of ['elements', 'bordes', 'textes', 'horsEchelle', 'ombres', 'ombresHors', 'anneaux']) c[k] += inv.charte[k] || 0;
+      for (const [v, n] of Object.entries(inv.charte.taillesHors || {})) c.taillesHors[v] = (c.taillesHors[v] || 0) + n;
+      for (const cle of ['bordesPar', 'horsEchellePar', 'ombresHorsPar']) for (const [v, n] of Object.entries(inv.charte[cle] || {})) c[cle][v] = (c[cle][v] || 0) + n;
+    }
     for (const [prop, p] of Object.entries(inv.proprietes)) {
       const q = out.proprietes[prop] || (out.proprietes[prop] = { valeurs: {}, hors: {}, verifiable: false });
       if (p.verifiable) q.verifiable = true;
@@ -210,7 +241,51 @@ export function inventaireStyle(sels = RACINES) {
   const tous = elementsVisibles(sels);
   const els = tous.filter(([el]) => !autreTheme(el));
   const cotes = ['Top', 'Right', 'Bottom', 'Left'];
+  // mesures de la charte (premium-composants) : éléments bordés, textes hors échelle, ombres hors élévations
+  const charte = { elements: els.length, bordes: 0, textes: 0, horsEchelle: 0, ombres: 0, ombresHors: 0, anneaux: 0, taillesHors: {}, bordesPar: {}, horsEchellePar: {}, ombresHorsPar: {} };
+  // une ombre calculée « couleur Xpx Ypx flou étalement [inset] » par couche : anneau si toutes ses couches ont X = Y = flou = 0
+  const anneau = (v) => String(v).split(/,(?![^(]*\))/).every((couche) => {
+    const l = couche.replace(/[a-z]+\([^)]*\)/gi, ' ').match(/-?[\d.]+px/g) || [];
+    return l.length >= 3 && l.slice(0, 3).every((x) => parseFloat(x) === 0);
+  });
+  // une élévation se reconnaît à sa géométrie (décalages, flous, étalements de chaque couche), pas à sa couleur : la teinte
+  // de l'ombre suit le neutre de l'apparence (un aperçu d'une autre apparence garde la même élévation)
+  const geometrie = (v) => String(v).split(/,(?![^(]*\))/).map((c) => (c.replace(/[a-z]+\([^)]*\)/gi, ' ').match(/-?[\d.]+px|inset/g) || []).join(' ')).join(' | ');
+  const elevations = new Set();
+  {
+    const sonde = document.createElement('div');
+    sonde.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;';
+    document.body.appendChild(sonde);
+    for (const n of ['--e-1', '--e-2', '--e-3']) {
+      sonde.style.boxShadow = `var(${n})`;
+      const v = getComputedStyle(sonde).boxShadow;
+      if (v && v !== 'none') elevations.add(geometrie(v));
+    }
+    sonde.remove();
+  }
+  const nomCourt = (el) => `${el.tagName.toLowerCase()}${el.classList.length ? '.' + el.classList[0] : ''}`;
   for (const [el, cs] of els) {
+    // un élément transparent (case à cocher d'un sélecteur segmenté, posée sous son libellé) ne se voit pas
+    if (Number(cs.opacity) === 0) charte.elements--;
+    else if (cotes.some((c) => parseFloat(cs[`border${c}Width`]) > 0 && cs[`border${c}Style`] !== 'none' && (rgba(cs[`border${c}Color`]) || [0, 0, 0, 0])[3] > 0)) {
+      charte.bordes++;
+      const k = nomCourt(el);
+      charte.bordesPar[k] = (charte.bordesPar[k] || 0) + 1;
+    }
+    if (cs.boxShadow && cs.boxShadow !== 'none') {
+      charte.ombres++;
+      if (!elevations.has(geometrie(cs.boxShadow))) {
+        charte.ombresHors++; const k = nomCourt(el); charte.ombresHorsPar[k] = (charte.ombresHorsPar[k] || 0) + 1;
+        if (anneau(cs.boxShadow)) charte.anneaux++;
+      }
+    }
+    if (texteDirect(el)) {
+      charte.textes++;
+      if (!surEchelle(cs.fontSize)) {
+        charte.horsEchelle++; const v = normLongueur(cs.fontSize); charte.taillesHors[v] = (charte.taillesHors[v] || 0) + 1;
+        const k = `${nomCourt(el)} ${v}`; charte.horsEchellePar[k] = (charte.horsEchellePar[k] || 0) + 1;
+      }
+    }
     if (texteDirect(el)) {
       const px = parseFloat(cs.fontSize) || 16;
       add('font-size', normLongueur(cs.fontSize));
@@ -258,7 +333,9 @@ export function inventaireStyle(sels = RACINES) {
     const hors = ref && ref.size ? Object.keys(valeurs).filter((v) => !dansJetons(v)) : [];
     proprietes[prop] = { valeurs, distinctes: Object.keys(valeurs).length, hors, verifiable: !!(ref && ref.size) };
   }
-  return { elements: els.length, autresThemes: tous.length - els.length, jetons: t.noms, proprietes };
+  // les 40 sources de bordure les plus fréquentes suffisent pour retrouver d'où elles viennent
+  for (const cle of ['bordesPar', 'horsEchellePar', 'ombresHorsPar']) charte[cle] = Object.fromEntries(Object.entries(charte[cle]).sort((a, b) => b[1] - a[1]).slice(0, 40));
+  return { elements: els.length, autresThemes: tous.length - els.length, jetons: t.noms, proprietes, charte };
 }
 
 /** Fond effectif uni sous un élément ([r, g, b] opaque), ou null (image, dégradé, fond inconnu). */
