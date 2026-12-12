@@ -56,7 +56,7 @@ export const APPARENCES = [
     polices: { titre: 'Pathway Extreme', texte: 'Source Sans 3' },
     modeParDefaut: 'jour',
     modes: {
-      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#52606c', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
+      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#4d5a66', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
       nuit: { fond: '#0e1620', surface: '#16222e', texte: '#e4ecf1', texte2: '#abbac5', neutre: '#6b7f90', marque: '#d2233a', marqueTexte: '#ffa3a5', danger: '#ff8a8c', succes: '#8fd27a', avert: '#e8b740', info: '#8ab8f0', magie: '#c9a6f5', pv: '#5ccf8a' },
     },
     accents: ACCENTS_TOPO,
