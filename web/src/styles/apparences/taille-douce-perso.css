@@ -108,7 +108,6 @@
 /* ------------------------------------------------------------ gestes signature (contrat : traitements.css § 4) */
 /* critique : le chiffre s'imprime en rouge, avec un foulage (le papier creusé autour de la lettre) et un coup de presse */
 [data-apparence="taille-douce"] [data-geste="critique"] .geste-chiffre {
-  color: var(--marque-texte);
   text-shadow: 0 1px 0 var(--surface), 1px 2px 0 color-mix(in oklab, var(--texte) 22%, #0000), -1px -1px 0 color-mix(in oklab, var(--texte) 12%, #0000);
 }
 [data-apparence="taille-douce"] [data-geste="critique"]:is(.so-result, .esp-roll, .dz-card) { border-color: var(--marque); box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--marque); }

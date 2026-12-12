@@ -95,7 +95,6 @@
 /* ------------------------------------------------------------ gestes signature (contrat : traitements.css § 4) */
 /* critique : la balise du résultat s'allume (anneau plein de la marque, chiffre rouge) */
 [data-apparence="topo"] [data-geste="critique"]:is(.so-result, .esp-roll, .dz-card) { box-shadow: inset 0 0 0 3px var(--marque-plein); }
-[data-apparence="topo"] [data-geste="critique"] .geste-chiffre { color: var(--marque-texte); }
 [data-apparence="topo"] [data-geste="critique"].geste-joue { animation: topo-balise var(--dur-3) var(--courbe) 2; }
 @keyframes topo-balise { 0% { box-shadow: inset 0 0 0 0 var(--marque-plein); } 100% { box-shadow: inset 0 0 0 3px var(--marque-plein); } }
 /* échec : éboulis (trois petits blocs tombent sous le chiffre) */

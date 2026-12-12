@@ -17,7 +17,8 @@
       - jet de dés : l'élément du résultat (.so-result, .esp-roll, .dz-card) porte data-geste="critique|echec|normal" et
         la classe .geste-joue quand le résultat est posé (dés 3D posés, carte animée finie ; tout de suite sinon) ; son
         grand chiffre .geste-chiffre est recréé à chaque jet : une animation posée sur
-        [data-geste="…"].geste-joue .geste-chiffre (ou sur l'élément lui-même) ne se joue qu'une fois ;
+        [data-geste="…"].geste-joue .geste-chiffre (ou sur l'élément lui-même) ne se joue qu'une fois ; le chiffre d'un
+        critique prend --geste-critique-couleur (la marque par défaut), posé ici avec la force des chiffres héroïques ;
       - horloge : svg.clk[data-paliers][data-rempli][data-plein] et style="--paliers;--rempli" ; chaque secteur
         path[data-i="1..n"] (.clk-on rempli, .clk-off vide) ;
       - initiative : la ligne du combattant actif porte aria-current="true" (.so-cb, .tv-row) ;
@@ -222,6 +223,9 @@
 :root .pt-gen-emb { position: absolute; right: 6%; bottom: 6%; width: 30%; height: 30%; color: var(--portrait-emb-couleur); }
 :root .pt-gen-seul .pt-gen-emb { position: static; width: 56%; height: 56%; color: var(--portrait-encre); }
 :root :is(.pt-xs, .pt-s) .pt-gen-emb { display: none; }
+
+/* ------------------------------------------------------------ gestes signature : couleur du chiffre d'un critique */
+:root #view [data-geste="critique"] .geste-chiffre, :root [data-geste="critique"] .geste-chiffre { color: var(--geste-critique-couleur, var(--marque-texte)); }
 
 /* ------------------------------------------------------------ gestes signature : mouvement réduit */
 @media (prefers-reduced-motion: reduce) {
