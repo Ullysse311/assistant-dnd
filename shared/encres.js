@@ -3,6 +3,7 @@
    brouillard, cartouche. Le mode nuit est une encre pensée pour la nuit (papier sombre, traits clairs, couleurs
    choisies pour l'obscurité), jamais une inversion des valeurs. Une encre inconnue donne celle de « topo ».
    Logique pure, sans DOM : testée par test/shared/encres.test.js (encres complètes, contrastes). */
+import { APPARENCES } from './apparences.js';
 
 /** Apparences qui ont une encre (vague 1) ; la première est celle par défaut. */
 export const APPARENCES_ENCRE = Object.freeze(['topo', 'taille-douce', 'enseigne', 'carnet', 'codex']);
@@ -29,15 +30,11 @@ export const STYLES = Object.freeze({
   bordure: ['graduee', 'double', 'ardoise', 'aucune', 'ornee'],
 });
 
-// Polices des étiquettes : celles des apparences (chargées par le socle), puis des replis sûrs.
-const SANS = '"Source Sans 3", "Source Sans Pro", "Segoe UI", system-ui, sans-serif';
-const P = {
-  topo: { texte: SANS, titre: `"Pathway Extreme", ${SANS}` },
-  tailleDouce: { texte: '"Spectral", Georgia, "Times New Roman", serif', titre: '"Commissioner", "Spectral", Georgia, serif' },
-  enseigne: { texte: '"Shantell Sans", "Comic Neue", "Bitter", system-ui, sans-serif', titre: '"Holtwood One SC", "Bitter", Georgia, serif' },
-  carnet: { texte: '"Ysabeau Office", "Ysabeau", "Segoe UI", system-ui, sans-serif', titre: '"Shantell Sans", "Ysabeau Office", system-ui, sans-serif' },
-  codex: { texte: '"Alegreya", Georgia, serif', titre: '"Texturina", "Alegreya", Georgia, serif' },
-};
+// Polices des étiquettes : celles des apparences (chargées par le socle), puis des replis sûrs. 4.0 premium (premium-socle) :
+// les noms de lieux et le cartouche prennent la serif de lecture de l'apparence (shared/apparences.js), plus les polices
+// de costume de la 4.0 (Pathway Extreme, Commissioner, Holtwood One SC, Shantell Sans, Texturina…), retirées.
+const serif = (id) => { const nom = APPARENCES.find((a) => a.id === id)?.serif || 'Literata'; return { texte: `"${nom}", Georgia, "Times New Roman", serif`, titre: `"${nom}", Georgia, "Times New Roman", serif` }; };
+const P = { topo: serif('topo'), tailleDouce: serif('taille-douce'), enseigne: serif('enseigne'), carnet: serif('carnet'), codex: serif('codex') };
 
 /**
  * Les encres. Unités des épaisseurs : fraction d'une case (une case vaut 5 pieds, 1,5 m). Couleurs en hexadécimal

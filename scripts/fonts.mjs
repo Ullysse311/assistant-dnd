@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Polices des thèmes hébergées par le Grimoire lui-même (pas d'appel à Google Fonts : vie privée, CSP stricte, hors ligne).
-// Source : paquets npm @fontsource/* (licence SIL OFL 1.1). Sous-ensembles « latin » et « latin-ext » (français complet, Ÿ).
+// Polices des apparences hébergées par le Grimoire lui-même (pas d'appel à Google Fonts : vie privée, CSP stricte, hors ligne).
+// Source : paquets npm @fontsource/* et @fontsource-variable/* (licence SIL OFL 1.1). Sous-ensembles « latin » et « latin-ext » (français complet, Ÿ).
 // Usage : npm i -D @fontsource/<famille>… puis node scripts/fonts.mjs  → web/fonts/*.woff2 + web/fonts/fonts.css
 // FONTSOURCE_EXTRA (facultatif) : dossiers supplémentaires (séparés par « : ») où chercher un paquet @fontsource absent de
 // node_modules (paquet téléchargé à part avec « npm pack », le temps de l'ajouter aux devDependencies).
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { APPARENCE_DEFAUT, POLICE_OUTIL, apparence, apparencesActives } from '../shared/apparences.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'web', 'fonts');
@@ -16,39 +17,28 @@ const EXTRA = String(process.env.FONTSOURCE_EXTRA || '').split(':').filter(Boole
 /** Dossier du paquet @fontsource/<slug> : node_modules d'abord, puis FONTSOURCE_EXTRA. */
 const pkgDir = (s) => [NM, ...EXTRA].map((d) => path.join(d, s)).find((d) => fs.existsSync(path.join(d, 'files'))) || path.join(NM, s);
 
-// famille : [graisses normales], [graisses italiques]
-// 4.0 (socle-v4, docs/DIRECTION_ARTISTIQUE.md § Typographie) : deux familles par apparence, rangées par apparence
-// (shared/apparences.js). Celles de l'apparence par défaut vont dans fonts.css (lié par web/index.html) ; celles d'une
-// autre apparence dans fonts-<id>.css, posé par core/theme.js quand l'apparence est choisie (chargement à la demande).
-// Le navigateur ne télécharge d'un @font-face que ce qu'une page affiche. Sous-ensembles latin + latin-ext (Ÿ, ŒœŸ…).
-export const POLICES = {
-  topo: {
-    'Source Sans 3': [[400, 600, 700], [400]], // texte, chiffres (égaux par défaut)
-    'Pathway Extreme': [[600, 700]], // titres : signalétique de refuge
-  },
-  // 4.0 (apparences-a) : Taille-douce : capitales lapidaires gravées (Commissioner variable : évasement FLAR et volume
-  // VOLM, paquet @fontsource-variable) et texte de livre gravé (Spectral, chiffres égaux)
-  'taille-douce': {
-    Commissioner: { variable: 'full', graisses: '100 900' },
-    Spectral: [[400, 600, 700], [400]],
-  },
-  // Codex : titres et rubriques en textura dessinée pour l'écran (Texturina), texte de manuscrit (Alegreya, tnum)
-  codex: {
-    Texturina: [[500, 600, 700]],
-    Alegreya: [[400, 600, 700], [400]],
-  },
-  // 4.0 (apparences-b) : L'Enseigne (taverne) et Carnet de rôdeur (forêt) ; Shantell Sans variable (paquet
-  // @fontsource-variable, « full » : l'informalité INFM et le rebond BNCE, réglés par font-variation-settings)
-  enseigne: {
-    Bitter: [[400, 600, 700], [400]], // texte et chiffres (tnum) : slab d'écran, robuste dans la pénombre
-    'Holtwood One SC': [[400]], // affiche en bois : titres de page et noms seulement
-    'Shantell Sans': { variable: 'full', graisses: '300 800' }, // craie : seulement sur les ardoises
-  },
-  carnet: {
-    'Ysabeau Office': [[400, 600, 700], [400]], // texte et chiffres (égaux par défaut)
-    'Shantell Sans': { variable: 'full', graisses: '300 800' }, // titres manuscrits du carnet
-  },
+// famille : [graisses normales], [graisses italiques] (paquet @fontsource/<slug>), ou { variable: '<axe>', graisses,
+// italique } (paquet @fontsource-variable/<slug>, un fichier par sous-ensemble et par style).
+// 4.0 premium (chantier premium-socle, design/premium/contrat.md § 2) : une sans pour l'outil (Instrument Sans, toutes
+// apparences) et une serif de lecture par apparence (shared/apparences.js, champ « serif »), en coupe variable « wght »
+// seule (pas l'axe de taille optique). Instrument Sans et la serif de l'apparence par défaut vont dans fonts.css (lié par
+// web/index.html) ; la serif d'une autre apparence dans fonts-<id>.css, posé par core/theme.js quand l'apparence est
+// choisie (chargement à la demande). Le navigateur ne télécharge d'un @font-face que ce qu'une page affiche.
+// Polices de la 4.0 retirées (plus aucune apparence ne les lit) : Source Sans 3, Pathway Extreme, Commissioner, Spectral,
+// Texturina, Alegreya statique, Bitter, Holtwood One SC, Shantell Sans, Ysabeau Office.
+export const COUPES = {
+  'Instrument Sans': { variable: 'wght', graisses: '400 700', italique: true },
+  Literata: { variable: 'wght', graisses: '200 900', italique: true },
+  Piazzolla: { variable: 'wght', graisses: '100 900', italique: true },
+  Alegreya: { variable: 'wght', graisses: '400 900', italique: true },
+  'Brygada 1918': { variable: 'wght', graisses: '400 700', italique: true },
+  'Libre Caslon Text': [[400, 700], [400]],
 };
+const coupe = (f) => { if (!COUPES[f]) throw new Error(`Police sans coupe déclarée : ${f} (scripts/fonts.mjs, COUPES)`); return COUPES[f]; };
+/** Polices rangées par apparence : l'apparence par défaut d'abord (fonts.css), avec la police de l'outil. */
+export const POLICES = Object.fromEntries([
+  apparence(APPARENCE_DEFAUT), ...apparencesActives().filter((a) => a.id !== APPARENCE_DEFAUT),
+].map((a) => [a.id, a.id === APPARENCE_DEFAUT ? { [POLICE_OUTIL]: coupe(POLICE_OUTIL), [a.serif]: coupe(a.serif) } : { [a.serif]: coupe(a.serif) }]));
 export const FONTS = Object.assign({}, ...Object.values(POLICES));
 const SOUS_ENSEMBLES = {
   latin: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
@@ -149,16 +139,18 @@ export function generer() {
       let regles = '';
       let dir, premier = '', variable = false;
       if (!Array.isArray(def)) {
-        // police variable (axes au-delà de la graisse) : un fichier par sous-ensemble, paquet @fontsource-variable/<slug>
+        // police variable : un fichier par sous-ensemble et par style (romain, italique), paquet @fontsource-variable/<slug>
         variable = true;
         dir = path.join(path.dirname(NM), '@fontsource-variable', s);
-        for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
-          const file = `${s}-${sub}-${def.variable}-normal.woff2`;
-          const src = path.join(dir, 'files', file);
-          if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src} (npm i -D @fontsource-variable/${s})`);
-          copier(src, file);
-          premier ||= path.join(OUT, file);
-          regles += `@font-face{font-family:'${family}';font-style:normal;font-weight:${def.graisses};font-display:swap;src:url(/fonts/${file}) format('woff2-variations'),url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+        for (const style of def.italique ? ['normal', 'italic'] : ['normal']) {
+          for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
+            const file = `${s}-${sub}-${def.variable}-${style}.woff2`;
+            const src = path.join(dir, 'files', file);
+            if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src} (npm i -D @fontsource-variable/${s})`);
+            copier(src, file);
+            premier ||= path.join(OUT, file);
+            regles += `@font-face{font-family:'${family}';font-style:${style};font-weight:${def.graisses};font-display:swap;src:url(/fonts/${file}) format('woff2-variations'),url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+          }
         }
       } else {
         const [normal = [], italic = []] = def;

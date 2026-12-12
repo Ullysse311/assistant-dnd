@@ -187,8 +187,9 @@ async function buildCss({ sources, zones, vues }) {
   const afichiers = fs.existsSync(adir) ? fs.readdirSync(adir).filter((f) => f.endsWith('.css') && !f.startsWith('_')).sort() : [];
   const dansApp = ['socle.css', `${APPARENCE_DEFAUT}.css`].filter((f) => afichiers.includes(f));
   // composants communs (composants.css) : à la fin d'app.css, après les feuilles communes des écrans
-  // 4.0 (apparences-a) : mécanismes communs des apparences (traitements de bloc, héros, portrait généré, gestes) après eux
-  const finApp = ['composants.css', 'ecrans.css', 'traitements.css'].filter((f) => afichiers.includes(f));
+  // 4.0 (apparences-a) : mécanismes communs des apparences (traitements de bloc, héros, portrait généré, gestes) après eux ;
+  // 4.0 premium (premium-socle) : la couche de correspondance (anciens noms → rôles du contrat) tout à la fin
+  const finApp = ['composants.css', 'ecrans.css', 'traitements.css', 'correspondance.css'].filter((f) => afichiers.includes(f));
   const parts = [
     `/* base.css */\n${base}`,
     ...dansApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),

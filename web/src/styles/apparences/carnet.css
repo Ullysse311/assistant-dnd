@@ -1,33 +1,13 @@
-/* Apparence « Carnet de rôdeur » (Ranger's Field Notes) : jetons. La forêt (contrat design/systeme-v4.md § 4 ; fiche
-   design/recherche/apparences-candidates.md § 2 ; charte docs/DIRECTION_ARTISTIQUE.md) : papier aquarelle gris-vert le
-   jour (pas crème), sous-bois la nuit. Fiches de spécimen, lavis derrière les images seulement, ruban adhésif.
-   Ici : polices, formes, élévation, mouvement, matières en couleurs, puis les couleurs par rôles (bloc écrit par
-   scripts/apparences.mjs depuis shared/apparences.js : ne pas le modifier à la main).
-   Personnalité (trait d'encre, lavis, ruban, quadrillage, gestes) : carnet-perso.css, chargée à la demande. */
+/* Apparence « Sylve » (Sylvan, identifiant carnet) : jetons (4.0 premium, chantier premium-socle ; contrat
+   design/premium/contrat.md § 3). Toutes les valeurs viennent de shared/apparences.js : le bloc ci-dessous est écrit par
+   scripts/apparences.mjs (ne pas le modifier à la main ; test/shared/apparences.test.js vérifie qu'il est à jour).
+   Polices, rayons, ombres et mouvement sont communs (socle.css, correspondance.css) : plus rien de propre ici. */
+/* Ornements de la 4.0 encore lus par carnet-perso.css (et les couvertures d'ecrans.css) : gardés tels quels jusqu'au
+   chantier « composants », qui réduit la feuille de personnalité à la serif et à l'encre. */
 [data-apparence="carnet"] {
-  /* aperçus des Réglages, couvertures de campagne : trois frondes de fougère à l'encre ; la balise de Topo ne déteint
-     pas : les vignettes prennent la marque de l'apparence */
-  --balise: initial;
   --couverture-dessin: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 300'><g fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'><path d='M30 300Q150 170 330 90M45 284Q49 287 55 286M45 284Q42 280 43 275M61 268Q68 274 79 273M61 268Q56 261 56 250M77 253Q87 261 102 261M77 253Q70 242 71 228M94 238Q106 248 124 249M94 238Q86 224 88 207M111 224Q125 235 145 236M111 224Q102 208 105 188M128 210Q143 222 164 224M128 210Q119 193 123 171M146 196Q161 209 182 212M146 196Q138 178 142 157M165 182Q178 196 199 199M165 182Q157 166 162 145M184 170Q196 182 215 185M184 170Q177 154 182 135M203 157Q213 168 230 171M203 157Q198 143 202 127M223 145Q231 154 244 157M223 145Q219 134 223 121M244 133Q249 140 259 142M244 133Q241 125 244 115M265 122Q268 126 274 128M265 122Q263 117 265 111M286 111Q287 113 290 114M286 111Q285 108 286 106M308 100Q309 102 312 103M308 100Q307 98 308 95M330 90q8 -6 6 -14q-6 -6 -12 0q-2 8 6 8'/><path d='M210 300Q330 200 560 170M228 286Q231 289 236 290M228 286Q226 282 227 277M247 273Q253 279 263 281M247 273Q243 265 245 255M266 260Q275 270 288 273M266 260Q262 249 266 235M288 249Q297 260 313 265M288 249Q283 234 289 219M310 238Q319 251 337 257M310 238Q305 222 313 205M333 227Q342 241 360 248M333 227Q329 211 337 194M358 218Q366 232 382 238M358 218Q355 201 363 185M383 209Q390 222 405 228M383 209Q381 194 389 180M410 200Q415 211 427 218M410 200Q408 188 416 176M438 193Q441 201 451 206M438 193Q437 184 443 175M466 186Q469 192 475 195M466 186Q466 180 470 175M497 180Q497 182 500 184M497 180Q497 178 498 175M528 175Q528 177 530 178M528 175Q528 173 529 171M560 170q-8 -6 -6 -14q-6 -6 -12 0q-2 8 6 8'/><path d='M470 300Q560 150 700 70M485 275Q490 277 495 276M485 275Q482 272 481 267M501 252Q509 256 519 254M501 252Q495 246 494 236M518 229Q529 235 541 233M518 229Q510 221 509 208M536 208Q547 215 563 213M536 208Q527 197 526 182M554 187Q566 195 582 194M554 187Q545 176 545 160M572 168Q584 176 599 175M572 168Q565 156 565 141M592 149Q602 156 615 156M592 149Q585 139 587 125M612 131Q620 137 630 138M612 131Q607 123 609 112M633 114Q638 119 645 119M633 114Q630 109 631 101M655 99Q657 101 660 101M655 99Q653 96 654 92M677 84Q678 85 680 86M677 84Q676 82 677 80M700 70q8 -6 6 -14q-6 -6 -12 0q-2 8 6 8'/></g></svg>");
-  /* titres à la main (Shantell Sans, informalité et rebond réglés par axes) ; texte et chiffres en Ysabeau Office ;
-     « écritures sobres » : les titres passent en Ysabeau Office (carnet-perso.css) */
-  --police-titre: "Shantell Sans", "Ysabeau Office", "Segoe UI", sans-serif;
-  --police-texte: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
-  --police-chiffres: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
-  --police-sobre: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
-  --main-axes: "INFM" 60, "BNCE" 15;
-  --titre-graisse: 600; --titre-approche-app: 0;
-  /* formes : fiches de spécimen à peine arrondies ; onglets en marque-pages de carton */
-  --r-1: 2px; --r-2: 3px; --r-3: 2px; --r-plein: 999px; --r-pilule: 999px; --r-feuille: 8px; --r-onglet: 6px;
-  /* élévation : ombre douce teintée de vert, deux couches (contact, puis portée) */
-  --elev-0: 0 0 #0000;
-  --elev-1: 0 1px 1px oklch(.38 .05 140 / .12), 0 3px 8px -4px oklch(.38 .06 140 / .22);
-  --elev-2: 0 1px 2px oklch(.38 .05 140 / .14), 0 10px 20px -10px oklch(.36 .07 140 / .32);
-  --elev-3: 0 2px 4px oklch(.38 .05 140 / .16), 0 26px 44px -18px oklch(.34 .07 140 / .42);
-  /* mouvement « se pose » : sortie douce, la fiche finit légèrement de travers */
-  --courbe: cubic-bezier(.2, .7, .3, 1); --courbe-sortie: cubic-bezier(.16, 1, .3, 1);
+  --r-onglet: 6px;
   --pose-angle: .8deg;
-  /* matières en couleurs (ornement seulement) */
   --ruban: oklch(.94 .035 95 / .72);
   --ruban-bord: oklch(.7 .04 95 / .35);
   --quadrillage: oklch(.6 .05 215 / .16);
@@ -35,15 +15,11 @@
   --lavis: oklch(.78 .1 145 / .75);
   --lavis-bord: oklch(.66 .09 145 / .5);
   --tache: oklch(.8 .1 75 / .6);
-  /* papier aquarelle à grain (pressé à froid) : un grain très doux sous toute la page, matière 2 et 3 (body::before) */
   --papier: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='p' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.035 0.04' numOctaves='3' seed='7' stitchTiles='stitch' result='a'/><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='1' seed='2' stitchTiles='stitch' result='b'/><feBlend in='a' in2='b' mode='multiply'/><feColorMatrix values='0 0 0 0 .2  0 0 0 0 .28  0 0 0 0 .16  0 0 0 -.55 .32'/></filter><rect width='100%25' height='100%25' filter='url(%23p)'/></svg>");
   --sous-bois: none;
   --bave: oklch(.3 .03 135 / .45);
 }
 [data-apparence="carnet"][data-mode="nuit"] {
-  --elev-1: inset 0 1px 0 oklch(.9 .05 140 / .06), 0 2px 6px -2px oklch(.05 .02 150 / .6);
-  --elev-2: inset 0 1px 0 oklch(.9 .05 140 / .08), 0 12px 24px -12px oklch(.04 .02 150 / .75);
-  --elev-3: inset 0 1px 0 oklch(.9 .05 140 / .1), 0 28px 48px -16px oklch(.03 .02 150 / .85);
   --ruban: oklch(.8 .04 95 / .42);
   --ruban-bord: oklch(.85 .04 95 / .2);
   --quadrillage: oklch(.82 .04 160 / .07);
@@ -51,7 +27,6 @@
   --lavis: oklch(.48 .09 150 / .75);
   --lavis-bord: oklch(.6 .09 150 / .45);
   --tache: oklch(.62 .11 75 / .55);
-  /* sous-bois : la lumière passe entre les feuilles, en taches très douces (matière 2 et 3) */
   --sous-bois: radial-gradient(38% 30% at 12% 8%, oklch(.42 .05 140 / .22), #0000 70%), radial-gradient(30% 26% at 78% 18%, oklch(.42 .05 150 / .16), #0000 70%),
     radial-gradient(44% 34% at 60% 92%, oklch(.36 .04 140 / .18), #0000 70%);
   --bave: oklch(.9 .03 135 / .4);
@@ -59,52 +34,61 @@
 
 /* <couleurs générées> */
 [data-apparence="carnet"] {
-  --fond: #eef1e8;
-  --fond-2: #f2f6ee;
-  --surface: #fbfcf8;
-  --surface-2: #eaeee6;
-  --surface-3: #e1e5de;
-  --surface-4: #d8dcd4;
-  --bord: #cbcfc8;
-  --bord-2: #b8bcb5;
-  --bord-fort: #858982;
-  --texte: #26301f;
-  --texte-2: #4f5a46;
-  --texte-3: #5d6955;
-  --action: #3f6b2e;
-  --action-survol: #2e5a1c;
-  --action-doux: #e6f0e3;
-  --action-doux-2: #dbe9d6;
-  --action-bord: #a8c49e;
-  --action-texte: #3f6b2e;
-  --sur-action: #ffffff;
-  --marque: #94620f;
-  --marque-plein: #94620f;
-  --marque-texte: #8c5b00;
-  --sur-marque: #ffffff;
-  --danger-doux: #ffe5eb;
-  --danger: #9c2f57;
-  --danger-plein: #9c2f57;
+  --nh: 145;
+  --bg: oklch(0.979 0.005 145);
+  --bg-sunk: oklch(0.956 0.008 145);
+  --surface: oklch(0.997 0.002 145);
+  --surface-2: oklch(0.967 0.007 145);
+  --surface-3: oklch(0.94 0.009 145);
+  --line: oklch(0.3 0.03 145 / 0.11);
+  --line-strong: oklch(0.3 0.03 145 / 0.19);
+  --text: oklch(0.23 0.018 145);
+  --text-2: oklch(0.43 0.018 145);
+  --text-3: oklch(0.52 0.016 145);
+  --accent: oklch(0.48 0.09 155);
+  --accent-hover: oklch(0.43 0.09 155);
+  --accent-text: oklch(0.46 0.09 155);
+  --accent-soft: oklch(0.55 0.09 150 / 0.12);
+  --accent-line: oklch(0.48 0.09 155 / 0.35);
+  --on-accent: oklch(0.99 0.01 150);
+  --marque: oklch(0.6 0.12 60);
+  --ok: oklch(0.49 0.12 152);
+  --ok-soft: oklch(0.56 0.12 152 / 0.12);
+  --mid: oklch(0.62 0.13 75);
+  --mid-soft: oklch(0.68 0.13 75 / 0.14);
+  --low: oklch(0.52 0.18 27);
+  --low-soft: oklch(0.55 0.18 27 / 0.1);
+  --verre: oklch(1 0 0 / 0.78);
+  --ombre: oklch(0.3 0.03 145);
+  --e-1: 0 0 0 1px oklch(0.3 0.03 145 / 0.06), 0 1px 2px oklch(0.3 0.03 145 / 0.05), 0 2px 6px oklch(0.3 0.03 145 / 0.04);
+  --e-2: 0 0 0 1px oklch(0.3 0.03 145 / 0.06), 0 2px 4px oklch(0.3 0.03 145 / 0.05), 0 8px 20px oklch(0.3 0.03 145 / 0.07);
+  --e-3: 0 0 0 1px oklch(0.3 0.03 145 / 0.07), 0 4px 8px oklch(0.3 0.03 145 / 0.06), 0 18px 44px oklch(0.3 0.03 145 / 0.14);
+  --halo: inset 0 1px 0 oklch(1 0 0 / 0.6);
+  --serif: 'Alegreya', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 6.5;
+  --danger: #b82926;
+  --danger-plein: #ba2b28;
   --sur-danger: #ffffff;
-  --succes-doux: #e4f1e4;
-  --succes: #2f6e34;
-  --succes-plein: #2f6e34;
+  --succes: #107039;
+  --succes-plein: #15733c;
   --sur-succes: #ffffff;
-  --avert-doux: #fbe9dd;
-  --avert: #9e5100;
-  --avert-plein: #a85a12;
-  --sur-avert: #ffffff;
-  --info-doux: #e4eef5;
-  --info: #396b89;
-  --info-plein: #3d6f8e;
+  --avert: #865900;
+  --avert-plein: #b37903;
+  --sur-avert: #181f18;
+  --info: #1d629f;
+  --info-plein: #2266a4;
   --sur-info: #ffffff;
-  --magie-doux: #efe9fa;
-  --magie: #6a4c93;
-  --magie-plein: #6a4c93;
+  --magie: #714ca6;
+  --magie-plein: #714ca6;
   --sur-magie: #ffffff;
+  --info-doux: oklch(0.5 0.12 250 / 0.12);
+  --magie-doux: oklch(0.5 0.14 300 / 0.12);
   --sur-etat: #ffffff;
-  --pv: #3f7f3a;
-  --pv-piste: #e1e5de;
+  --marque-texte: #9e5a0f;
+  --sur-marque: #181f18;
+  --marque-plein: #bb7533;
+  --bord-fort: #898e89;
   --joueur-1: #b14f45;
   --joueur-2: #a55d00;
   --joueur-3: #817200;
@@ -113,100 +97,104 @@
   --joueur-6: #007bad;
   --joueur-7: #6765bb;
   --joueur-8: #995398;
-  --focus: #3f6b2e;
+  color-scheme: light;
 }
 [data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="riviere"] {
-  --action: #2f6585;
-  --action-survol: #1c5473;
-  --action-doux: #e3eef6;
-  --action-doux-2: #d7e6f1;
-  --action-bord: #a0c0d5;
-  --action-texte: #2f6585;
-  --focus: #2f6585;
+  --accent: oklch(0.49 0.085 235);
+  --accent-hover: oklch(0.44 0.085 235);
+  --accent-text: oklch(0.47 0.085 235);
+  --accent-soft: oklch(0.49 0.085 235 / 0.1);
+  --accent-line: oklch(0.49 0.085 235 / 0.35);
+  --on-accent: oklch(0.99 0.01 235);
 }
 [data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="lichen"] {
-  --action: #2c6b63;
-  --action-survol: #185a52;
-  --action-doux: #e3f0ed;
-  --action-doux-2: #d7e8e5;
-  --action-bord: #9fc3bd;
-  --action-texte: #2c6b63;
-  --focus: #2c6b63;
+  --accent: oklch(0.49 0.075 190);
+  --accent-hover: oklch(0.44 0.075 190);
+  --accent-text: oklch(0.47 0.075 190);
+  --accent-soft: oklch(0.49 0.075 190 / 0.1);
+  --accent-line: oklch(0.49 0.075 190 / 0.35);
+  --on-accent: oklch(0.99 0.01 190);
 }
 [data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="myrtille"] {
-  --action: #4b4a9a;
-  --action-survol: #3c3987;
-  --action-doux: #e9ebfe;
-  --action-doux-2: #dfe2fc;
-  --action-bord: #b1b6eb;
-  --action-texte: #4b4a9a;
-  --focus: #4b4a9a;
+  --accent: oklch(0.47 0.12 285);
+  --accent-hover: oklch(0.42 0.12 285);
+  --accent-text: oklch(0.45 0.12 285);
+  --accent-soft: oklch(0.47 0.12 285 / 0.1);
+  --accent-line: oklch(0.47 0.12 285 / 0.35);
+  --on-accent: oklch(0.99 0.01 285);
 }
 [data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="ecorce"] {
-  --action: #6b4a2b;
-  --action-survol: #5a3a1b;
-  --action-doux: #f3ebe4;
-  --action-doux-2: #ede2d8;
-  --action-bord: #cdb6a2;
-  --action-texte: #6b4a2b;
-  --focus: #6b4a2b;
+  --accent: oklch(0.5 0.08 60);
+  --accent-hover: oklch(0.45 0.08 60);
+  --accent-text: oklch(0.48 0.08 60);
+  --accent-soft: oklch(0.5 0.08 60 / 0.1);
+  --accent-line: oklch(0.5 0.08 60 / 0.35);
+  --on-accent: oklch(0.99 0.01 60);
 }
 [data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="bruyere"] {
-  --action: #73407f;
-  --action-survol: #612f6d;
-  --action-doux: #f4e8f6;
-  --action-doux-2: #eedef2;
-  --action-bord: #ceadd6;
-  --action-texte: #73407f;
-  --focus: #73407f;
+  --accent: oklch(0.48 0.12 330);
+  --accent-hover: oklch(0.43 0.12 330);
+  --accent-text: oklch(0.46 0.12 330);
+  --accent-soft: oklch(0.48 0.12 330 / 0.1);
+  --accent-line: oklch(0.48 0.12 330 / 0.35);
+  --on-accent: oklch(0.99 0.01 330);
 }
 [data-apparence="carnet"][data-mode="nuit"] {
-  --fond: #172019;
-  --fond-2: #151c12;
-  --surface: #1f2a22;
-  --surface-2: #22291e;
-  --surface-3: #2a3227;
-  --surface-4: #333b30;
-  --bord: #3f463b;
-  --bord-2: #50584c;
-  --bord-fort: #959f91;
-  --texte: #e2e8da;
-  --texte-2: #cdd8c2;
-  --texte-3: #b4bfa9;
-  --action: #93c26f;
-  --action-survol: #a6d682;
-  --action-doux: #22291d;
-  --action-doux-2: #283321;
-  --action-bord: #455e32;
-  --action-texte: #b2e38e;
-  --sur-action: #172019;
-  --marque: #e0b25a;
-  --marque-plein: #e0b25a;
-  --marque-texte: #e2b45c;
-  --sur-marque: #172019;
-  --danger-doux: #2f2227;
-  --danger: #f3a3c3;
-  --danger-plein: #f0a0c0;
-  --sur-danger: #172019;
-  --succes-doux: #21291e;
-  --succes: #9fd18a;
-  --succes-plein: #9fd18a;
-  --sur-succes: #172019;
-  --avert-doux: #2f241b;
-  --avert: #f5a96f;
-  --avert-plein: #eda268;
-  --sur-avert: #172019;
-  --info-doux: #20282c;
-  --info: #8ec1e0;
-  --info-plein: #8ec1e0;
-  --sur-info: #172019;
-  --magie-doux: #28242f;
-  --magie: #ccaef3;
-  --magie-plein: #c7a9ee;
-  --sur-magie: #172019;
-  --sur-etat: #172019;
-  --pv: #8fd27a;
-  --pv-piste: #2a3227;
+  --nh: 165;
+  --bg: oklch(0.17 0.012 165);
+  --bg-sunk: oklch(0.148 0.011 165);
+  --surface: oklch(0.212 0.014 165);
+  --surface-2: oklch(0.245 0.016 165);
+  --surface-3: oklch(0.28 0.018 165);
+  --line: oklch(0.95 0.03 150 / 0.075);
+  --line-strong: oklch(0.95 0.03 150 / 0.14);
+  --text: oklch(0.94 0.012 140);
+  --text-2: oklch(0.78 0.02 145);
+  --text-3: oklch(0.67 0.022 150);
+  --accent: oklch(0.79 0.1 145);
+  --accent-hover: oklch(0.84 0.09 145);
+  --accent-text: oklch(0.82 0.1 145);
+  --accent-soft: oklch(0.79 0.1 145 / 0.13);
+  --accent-line: oklch(0.79 0.1 145 / 0.4);
+  --on-accent: oklch(0.2 0.04 155);
+  --marque: oklch(0.78 0.12 75);
+  --ok: oklch(0.78 0.12 145);
+  --ok-soft: oklch(0.78 0.12 145 / 0.14);
+  --mid: oklch(0.82 0.13 85);
+  --mid-soft: oklch(0.82 0.13 85 / 0.14);
+  --low: oklch(0.7 0.16 30);
+  --low-soft: oklch(0.7 0.16 30 / 0.14);
+  --verre: oklch(0.21 0.014 165 / 0.74);
+  --ombre: oklch(0.06 0.02 165);
+  --e-1: 0 0 0 1px oklch(1 0.02 150 / 0.06), 0 1px 2px oklch(0.06 0.02 165 / 0.45);
+  --e-2: 0 0 0 1px oklch(1 0.02 150 / 0.07), 0 4px 12px oklch(0.06 0.02 165 / 0.5);
+  --e-3: 0 0 0 1px oklch(1 0.02 150 / 0.08), 0 18px 48px oklch(0.06 0.02 165 / 0.65);
+  --halo: inset 0 1px 0 oklch(1 0.03 150 / 0.05);
+  --serif: 'Alegreya', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 6.5;
+  --danger: #fa7a68;
+  --danger-plein: #f17260;
+  --sur-danger: #0b110e;
+  --succes: #85cc87;
+  --succes-plein: #85cc87;
+  --sur-succes: #0b110e;
+  --avert: #ebbd57;
+  --avert-plein: #ebbd57;
+  --sur-avert: #0b110e;
+  --info: #86beee;
+  --info-plein: #86beee;
+  --sur-info: #0b110e;
+  --magie: #c2a7f4;
+  --magie-plein: #c2a7f4;
+  --sur-magie: #0b110e;
+  --info-doux: oklch(0.78 0.09 245 / 0.12);
+  --magie-doux: oklch(0.78 0.11 300 / 0.12);
+  --sur-etat: #0b110e;
+  --marque-texte: #e4ac59;
+  --sur-marque: #0b110e;
+  --marque-plein: #e4ac59;
+  --bord-fort: #696d67;
   --joueur-1: #f2897c;
   --joueur-2: #e5974c;
   --joueur-3: #beac3d;
@@ -215,51 +203,46 @@
   --joueur-6: #49b7f1;
   --joueur-7: #9ea0fa;
   --joueur-8: #d78cd4;
-  --focus: #93c26f;
+  color-scheme: dark;
 }
 [data-apparence="carnet"][data-mode="nuit"][data-accent="riviere"] {
-  --action: #8cc3e3;
-  --action-survol: #9fd6f7;
-  --action-doux: #20282d;
-  --action-doux-2: #253138;
-  --action-bord: #3d5a6a;
-  --action-texte: #a4dbfc;
-  --focus: #8cc3e3;
+  --accent: oklch(0.79 0.08 230);
+  --accent-hover: oklch(0.84 0.07 230);
+  --accent-text: oklch(0.83 0.07 230);
+  --accent-soft: oklch(0.79 0.08 230 / 0.13);
+  --accent-line: oklch(0.79 0.08 230 / 0.4);
+  --on-accent: oklch(0.21 0.035 230);
 }
 [data-apparence="carnet"][data-mode="nuit"][data-accent="lichen"] {
-  --action: #7fcbbd;
-  --action-survol: #92dfd0;
-  --action-doux: #1e2927;
-  --action-doux-2: #233330;
-  --action-bord: #365e57;
-  --action-texte: #95e2d3;
-  --focus: #7fcbbd;
+  --accent: oklch(0.8 0.08 185);
+  --accent-hover: oklch(0.85 0.07 185);
+  --accent-text: oklch(0.84 0.07 185);
+  --accent-soft: oklch(0.8 0.08 185 / 0.13);
+  --accent-line: oklch(0.8 0.08 185 / 0.4);
+  --on-accent: oklch(0.21 0.035 185);
 }
 [data-apparence="carnet"][data-mode="nuit"][data-accent="myrtille"] {
-  --action: #b0b0f0;
-  --action-survol: #c4c4ff;
-  --action-doux: #25252f;
-  --action-doux-2: #2d2d3c;
-  --action-bord: #515173;
-  --action-texte: #d0d1ff;
-  --focus: #b0b0f0;
+  --accent: oklch(0.78 0.1 285);
+  --accent-hover: oklch(0.83 0.09 285);
+  --accent-text: oklch(0.82 0.09 285);
+  --accent-soft: oklch(0.78 0.1 285 / 0.13);
+  --accent-line: oklch(0.78 0.1 285 / 0.4);
+  --on-accent: oklch(0.21 0.035 285);
 }
 [data-apparence="carnet"][data-mode="nuit"][data-accent="ecorce"] {
-  --action: #d9b28a;
-  --action-survol: #edc59d;
-  --action-doux: #2b251f;
-  --action-doux-2: #362d25;
-  --action-bord: #65513c;
-  --action-texte: #f5cda4;
-  --focus: #d9b28a;
+  --accent: oklch(0.8 0.08 65);
+  --accent-hover: oklch(0.85 0.07 65);
+  --accent-text: oklch(0.84 0.07 65);
+  --accent-soft: oklch(0.8 0.08 65 / 0.13);
+  --accent-line: oklch(0.8 0.08 65 / 0.4);
+  --on-accent: oklch(0.21 0.035 65);
 }
 [data-apparence="carnet"][data-mode="nuit"][data-accent="bruyere"] {
-  --action: #d3a8e6;
-  --action-survol: #e7bbfa;
-  --action-doux: #2a242d;
-  --action-doux-2: #342b39;
-  --action-bord: #624b6c;
-  --action-texte: #eec7ff;
-  --focus: #d3a8e6;
+  --accent: oklch(0.78 0.1 330);
+  --accent-hover: oklch(0.83 0.09 330);
+  --accent-text: oklch(0.82 0.09 330);
+  --accent-soft: oklch(0.78 0.1 330 / 0.13);
+  --accent-line: oklch(0.78 0.1 330 / 0.4);
+  --on-accent: oklch(0.21 0.035 330);
 }
 /* </couleurs générées> */

@@ -49,14 +49,19 @@ test('apparences : un fichier de jetons et une feuille de personnalité par appa
   }
 });
 
-test('jetons du contrat : échelles communes au socle ; chaque apparence fixe ses rôles, ses rayons, ses polices, son mouvement', () => {
+// premium-socle : les échelles du contrat haut de gamme sont au socle ; chaque apparence fixe ses rôles, ses ombres et sa
+// serif ; les anciens noms (--esp-*, --t-xs…, --fond, --action, --elev-*, --police-*, --courbe…) passent par la couche de
+// correspondance, la même pour toutes les apparences (test adapté : il cherchait les anciens noms dans chaque feuille)
+test('jetons du contrat : échelles communes au socle ; chaque apparence fixe ses rôles, ses ombres, sa serif ; les anciens noms dans la correspondance', () => {
   const socle = acss('socle.css');
-  for (const v of ['--esp-1', '--esp-4', '--esp-8', '--t-xs', '--t-m', '--t-4xl', '--dur-1', '--dur-3', '--h-ctrl', '--mesure']) assert.match(socle, new RegExp(`${v}:`), v);
+  for (const v of ['--s-1', '--s-10', '--r-1', '--r-5', '--t-12', '--t-m', '--t-56', '--dur-1', '--dur-3', '--ease', '--h-ctrl', '--mesure', '--sans']) assert.match(socle, new RegExp(`${v}:`), v);
   for (const v of ['--prof-0', '--prof-4', '--matiere', '--teinte', '--chroma']) assert.match(base, new RegExp(`${v}:`), `base.css : ${v}`);
   for (const a of apparencesActives()) {
     const c = acss(a.id + '.css');
-    for (const v of ['--fond:', '--surface:', '--texte:', '--texte-2:', '--texte-3:', '--action:', '--sur-action:', '--marque:', '--danger:', '--pv:', '--joueur-8:', '--r-1:', '--r-2:', '--r-3:', '--elev-0:', '--elev-3:', '--police-titre:', '--police-texte:', '--courbe:', '--courbe-sortie:']) assert.ok(c.includes(v), `${a.id} : ${v}`);
+    for (const v of ['--bg:', '--surface:', '--text:', '--text-2:', '--text-3:', '--accent:', '--on-accent:', '--marque:', '--danger:', '--joueur-8:', '--e-1:', '--e-3:', '--serif:', '--titre-chasse:']) assert.ok(c.includes(v), `${a.id} : ${v}`);
   }
+  const corr = acss('correspondance.css');
+  for (const v of ['--esp-1:', '--esp-8:', '--t-xs:', '--t-4xl:', '--fond:', '--texte:', '--texte-2:', '--texte-3:', '--action:', '--sur-action:', '--pv:', '--elev-0:', '--elev-3:', '--police-titre:', '--police-texte:', '--courbe:', '--courbe-sortie:']) assert.ok(corr.includes(v), `correspondance : ${v}`);
 });
 
 test('matière (4.0) : les grains restent au socle, aucune apparence ne pose de grain sous le texte', () => {
@@ -69,10 +74,11 @@ test('polices (VP16, 4.0) : seulement celles que nomment les apparences, chacune
   const faces = fs.readdirSync(new URL('../../web/fonts/', import.meta.url)).filter((f) => /^fonts(-[a-z-]+)?\.css$/.test(f))
     .map((f) => fs.readFileSync(new URL('../../web/fonts/' + f, import.meta.url), 'utf8')).join('\n');
   const served = new Set([...faces.matchAll(/font-family:'([^']+)'/g)].map((m) => m[1]));
-  const named = new Set(apparencesActives().flatMap((a) => [...acss(a.id + '.css').matchAll(/--police-[a-z-]+: "([^"]+)"/g)].map((m) => m[1])));
+  // premium-socle : la sans de l'outil (--sans, socle.css) et la serif de chaque apparence (--serif)
+  const named = new Set([/--sans: '([^']+)'/.exec(acss('socle.css'))[1], ...apparencesActives().map((a) => /--serif: '([^']+)'/.exec(acss(a.id + '.css'))[1])]);
   for (const n of named) assert.ok(served.has(n), `police nommée mais absente : ${n}`);
   for (const s of served) assert.ok(named.has(s), `police servie mais nommée par aucune apparence : ${s}`);
-  assert.ok(served.size <= 13, `${served.size} polices`);
+  assert.ok(served.size <= 6, `${served.size} polices`);
 });
 
 test('erreurs utiles (UX16) : un code par cas, cause et remède dans les deux langues, message précis du serveur gardé', () => {

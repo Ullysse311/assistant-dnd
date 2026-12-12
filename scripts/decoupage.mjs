@@ -356,7 +356,8 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   if (w.__gdgBoot || w.__gdgAmorce) return;
   try { theme(); } catch (e) { /* l'appli posera le thème */ }
   try { apparence(); } catch (e) { /* l'appli posera l'apparence */ }
-  // 4.0 (socle-v4) : mode jour ou nuit, accent, matière, densité et contraste de l'appareil posés avant le premier affichage
+  // 4.0 (socle-v4) : mode jour ou nuit, accent, densité et contraste de l'appareil posés avant le premier affichage (la
+  // matière n'est plus proposée : data-matiere reste à 0, 4.0 premium)
   // (core/theme.js les reprend ensuite d'après les préférences du compte) ; anciens thèmes sombres : nuit
   function apparence() {
     var dv = null, lk, root = d.documentElement, m, sombre = !!(w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches), h = new Date().getHours();
@@ -369,7 +370,6 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
     try { if (localStorage.getItem('gdg.ambient') === 'night') m = 'nuit'; } catch (x) { /* ambiance de nuit : le mode nuit */ }
     root.setAttribute('data-mode', m);
     if (lk && /^[a-z-]+$/.test(lk.accent || '')) root.setAttribute('data-accent', lk.accent);
-    if (lk && lk.matiere >= 0 && lk.matiere <= 3) root.setAttribute('data-matiere', String(lk.matiere));
     if (lk && /^(compacte|normale|aeree)$/.test(lk.densite || '')) root.setAttribute('data-densite', lk.densite);
     if (lk && lk.contraste === 'fort') root.setAttribute('data-contraste', 'fort');
   }

@@ -103,6 +103,10 @@ export const conditionIcon = (id) => {
 
 /** Icône SVG (décorative, aria-hidden). */
 export const icon = (n, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${P[n] || P.more}"/></svg>`;
+/** 4.0 premium (premium-socle) : icône d'outil Lucide (licence ISC, trait de 1,75), tirée du sprite web/icons/lucide.svg
+ *  (scripts/icones.mjs, liste LUCIDE) ; teintée par currentColor. Les écrans passent aux icônes Lucide avec les chantiers
+ *  « composants » et « coquille ». */
+export const lucide = (n, cls = '') => `<svg class="ic ic-l${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/icons/lucide.svg#i-${n}"/></svg>`;
 
 /* Emblèmes (48×48, trait) : couleur héritée (currentColor). */
 const E = {

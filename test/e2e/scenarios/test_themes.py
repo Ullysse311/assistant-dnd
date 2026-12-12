@@ -118,15 +118,17 @@ def backs_of(values, bg):
 
 # 4.0 (socle-v4) : chaque mode (jour, nuit) de l'apparence par défaut avec chacune de ses six couleurs d'action ; les anciens
 # noms de variables restent mesurés (pont du socle vers les rôles), en plus des rôles du contrat
-APPARENCE = [f'{m}/{a}' for m in ('jour', 'nuit') for a in ('glace', 'lac', 'alpage', 'gentiane', 'lichen', 'cuivre')]
+# premium-socle : les accents d'Atlas (topo) sont ceux du prototype (Bleu de Prusse remplace Glace)
+APPARENCE = [f'{m}/{a}' for m in ('jour', 'nuit') for a in ('prusse', 'lac', 'alpage', 'gentiane', 'lichen', 'cuivre')]
 PAIRS += [('--texte', '--fond', 7.0), ('--texte', '--surface', 7.0), ('--texte-2', '--surface', TEXT), ('--texte-2', '--fond', TEXT),
           ('--action-texte', '--surface', TEXT), ('--sur-action', '--action', TEXT), ('--danger', '--surface', TEXT), ('--marque', '--surface', UI)]
 
 
 # 4.0 (apparences-a, apparences-b) : Taille-douce, Codex, L'Enseigne et Carnet de rôdeur mesurées de même
+# (premium-socle : Estampe, Arcanes, Veillée et Sylve, avec les accents du prototype)
 AUTRES = {'taille-douce': ('encre', 'prusse', 'vert-de-gris', 'sepia', 'eveque', 'bistre'),
-          'codex': ('lapis', 'vert-de-gris', 'pourpre', 'sinople', 'azurite', 'bistre'),
-          'enseigne': ('laiton', 'cuivre', 'etain', 'vert-de-gris', 'bouteille', 'prunelle'),
+          'codex': ('amethyste', 'azurite', 'vert-de-gris', 'pourpre', 'sinople', 'bistre'),
+          'enseigne': ('cuivre', 'etain', 'vert-de-gris', 'bouteille', 'olive', 'prunelle'),
           'carnet': ('mousse', 'riviere', 'lichen', 'myrtille', 'ecorce', 'bruyere')}
 
 

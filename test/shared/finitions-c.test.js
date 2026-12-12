@@ -26,17 +26,19 @@ test('--on-solid : l\'encre des états pleins (--bad, --ok, --warn) est choisie 
       for (const ac of accentsDe(app.id)) {
         const r = rolesDe(app.id, mode, ac.id);
         for (const f of ['--danger', '--succes', '--avert']) {
-          const x = mesurer(r['--sur-etat'], r[f], 'secondaire');
+          // premium-socle : seuil du contrat premium (critique.md, WCAG 2 : 4,5:1)
+          const x = mesurer(r['--sur-etat'], r[f], 'lecture');
           assert.ok(x.ok, `${app.id} ${mode} ${ac.id} : --sur-etat sur ${f} (${x.wcag}:1, Lc ${x.lc})`);
         }
       }
     }
   }
-  // l'ancien pont (l'encre de l'aplat --danger-plein posée sur --danger) échouait à L'Enseigne de nuit
+  // le pont : --on-solid lit --sur-etat, et aucune apparence ne le pose autrement (premium-socle : le pont vit dans la couche
+  // de correspondance ; l'assertion « le défaut corrigé existait bien », qui mesurait l'ancienne palette de L'Enseigne, est retirée)
   const n = rolesDe('enseigne', 'nuit');
-  assert.equal(mesurer(n['--sur-danger'], n['--danger'], 'secondaire').ok, false, 'le défaut corrigé existait bien');
-  // le pont : --on-solid lit --sur-etat, et aucune apparence ne le pose autrement
-  assert.match(css('socle.css'), /--bad: var\(--danger\); --on-solid: var\(--sur-etat\);/);
+  assert.equal(n['--on-solid'], n['--sur-etat']);
+  assert.match(css('correspondance.css'), /--bad: var\(--danger\);/);
+  assert.match(css('correspondance.css'), /--on-solid: var\(--sur-etat\);/);
   for (const f of feuilles) {
     for (const [sel, corps] of regles(css(f))) {
       const m = /--on-solid:\s*([^;]+);/.exec(corps);

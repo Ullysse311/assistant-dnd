@@ -74,9 +74,10 @@ web/
   src/views/          une vue par écran (auto-enregistrées via src/views/index.js)
   src/widgets/        modules du tableau de bord (auto-enregistrés via src/widgets/index.js)
   src/themes/base.css jetons communs historiques (profondeur, grille de 4 px, grains) ; 4.0 : plus de feuille par thème
-  src/styles/apparences/  4.0 (socle-v4) : socle.css (échelles du contrat : espaces, tailles, durées, densité, contraste, pont
-                      des anciennes primitives --bg, --ink, --brand… vers les rôles), <apparence>.css (rayons, ombres, polices,
-                      courbes, puis le bloc de couleurs généré par scripts/apparences.mjs), <apparence>-perso.css (matière,
+  src/styles/apparences/  4.0 (socle-v4, premium-socle) : socle.css (échelles du contrat : espaces, rayons, tailles, durées,
+                      densité), correspondance.css (anciennes variables --fond, --ink, --brand… vers les rôles du contrat, en fin
+                      d'app.css), <apparence>.css (variables d'ornement, puis le bloc de couleurs généré par
+                      scripts/apparences.mjs depuis shared/apparences.js, seul endroit des valeurs), <apparence>-perso.css (matière,
                       dessins, gestes : morceau chargé à la demande), composants.css et ecrans.css (composants communs et
                       corrections d'écrans, à la fin d'app.css). Registre : shared/apparences.js (apparences actives et « à venir »,
                       rôles générés en OKLCH par shared/couleurs.js, contrôle WCAG 2 + APCA, traduction des anciens thèmes).

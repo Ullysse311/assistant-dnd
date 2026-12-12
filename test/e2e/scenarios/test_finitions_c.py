@@ -4,7 +4,9 @@
   aucun mot n'est coupé, dans les cinq apparences, de jour et de nuit (taille fluide selon la chasse de la police de titre).
 - Portrait généré : son fond et son filet lisent la couleur du joueur (variables posées sur le portrait).
 - Champ de recherche : le texte saisi commence après la loupe.
-- --on-solid : l'encre des états pleins est celle du rôle --sur-etat (contrôlé), dans chaque apparence."""
+- --on-solid : l'encre des états pleins est celle du rôle --sur-etat (contrôlé), dans chaque apparence.
+- premium-socle : plus de crans de matière (une matière enregistrée est ignorée) ; le ruban de la créature découverte
+  de Sylve tenait à la matière et disparaît, son geste d'épingle reste."""
 from lib import test, new_page, login, settle, set_prefs, go, no_overflow, assert_clean, shot
 
 APPS = ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']
@@ -97,48 +99,42 @@ def t_recherche(b):
     ctx.close()
 
 
-@test('finitions-c : Taille-douce et Codex ont leurs propres crans de matière et aides dans les réglages, et chaque cran change la page', real=True)
+@test('finitions-c : Estampe et Arcanes (ex-Taille-douce et Codex) n’ont plus de crans de matière ; une matière enregistrée est ignorée, la page ne change pas', real=True)
 def t_reglages_td_codex(b):
+    # premium-socle (étape 0 de la charte haut de gamme) : la matière et les écritures ne se règlent plus ; ce test vérifiait
+    # que chaque cran changeait la page, il vérifie maintenant qu'aucun cran enregistré ne pose plus d'ornement
     ctx, p = new_page(b, w=390, h=844, real=True)
     login(p, 'remy')
     p.errors.clear()
     cid = p.evaluate("location.hash.split('/')[2]")
-    attendu = {'taille-douce': ('Hachures', 'Ombres gravées', 'capitales gravées'), 'codex': ('Rubriques', 'Lettrines', 'pied de mouche')}
-    for app, (c1, c2, ecr) in attendu.items():
+    serif = {'taille-douce': 'Libre Caslon Text', 'codex': 'Brygada 1918'}
+    for app in ('taille-douce', 'codex'):
         set_prefs(p, look={'jour': app, 'nuit': app, 'mode': 'jour', 'matiere': 2})
         go(p, f'#/c/{cid}/settings/apparence')
         p.wait_for_selector('.ap-apercus', timeout=10000)
         settle(p, 300)
-        assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="1"])').strip() == c1
-        assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="2"])').strip() == c2
+        assert not p.query_selector('input[name="look-matiere"], input[data-k="ecritures"]'), f'{app} : plus de crans de matière ni d’écritures'
         textes = p.evaluate("() => [...document.querySelectorAll('.hint, label.check small')].map((h) => h.textContent).join(' ')")
         assert 'balisage' not in textes.lower() and 'courbes' not in textes.lower(), textes
-        assert ecr in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
         shot(p, f'finitions_c_reglages_{app}')
-    # Taille-douce : l'ombre hachurée à partir de la matière 2, la bande hachurée de l'en-tête en matière 3 ; écritures sobres : capitales droites
     go(p, f'#/c/{cid}/wiki')
     p.wait_for_selector('.view-h h1')
-    for m, ombre, bande in ((1, False, False), (2, True, False), (3, True, True)):
-        set_prefs(p, look={'jour': 'taille-douce', 'nuit': 'taille-douce', 'mode': 'jour', 'matiere': m})
-        p.wait_for_function("(m) => document.documentElement.dataset.matiere === String(m)", arg=m)
-        settle(p, 300)
-        r = p.evaluate("""() => ({ ombre: getComputedStyle(document.documentElement).getPropertyValue('--heros-ombre-motif').trim(),
-          bande: getComputedStyle(document.querySelector('.view-h'), '::after').content })""")
-        assert (r['ombre'] not in ('', 'none')) == ombre, (m, r)
-        assert (r['bande'] not in ('none', 'normal')) == bande, (m, r)
-    set_prefs(p, look={'jour': 'taille-douce', 'nuit': 'taille-douce', 'mode': 'jour', 'matiere': 2, 'ecritures': False})
-    settle(p, 300)
-    assert p.evaluate("getComputedStyle(document.querySelector('.view-h h1')).fontVariationSettings") == 'normal'
-    # Codex : la réglure de l'en-tête en matière 3 seulement
-    for m, bande in ((2, False), (3, True)):
-        set_prefs(p, look={'jour': 'codex', 'nuit': 'codex', 'mode': 'jour', 'matiere': m})
-        p.wait_for_function("(m) => document.documentElement.dataset.matiere === String(m) && document.documentElement.dataset.apparence === 'codex'", arg=m)
-        settle(p, 300)
-        c = p.evaluate("getComputedStyle(document.querySelector('.view-h'), '::after').content")
-        assert (c not in ('none', 'normal')) == bande, (m, c)
+    for app in ('taille-douce', 'codex'):
+        for m in (1, 2, 3):
+            set_prefs(p, look={'jour': app, 'nuit': app, 'mode': 'jour', 'matiere': m, 'ecritures': m != 3})
+            p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=app)
+            settle(p, 300)
+            r = p.evaluate("""() => ({ matiere: document.documentElement.dataset.matiere, ecritures: document.documentElement.dataset.ecritures || '',
+              ombre: getComputedStyle(document.documentElement).getPropertyValue('--heros-ombre-motif').trim(),
+              bande: getComputedStyle(document.querySelector('.view-h'), '::after').content,
+              police: getComputedStyle(document.querySelector('.view-h h1')).fontFamily,
+              reglage: getComputedStyle(document.querySelector('.view-h h1')).fontVariationSettings })""")
+            assert r['matiere'] == '0' and r['ecritures'] == 'sobres', (app, m, r)
+            assert r['ombre'] in ('', 'none') and r['bande'] in ('none', 'normal'), (app, m, r)
+            assert serif[app] in r['police'] and r['reglage'] == 'normal', (app, m, r)
     shot(p, 'finitions_c_codex_matiere3')
     set_prefs(p, look={'jour': 'topo', 'nuit': 'topo', 'mode': 'jour'})
-    assert_clean(p, 'réglages Taille-douce et Codex')
+    assert_clean(p, 'réglages Estampe et Arcanes')
     ctx.close()
 
 
@@ -196,13 +192,14 @@ def t_creature_decouverte(b):
         reveler(e1)
         p.wait_for_selector('.card.ou-entry.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
         m = p.evaluate(GESTE, '.card.ou-entry')
-        assert m['anim'] == 'carnet-epingle' and m['rubanAnim'] == 'carnet-ruban' and m['ruban'] not in ('none', 'normal'), f'Règles (Carnet) : {m}'
+        # premium-socle : le bout de ruban tenait à la matière (retirée) ; le geste d'épingle de Sylve reste
+        assert m['anim'] == 'carnet-epingle' and m['ruban'] in ('none', 'normal'), f'Règles (Sylve) : {m}'
         shot(p, 'finitions_c_decouverte_regles_390')
         # le geste ne se joue qu'une fois : passé son temps, un nouveau rendu ne le garde pas
         p.wait_for_timeout(3300); go(p, f'#/c/{cid}/regles'); go(p, f'#/c/{cid}/regles/monstre/{m1}')
         p.wait_for_selector('.card.ou-entry .ou-statblock', timeout=10000); settle(p, 300)
         m = p.evaluate(GESTE, '.card.ou-entry')
-        assert m['geste'] == 'decouverte' and not m['joue'] and m['ruban'] not in ('none', 'normal'), f'déjà découverte : ruban sans geste : {m}'
+        assert m['geste'] == 'decouverte' and not m['joue'] and m['ruban'] in ('none', 'normal'), f'déjà découverte : ni geste ni ruban : {m}'
 
         # 2. Bestiaire du wiki : la fiche de l'ours-hibou, cachée ; révélée, le joueur l'affiche : la fiche épinglée joue le geste
         go(p, f'#/c/{cid}/wiki/{e2}'); p.wait_for_selector('.wk-srd .wk-nostats', timeout=10000); settle(p, 500)
@@ -211,7 +208,7 @@ def t_creature_decouverte(b):
         p.click('.wk-srd [data-a="wk-srd-show"]')
         p.wait_for_selector('.wk-srd-stats.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
         m = p.evaluate(GESTE, '.wk-srd-stats')
-        assert m['anim'] == 'carnet-epingle' and m['rubanAnim'] == 'carnet-ruban' and m['ruban'] not in ('none', 'normal'), f'bestiaire (Carnet) : {m}'
+        assert m['anim'] == 'carnet-epingle' and m['ruban'] in ('none', 'normal'), f'bestiaire (Sylve) : {m}'
         p.evaluate("document.querySelector('.wk-srd-stats').scrollIntoView({ block: 'center' })")
         shot(p, 'finitions_c_decouverte_bestiaire_390')
         no_overflow(p, 'bestiaire, créature découverte 390')
@@ -223,7 +220,7 @@ def t_creature_decouverte(b):
         reveler(e3)
         p.wait_for_selector('.card.ou-entry.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
         m = p.evaluate(GESTE, '.card.ou-entry')
-        assert m['anim'] == 'none' and m['rubanAnim'] == 'none', f'animations réduites : {m}'
+        assert m['anim'] == 'none', f'animations réduites : {m}'
         assert_clean(p, 'créature découverte (joueur)'); assert_clean(g, 'créature découverte (MJ)')
     finally:
         for eid, _ in crees:

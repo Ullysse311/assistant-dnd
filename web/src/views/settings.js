@@ -739,6 +739,7 @@ function apropos(ctx) {
   return `<p>${th('settings.aboutText')}</p>
     <p class="small muted">${th('settings.srd')}</p>
     <p class="small muted">${th('settings.version', { v: ctx.features?.version || '—' })}</p>
+    <p class="small muted">${th('premium.credits')}</p>
     <div class="row">${ctx.cid && views.has('aide') ? `<a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'aide' }))}">${icon('question')}<span>${th('nav.aide')}</span></a>` : ''}
     <a class="btn" href="#/campaigns">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a></div>`;
 }

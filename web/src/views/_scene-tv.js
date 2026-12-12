@@ -75,7 +75,7 @@ export function sceneTvHtml(ctx, s, { tools = '' } = {}) {
   const vk = `${sc.key}|${look.apparence || ''}|${look.contraste || ''}`;
   const a = voiles.get(vk);
   if (a == null && typeof document !== 'undefined') setTimeout(() => mesurer(vk, sc.image), 0);
-  const attrs = `data-apparence="${esc(look.apparence || 'registre')}" data-mode="nuit"${look.accent ? ` data-accent="${esc(look.accent)}"` : ''} data-matiere="${esc(look.matiere ?? 2)}"${look.contraste ? ` data-contraste="${esc(look.contraste)}"` : ''}`;
+  const attrs = `data-apparence="${esc(look.apparence || 'registre')}" data-mode="nuit"${look.accent ? ` data-accent="${esc(look.accent)}"` : ''} data-matiere="0"${look.contraste ? ` data-contraste="${esc(look.contraste)}"` : ''}`;
   const plan = (p, cls) => `<div class="scn-tv-plan ${cls}" data-key="scn-pl-${esc(p.key)}"><img class="scn-tv-img${mv.camera ? ' scn-kb' : ''}" src="${esc(p.image)}" alt="" decoding="async" style="${mv.camera ? kbStyle(p.kb) : ''}"></div>`;
   const sous = s.session?.title || s.campaign?.name || '';
   const titre = sc.title

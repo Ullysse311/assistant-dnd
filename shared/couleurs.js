@@ -108,6 +108,10 @@ export const SEUILS = {
   // 4.0 (socle-v4) : texte secondaire à taille de lecture (16 px : états vides, sommaires, unités) ; la nuit, APCA y demande plus que WCAG
   courant: { wcag: 4.5, lc: 75 },
   graphique: { wcag: 3, lc: 45 },
+  // 4.0 premium (chantier premium-socle) : seuils du contrat premium (design/premium/critique.md), en WCAG 2 seul :
+  // texte ≥ 4,5:1 (texte tertiaire compris), éléments graphiques ≥ 3:1. APCA reste mesuré (rapport), sans bloquer.
+  lecture: { wcag: 4.5, lc: 0 },
+  trait: { wcag: 3, lc: 0 },
 };
 /** Mesure d'un couple : { wcag, lc, ok } selon le niveau demandé (« texte », « courant », « secondaire », « graphique »). */
 export function mesurer(texte, fond, niveau = 'texte') {

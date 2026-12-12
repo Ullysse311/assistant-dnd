@@ -1,122 +1,84 @@
-/* Apparence « L'Enseigne » (The Signboard) : jetons. La taverne (contrat design/systeme-v4.md § 4 ; fiche
-   design/recherche/apparences-candidates.md § 1 ; charte docs/DIRECTION_ARTISTIQUE.md) : nuit d'auberge par défaut, jour
-   de marché. Bois au cadre seulement (barres de navigation, en-têtes), ardoises pour les listes de jeu, plaques de laiton.
-   Ici : polices, formes, élévation, mouvement, matières en couleurs, puis les couleurs par rôles (bloc écrit par
-   scripts/apparences.mjs depuis shared/apparences.js : ne pas le modifier à la main, test/shared/apparences.test.js le
-   vérifie ; le cadre et les ardoises y reçoivent les couleurs de nuit, même de jour).
-   Personnalité (veinage, ardoises, plaques, gestes) : enseigne-perso.css, chargée à la demande. */
+/* Apparence « Veillée » (Vigil, identifiant enseigne) : jetons (4.0 premium, chantier premium-socle ; contrat
+   design/premium/contrat.md § 3). Toutes les valeurs viennent de shared/apparences.js : le bloc ci-dessous est écrit par
+   scripts/apparences.mjs (ne pas le modifier à la main ; test/shared/apparences.test.js vérifie qu'il est à jour).
+   Polices, rayons, ombres et mouvement sont communs (socle.css, correspondance.css) : plus rien de propre ici. */
+/* Ornements de la 4.0 encore lus par enseigne-perso.css (et les couvertures d'ecrans.css) : gardés tels quels jusqu'au
+   chantier « composants », qui réduit la feuille de personnalité à la serif et à l'encre. */
 [data-apparence="enseigne"] {
-  /* aperçus des Réglages, couvertures de campagne : l'enseigne pendue à sa potence (dessin au trait) ; la balise de Topo
-     ne déteint pas : les vignettes prennent la marque de l'apparence */
-  --balise: initial;
   --couverture-dessin: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 300'><g fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'><path d='M40 40H560M40 40V110M40 110Q120 60 220 40M548 40q22 0 22 -16q0 -12 -12 -12q-10 0 -10 10'/><path d='M250 40v14m0 6v14m0 6v14M500 40v14m0 6v14m0 6v14'/><path d='M210 96H540Q556 96 556 112V258Q556 274 540 274H210Q194 274 194 258V112Q194 96 210 96Z'/><path d='M206 108H544V262H206Z' stroke-width='1.5'/><path d='M320 140h86v98q0 10 -10 10h-66q-10 0 -10 -10ZM406 160h18q14 0 14 14v30q0 14 -14 14h-18M330 140q-4 -18 14 -20q10 -16 30 -8q18 -10 30 8M340 162v68M362 162v68M384 162v68'/></g></svg>");
-  /* Bitter partout (slab d'écran, robuste dans la pénombre) ; l'affiche en bois seulement pour les titres de page et les
-     noms (--police-affiche, posée par enseigne-perso.css) ; la craie seulement sur les ardoises */
-  --police-titre: "Bitter", Georgia, "Segoe UI", serif;
-  --police-texte: "Bitter", Georgia, "Segoe UI", serif;
-  --police-chiffres: "Bitter", Georgia, serif;
-  --police-affiche: "Holtwood One SC", "Bitter", Georgia, serif;
-  --police-craie: "Shantell Sans", "Bitter", Georgia, serif;
-  --craie-axes: "INFM" 100, "BNCE" 20;
-  --titre-graisse: 700; --titre-approche-app: 0;
-  /* formes : planches à peine adoucies ; les personnes restent rondes (médaillons) */
-  --r-1: 2px; --r-2: 3px; --r-3: 3px; --r-plein: 999px; --r-pilule: 3px; --r-feuille: 6px;
-  /* élévation sans ombre grise : liseré de lumière en haut (les chandelles sont au-dessus), chant de planche en bas */
-  --elev-0: 0 0 #0000;
-  --elev-1: inset 0 1px 0 oklch(1 0 0 / .65), 0 2px 0 oklch(.42 .05 60 / .16);
-  --elev-2: inset 0 1px 0 oklch(1 0 0 / .7), 0 3px 0 oklch(.42 .05 60 / .2), 0 10px 18px -10px oklch(.32 .06 55 / .35);
-  --elev-3: inset 0 1px 0 oklch(1 0 0 / .7), 0 4px 0 oklch(.42 .05 60 / .22), 0 24px 40px -16px oklch(.3 .06 55 / .45);
-  /* mouvement « choppe posée » : lourd et franc, un petit rebond amorti */
-  --courbe: cubic-bezier(.3, 1.2, .5, 1); --courbe-sortie: cubic-bezier(.34, 1.3, .64, 1);
   --pose: 8px;
-  /* matières en couleurs (ornement seulement : aucun texte dessus ; ceux qui portent du texte sont dans le registre) */
-  --bois-cadre: #8a6a4a;        /* cadre des ardoises : chêne blond de jour */
-  --bois-veine: oklch(1 0 0 / .1);
+  --bois-cadre: #8a6a4a;
   --clou-ombre: oklch(.2 .03 60 / .55);
   --lumiere: radial-gradient(120% 50% at 50% -12%, oklch(.98 .04 85 / .55), #0000 70%);
-  /* veinage du bois (bruit étiré, calculé une fois par le navigateur) : horizontal pour les barres, vertical pour le rail */
   --veinage: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='120'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.0025 0.07' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  .6 0 0 0 -.24'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
   --veinage-v: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='640'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.07 0.0025' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  .6 0 0 0 -.24'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
-  /* poussière de craie sur l'ardoise (traces d'effacement, très faibles) */
   --poussiere-craie: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .95  0 0 0 0 1  0 0 0 .45 -.2'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
   --eclat: oklch(.9 .14 88 / .55);
 }
 [data-apparence="enseigne"][data-mode="nuit"] {
-  --elev-1: inset 0 1px 0 oklch(.95 .06 80 / .08), 0 2px 0 oklch(.12 .02 50 / .55);
-  --elev-2: inset 0 1px 0 oklch(.95 .06 80 / .1), 0 3px 0 oklch(.12 .02 50 / .6), 0 12px 24px -12px oklch(.08 .02 50 / .8);
-  --elev-3: inset 0 1px 0 oklch(.95 .06 80 / .12), 0 4px 0 oklch(.12 .02 50 / .6), 0 28px 48px -16px oklch(.06 .02 50 / .85);
-  --bois-cadre: #4a3424;        /* chêne sombre la nuit */
-  --bois-veine: oklch(.9 .05 70 / .07);
+  --bois-cadre: #4a3424;
   --clou-ombre: oklch(.08 .02 50 / .7);
-  /* chandelles : un halo chaud qui tombe du haut de l'écran */
   --lumiere: radial-gradient(110% 55% at 50% -14%, oklch(.78 .13 72 / .2), #0000 72%);
   --eclat: oklch(.92 .15 88 / .7);
-}
-/* le cadre et les ardoises gardent les couleurs de nuit : les anciens noms (3.x) y suivent les rôles de nuit */
-[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --bg: var(--fond); --surface2: var(--surface-2); --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
-  --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque); --bad: var(--danger); --ok: var(--succes);
-  --warn: var(--avert); --good: var(--pv); --brand-soft: var(--action-doux); --chip: var(--surface-2); --chip-ink: var(--texte);
-  --control-line: var(--bord-fort); --header-bg: var(--surface); --header-ink: var(--texte); --tab-bg: var(--surface);
-  --tab-ink: var(--texte-2); --tab-on: var(--marque); --nav-bg: var(--surface); --nav-ink: var(--texte);
-  --hud-bg: var(--surface); --hud-ink: var(--texte); --hud-muted: var(--texte-2); --hud-line: var(--bord); --hud-hp: var(--pv);
-  --hud-temp: var(--info); --on-ink: var(--texte); --on-muted: var(--texte-2); --bg-ink: var(--texte); --bg-muted: var(--texte-2);
-  --bg-brand: var(--action-texte); --bg-bad: var(--danger);
-  --on-brand: var(--action-texte); --on-bad: var(--danger); --ok-soft: var(--succes-doux); --warn-soft: var(--avert-doux);
-  --bad-soft: var(--danger-doux); --focus-halo: var(--surface); --priv-border: 2px dashed var(--avert-plein); --priv-bg: var(--avert-doux);
-  /* encre des états pleins : celle de la nuit (rôle --sur-etat, contrôlé par controler()) */
-  --on-solid: var(--sur-etat);
-  color-scheme: dark;
 }
 
 /* <couleurs générées> */
 [data-apparence="enseigne"] {
-  --fond: #e6e3dc;
-  --fond-2: #faf3ec;
-  --surface: #f4f2ee;
-  --surface-2: #f2ebe4;
-  --surface-3: #e9e3dc;
-  --surface-4: #dfd9d2;
-  --bord: #d3cdc6;
-  --bord-2: #c0b9b3;
-  --bord-fort: #86807b;
-  --texte: #1a120c;
-  --texte-2: #514336;
-  --texte-3: #726355;
-  --action: #7a5a14;
-  --action-survol: #674a00;
-  --action-doux: #f3ecdf;
-  --action-doux-2: #ede3d1;
-  --action-bord: #cdb893;
-  --action-texte: #7a5a14;
-  --sur-action: #ffffff;
-  --marque: #8a6518;
-  --marque-plein: #8a6518;
-  --marque-texte: #845f0f;
-  --sur-marque: #ffffff;
-  --danger-doux: #ffe6e2;
-  --danger: #a3261b;
-  --danger-plein: #a3261b;
+  --nh: 60;
+  --bg: oklch(0.978 0.004 60);
+  --bg-sunk: oklch(0.955 0.006 60);
+  --surface: oklch(0.995 0.002 60);
+  --surface-2: oklch(0.966 0.005 60);
+  --surface-3: oklch(0.94 0.007 60);
+  --line: oklch(0.3 0.02 60 / 0.11);
+  --line-strong: oklch(0.3 0.02 60 / 0.19);
+  --text: oklch(0.23 0.015 60);
+  --text-2: oklch(0.44 0.015 60);
+  --text-3: oklch(0.52 0.014 60);
+  --accent: oklch(0.52 0.13 52);
+  --accent-hover: oklch(0.47 0.13 52);
+  --accent-text: oklch(0.49 0.13 52);
+  --accent-soft: oklch(0.6 0.13 60 / 0.12);
+  --accent-line: oklch(0.52 0.13 52 / 0.35);
+  --on-accent: oklch(0.99 0.01 60);
+  --marque: oklch(0.62 0.14 70);
+  --ok: oklch(0.49 0.12 152);
+  --ok-soft: oklch(0.56 0.12 152 / 0.12);
+  --mid: oklch(0.62 0.13 75);
+  --mid-soft: oklch(0.68 0.13 75 / 0.14);
+  --low: oklch(0.52 0.18 27);
+  --low-soft: oklch(0.55 0.18 27 / 0.1);
+  --verre: oklch(1 0 0 / 0.78);
+  --ombre: oklch(0.3 0.03 60);
+  --e-1: 0 0 0 1px oklch(0.3 0.03 60 / 0.06), 0 1px 2px oklch(0.3 0.03 60 / 0.05), 0 2px 6px oklch(0.3 0.03 60 / 0.04);
+  --e-2: 0 0 0 1px oklch(0.3 0.03 60 / 0.06), 0 2px 4px oklch(0.3 0.03 60 / 0.05), 0 8px 20px oklch(0.3 0.03 60 / 0.07);
+  --e-3: 0 0 0 1px oklch(0.3 0.03 60 / 0.07), 0 4px 8px oklch(0.3 0.03 60 / 0.06), 0 18px 44px oklch(0.3 0.03 60 / 0.14);
+  --halo: inset 0 1px 0 oklch(1 0 0 / 0.6);
+  --serif: 'Piazzolla', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 7;
+  --danger: #b82926;
+  --danger-plein: #ba2b28;
   --sur-danger: #ffffff;
-  --succes-doux: #e8f0e0;
-  --succes: #4b6b1f;
-  --succes-plein: #4b6b1f;
+  --succes: #107039;
+  --succes-plein: #15733c;
   --sur-succes: #ffffff;
-  --avert-doux: #f8eadb;
-  --avert: #8e5800;
-  --avert-plein: #a76900;
-  --sur-avert: #ffffff;
-  --info-doux: #e4eef7;
-  --info: #2f5f86;
-  --info-plein: #2f5f86;
+  --avert: #865900;
+  --avert-plein: #b37903;
+  --sur-avert: #221b16;
+  --info: #1d629f;
+  --info-plein: #2266a4;
   --sur-info: #ffffff;
-  --magie-doux: #f0e8fd;
-  --magie: #6a3d9a;
-  --magie-plein: #6a3d9a;
+  --magie: #714ca6;
+  --magie-plein: #714ca6;
   --sur-magie: #ffffff;
+  --info-doux: oklch(0.5 0.12 250 / 0.12);
+  --magie-doux: oklch(0.5 0.14 300 / 0.12);
   --sur-etat: #ffffff;
-  --pv: #3f7a2a;
-  --pv-piste: #e9e3dc;
+  --marque-texte: #965e00;
+  --sur-marque: #221b16;
+  --marque-plein: #b97500;
+  --bord-fort: #928c87;
   --joueur-1: #b14f45;
   --joueur-2: #a55d00;
   --joueur-3: #817200;
@@ -125,109 +87,104 @@
   --joueur-6: #007bad;
   --joueur-7: #6765bb;
   --joueur-8: #995398;
-  --focus: #7a5a14;
-  --cadre: #3a2a1f;
-  --cadre-2: #4a3628;
-  --ardoise: #222b31;
-  --ardoise-2: #273137;
-  --craie: #eeece6;
-  --craie-2: #c4ccd1;
-  --laiton: #9a7424;
-  --laiton-clair: #d9b055;
-  --sur-laiton: #1a120c;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] {
-  --action: #8f4520;
-  --action-survol: #7c340b;
-  --action-doux: #fae8e0;
-  --action-doux-2: #f7ded3;
-  --action-bord: #e0ae97;
-  --action-texte: #8f4520;
-  --focus: #8f4520;
+  color-scheme: light;
 }
 [data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] {
-  --action: #4a5866;
-  --action-survol: #3a4855;
-  --action-doux: #eaedf0;
-  --action-doux-2: #e0e4e9;
-  --action-bord: #b2bcc5;
-  --action-texte: #4a5866;
-  --focus: #4a5866;
+  --accent: oklch(0.47 0.035 240);
+  --accent-hover: oklch(0.42 0.035 240);
+  --accent-text: oklch(0.45 0.035 240);
+  --accent-soft: oklch(0.47 0.035 240 / 0.1);
+  --accent-line: oklch(0.47 0.035 240 / 0.35);
+  --on-accent: oklch(0.99 0.01 240);
 }
 [data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] {
-  --action: #2b6b5c;
-  --action-survol: #165a4c;
-  --action-doux: #e3f0ec;
-  --action-doux-2: #d7e8e3;
-  --action-bord: #9fc4b9;
-  --action-texte: #2b6b5c;
-  --focus: #2b6b5c;
+  --accent: oklch(0.48 0.075 185);
+  --accent-hover: oklch(0.43 0.075 185);
+  --accent-text: oklch(0.46 0.075 185);
+  --accent-soft: oklch(0.48 0.075 185 / 0.1);
+  --accent-line: oklch(0.48 0.075 185 / 0.35);
+  --on-accent: oklch(0.99 0.01 185);
 }
 [data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] {
-  --action: #2f6a3a;
-  --action-survol: #1c592a;
-  --action-doux: #e4f0e5;
-  --action-doux-2: #d8e9da;
-  --action-bord: #a2c5a5;
-  --action-texte: #2f6a3a;
-  --focus: #2f6a3a;
+  --accent: oklch(0.47 0.09 150);
+  --accent-hover: oklch(0.42 0.09 150);
+  --accent-text: oklch(0.45 0.09 150);
+  --accent-soft: oklch(0.47 0.09 150 / 0.1);
+  --accent-line: oklch(0.47 0.09 150 / 0.35);
+  --on-accent: oklch(0.99 0.01 150);
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="olive"] {
+  --accent: oklch(0.49 0.09 110);
+  --accent-hover: oklch(0.44 0.09 110);
+  --accent-text: oklch(0.47 0.09 110);
+  --accent-soft: oklch(0.49 0.09 110 / 0.1);
+  --accent-line: oklch(0.49 0.09 110 / 0.35);
+  --on-accent: oklch(0.99 0.01 110);
 }
 [data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] {
-  --action: #5a4396;
-  --action-survol: #4a3283;
-  --action-doux: #edeafd;
-  --action-doux-2: #e4e0fb;
-  --action-bord: #bcb2e9;
-  --action-texte: #5a4396;
-  --focus: #5a4396;
+  --accent: oklch(0.46 0.12 295);
+  --accent-hover: oklch(0.41 0.12 295);
+  --accent-text: oklch(0.44 0.12 295);
+  --accent-soft: oklch(0.46 0.12 295 / 0.1);
+  --accent-line: oklch(0.46 0.12 295 / 0.35);
+  --on-accent: oklch(0.99 0.01 295);
 }
 [data-apparence="enseigne"][data-mode="nuit"] {
-  --fond: #241a13;
-  --fond-2: #22170b;
-  --surface: #33251b;
-  --surface-2: #302418;
-  --surface-3: #392c20;
-  --surface-4: #423529;
-  --bord: #4e4134;
-  --bord-2: #605345;
-  --bord-fort: #a99a8b;
-  --texte: #f1e7d3;
-  --texte-2: #e2d2b6;
-  --texte-3: #c8b99d;
-  --action: #d9b055;
-  --action-survol: #edc369;
-  --action-doux: #2c2619;
-  --action-doux-2: #372e1b;
-  --action-bord: #675222;
-  --action-texte: #f9cf74;
-  --sur-action: #241a13;
-  --marque: #d9b055;
-  --marque-plein: #d9b055;
-  --marque-texte: #deb55a;
-  --sur-marque: #241a13;
-  --danger-doux: #33211e;
-  --danger: #ffa393;
-  --danger-plein: #c35343;
-  --sur-danger: #ffffff;
-  --succes-doux: #24281d;
-  --succes: #a9c478;
-  --succes-plein: #a9c478;
-  --sur-succes: #241a13;
-  --avert-doux: #2f2418;
-  --avert: #f5ac50;
-  --avert-plein: #eda447;
-  --sur-avert: #241a13;
-  --info-doux: #22272c;
-  --info: #99bfdd;
-  --info-plein: #93b9d6;
-  --sur-info: #241a13;
-  --magie-doux: #28242f;
-  --magie: #ccadf8;
-  --magie-plein: #c4a5f0;
-  --sur-magie: #241a13;
-  --sur-etat: #241a13;
-  --pv: #9ccc6a;
-  --pv-piste: #392c20;
+  --nh: 55;
+  --bg: oklch(0.168 0.011 55);
+  --bg-sunk: oklch(0.145 0.01 55);
+  --surface: oklch(0.21 0.013 55);
+  --surface-2: oklch(0.243 0.015 55);
+  --surface-3: oklch(0.28 0.017 55);
+  --line: oklch(0.95 0.03 75 / 0.075);
+  --line-strong: oklch(0.95 0.03 75 / 0.14);
+  --text: oklch(0.94 0.012 80);
+  --text-2: oklch(0.78 0.018 75);
+  --text-3: oklch(0.67 0.02 70);
+  --accent: oklch(0.8 0.125 72);
+  --accent-hover: oklch(0.85 0.11 75);
+  --accent-text: oklch(0.83 0.12 75);
+  --accent-soft: oklch(0.8 0.125 72 / 0.13);
+  --accent-line: oklch(0.8 0.125 72 / 0.4);
+  --on-accent: oklch(0.22 0.04 55);
+  --marque: oklch(0.72 0.15 45);
+  --ok: oklch(0.76 0.12 145);
+  --ok-soft: oklch(0.76 0.12 145 / 0.14);
+  --mid: oklch(0.82 0.13 80);
+  --mid-soft: oklch(0.82 0.13 80 / 0.14);
+  --low: oklch(0.7 0.16 30);
+  --low-soft: oklch(0.7 0.16 30 / 0.14);
+  --verre: oklch(0.21 0.013 55 / 0.74);
+  --ombre: oklch(0.06 0.02 55);
+  --e-1: 0 0 0 1px oklch(1 0.02 75 / 0.06), 0 1px 2px oklch(0.06 0.02 55 / 0.45);
+  --e-2: 0 0 0 1px oklch(1 0.02 75 / 0.07), 0 4px 12px oklch(0.06 0.02 55 / 0.5);
+  --e-3: 0 0 0 1px oklch(1 0.02 75 / 0.08), 0 18px 48px oklch(0.06 0.02 55 / 0.65);
+  --halo: inset 0 1px 0 oklch(1 0.03 75 / 0.05);
+  --serif: 'Piazzolla', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 7;
+  --danger: #fc7c69;
+  --danger-plein: #f17260;
+  --sur-danger: #130e0a;
+  --succes: #7fc581;
+  --succes-plein: #7fc581;
+  --sur-succes: #130e0a;
+  --avert: #f0ba59;
+  --avert-plein: #f0ba59;
+  --sur-avert: #130e0a;
+  --info: #86beee;
+  --info-plein: #86beee;
+  --sur-info: #130e0a;
+  --magie: #c2a7f4;
+  --magie-plein: #c2a7f4;
+  --sur-magie: #130e0a;
+  --info-doux: oklch(0.78 0.09 245 / 0.12);
+  --magie-doux: oklch(0.78 0.11 300 / 0.12);
+  --sur-etat: #130e0a;
+  --marque-texte: #f0834e;
+  --sur-marque: #130e0a;
+  --marque-plein: #f0834e;
+  --bord-fort: #6d6a64;
   --joueur-1: #f2897c;
   --joueur-2: #e5974c;
   --joueur-3: #beac3d;
@@ -236,171 +193,46 @@
   --joueur-6: #49b7f1;
   --joueur-7: #9ea0fa;
   --joueur-8: #d78cd4;
-  --focus: #d9b055;
-  --cadre: #1c130d;
-  --cadre-2: #2a1c13;
-  --ardoise: #222b31;
-  --ardoise-2: #273137;
-  --craie: #eeece6;
-  --craie-2: #c4ccd1;
-  --laiton: #d9b055;
-  --laiton-clair: #e8c878;
-  --sur-laiton: #1a120c;
-}
-[data-apparence="enseigne"][data-mode="nuit"][data-accent="cuivre"] {
-  --action: #ecab86;
-  --action-survol: #ffbf9a;
-  --action-doux: #2e241e;
-  --action-doux-2: #3a2b23;
-  --action-bord: #6e4c39;
-  --action-texte: #ffc8a9;
-  --focus: #ecab86;
+  color-scheme: dark;
 }
 [data-apparence="enseigne"][data-mode="nuit"][data-accent="etain"] {
-  --action: #b9c4cf;
-  --action-survol: #ccd7e3;
-  --action-doux: #252728;
-  --action-doux-2: #2d2f32;
-  --action-bord: #50565c;
-  --action-texte: #cbd6e1;
-  --focus: #b9c4cf;
+  --accent: oklch(0.8 0.035 240);
+  --accent-hover: oklch(0.85 0.025 240);
+  --accent-text: oklch(0.84 0.025 240);
+  --accent-soft: oklch(0.8 0.035 240 / 0.13);
+  --accent-line: oklch(0.8 0.035 240 / 0.4);
+  --on-accent: oklch(0.21 0.035 240);
 }
 [data-apparence="enseigne"][data-mode="nuit"][data-accent="vert-de-gris"] {
-  --action: #7fc8b4;
-  --action-survol: #92dcc7;
-  --action-doux: #1f2926;
-  --action-doux-2: #23332e;
-  --action-bord: #385e54;
-  --action-texte: #98e2ce;
-  --focus: #7fc8b4;
+  --accent: oklch(0.79 0.08 180);
+  --accent-hover: oklch(0.84 0.07 180);
+  --accent-text: oklch(0.83 0.07 180);
+  --accent-soft: oklch(0.79 0.08 180 / 0.13);
+  --accent-line: oklch(0.79 0.08 180 / 0.4);
+  --on-accent: oklch(0.21 0.035 180);
 }
 [data-apparence="enseigne"][data-mode="nuit"][data-accent="bouteille"] {
-  --action: #8fcf9a;
-  --action-survol: #a2e3ad;
-  --action-doux: #202921;
-  --action-doux-2: #253327;
-  --action-bord: #3d5f43;
-  --action-texte: #a2e3ad;
-  --focus: #8fcf9a;
+  --accent: oklch(0.79 0.1 150);
+  --accent-hover: oklch(0.84 0.09 150);
+  --accent-text: oklch(0.83 0.09 150);
+  --accent-soft: oklch(0.79 0.1 150 / 0.13);
+  --accent-line: oklch(0.79 0.1 150 / 0.4);
+  --on-accent: oklch(0.21 0.035 150);
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="olive"] {
+  --accent: oklch(0.82 0.09 110);
+  --accent-hover: oklch(0.87 0.08 110);
+  --accent-text: oklch(0.86 0.08 110);
+  --accent-soft: oklch(0.82 0.09 110 / 0.13);
+  --accent-line: oklch(0.82 0.09 110 / 0.4);
+  --on-accent: oklch(0.21 0.035 110);
 }
 [data-apparence="enseigne"][data-mode="nuit"][data-accent="prunelle"] {
-  --action: #b9a8f0;
-  --action-survol: #ccbcff;
-  --action-doux: #272530;
-  --action-doux-2: #302c3c;
-  --action-bord: #574e74;
-  --action-texte: #d7cdff;
-  --focus: #b9a8f0;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --fond: #241a13;
-  --fond-2: #22170b;
-  --surface: #33251b;
-  --surface-2: #302418;
-  --surface-3: #392c20;
-  --surface-4: #423529;
-  --bord: #4e4134;
-  --bord-2: #605345;
-  --bord-fort: #a99a8b;
-  --texte: #f1e7d3;
-  --texte-2: #e2d2b6;
-  --texte-3: #c8b99d;
-  --action: #d9b055;
-  --action-survol: #edc369;
-  --action-doux: #2c2619;
-  --action-doux-2: #372e1b;
-  --action-bord: #675222;
-  --action-texte: #f9cf74;
-  --sur-action: #241a13;
-  --marque: #d9b055;
-  --marque-plein: #d9b055;
-  --marque-texte: #deb55a;
-  --sur-marque: #241a13;
-  --danger-doux: #33211e;
-  --danger: #ffa393;
-  --danger-plein: #c35343;
-  --sur-danger: #ffffff;
-  --succes-doux: #24281d;
-  --succes: #a9c478;
-  --succes-plein: #a9c478;
-  --sur-succes: #241a13;
-  --avert-doux: #2f2418;
-  --avert: #f5ac50;
-  --avert-plein: #eda447;
-  --sur-avert: #241a13;
-  --info-doux: #22272c;
-  --info: #99bfdd;
-  --info-plein: #93b9d6;
-  --sur-info: #241a13;
-  --magie-doux: #28242f;
-  --magie: #ccadf8;
-  --magie-plein: #c4a5f0;
-  --sur-magie: #241a13;
-  --sur-etat: #241a13;
-  --pv: #9ccc6a;
-  --pv-piste: #392c20;
-  --joueur-1: #f2897c;
-  --joueur-2: #e5974c;
-  --joueur-3: #beac3d;
-  --joueur-4: #6dc17b;
-  --joueur-5: #00c4bf;
-  --joueur-6: #49b7f1;
-  --joueur-7: #9ea0fa;
-  --joueur-8: #d78cd4;
-  --focus: #d9b055;
-  --cadre: #1c130d;
-  --cadre-2: #2a1c13;
-  --ardoise: #222b31;
-  --ardoise-2: #273137;
-  --craie: #eeece6;
-  --craie-2: #c4ccd1;
-  --laiton: #d9b055;
-  --laiton-clair: #e8c878;
-  --sur-laiton: #1a120c;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --action: #ecab86;
-  --action-survol: #ffbf9a;
-  --action-doux: #2e241e;
-  --action-doux-2: #3a2b23;
-  --action-bord: #6e4c39;
-  --action-texte: #ffc8a9;
-  --focus: #ecab86;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --action: #b9c4cf;
-  --action-survol: #ccd7e3;
-  --action-doux: #252728;
-  --action-doux-2: #2d2f32;
-  --action-bord: #50565c;
-  --action-texte: #cbd6e1;
-  --focus: #b9c4cf;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --action: #7fc8b4;
-  --action-survol: #92dcc7;
-  --action-doux: #1f2926;
-  --action-doux-2: #23332e;
-  --action-bord: #385e54;
-  --action-texte: #98e2ce;
-  --focus: #7fc8b4;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --action: #8fcf9a;
-  --action-survol: #a2e3ad;
-  --action-doux: #202921;
-  --action-doux-2: #253327;
-  --action-bord: #3d5f43;
-  --action-texte: #a2e3ad;
-  --focus: #8fcf9a;
-}
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
-  --action: #b9a8f0;
-  --action-survol: #ccbcff;
-  --action-doux: #272530;
-  --action-doux-2: #302c3c;
-  --action-bord: #574e74;
-  --action-texte: #d7cdff;
-  --focus: #b9a8f0;
+  --accent: oklch(0.78 0.1 295);
+  --accent-hover: oklch(0.83 0.09 295);
+  --accent-text: oklch(0.82 0.09 295);
+  --accent-soft: oklch(0.78 0.1 295 / 0.13);
+  --accent-line: oklch(0.78 0.1 295 / 0.4);
+  --on-accent: oklch(0.21 0.035 295);
 }
 /* </couleurs générées> */

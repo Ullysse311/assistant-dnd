@@ -40,7 +40,7 @@
   --t-heros-xl: clamp(3rem, 2rem + 3vw, 4.5rem);
   /* titres de page (4.0, finitions-c) : au téléphone, une taille fluide qui laisse tenir un mot de douze lettres sur la
      largeur que laisse au titre un portrait ou une image (la vue moins 10,5 rem : 222 px à 390 px), selon la chasse de la
-     police de titre de l'apparence (--titre-chasse : largeur en em d'un mot de douze lettres, 7,8 pour Pathway Extreme) ;
+     police de titre de l'apparence (--titre-chasse : largeur en em d'un mot de douze lettres, posée par les jetons générés depuis shared/apparences.js) ;
      34 px à la tablette, 41 à l'ordinateur (le haut de l'échelle du contrat). Au-delà, le titre passe à la ligne en
      syllabes plutôt que de couper un mot (plus bas, « titres de page »). */
   --t-titre-page: clamp(var(--t-l), calc((100vw - 10.5rem) / var(--titre-chasse, 7.8)), var(--t-3xl));

@@ -15,16 +15,9 @@
   --picto-vide: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M11 16h21v22a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z'/><path d='M32 21h4a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-4'/><path d='M11 16c-1-4 3-7 7-6 2-3 7-3 9 0 4-1 7 2 5 6'/><path d='M17 22v14M24 22v14'/></svg>");
 }
 
-/* ------------------------------------------------------------ typographie : l'affiche en bois, la craie */
-/* titres de page et noms (le personnage, la campagne) : caractère d'affiche en bois ; jamais le texte ni les boutons */
-[data-apparence="enseigne"] :is(.view-h h1, .couv h1) {
-  font-family: var(--police-affiche); font-weight: 400; letter-spacing: .01em; line-height: 1.12;
-}
-/* (au téléphone, jamais plus que la taille fluide des titres de page : un mot de douze lettres tient à côté du portrait) */
-[data-apparence="enseigne"] .view-h h1 { font-size: min(var(--t-xl), var(--t-titre-page)); }
-@media (min-width: 900px) { [data-apparence="enseigne"] .view-h h1 { font-size: var(--t-2xl); } }
-[data-apparence="enseigne"] .couv h1 { font-size: var(--t-2xl); }
-@media (min-width: 900px) { [data-apparence="enseigne"] .couv h1 { font-size: var(--t-3xl); } }
+/* ------------------------------------------------------------ typographie : la craie
+   premium-socle : plus d'affiche en bois (Holtwood One SC retirée) ; les titres de page et les noms suivent le socle, dans
+   la serif de Veillée (Piazzolla, correspondance.css), à la taille commune */
 /* titres des ardoises : à la craie (Shantell Sans, informalité et rebond pleins) */
 [data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .tv-order > h2, .ardoise h2) {
   font-family: var(--police-craie); font-variation-settings: var(--craie-axes); font-weight: 600; letter-spacing: .01em; text-transform: none; color: var(--craie);
@@ -96,9 +89,7 @@
 /* les lettres d'affiche sont larges : les initiales se tiennent dans l'anneau */
 [data-apparence="enseigne"] .pt-genere .pt-ini { font-size: 30cqw; letter-spacing: 0; }
 [data-apparence="enseigne"] .pt-genere .pt-ini[data-n="1"] { font-size: 44cqw; }
-/* titres de page : l'affiche en bois est large (un mot de douze lettres fait 10 em) : la taille fluide du téléphone en
-   tient compte (traitements.css, --t-titre-page) */
-[data-apparence="enseigne"] { --titre-chasse: 10; }
+/* titres de page : la chasse de la serif (--titre-chasse) est posée par les jetons générés (premium-socle) */
 
 /* ------------------------------------------------------------ ardoises : initiative, quêtes, session en cours
    L'ardoise est dite par des variables (--ardoise-fond, --ardoise-bord, --ardoise-ombre) que reprennent aussi les

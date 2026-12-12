@@ -3,10 +3,11 @@
 Cette charte dit à quoi ressemble le Grimoire et comment chaque élément s'y comporte. Tout chantier qui touche à l'apparence la suit ; les agents de revue visuelle (Forge, QA12) la prennent comme grille de lecture. Quand le code et la charte divergent, on corrige l'un ou l'autre dans le même commit : la charte décrit toujours l'état livré. Elle remplace la charte 3.0 « Atelier » (huit familles de thèmes).
 
 Fichiers de référence :
-- `shared/apparences.js` : le registre (apparences actives et « à venir », graines de couleur, accents, polices, traduction des anciens thèmes, préférences `prefs.look`) ;
+- `shared/apparences.js` : le registre et **le seul endroit des valeurs de la charte** (haut de gamme, étape 0) : jetons communs (`JETONS`), couleurs OKLCH de jour et de nuit de chaque apparence, accents, serif, table de report des accents, couche de correspondance des anciennes variables (`CORRESPONDANCE`), traduction des anciens thèmes, préférences `prefs.look` ;
 - `shared/couleurs.js` : OKLCH, échelles de 12 marches, WCAG 2 et APCA ;
-- `web/src/styles/apparences/socle.css` : les échelles communes du contrat et le pont des anciennes primitives (`--bg`, `--ink`, `--brand`…) ;
-- `web/src/styles/apparences/<apparence>.css` : rayons, ombres, polices, courbes, puis le bloc de couleurs généré (`node scripts/apparences.mjs`, jamais à la main) ;
+- `web/src/styles/apparences/socle.css` : les échelles communes du contrat (bloc généré), la densité, les tailles du téléphone ;
+- `web/src/styles/apparences/<apparence>.css` : les variables d'ornement qui restent aux costumes, puis le bloc de couleurs généré (`node scripts/apparences.mjs`, jamais à la main ; `--check` dit si une feuille est en retard) ;
+- `web/src/styles/apparences/correspondance.css` : anciennes variables (`--fond`, `--texte`, `--action`, `--brand`, `--ink`, `--elev-*`, `--esp-*`, `--t-*`, polices…) vers les rôles du contrat, en fin d'`app.css` (bloc généré, puis le contraste renforcé et les titres de page en serif) ;
 - `web/src/styles/apparences/<apparence>-perso.css` : la personnalité (matière, dessins, gestes), chargée avec l'apparence ;
 - `web/src/styles/apparences/composants.css` et `ecrans.css` : les composants communs et les écrans, sur les seuls jetons.
 
@@ -29,7 +30,19 @@ Trois principes :
 
 **Échelles communes** : espaces `--esp-1..8` (4, 8, 12, 16, 24, 32, 48, 64 px) ; tailles `--t-xs..4xl` (12, 14, 16, 19, 23, 28, 34, 41 px) ; rayons `--r-1`, `--r-2`, `--r-3`, `--r-plein` ; ombres `--elev-0..3` ; durées `--dur-1..3` (120, 200, 320 ms, nulles quand les animations sont coupées) et courbes `--courbe`, `--courbe-sortie` ; hauteur des contrôles `--h-ctrl` (36 px, 44 px au téléphone) ; mesure `--mesure` (72 caractères).
 
-**Réglages du joueur** (Réglages → Apparence, `prefs.look`, nettoyé par le serveur) : apparence de jour, apparence de nuit, jour ou nuit (appareil, jour, nuit, à l'heure), couleur des actions (6 par apparence), matière 0 à 3, densité, contraste renforcé, animations, repères décoratifs ; aperçu vivant de jour et de nuit. Posés sur `<html>` avant le premier rendu : `data-apparence`, `data-mode`, `data-accent`, `data-matiere`, `data-densite`, `data-contraste` (et `data-ecritures="sobres"`).
+**Réglages du joueur** (Réglages → Apparence, `prefs.look`, nettoyé par le serveur) : apparence de jour, apparence de nuit, jour ou nuit (appareil, jour, nuit, à l'heure), couleur des actions (6 par apparence), densité, contraste renforcé, animations (la matière et les repères décoratifs ne se règlent plus depuis l'étape 0 haut de gamme) ; aperçu vivant de jour et de nuit. Posés sur `<html>` avant le premier rendu : `data-apparence`, `data-mode`, `data-accent`, `data-matiere`, `data-densite`, `data-contraste` (et `data-ecritures="sobres"`).
+
+## 2 bis. Haut de gamme, étape 0 (jetons et polices)
+
+Les cinq apparences gardent leurs identifiants (`topo`, `enseigne`, `carnet`, `codex`, `taille-douce`) et prennent les noms, couleurs et polices du prototype haut de gamme : **Atlas** (pierre claire et bleu de Prusse ; serif Literata), **Veillée** / Vigil (charbon chaud et chandelle ; Piazzolla), **Sylve** / Sylvan (sauge et mousse ; Alegreya), **Arcanes** / Arcana (ardoise lavande, nuit d'indigo et d'or ; Brygada 1918), **Estampe** / Print (papier blanc, encre noire, sceau carmin ; Libre Caslon Text). Toutes écrivent l'outil en **Instrument Sans** (variable, romain et italique, latin et latin-ext, dans le socle) ; la serif, en coupe `wght` seule, se charge avec son apparence et sert aux titres de page (`h1`), aux titres héroïques et aux noms de lieux des cartes (`shared/encres.js`).
+
+- **Rôles du contrat** (générés pour chaque apparence et chaque mode) : `--bg`, `--bg-sunk`, `--surface`, `--surface-2`, `--surface-3`, `--line`, `--line-strong`, `--text`, `--text-2`, `--text-3`, `--accent` (+ `-hover`, `-text`, `-soft`, `-line`, `--on-accent`), `--marque`, `--ok`, `--mid`, `--low` (+ `-soft`), `--verre`, `--e-1..3` (ombres), `--halo`, `--serif`, `color-scheme`. Échelles : `--s-1..10` (4 à 64 px), `--r-1..5` (6, 8, 12, 16, 22 px) et `--r-plein`, `--t-12..56`, `--t-m` (15 px à l'ordinateur, 16 px au téléphone), `--dur-1..3`, `--ease`, `--ease-out`.
+- **Seuils** (`critique.md` du prototype, testés dans les dix combinaisons et pour chaque accent : `controler()`) : texte ≥ 4,5:1 sur les cinq fonds (`--bg`, `--bg-sunk`, `--surface` 1 à 3) et sur les fonds doux posés sur la page ou une carte, texte principal ≥ 7:1 ; `--marque`, `--accent`, `--mid`, `--bord-fort` et les couleurs de joueurs ≥ 3:1. Écarts au prototype, pour passer : états du jour plus sombres (ok 0,49, mid 0,62, low 0,52), `--text-3` de Veillée et d'Arcanes à 0,52 le jour, marque d'Arcanes à 0,64 le jour.
+- **Anciens rôles** : `--danger`, `--succes`, `--avert`, `--info`, `--magie` (et `-doux`, `-plein`, `--sur-…`), `--marque-texte`, `--bord-fort`, `--joueur-1..8` restent calculés (lisibles à 4,5:1 sur leurs fonds doux) ; le reste passe par `correspondance.css`.
+- **Accents** : six par apparence ; un accent qui n'existe plus prend la valeur de la table `REPORT_ACCENTS` (Atlas : glace → prusse ; Veillée : laiton → cuivre ; Arcanes : lapis → améthyste).
+- **Réglages** : la matière et les repères décoratifs ne se règlent plus ; la valeur enregistrée est lue et ignorée (`data-matiere="0"`, `data-ecritures="sobres"` toujours). Densité et contraste renforcé restent.
+- **Icônes de l'outil** : sprite `web/icons/lucide.svg` (Lucide, ISC, trait 1,75), écrit par `node scripts/icones.mjs --lucide`, appelé par `lucide(nom)` de `core/icons.js` ; les icônes de contenu restent celles de game-icons.net.
+- **Ce qui reste des costumes** : les sections 3 à 3 sexies décrivent les costumes d'avant ; leurs feuilles `*-perso.css` et `traitements.css` agissent encore là où elles ne dépendent ni de la matière ni des écritures, jusqu'au chantier « composants ». Les noms, couleurs et polices qu'elles citent sont remplacés par ceux de cette section.
 
 ## 3. Topo d'altitude (apparence par défaut)
 

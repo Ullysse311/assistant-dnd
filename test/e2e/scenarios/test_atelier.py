@@ -6,7 +6,8 @@ les grands titres). Liens depuis l'Aide et les Réglages. États vides utiles (i
 erreurs utiles (cause, remède, « Réessayer ») sur les écrans du wiki et du MJ. Faux serveur (mode démo)."""
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast, first_campaign_dashboard, set_prefs
 
-APPARENCES = ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']
+# premium-socle : l'ordre du registre est celui du prototype (Atlas, Veillée, Sylve, Arcanes, Estampe)
+APPARENCES = ['topo', 'enseigne', 'carnet', 'codex', 'taille-douce']
 COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide']
 
 
@@ -27,9 +28,12 @@ def atelier_familles(b):
     for c in COMPOSANTS:
         fams = p.eval_on_selector_all(f'#at-{c} .at-fam', '(els) => els.map((e) => e.dataset.apparence + "/" + e.dataset.mode)')
         assert fams == [f'{a}/jour' for a in APPARENCES], f'{c} : {fams}'
-    # chaque panneau prend bien la police et le fond de son apparence (pas ceux de la page)
+    # chaque panneau prend bien la serif et le fond de son apparence (pas ceux de la page) ; premium-socle : le texte est
+    # partout en Instrument Sans, seule la serif (titres de page) change d'une apparence à l'autre
     fonts = p.eval_on_selector_all('#at-type .at-in', '(els) => els.map((e) => getComputedStyle(e).fontFamily.split(",")[0])')
-    assert len(set(fonts)) == len(APPARENCES), f'polices des apparences : {fonts}'
+    assert set(fonts) == {'"Instrument Sans"'}, f'police du texte : {fonts}'
+    serifs = p.eval_on_selector_all('#at-type .at-in', '(els) => els.map((e) => getComputedStyle(e).getPropertyValue("--serif").split(",")[0].trim())')
+    assert len(set(serifs)) == len(APPARENCES), f'serifs des apparences : {serifs}'
     fonds = p.eval_on_selector_all('#at-carte .at-in', '(els) => els.map((e) => getComputedStyle(e).backgroundColor)')
     assert len(set(fonds)) == len(APPARENCES), f'fonds des apparences : {fonds}'
     bad = low_contrast(p)
