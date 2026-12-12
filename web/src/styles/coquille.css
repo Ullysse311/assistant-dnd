@@ -2,15 +2,18 @@
    core/shell.js, design/premium/contrat.md § 5, prototype css/app.css (.side, .haut, .onglets, .haut-tel, .onglets-tel,
    .barre-bas). Sélecteurs ancrés sur les identifiants (#app, #rail, #top, #subnav, #tabs) : ils passent devant les
    règles de composants et des costumes quel que soit l'ordre d'assemblage. Valeurs : rôles du contrat.
-   Téléphone (< 900 px) : en-tête collant (sceau et synchro, écran et campagne, actions), pilules de l'espace, bandeau du
-   personnage ; barre de cinq espaces en bas (verre, zone sûre). PC : barre latérale de 256 px (#app.rail-wide) ou rail
-   de 72 px ; en-tête givré de 56 px (fil d'Ariane, onglets segmentés, actions). */
+   Téléphone (< 900 px) : en-tête collant (sceau et synchro, écran et campagne, deux actions et « … »), pilules de
+   l'espace (et pastille d'un sondage ouvert au bout de leur rang), bandeau du personnage ; barre de cinq espaces en bas
+   (verre, zone sûre). Le nom de l'écran n'est jamais coupé : il passe à la ligne entre deux mots (premium-finitions).
+   PC : barre latérale de 256 px (#app.rail-wide) ou rail de 72 px ; en-tête givré de 56 px (fil d'Ariane, onglets
+   segmentés, actions) ; sur Ce soir et Personnage, le bandeau du personnage, en seconde ligne quand la place manque ou
+   qu'il a des états à montrer (premium-finitions). */
 
 #app { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
 #app > .main { display: flex; flex-direction: column; min-height: 100dvh; min-width: 0; }
 #rail, #app.bare #top, #app.bare #tabs { display: none; }
-#app .sr, #sync > b, #rail .hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#top .top-t b, #top .top-t small, #rail .rail-camp-t b, #rail .rail-i > span, #rail .rail-perso-t b, #rail .rail-moi-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app .sr, #sync > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#top .top-t b, #top .top-t small, #rail .rail-camp-t :is(b, small), #rail .rail-i > span, #rail :is(.rail-perso-t, .rail-moi-t) :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* verre : en-tête et barre du bas */
 #top, #tabs { background: color-mix(in oklch, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
   box-shadow: none; --focus: var(--accent); --focus-halo: transparent; }
@@ -33,15 +36,16 @@
 #top.has-hud { --h-hud: 8rem; }
 #top.has-banner { --h-ban: 19rem; }
 #top::after { display: none; }
-#top .top-row { display: grid; grid-template-columns: auto minmax(0, max-content) auto minmax(auto, 1fr) max-content; grid-template-areas: "sync titre help pills actions" "sub sub sub sub sub" "hud hud hud hud hud";
+#top .top-row { display: grid; grid-template-columns: auto minmax(0, max-content) auto minmax(0, 1fr) max-content;
+  grid-template-areas: "sync titre help . actions" "sub sub sub sub sub" "hud hud hud hud hud";
   align-items: center; gap: 0 var(--s-1); min-height: 56px; --focus: var(--accent); --focus-halo: transparent; }
-#top .top-row > #sync { grid-area: sync; } #top .top-row > .top-t { grid-area: titre; } #top .top-row > .top-pills { grid-area: pills; }
+#top .top-row > #sync { grid-area: sync; } #top .top-row > .top-t { grid-area: titre; } #top .top-row > .top-pills { grid-area: sub; align-self: start; }
 #top .top-row > .top-r { grid-area: actions; } #top .top-row > .top-help { grid-area: help; } #top .top-row > .top-pills { justify-self: end; } #top .top-row > #subnav { grid-area: sub; } #top .top-row > .top-hud { grid-area: hud; }
 #top .top-t { display: flex; flex-direction: column; min-width: 0; padding: var(--s-1) 2px; line-height: 1.2; }
 #top .top-t b { font: 600 var(--t-15)/1.2 var(--sans); color: var(--text); }
 #top .top-t small { font-size: var(--t-12); color: var(--text-3); opacity: 1; }
 /* très petit téléphone : le titre passe sous la ligne des actions plutôt que d'être coupé à quelques lettres */
-@container top (max-width: 21rem) { #top .top-row { grid-template-areas: "sync . help pills actions" "titre titre titre titre titre" "sub sub sub sub sub" "hud hud hud hud hud"; } #top .top-t { padding-top: 0; } }
+@container top (max-width: 21rem) { #top .top-row { grid-template-areas: "sync . help . actions" "titre titre titre titre titre" "sub sub sub sub sub" "hud hud hud hud hud"; } #top .top-t { padding-top: 0; } }
 #top .top-r { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 /* « * { min-width: 0 } » (base) : les actions, les pastilles et le « ? » gardent leur largeur ; le fil et les onglets cèdent */
 #top :is(.top-r, .top-r > *, .top-pills, .top-pill, .top-help) { flex: none; }
@@ -57,16 +61,16 @@
 #top .top-banner { margin: 0 0 var(--s-2); min-width: 0; --focus: var(--accent); --focus-halo: transparent; }
 #top .top-hud { min-width: 0; padding-bottom: var(--s-2); }
 #top .top-hud .hud-states { padding-top: var(--s-1); }
-/* bandeau du personnage (téléphone, rail compact) et dans la carte « moi » (barre latérale) */
-:is(#top, #rail) .hud { padding: 0; gap: var(--s-1); border: 0; border-radius: 0; background: none; box-shadow: none; }
+/* bandeau du personnage dans l'en-tête (Ce soir, Personnage) */
+#top .hud { padding: 0; gap: var(--s-1); border: 0; border-radius: 0; background: none; box-shadow: none; }
 #top .hud-main { min-height: 40px; gap: var(--s-1); }
-:is(#top, #rail) :is(.hud-hp, .hud-stat) { min-height: max(40px, var(--h-ctrl)); border-radius: var(--r-2); background: var(--surface-2); color: var(--text); }
+#top :is(.hud-hp, .hud-stat) { min-height: max(40px, var(--h-ctrl)); border-radius: var(--r-2); background: var(--surface-2); color: var(--text); }
 #top .hud-hp { min-width: 120px; padding: 2px var(--s-2) 6px; }
 #top .hud-stat { min-width: 44px; }
-:is(#top, #rail) :is(.hud-name, .hud-hpn small, .hud-stat small) { font-size: var(--t-12); color: var(--text-2); }
-:is(#top, #rail) .hud-hpn b { font: 600 var(--t-20)/1.1 var(--sans); }
-:is(#top, #rail) .hud-stat b { font-size: var(--t-15); font-weight: 600; }
-:is(#top, #rail) .hud-bar { height: 4px; background: var(--surface-3); }
+#top :is(.hud-name, .hud-hpn small, .hud-stat small) { font-size: var(--t-12); color: var(--text-2); }
+#top .hud-hpn b { font: 600 var(--t-20)/1.1 var(--sans); }
+#top .hud-stat b { font-size: var(--t-15); font-weight: 600; }
+#top .hud-bar { height: 4px; background: var(--surface-3); }
 /* sceau (thème) et synchro : la pastille d'état dans le coin du sceau */
 :is(#sync, #rail .rail-camp) .emblem { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(160deg, color-mix(in oklch, var(--marque) 88%, white), var(--marque));
   color: var(--on-accent); box-shadow: var(--halo); }
@@ -75,6 +79,11 @@
 #sync:is([data-state="offline"], [data-state="pending"]) > i { background: var(--low); }
 #sync[data-state="conflict"] > i { background: var(--mid); }
 @media (max-width: 899px) {
+  /* le nom de l'écran n'est jamais coupé (premium-finitions) : deux lignes au besoin, entre deux mots ; seul le nom de la
+     campagne, dessous, s'abrège. La pastille d'un sondage ouvert est au bout du rang des pilules de l'espace : la
+     première ligne garde le sceau, le titre, l'aide, deux actions et « … », comme le prototype. */
+  #top .top-t b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: normal; hyphens: none; line-height: 1.15; }
+  #top.has-pills #subnav .subnav-tabs { margin-right: calc(44px + var(--s-2)); }
   /* repli au défilement : la ligne du titre et les pilules s'effacent, le bandeau du personnage reste (--repli mesuré) */
   #top[data-replie] { transform: translateY(var(--repli, -100%)); }
   #top .top-pill { min-width: 44px; min-height: 44px; justify-content: center; }
@@ -124,14 +133,30 @@
   #app:not(.bare) #tabs { display: none; }
   #app:not(.bare) #view { padding: var(--s-6) var(--s-7) var(--s-9); }
   #top { padding: 0 var(--s-6) 0 var(--s-7); --h-sub: 0rem; --h-hud: 0rem; }
-  #top .top-row { display: flex; gap: var(--s-2); }
+  #top .top-row { display: flex; flex-wrap: wrap; gap: 0 var(--s-2); }
   #top :is(.iconbtn, .top-help) { min-width: 34px; min-height: 34px; }
   #top .iconbtn .ic { width: 18px; height: 18px; }
   #top .top-t { padding: 0; }
   #top.has-sub:not(.sans-onglets) .top-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* première ligne de 56 px, même quand les onglets ou le bandeau passent dessous */
+  #top .top-row > :is(.top-t, #subnav) { min-height: 56px; }
+  #top .top-row > .top-t { justify-content: center; }
+  #top .top-row > #subnav { display: flex; align-items: center; justify-content: flex-start; }
+  #top .top-row > .top-pills { align-self: center; }
   #top .top-row > .top-hud { flex: none; margin-left: auto; padding: 0; }
   #top .top-row > .top-hud .hud-states { display: none; }
   #top .top-row > .top-hud ~ .top-r { margin-left: var(--s-2); }
+  #top .top-row > .top-hud .hud { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
+  #top .top-row > .top-hud .hud-hp { flex: none; width: 168px; min-width: 0; }
+  /* placés par core/shell.js (placerEntete) selon la place (premium-finitions) : onglets en seconde ligne, entiers, et
+     nom de l'écran en tête ; bandeau dessous (avec ses états : états, concentration, 0 PV) */
+  #top[data-onglets="dessous"] .top-row > #subnav { order: 1; flex: 1 0 100%; min-height: 0; padding-bottom: var(--s-2); }
+  #top[data-onglets="dessous"] .top-row > .top-t { position: static; width: auto; height: auto; overflow: visible; clip-path: none; flex: 0 1 auto; }
+  #top[data-bandeau="dessous"] .top-row > .top-hud { order: 2; flex: 1 0 100%; margin: 0; padding: 0 0 var(--s-2); }
+  #top[data-bandeau="dessous"] .top-row > .top-hud .hud-states { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: 0; }
+  #top[data-bandeau="dessous"] .top-row > .top-hud ~ .top-r { margin-left: auto; }
+  /* fil effacé à l'œil seulement : toujours lu, et sa largeur reste mesurable (placerEntete) */
+  #top[data-fil="dessous"]:not([data-onglets]) #subnav:not(.crumbs-only) .crumbs { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #top .btn-claude { display: inline-flex; align-items: center; gap: var(--s-2); height: 34px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: none; color: var(--text-2);
     font: 500 var(--t-14)/1 var(--sans); cursor: pointer; }
   #top .btn-claude .ic { width: 16px; height: 16px; }
@@ -140,7 +165,8 @@
   #subnav { flex: 0 1 auto; padding: 0; }
   #top.sans-onglets #subnav { flex: 1 1 auto; }
   #subnav .subnav-in { flex-direction: row; align-items: center; gap: var(--s-3); }
-  #subnav .crumbs { flex: 0 1 auto; min-width: min(30%, 15rem); margin: 0; font-size: var(--t-14); color: var(--text-3); }
+  /* le fil d'Ariane cède sa place avant les onglets, qui restent entiers (premium-finitions : 900 à 999 px) */
+  #subnav .crumbs { flex: 0 1000 auto; min-width: 0; margin: 0; font-size: var(--t-14); color: var(--text-3); }
   #subnav .subnav-tabs { flex: 0 1 auto; min-width: 0; gap: 0; padding: 3px; border-radius: var(--r-3); background: var(--surface-3); -webkit-mask-image: none; mask-image: none; }
   #subnav .stab, #subnav .stab-tout { height: 30px; min-height: 30px; margin: 0; padding: 0 var(--s-3); border-radius: 9px; background: none; }
   #subnav .stab > span:first-child { height: auto; padding: 0; background: none; }
@@ -199,20 +225,18 @@
   #rail .mini-pv > i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
   #rail .mini-pv.moyen > i { background: var(--mid); }
   #rail .mini-pv.bas > i { background: var(--low); }
-  #rail .rail-moi { display: flex; flex-direction: column; gap: var(--s-2); padding: 10px; border-radius: var(--r-3); background: var(--surface); box-shadow: var(--e-1); }
-  #rail .rail-moi-h { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-  #rail .rail-moi-av { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); }
+  /* carte « moi » : portrait, nom, une ligne « PV, CA » et sa mini-barre, réglages (prototype .moi ; premium-finitions) */
+  #rail .rail-moi { padding: var(--s-3); border-radius: var(--r-3); background: var(--surface); box-shadow: var(--e-1); }
+  #rail .rail-moi-h { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); }
+  #rail .rail-moi-h > .portrait { width: 40px; height: 40px; }
+  #rail .rail-moi-av { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); }
+  .rail-wide #rail .rail-moi-t b { font-weight: 600; }
+  #rail .rail-moi-t .mini-pv { margin-top: 6px; }
   #rail a.rail-moi-t:hover b { text-decoration: underline; text-underline-offset: 2px; }
+  /* « À la table » : portraits ronds, comme le prototype */
+  #rail .rail-perso .portrait { width: 28px; height: 28px; border-radius: 50%; }
   .rail-wide #rail .rail-pied { flex-direction: row; justify-content: space-between; padding: var(--s-2) var(--s-1) 0; border-top: 0; }
   .rail-wide #rail #sync { padding: 0 var(--s-2); }
   .rail-wide #rail #sync > b { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  /* bandeau dans la carte « moi » : les PV sur toute la largeur, puis CA, inspiration, emplacements */
-  #rail .hud-main { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1); }
-  #rail .hud-main > .hud-hp { grid-column: 1 / -1; min-width: 0; padding: 2px var(--s-2) 6px; }
-  #rail .hud-stats { display: contents; }
-  #rail .hud-stat, #rail .hud-hp { min-width: 0; min-height: 36px; }
-  #rail .hud-hpn b { font-size: var(--t-15); }
-  #rail .hud-stat .ic { width: 16px; height: 16px; }
-  #rail .hud-states { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 }
 @media (min-width: 1600px) { #top .top-banner { max-width: var(--largeur-utile, 1560px); } }

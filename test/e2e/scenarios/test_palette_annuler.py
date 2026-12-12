@@ -151,8 +151,17 @@ def t_palette(b):
     p.keyboard.press('Enter'); settle(p, 600)
     assert p.locator('dialog.sheet[open] #pal-q').count() == 1
     p.keyboard.press('Escape'); settle(p, 300)
-    # téléphone : la loupe de l'en-tête ouvre la palette
+    # téléphone : deux actions dans l'en-tête, comme le prototype (4.0, premium-finitions) : avec quelque chose à annuler
+    # (les PV ci-dessus), « Annuler » prend la place de la loupe et la recherche est dans le menu « … », d'où elle ouvre la
+    # même palette ; rien à annuler (page rechargée : la pile vit dans l'onglet) → la loupe de l'en-tête ouvre la palette
     p.set_viewport_size({'width': 390, 'height': 844}); settle(p, 400)
+    assert p.locator('#top [data-a="undo"]:not([disabled])').count() == 1 and p.locator('#top [data-key="find"]').count() == 0
+    p.click('#top [data-a="menu-open"]'); p.wait_for_selector('dialog.sheet[open] .menu-sheet [data-a="palette-open"]', timeout=3000)
+    p.click('dialog.sheet[open] .menu-sheet [data-a="palette-open"]'); settle(p, 400)
+    assert p.locator('dialog.sheet[open] #pal-q').count() == 1, 'la recherche du menu ouvre la palette'
+    p.keyboard.press('Escape'); settle(p, 300)
+    p.reload(); p.wait_for_selector('#top [data-key="find"]', timeout=10000); settle(p, 600)
+    assert p.locator('#top [data-a="undo"]').count() == 0
     p.click('#top [data-key="find"]'); settle(p, 400)
     assert p.locator('dialog.sheet[open] #pal-q').count() == 1
     p.type('#pal-q', 'sac', delay=15); settle(p, 300)

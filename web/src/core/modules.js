@@ -6,7 +6,7 @@
      Le client ne fait que refléter : le serveur refuse de toute façon (server/lib/modules.js).
    - Vocabulaire : titres remplacés (espace « Marches », écran et module des expéditions) et variables {guild}, {tithe},
      {Tithe} des textes (dîme). */
-import { offModules, offViews, offWidgets, offPanels, moduleOfView, vocabWord, capFirst, offCause, offList, VOCAB_DEFAULTS } from '../../../shared/modules.js';
+import { offModules, offViews, offWidgets, offPanels, moduleOfView, vocabWord, capFirst, offCause, offList, VOCAB_DEFAULTS, OUTILS_MJ } from '../../../shared/modules.js';
 import { setVocab, t, getLang, loadLang } from './i18n.js';
 
 const EMPTY = new Set();
@@ -71,6 +71,16 @@ export const moduleOn = (id) => !id || !state.off.has(id);
 export const viewOn = (id) => !state.views.has(id);
 export const widgetOn = (type) => !state.widgets.has(type);
 export const panelOn = (type) => !state.panels.has(type);
+/**
+ * 4.0 (premium-finitions) : type de la campagne affichée, écrit sous son nom dans la barre latérale (prototype) :
+ * 'wm' quand les expéditions sont allumées (West Marches), 'joueurs' quand les outils du MJ sont éteints (préréglage
+ * « Entre joueurs »), sinon 'classic' ; null hors campagne.
+ */
+export function typeCampagne() {
+  if (!state.settings) return null;
+  if (!state.off.has('expeditions')) return 'wm';
+  return OUTILS_MJ.every((id) => state.off.has(id)) ? 'joueurs' : 'classic';
+}
 /** Écrans éteints (pour core/spaces.js visibleSpaces). */
 export const offViewIds = () => state.views;
 /** Module éteint par le MJ qui masque cet écran (le parent pour un module enfant), ou null. */

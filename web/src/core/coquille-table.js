@@ -4,23 +4,38 @@
    hors du socle. Aucune requête en plus : la liste des personnages et la session en cours sont déjà lues par l'écran
    de campagne (makeCtx) et la cloche. */
 import { esc } from './util.js';
-import { t, th } from './i18n.js';
+import { t, th, termText } from './i18n.js';
 import { href } from './router.js';
 import { hooks } from './shell.js';
 import { portraitHtml } from './portrait.js';
-import { aLaTable, pvDe } from './coquille-table-regles.js';
+import { aLaTable, pvDe, classesDe } from './coquille-table-regles.js';
+import { getClass } from '../../../shared/rules/classes.js';
 import { pickLive } from '../views/_soiree-logic.js';
 import { hpWord } from '../views/_soiree.js';
+
+/** Classes et niveaux, dans les termes choisis par le joueur : « Moine 4 », « Rogue (Roublard) 3 / Fighter (Guerrier) 1 ». */
+const classeNiveau = (c) => classesDe(c).map((x) => {
+  const k = getClass(x.id);
+  const nom = k ? termText(k.en, k.fr) : x.en || x.fr ? termText(x.en || x.fr, x.fr || x.en) : '';
+  return [nom, x.level || ''].filter(Boolean).join(' ');
+}).filter(Boolean).join(' / ');
 
 /** @param {any} ctx @param {any} c */
 function ligne(ctx, c) {
   const pv = pvDe(c);
   const mot = pv.etat ? hpWord(pv.etat) : '';
   const chiffres = pv.cur != null ? t('coq.table.hp', { cur: pv.cur, max: pv.max }) : '';
-  const sous = chiffres || mot;
+  // 4.0 (premium-finitions) : sous le nom, la classe et le niveau, comme le prototype ; les PV (chiffres ou état) passent
+  // dans l'infobulle et le texte lu de la mini-barre
+  const pvHtml = chiffres ? esc(chiffres) : mot;
+  const motTexte = pv.etat ? (pv.etat === 'bloodied' ? termText('Bloodied', 'En péril') : t('soiree.hp.' + pv.etat)) : '';
+  const pvTexte = chiffres || motTexte;
+  const classes = classeNiveau(c);
   const ton = pv.etat === 'down' || pv.etat === 'dead' ? ' bas' : pv.etat === 'bloodied' ? ' moyen' : '';
-  const barre = pv.pct != null ? `<span class="mini-pv${ton}" aria-hidden="true"><i style="width:${pv.pct}%"></i></span>` : '';
-  return `<a class="rail-perso" data-key="tp-${esc(c.id)}" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id }))}">${portraitHtml(c, { taille: 'xs', cadre: false, cid: ctx.cid })}<span class="rail-perso-t"><b>${esc(c.name || '')}</b>${sous ? `<small class="num">${sous}</small>` : ''}</span>${barre}</a>`;
+  const pvLong = pvTexte ? t('pf.table.pv', { name: c.name || '', pv: pvTexte }) : '';
+  const barre = pv.pct != null ? `<span class="mini-pv${ton}"${pvLong ? ` title="${esc(pvLong)}"` : ''} aria-hidden="true"><i style="width:${pv.pct}%"></i></span>` : '';
+  const sous = classes ? `<small class="num">${esc(classes)}</small>${pvHtml ? `<span class="sr">, ${pvHtml}</span>` : ''}` : pvHtml ? `<small class="num">${pvHtml}</small>` : '';
+  return `<a class="rail-perso" data-key="tp-${esc(c.id)}" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id }))}">${portraitHtml(c, { taille: 'xs', cadre: false, cid: ctx.cid })}<span class="rail-perso-t"><b>${esc(c.name || '')}</b>${sous}</span>${barre}</a>`;
 }
 
 hooks.table = (ctx) => {
