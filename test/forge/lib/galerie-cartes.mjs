@@ -1,6 +1,6 @@
 // Banc visuel (4.0, chantier banc-visuel) : données des cartes de la galerie, produites par les VRAIS générateurs du
-// Grimoire (shared/mapgen.js : donjon, grotte, région, chacun en cases carrées et en hexagones) pour chaque graine, plus
-// un plan de lieu (shared/plan.js : murs fins, portes de chaque sorte, fenêtres, sols, mobilier, lumières) posé sur les
+// Grimoire (shared/mapgen.js : donjon, grotte, région, chacun en cases carrées et en hexagones, monde, village et ville)
+// pour chaque graine, plus un plan de lieu (shared/plan.js : murs fins, portes de chaque sorte, fenêtres, sols, mobilier, lumières) posé sur les
 // salles d'un donjon généré. Utilisé par test/forge/lib/galerie_cartes.py (partie « galerie » de QA9) :
 //   node test/forge/lib/galerie-cartes.mjs --graines=a,b,c   → JSON { cartes: [{ cle, titre, genre, graine, data }], atlas }
 // Aucun appel réseau ; rien de ceci n'est livré.
@@ -18,6 +18,9 @@ export const GENERATEURS = [
   ['region-carre', { type: 'hex', grid: 'square', cols: 24, rows: 18 }, 'Région (cases carrées)'],
   // 4.0 (cartes-v4-2) : carte du monde (continents, mers, chaînes de montagnes, villes rares)
   ['monde', { type: 'world', grid: 'hex', cols: 40, rows: 28 }, 'Monde (hexagones)'],
+  // 4.0 (lieux-ville) : villes et villages (la taille donne les dimensions ; cases carrées de 3 m)
+  ['village', { type: 'town', taille: 'village' }, 'Village'],
+  ['ville', { type: 'town', taille: 'ville' }, 'Ville murée'],
 ];
 
 const SOLS = ['parquet', 'pierre', 'paves', 'tapis', 'marbre', 'carrelage', 'terre', 'paille'];
