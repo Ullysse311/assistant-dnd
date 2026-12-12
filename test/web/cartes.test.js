@@ -11,16 +11,26 @@ import fs from 'node:fs';
 const elements = (svg) => (svg.match(/<(path|rect|text|circle|polyline|ellipse)\b/g) || []).length;
 const pt = (m, i) => { const [x, y] = cellCenter(m, i); return { x: x / m.width, y: y / m.height }; };
 
+// Durée robuste (finitions-c) : le meilleur de plusieurs passages (un pic de charge passager ne compte pas), comparé à un
+// budget de 600 ms rapporté à une référence mesurée dans le même processus (la petite carte) quand la machine entière est
+// ralentie. Un rendu qui suivrait le nombre de cases au carré (25 fois plus de cases : plus de 600 fois plus long) échoue toujours.
+const meilleur = (n, f) => {
+  let m = Infinity;
+  for (let i = 0; i < n; i++) { const t0 = performance.now(); f(); m = Math.min(m, performance.now() - t0); }
+  return m;
+};
+
 test('rendu : une poignée d’éléments quelle que soit la taille, reproductible', () => {
   for (const type of ['dungeon', 'cave', 'hex']) {
     const small = generate({ type, cols: type === 'hex' ? 12 : 30, rows: type === 'hex' ? 9 : 24, seed: 'r' });
     const big = generate({ type, cols: type === 'hex' ? 60 : 150, rows: type === 'hex' ? 45 : 110, seed: 'r' });
     const a = mapSvg(small, { key: 't', view: 'full' });
     assert.equal(a, mapSvg(small, { key: 't', view: 'full' }), 'même entrée, même SVG');
-    const t0 = performance.now();
-    const b = mapSvg(big, { key: 't', view: 'full' });
-    const ms = performance.now() - t0;
-    assert.ok(ms < 600, `${type} : rendu en ${ms.toFixed(0)} ms`);
+    const ref = meilleur(5, () => mapSvg(small, { key: 't', view: 'full' }));
+    let b = '';
+    const ms = meilleur(3, () => { b = mapSvg(big, { key: 't', view: 'full' }); });
+    const budget = Math.max(600, 40 * ref);
+    assert.ok(ms < budget, `${type} : rendu en ${ms.toFixed(0)} ms (budget ${budget.toFixed(0)} ms, petite carte en ${ref.toFixed(1)} ms)`);
     // un chemin par couche et par bande de 6 lignes : le nombre d'éléments ne suit pas le nombre de cases
     const bound = 30 + 18 * Math.ceil(big.rows / 6) + big.symbols.length + big.labels.length;
     assert.ok(elements(b) < bound && elements(b) < big.n / 12, `${type} : ${elements(b)} éléments pour ${big.n} cases`);

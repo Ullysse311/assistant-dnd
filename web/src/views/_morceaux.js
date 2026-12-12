@@ -216,6 +216,10 @@ const VUS = (ctx) => `gdg.mx.vus:${ctx.me?.id || ''}:${ctx.cid || ''}`;
 function vus(ctx) { try { return JSON.parse(localStorage.getItem(VUS(ctx)) || '{}') || {}; } catch { return {}; } }
 function noter(ctx, docId, ids) { try { const v = vus(ctx); v[docId] = ids.slice(0, 50); const ks = Object.keys(v); if (ks.length > 200) delete v[ks[0]]; localStorage.setItem(VUS(ctx), JSON.stringify(v)); } catch { /* stockage refusé */ } }
 
+/* Dernière arrivée sur le document ouvert ({ doc, sorte }) : rendue dans le gabarit (data-moment), pour qu'un rendu
+   suivant (temps réel, liste rafraîchie) ne retire pas le liseré posé à l'arrivée ; oubliée quand on ouvre ou ferme. */
+let arrivee = null;
+
 /** Morceaux arrivés depuis la dernière fois sur cet appareil : révélation animée (grand moment, éclat ou phrase). */
 function revelerNouveaux(ctx, st) {
   const doc = st.document;
@@ -228,10 +232,9 @@ function revelerNouveaux(ctx, st) {
   const phrase = ctx.t('monde.mx.arrived', { n: neufs.length, title: doc.title });
   dire(phrase);
   const sorte = sorteMoment();
+  arrivee = { doc: doc.id, sorte };
+  if (sorte === 'none') return;
   setTimeout(() => {
-    const box = document.querySelector(`[data-key="mx-${CSS.escape(doc.id)}"]`);
-    if (box) box.dataset.moment = sorte;
-    if (sorte === 'none') return;
     neufs.forEach((p, k) => {
       const el = document.querySelector(`[data-mx-piece="${CSS.escape(p.id)}"]`);
       if (!el?.animate) return;
@@ -314,7 +317,8 @@ export function sectionHtml(ctx) {
   const held = kind === 'riddle' ? null : gm ? st.pieces.filter((p) => p.visibility !== 'gm').length : st.pieces.length;
   revelerNouveaux(ctx, st);
   const corps = kind === 'map' ? carte(ctx, st, gm) : kind === 'riddle' ? enigme(ctx, st, gm) : lettre(ctx, st, gm);
-  return `<section class="card mx-doc" data-key="mx-${esc(doc.id)}" data-kind="${kind}" aria-labelledby="mx-h-${esc(doc.id)}">
+  const moment = arrivee?.doc === doc.id ? ` data-moment="${esc(arrivee.sorte)}"` : '';
+  return `<section class="card mx-doc" data-key="mx-${esc(doc.id)}" data-kind="${kind}"${moment} aria-labelledby="mx-h-${esc(doc.id)}">
     <div class="row between"><h2 id="mx-h-${esc(doc.id)}" class="mj-h2">${icon(KIND_ICON[kind])} ${esc(doc.title)}</h2><button type="button" class="iconbtn" data-a="mx-fermer" aria-label="${th('ui.close')}">${icon('x')}</button></div>
     ${held !== null ? `<p class="small muted" data-key="mx-count">${th(gm ? 'monde.mx.givenCount' : 'monde.mx.heldCount', { k: held, n: st.n })}</p>` : ''}
     ${corps}</section>`;
@@ -323,8 +327,8 @@ export function sectionHtml(ctx) {
 /** Actions et formulaires de l'écran Documents. */
 export const morceauxActions = {
   'mx-new': (el, ctx) => preparer(ctx),
-  'mx-ouvrir': (el, ctx) => ctx.set({ mx: el.dataset.id, mxMsg: null }),
-  'mx-fermer': (el, ctx) => ctx.set({ mx: null, mxMsg: null }),
+  'mx-ouvrir': (el, ctx) => { arrivee = null; ctx.set({ mx: el.dataset.id, mxMsg: null }); },
+  'mx-fermer': (el, ctx) => { arrivee = null; ctx.set({ mx: null, mxMsg: null }); },
   'mx-donner': (el, ctx) => {
     const st = ctx.store.get(docKey(ctx, el.dataset.doc));
     if (!st) return;

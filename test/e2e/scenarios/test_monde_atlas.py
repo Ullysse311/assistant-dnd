@@ -425,10 +425,11 @@ def t_lettre(b):
             tv.wait_for_selector('.tv[data-key="tv"]', timeout=10000); settle(tv, 800)
             assert 'Meet me at the old mill' not in tv.evaluate("document.body.innerText")
             # le deuxième à toute la table : la lettre se complète sous les yeux du joueur (éclat : un grand moment par minute)
-            pj.evaluate('() => { document.querySelector(".mx-doc").removeAttribute("data-moment"); }')
+            # (attente sur l'état : le deuxième morceau affiché et le moment « éclat » rendu avec lui, sans délai fixé)
             donner_ui(pn, f'.mx-bande-w[data-mx-piece="{p1}"]', 'group')
-            pj.wait_for_function('document.querySelectorAll(".mx-lettre [data-mx-piece]").length === 2', timeout=8000)
-            pj.wait_for_selector('.mx-doc[data-moment]', timeout=5000); settle(pj, 1400)
+            pj.wait_for_function('document.querySelectorAll(".mx-lettre [data-mx-piece]").length === 2 && document.querySelector(".mx-doc")?.dataset.moment === "flash"', timeout=15000)
+            # le liseré de l'arrivée tient aux rendus suivants (temps réel, liste rafraîchie) : il est dans le gabarit
+            pj.evaluate('window.__GDG.app.render()'); settle(pj, 1400)
             assert pj.get_attribute('.mx-doc', 'data-moment') == 'flash'
             assert pj.locator('.mx-lettre .mx-manque').count() == 1
             assert 'when the bells ring twice.' in pj.inner_text('.mx-lettre')
