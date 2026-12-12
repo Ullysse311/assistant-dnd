@@ -52,13 +52,25 @@ function setLive(el, id, on) {
   if (layer) layer.style.willChange = on ? 'transform' : 'auto';
 }
 const stEl = (id) => document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
+/**
+ * 4.0 (cartes-v4-2) : boîte du calque dans le cadre. D'ordinaire le calque couvre le cadre (même proportion que la carte) ;
+ * en plein cadre, le cadre prend tout l'écran et le calque, à la proportion de la carte, s'y centre (lx, ly : son coin).
+ */
+export function boite(el) {
+  const layer = el.querySelector(':scope > .mj-pz-layer');
+  const fw = el.clientWidth, fh = el.clientHeight;
+  if (!layer || !el.classList.contains('c42-libre')) return { fw, fh, lx: 0, ly: 0, lw: fw, lh: fh };
+  return { fw, fh, lx: layer.offsetLeft, ly: layer.offsetTop, lw: layer.offsetWidth || fw, lh: layer.offsetHeight || fh };
+}
 function clampP(el, p) {
   p.s = Math.min(MAX_S, Math.max(MIN_S, p.s));
-  const w = el.clientWidth, h = el.clientHeight;
+  const { fw, fh, lx, ly, lw, lh } = boite(el);
   // en relief, la carte tournée dépasse du cadre : une demi-largeur de jeu en plus de chaque côté
-  const mx = p.t > 0 ? w * 0.5 : 0, my = p.t > 0 ? h * 0.5 : 0;
-  p.x = Math.min(mx, Math.max(w - w * p.s - mx, p.x));
-  p.y = Math.min(my, Math.max(h - h * p.s - my, p.y));
+  const mx = p.t > 0 ? lw * 0.5 : 0, my = p.t > 0 ? lh * 0.5 : 0;
+  // calque plus grand que le cadre : il le couvre ; plus petit : il reste dedans
+  const bx = [fw - lw * p.s - lx, -lx], by = [fh - lh * p.s - ly, -ly];
+  p.x = Math.min(Math.max(...bx) + mx, Math.max(Math.min(...bx) - mx, p.x));
+  p.y = Math.min(Math.max(...by) + my, Math.max(Math.min(...by) - my, p.y));
 }
 function apply(el, id) {
   const layer = el.querySelector(':scope > .mj-pz-layer');
@@ -76,7 +88,8 @@ export function stZoom(id, factor, cx, cy) {
   const el = stEl(id);
   if (!el) return;
   const p = stState(id);
-  const px = cx ?? el.clientWidth / 2, py = cy ?? el.clientHeight / 2;
+  const b = boite(el);
+  const px = (cx ?? b.fw / 2) - b.lx, py = (cy ?? b.fh / 2) - b.ly;
   const s2 = Math.min(MAX_S, Math.max(MIN_S, p.s * factor));
   p.x = px - (px - p.x) * (s2 / p.s); p.y = py - (py - p.y) * (s2 / p.s); p.s = s2;
   apply(el, id);
@@ -89,9 +102,10 @@ export function stFocus(id, rx, ry, minScale = 2.5) {
   const el = stEl(id);
   if (!el) return;
   const p = stState(id);
+  const b = boite(el);
   p.s = Math.max(p.s, minScale);
-  p.x = el.clientWidth / 2 - rx * el.clientWidth * p.s;
-  p.y = el.clientHeight / 2 - ry * el.clientHeight * p.s;
+  p.x = b.fw / 2 - b.lx - rx * b.lw * p.s;
+  p.y = b.fh / 2 - b.ly - ry * b.lh * p.s;
   apply(el, id);
 }
 /** Cadre la vue sur un rectangle relatif (0..1) : zoom juste assez pour le montrer en entier (au plus ×6). */
@@ -100,18 +114,32 @@ export function stFit(id, x0, y0, x1, y1) {
   if (!el || !el.clientWidth) return false;
   const p = stState(id);
   const w = Math.max(0.02, x1 - x0), h = Math.max(0.02, y1 - y0);
-  p.s = Math.max(MIN_S, Math.min(6, 0.85 / w, 0.85 / h));
-  p.x = el.clientWidth / 2 - ((x0 + x1) / 2) * el.clientWidth * p.s;
-  p.y = el.clientHeight / 2 - ((y0 + y1) / 2) * el.clientHeight * p.s;
+  const b = boite(el);
+  p.s = Math.max(MIN_S, Math.min(6, (0.85 * b.fw) / (w * b.lw), (0.85 * b.fh) / (h * b.lh)));
+  p.x = b.fw / 2 - b.lx - ((x0 + x1) / 2) * b.lw * p.s;
+  p.y = b.fh / 2 - b.ly - ((y0 + y1) / 2) * b.lh * p.s;
   apply(el, id);
+  return true;
+}
+/**
+ * 4.0 (cartes-v4-2) : en plein cadre, la carte remplit l'écran : zoom porté au moins à « couvrir », autour du centre de
+ * ce qui est montré (un cadrage sur les jetons reste centré). Rend faux si le cadre n'est pas encore mesuré.
+ */
+export function stCover(id) {
+  const el = stEl(id);
+  if (!el || !el.clientWidth) return false;
+  const b = boite(el);
+  const p = stState(id);
+  const k = Math.min(MAX_S, Math.max(b.fw / b.lw, b.fh / b.lh));
+  if (p.s < k - 0.001) stZoom(id, k / p.s);
   return true;
 }
 /** Garde un point relatif visible (curseur clavier) sans changer le zoom. */
 export function stKeepVisible(id, rx, ry) {
   const el = stEl(id);
   if (!el) return;
-  const p = stState(id), w = el.clientWidth, h = el.clientHeight, m = 24;
-  const x = rx * w * p.s + p.x, y = ry * h * p.s + p.y;
+  const p = stState(id), b = boite(el), w = b.fw, h = b.fh, m = 24;
+  const x = b.lx + rx * b.lw * p.s + p.x, y = b.ly + ry * b.lh * p.s + p.y;
   if (x < m) p.x += m - x; else if (x > w - m) p.x -= x - (w - m);
   if (y < m) p.y += m - y; else if (y > h - m) p.y -= y - (h - m);
   apply(el, id);
@@ -198,7 +226,8 @@ export function installStage(h) {
     if (g.mode === 'pinch' && ptrs.size >= 2) {
       const [a, b] = Array.from(ptrs.values());
       const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
-      const cx = (a.x + b.x) / 2 - r.left, cy = (a.y + b.y) / 2 - r.top;
+      const bt = boite(g.el);
+      const cx = (a.x + b.x) / 2 - r.left - bt.lx, cy = (a.y + b.y) / 2 - r.top - bt.ly;
       const s2 = Math.min(MAX_S, Math.max(MIN_S, g.pinch.s * (dist / g.pinch.dist)));
       p.x = cx - (cx - p.x) * (s2 / p.s); p.y = cy - (cy - p.y) * (s2 / p.s); p.s = s2;
       // 3.1 (VP33) : en relief, deux doigts qui tournent font tourner la carte

@@ -38,6 +38,7 @@ import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { habillageHtml } from './_carte-habillage.js';
 import { varsEncre } from '../../../shared/encres.js';
 import { getLang } from '../core/i18n.js';
+import * as PL from './_carte-plein.js'; // 4.0 (cartes-v4-2) : carte plein cadre
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -221,8 +222,11 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   // 3.1 : teinte du moment du monde (au-dessus de la carte, sous les jetons) ; lecteur des effets après le rendu
   const tint = m && !ctx.ui.ct ? FX.teinteHtml() : '';
   if (m && bd?.b && !ctx.ui.ct) setTimeout(() => brancherFx(ctx, id, m, bd), 0);
-  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
-    <div class="ct-pz mj-pz-map${cls}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
+  // 4.0 (cartes-v4-2) : en plein cadre, le cadre prend l'écran et le calque, à la proportion de la carte, s'y centre
+  const plein = PL.pleinActif();
+  const cadre = plein ? `--c42-ar:${(W / H).toFixed(4)}` : `aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))`;
+  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}${plein ? '-plein' : ''}">
+    <div class="ct-pz mj-pz-map${cls}${plein ? ' c42-libre' : ''}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="${cadre}">
       <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
       ${m && !imgSrc && !map.data?.image ? habillage(ctx, map, m, s) : ''}
     </div></div>`;
@@ -280,7 +284,7 @@ function zoomTools(ctx, id) {
   // 3.1 (VP33) : plateau en relief (facultatif au PC, coupé au départ au téléphone) ; le même bouton ramène la vue de dessus
   const on = stRelief(id);
   const relief = `<button type="button" class="iconbtn bordered cv-relief-btn" data-a="ct-relief" data-pz-id="${esc(id)}" aria-pressed="${on}" aria-label="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}" title="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}">${ctx.icon('cvRelief')}</button>`;
-  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}</div>`;
+  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}${PL.boutonsZoom(ctx, PL.pleinActif(), !!ctx.ui.ct)}</div>`;
 }
 const TOOL_ICON = { 'p-wall': 'plWall', 'p-door': 'plDoor', 'p-room': 'plRoom', 'p-item': 'plItem', 'p-sol': 'plSol', 'p-erase': 'plErase', select: 'ctSelect', floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
 const T_NAME = { p: 'plain', f: 'forest', h: 'hills', m: 'mountain', w: 'water', s: 'swamp', _: 'none', '?': 'unknown' };
@@ -587,6 +591,7 @@ function installKeys() {
   }, true);
 }
 installKeys();
+PL.installEchap((ctx) => curMap(ctx));
 
 // ------------------------------------------------------------ pose au clavier (B-16) et outils
 function kcOf(ctx) { return ctx.ui.kc || [0.5, 0.5]; }
@@ -1079,6 +1084,8 @@ function renderView(ctx) {
   const offBanner = copie ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(copie.at) })}</span></div>` : '';
   const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>${s.view === 'full' && fullView(ctx, map) && !offline ? `<button type="button" class="btn sm ghost" data-a="ct-png" data-for="players" title="${th('plateau.export.playersHint')}">${icon('users')}<span>${th('plateau.export.players')}</span></button>` : ''}` : '';
   const editing = !!ctx.ui.ct && !offline;
+  const plein = PL.pleinActif();
+  if (!pq.loading && !pq.error) PL.apresRendu(map.id, plein);
   const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline, !ctx.ui.ct && bd ? BD.toolsRow(ctx, map, bd) : '');
   // éditeur (Dessin, Brouillard) : les outils vont dans la colonne de droite, la carte reste en haut, visible sans
   // défiler sur un PC 1280×800 (QA MJ-19) ; au téléphone, la colonne passe sous la carte (outils sous le pouce)
@@ -1086,8 +1093,8 @@ function renderView(ctx) {
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
     ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
-    <div class="mj-map${editing ? ' ct-ed' : ''}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
-      <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
+    <div class="mj-map${editing ? ' ct-ed' : ''}${PL.classesCarte(ctx, plein, editing)}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${PL.flotHtml(ctx, plein, editing)}${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
+      <div class="mj-map-col" id="c42-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
@@ -1156,6 +1163,7 @@ export default {
       pinAt: (ctx, map, i) => { const m = shown(ctx, map).m; if (!m) return false; const [x, y] = cellCenter(m, i); return pinForm(ctx, map, 'pin', { x: x / m.width, y: y / m.height }, { rumors: true }); },
     }),
     ...DJ.dungeonActions({ curMap, model: (ctx, map) => shown(ctx, map).m, scheduleSave, flush: flushEditor, historyStep }),
+    ...PL.pleinActions({ curMap }),
     'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
     'c4-hab': (el, ctx) => { const r = !habReplie(); try { globalThis.localStorage?.setItem(HAB_CLE, r ? 'replie' : ''); } catch { /* stockage refusé */ } ctx.announce?.(ctx.t(r ? 'c4.hab.montrer' : 'c4.hab.replier')); app.render(); },
     'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },

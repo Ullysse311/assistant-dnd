@@ -202,7 +202,11 @@ function boardHtml(ctx, bv, combat, s = {}) {
   const minW = Math.min(m.width, m.cell * 12), minH = Math.min(m.height, m.cell * 7);
   if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
   if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
-  const w = Math.min(m.width, x1 - x0), h = Math.min(m.height, y1 - y0);
+  let w = Math.min(m.width, x1 - x0), h = Math.min(m.height, y1 - y0);
+  // 4.0 (cartes-v4-2) : la carte remplit l'écran de table : le cadre prend la proportion de la place qu'elle y a (tout
+  // l'écran ; les trois quarts en combat, le tour et l'ordre à droite), sans dépasser la carte
+  const ecran = globalThis.innerWidth > 0 && globalThis.innerHeight > 0 ? (globalThis.innerWidth * (combat ? 0.74 : s.quote ? 0.68 : 1)) / globalThis.innerHeight : 16 / 9;
+  if (w / h < ecran) { const w2 = Math.min(m.width, h * ecran); x0 -= (w2 - w) / 2; w = w2; } else { const h2 = Math.min(m.height, w / ecran); y0 -= (h2 - h) / 2; h = h2; }
   x0 = Math.max(0, Math.min(m.width - w, x0)); y0 = Math.max(0, Math.min(m.height - h, y0));
   // 3.1 (VP33) : vue en relief choisie dans la régie (inclinaison fixe : l'écran de table ne se manipule pas)
   const relief = !!s.regie?.camera?.relief;
