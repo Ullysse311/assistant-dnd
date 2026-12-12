@@ -73,7 +73,7 @@
 /* ------------------------------------------------------------ composants de manuscrit */
 /* onglets : l'onglet ouvert porte un signet en ruban (vermillon, queue fendue) au lieu du soulignement */
 [data-apparence="codex"] :is(.ptab[aria-selected="true"], .stab.on)::after {
-  left: 4px; right: auto; top: 0; bottom: auto; width: 8px; height: 24px; border-radius: 0; background: var(--marque-plein);
+  left: 2px; right: auto; top: 0; bottom: auto; width: 7px; height: 22px; border-radius: 0; background: var(--marque-plein);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
 }
 [data-apparence="codex"] :is(.ptab[aria-selected="true"], .stab.on) { color: var(--texte); }

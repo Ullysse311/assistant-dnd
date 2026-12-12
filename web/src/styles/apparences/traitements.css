@@ -111,8 +111,10 @@
 }
 
 /* ------------------------------------------------------------ 1. héroïque */
+/* (position sans force : un bloc déjà positionné, comme la barre du tour collante du combat en paysage, le reste) */
+:where(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) { position: relative; }
 :root :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) {
-  position: relative; isolation: var(--heros-isolation);
+  isolation: var(--heros-isolation);
   background: var(--heros-fond); border: var(--heros-bord); border-radius: var(--heros-rayon); box-shadow: var(--heros-ombre);
 }
 :root :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head) { padding: var(--heros-pad); }

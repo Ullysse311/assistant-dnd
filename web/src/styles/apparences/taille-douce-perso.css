@@ -50,7 +50,9 @@
 /* l'ombre hachurée passe sous le bloc : le bloc forme son propre empilement (z-index 0), son papier et son filet maigre
    sont peints par ::after au-dessus de la hachure (::before) */
 :root[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head),
-[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros) { z-index: 0; background: transparent; box-shadow: none; }
+[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros) { background: transparent; box-shadow: none; }
+/* (z-index sans force : un bloc qui a déjà le sien, comme la barre du tour collante, le garde ; il forme aussi un empilement) */
+:where([data-apparence="taille-douce"]) :where(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) { z-index: 0; }
 :root[data-apparence="taille-douce"][data-matiere] :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head)::after,
 [data-apparence="taille-douce"][data-matiere] :is(.bloc-heros, .card.heros)::after {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 1; border-radius: inherit;
