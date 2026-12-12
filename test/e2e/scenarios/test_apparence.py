@@ -358,6 +358,50 @@ def t_apparence_enseigne_initiative(b):
         cN.close()
 
 
+@test('apparence : horloge montrée à la table, son dernier palier vacille comme une chandelle (L’Enseigne) ou se déroule comme une fougère (Carnet) ; rien avec les animations réduites', real=True)
+def t_apparence_horloge(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    r = api(pN, 'POST', f'{B}/entries', {'type': 'clock', 'title': 'La garde fait sa ronde', 'body': '', 'data': {'segments': 6, 'filled': 3}, 'visibility': 'group'})
+    assert r['status'] in (200, 201), r
+    eid = (r['body'].get('data') or r['body']).get('id') or r['body'].get('id')
+    try:
+        for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
+            for reduit in (False, True):
+                ctx, p = new_page(b, w=1366, h=900, real=True, reduced=reduit)
+                login(p, 'remy')
+                p.errors.clear()
+                saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+                try:
+                    set_prefs(p, look={'jour': app, 'nuit': app, 'mode': mode}); settle(p, 400)
+                    p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=app, timeout=8000)
+                    go(p, f'#/c/{cid}'); p.wait_for_selector('.clk-card .clk-li', timeout=10000); settle(p, 300)
+                    anims = p.evaluate("() => [...document.querySelectorAll('.clk-card .clk .clk-on')].map((e) => getComputedStyle(e).animationName)")
+                    assert len(anims) == 3, anims
+                    attendu = {'enseigne': 'enseigne-flamme', 'carnet': 'carnet-crosse'}[app]
+                    if reduit:
+                        assert all(a == 'none' for a in anims), anims
+                    else:
+                        assert attendu in anims[-1] and all(attendu not in a for a in anims[:-1]), anims
+                        p.evaluate("document.querySelector('.clk-card')?.scrollIntoView({ block: 'center' })"); settle(p, 1800)
+                        shot(p, f'apparence_{app}_horloge_1366')
+                    assert_clean(p, f'horloge {app}')
+                finally:
+                    p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+                    p.wait_for_timeout(600)
+                    ctx.close()
+    finally:
+        if eid:
+            api(pN, 'DELETE', f'{B}/entries/{eid}')
+        cN.close()
+
+
 def geste(p, nom, animation, reduit):
     """Contrat des gestes (mécanisme commun, chantier apparences-a) : quand le résultat porte le geste, son chiffre joue
     l'animation de l'apparence, et aucune avec les animations réduites. Sans le contrat (ce chantier seul), rien à vérifier."""
