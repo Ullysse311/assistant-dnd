@@ -448,6 +448,16 @@ Generated maps (dungeon, cave, region) and hand-drawn maps are drawn as a cartog
 - **Regions**: terrains blending into each other, coastlines, rivers running down to a lake or the sea, drawn forests and mountains, relief in the ink's manner, and **place names** (villages, forests, mountains, marshes, waters) laid out without overlapping. These names are ordinary labels: edit or delete them.
 - **Map furniture**: a cartouche (title and kind of map), the **compass rose**, a **key** that only shows the symbols present (your GM-only ones stay out of the players' view), and a **scale bar** inside the map (squares and feet; on a region, miles and **days of travel**). The button at the top of the cartouche **folds** it away; your choice is kept on this device. **Export as PNG** adds a bottom band with the title, the compass rose and the key.
 - Maps generated before stay as they are until you regenerate them; a new generation (same seed) gives the 4.0 drawing, with its place names and secret doors.
+- **Each ink has its own material**: blond oak and charcoal (signboard by day), slate and coloured chalks (signboard by night), graph paper, pencil, wet-edged watercolour wash and margin notes (sketchbook), vellum, quill, rubricated numbers and an ornate border (codex), dimension lines and a graduated frame (topographic), engraved hatching (copperplate). Generated dungeons (generation 3) have **round, octagonal and pillared rooms and caverns**, pools with rounded edges and drawn stairs; numbers never land on furniture and the corners where the cartouche, compass rose and key sit stay clear. On regions, rivers rise in the mountains and hills and lakes have indented shores.
+
+### The map in full frame, fog and inked tokens (4.0)
+<!-- aide: carte-plein-cadre -->
+
+- **Full frame**: the four-arrow button next to the zoom gives the whole screen to the map (above the header and the tabs). Its tools float at the top; **Tools** folds them away (the zoom stays); **Panel** opens or closes the side panel (board, rooms, key, markers), on the right on a computer, as a drawer at the bottom on a phone; **Exit full frame** (or Escape) brings the page back. On a **phone**, the Map screen opens in full frame by itself, the map fills the screen and the tools are folded. Your choice is kept on this device.
+- **Outside full frame, on a computer**: the **Hide panel** button (next to the zoom) gives the whole width to the map.
+- **Table screen**: the map put on screen takes the whole screen, with no header or footer, framed to the screen's proportions; in combat, the turn and the order stay on the right. The screen's buttons (sound, night, full screen) stay at the top right, discreet.
+- **Fog**: each ink has its own — an "unsurveyed" sheet (topographic), engraved hatching (copperplate), wiped slate (signboard), pencilled blank paper (sketchbook), faded vellum (codex) — with a soft edge.
+- **Tokens**: without a portrait, a token shows its initial in the ink's title font over the emblem of its kind (a shield for a character, claw marks for a monster, a lozenge for an NPC), ringed in the ink's line.
 
 ### The game board: tokens, measuring and combat on the map
 

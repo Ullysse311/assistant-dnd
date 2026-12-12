@@ -448,6 +448,16 @@ Les cartes générées (donjon, grotte, région) et les cartes dessinées à la 
 - **Régions** : terrains fondus les uns dans les autres, côtes, rivières qui descendent jusqu'à un lac ou à la mer, forêts et montagnes dessinées, relief à la manière de l'encre, et des **noms de lieux** (villages, forêts, montagnes, marais, eaux) posés sans se chevaucher. Ces noms sont des étiquettes ordinaires : modifie-les ou supprime-les.
 - **Habillage** : un cartouche (titre et genre de la carte), la **rose des vents**, une **légende** qui ne montre que les symboles présents (les tiens, « MJ », restent hors de la vue des joueurs), et une **échelle** dans la carte (cases et mètres ; en région, kilomètres et **jours de marche**). Le bouton en haut du cartouche **replie** l'habillage ; ton choix est gardé sur cet appareil. **Exporter en PNG** ajoute en bas un bandeau avec le titre, la rose et la légende.
 - Les cartes déjà générées ne changent pas tant que tu ne les régénères pas ; une nouvelle génération (même graine) donne le dessin 4.0, avec ses noms de lieux et ses portes secrètes.
+- **Chaque encre a sa matière** : chêne blond et fusain (enseigne de jour), ardoise et craies de couleur (enseigne de nuit), papier quadrillé, crayon, lavis à bord humide et notes en marge (carnet), vélin, plume, numéros rubriqués et bordure ornée (codex), cotes et cadre gradué (topographique), hachures gravées (taille-douce). Les donjons générés (génération 3) ont des **salles rondes, octogonales, à piliers et des cavernes**, des bassins aux bords arrondis, des escaliers dessinés ; les numéros ne tombent jamais sur un meuble et les coins où se posent le cartouche, la rose et la légende restent libres. En région, les rivières naissent dans les montagnes et les collines, les lacs ont des rives découpées.
+
+### La carte en plein cadre, le brouillard et les jetons à l'encre (4.0)
+<!-- aide: carte-plein-cadre -->
+
+- **Plein cadre** : le bouton à quatre flèches, à côté du zoom, donne tout l'écran à la carte (au-dessus de l'en-tête et des onglets). Ses outils flottent en haut, **Outils** les replie (le zoom reste) ; **Panneau** ouvre ou ferme le panneau d'à côté (plateau, salles, légende, repères), à droite au PC, en tiroir en bas au téléphone ; **Quitter le plein cadre** (ou Échap) ramène la page. Au **téléphone**, l'écran Carte s'ouvre de lui-même en plein cadre, la carte remplit l'écran et les outils sont repliés. Ton choix est gardé sur cet appareil.
+- **Hors plein cadre, au PC** : le bouton **Replier le panneau** (à côté du zoom) donne toute la largeur à la carte.
+- **Écran de table** : la carte mise à l'écran prend tout l'écran, sans en-tête ni pied, cadrée à la proportion de l'écran ; en combat, le tour et l'ordre restent à droite. Les boutons de l'écran (son, nuit, plein écran) restent en haut à droite, discrets.
+- **Brouillard** : chaque encre a le sien — feuille « non levée » (topographique), hachures gravées (taille-douce), ardoise effacée (enseigne), papier crayonné (carnet), vélin pâli (codex) — avec un bord doux.
+- **Jetons** : sans portrait, un jeton porte l'initiale dans la police de titre de l'encre, sur l'emblème de son genre (écu d'un personnage, griffes d'un monstre, losange d'un PNJ), cerclé au trait de l'encre.
 
 ### Le plateau de jeu : jetons, mesures et combat sur la carte
 
