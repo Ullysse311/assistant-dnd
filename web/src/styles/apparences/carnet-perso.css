@@ -3,10 +3,10 @@
    les titres sont écrits à la main, le lavis d'aquarelle est derrière les pictogrammes et les portraits seulement (jamais
    derrière le texte), les images épinglées tiennent par du ruban adhésif, le carnet de notes est quadrillé, les onglets
    sont des marque-pages de carton.
-   Matière (data-matiere) : 0 aucune ; 1 trait d'encre et onglets ; 2 (par défaut) + lavis, ruban, étiquettes de spécimen ;
+   Matière (data-matiere) : 0 aucune ; 1 trait d'encre, onglets, quadrillé du carnet ; 2 (par défaut) + lavis, ruban, grain du papier, fougères ;
    3 + papier quadrillé aussi sous les blocs héroïques.
    Écritures sobres (data-ecritures="sobres") : les titres manuscrits passent en Ysabeau Office.
-   Gestes : critique = une tache de couleur fleurit ; échec = l'encre bave ; horloge = fougère (segments verts) ;
+   Gestes : critique = une tache de couleur fleurit ; échec = l'encre bave ; horloge = le dernier palier se déroule en crosse de fougère ;
    mouvement « se pose » (le résultat des dés se pose de travers, à peine).
    Couleurs : jetons seulement (carnet.css) ; les formes (tache, trait) sont des masques. */
 [data-apparence="carnet"] {
@@ -14,10 +14,9 @@
   --forme-lavis: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='h' x='-20%25' y='-20%25' width='140%25' height='140%25'><feTurbulence type='fractalNoise' baseFrequency='.03' numOctaves='2' seed='8'/><feDisplacementMap in='SourceGraphic' scale='14'/><feGaussianBlur stdDeviation='.7'/></filter><g filter='url(%23h)'><path d='M50 9C70 8 90 24 91 47S77 90 52 91 10 80 9 52 28 10 50 9Z' fill='%23000' fill-opacity='.55' stroke='%23000' stroke-opacity='.95' stroke-width='3'/></g></svg>");
   /* état vide : une fronde de fougère (masque) */
   --picto-vide: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M24 44C24 30 23 18 26 6'/><path d='M24.5 14c-4-.5-7-2.5-8.5-6M25 14c3.5-1 6-3 7-6.5M24.3 22c-5.5-.5-10-3.5-12-8M24.6 22c5-1 9.5-4 11.5-8.5M24.1 30c-6.5-.5-11.5-4-13.5-9M24.3 30c6-1 11-4.5 13-9.5M24 38c-5.5 0-10-2.5-12-6.5M24 38c5.5-.5 9.5-3 11.5-7'/></svg>");
-  /* feuille pressée (séparateur) */
-  --forme-feuille: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'><path d='M2 8C6 2 15 1 22 8 15 15 6 14 2 8Z' fill='%23000' fill-opacity='.8'/><path d='M1 8h21M8 8l3-3M8 8l3 3M13 8l3-3M13 8l3 3' fill='none' stroke='%23000' stroke-width='.9' stroke-opacity='1'/></svg>");
-  /* trait de soulignement à la plume */
+  /* bout de ruban adhésif (ornement du bloc héroïque) */
   --forme-ruban: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 28' preserveAspectRatio='none'><path d='M3 6L97 0 95.5 6.5 99 12.5 95.5 18.5 98 23 2 28 5 22 1 16.5 4.5 11Z'/></svg>");
+  /* trait de soulignement à la plume */
   --forme-trait: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 3.6C18 2.4 33 4.2 52 3S88 2.2 119 3.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/></svg>");
 }
 
@@ -118,18 +117,6 @@
   display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--esp-2); margin-top: var(--esp-2); padding: 2px var(--esp-3) 2px var(--esp-5);
   border: 1px solid var(--trait); border-radius: var(--r-1); background: var(--surface); color: var(--texte-2); font-size: var(--t-xs);
   background-image: radial-gradient(circle at var(--esp-3) 50%, var(--fond) 0 3px, var(--trait) 3.5px 4px, #0000 4.5px);
-}
-
-/* séparateur : une feuille pressée au milieu d'un trait de plume */
-[data-apparence="carnet"]:not([data-matiere="0"]) hr {
-  position: relative; height: 16px; border: 0; margin: var(--esp-5) 0; background: linear-gradient(var(--trait), var(--trait)) center / 100% 1px no-repeat;
-}
-[data-apparence="carnet"]:not([data-matiere="0"]) hr::after {
-  content: ""; position: absolute; left: 50%; top: 0; width: 32px; height: 16px; margin-left: -16px; background: var(--fond);
-}
-[data-apparence="carnet"]:not([data-matiere="0"]) hr::before {
-  content: ""; position: absolute; left: 50%; top: 0; width: 24px; height: 16px; margin-left: -12px; z-index: 1; background: var(--marque);
-  mask: var(--forme-feuille) center / contain no-repeat; -webkit-mask: var(--forme-feuille) center / contain no-repeat;
 }
 
 /* ------------------------------------------------------------ onglets : marque-pages de carton */

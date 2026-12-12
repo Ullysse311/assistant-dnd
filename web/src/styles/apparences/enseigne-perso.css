@@ -175,13 +175,6 @@
   box-shadow: inset 0 0 0 2px var(--laiton), inset 0 0 0 3px oklch(1 0 0 / .3), 0 1px 0 var(--clou-ombre);
 }
 
-/* ------------------------------------------------------------ séparateur : une planche, une cheville au milieu */
-[data-apparence="enseigne"]:not([data-matiere="0"]) hr {
-  height: 10px; border: 0; margin: var(--esp-5) 0;
-  background: radial-gradient(circle, var(--laiton) 0 3px, var(--clou-ombre) 3.6px, #0000 4px) center / 10px 10px no-repeat,
-    linear-gradient(var(--bord-2), var(--bord-2)) center / 100% 2px no-repeat;
-}
-
 /* ------------------------------------------------------------ gestes signature */
 /* « choppe posée » : le résultat des dés tombe de 8 px et se pose avec un petit rebond */
 [data-apparence="enseigne"] .dz-card.dz-landed { animation: enseigne-pose var(--dur-2) var(--courbe-sortie) both; }
