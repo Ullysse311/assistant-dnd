@@ -1,0 +1,264 @@
+/* Socle 4.0 (chantier socle-v4) : corrections d'écrans de l'audit 4.0 (design/audit/audit.md §1 et §2), posées sur les
+   jetons du contrat. Feuille commune à toutes les apparences, ajoutée à la fin d'app.css (après composants.css) : les
+   sélecteurs commencent par :root pour passer devant les feuilles d'écran, qui arrivent après app.css. La personnalité
+   (dessins, filigranes) reste dans la feuille de l'apparence. */
+
+/* ------------------------------------------------------------ largeur utile : une colonne de 12 au grand écran */
+:root { --largeur-utile: 1240px; }
+:root .view { max-width: var(--largeur-utile); }
+:root .top-hud { max-width: none; margin: 0; }
+@media (min-width: 1600px) { :root { --largeur-utile: 1560px; } }
+:root .grille-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); }
+
+/* ------------------------------------------------------------ fiche : le héros est le bloc des PV */
+/* PV : le grand chiffre de l'écran */
+:root .esp-hpblock .esp-hp-n, :root .view-fiche .fd-col .esp-vitals .esp-hp-n, :root .view-fiche .esp-vitals .esp-hp-n { font-family: var(--police-chiffres); font-size: var(--t-4xl); font-weight: 700; line-height: 1; }
+:root .esp-hpblock .hp-m { font-size: var(--t-m); color: var(--texte-2); }
+:root .esp-hpblock .bar { height: 10px; border-radius: var(--r-1); }
+/* caractéristiques : une case compacte (abréviation, valeur, modificateur), plus de médaillon */
+:root .esp-abils { gap: var(--esp-2); }
+:root .esp-abil-b {
+  min-height: 0; padding: var(--esp-2) var(--esp-1); gap: 0; border-radius: var(--r-2);
+  border: 1px solid var(--bord); background: var(--surface); box-shadow: none; color: var(--texte);
+  transition: border-color var(--dur-1) var(--courbe);
+}
+:root .esp-abil-b small { font-size: var(--t-xs); font-weight: 600; letter-spacing: 0; color: var(--texte-2); }
+:root .esp-abil-b b { font-family: var(--police-chiffres); font-size: var(--t-xl); font-weight: 700; line-height: var(--ht-chiffre, 1.1); }
+:root .esp-abil-b span { font-size: var(--t-s); color: var(--texte-2); }
+:root .esp-abil-b:hover { border-color: var(--action); }
+/* pavé des PV : trois gestes de même poids, la couleur de l'icône dit ce qu'ils font (un seul bouton plein par écran) */
+:root .esp-hpform .btn.esp-dmg, :root .esp-hpform .btn.esp-heal, :root .esp-hpform .btn.esp-tmp {
+  background: var(--surface); color: var(--texte); border: 1px solid var(--bord-2); box-shadow: none;
+}
+:root .esp-hpform .btn.esp-dmg .ic { color: var(--danger); }
+:root .esp-hpform .btn.esp-heal .ic { color: var(--succes); }
+:root .esp-hpform .btn.esp-tmp .ic { color: var(--info); }
+:root .esp-hpform .btn:hover { border-color: var(--action); background: var(--action-doux); }
+
+/* ------------------------------------------------------------ accueil de la campagne : la couverture, sans sceau */
+:root .couv {
+  padding: var(--esp-6) var(--esp-5) var(--esp-5); border-radius: var(--r-3); background: var(--surface); color: var(--texte);
+  border: 1px solid var(--bord); box-shadow: var(--elev-1);
+}
+:root .couv::before { display: none; }
+:root .couv-fond > .emblem { display: none; }
+:root .couv-img { opacity: 1; filter: none; -webkit-mask-image: linear-gradient(to left, #000 10%, transparent 75%); mask-image: linear-gradient(to left, #000 10%, transparent 75%); }
+:root .couv :is(.couv-k, .couv-next-k, .couv-frise-h h2) {
+  font-family: var(--police-texte); font-variant-caps: normal; letter-spacing: 0; font-size: var(--t-s); font-weight: 600; color: var(--texte-2);
+}
+:root .couv h1 { font-size: var(--t-3xl); line-height: var(--ht-titre, 1.1); color: var(--texte); }
+@media (min-width: 900px) { :root .couv h1 { font-size: var(--t-4xl); } }
+:root .couv :is(.greet, .couv-cit, .couv-cit p) { color: var(--texte-2); }
+:root .couv-cit { border-left-color: var(--bord-fort); }
+:root .couv-cit p { font-size: var(--t-m); }
+:root :is(.couv-next, .couv-frise-w) { background: var(--fond); box-shadow: none; border: 1px solid var(--bord); border-radius: var(--r-2); }
+:root .couv-next-v { color: var(--texte); font-size: var(--t-2xl); }
+:root .couv-frise li::before { border-top-color: var(--bord-fort); }
+:root .couv-frise li::after { background: var(--marque); box-shadow: 0 0 0 2px var(--fond); border-radius: 0; transform: rotate(45deg) scale(.8); }
+:root .couv-frise li > .ic { color: var(--texte-2); }
+:root .couv-frise-t { font-size: var(--t-s); }
+@media (max-width: 559px) {
+  :root .couv { padding: var(--esp-5) var(--esp-4) var(--esp-4); }
+}
+/* appels à l'action de la soirée : à leur largeur, pas étirés sur la ligne */
+:root .sv-gmbtns > .btn { flex: 0 1 auto; }
+:root .so-join .btn.lg { flex: 0 1 auto; }
+
+/* ------------------------------------------------------------ textes tronqués : toujours avec des points de suspension */
+:root :is(.couv-frise-t, .tb-ev-t, .ev-t, .feed-t) { text-overflow: ellipsis; }
+
+/* ------------------------------------------------------------ Mes sorts : pas de colonne vide quand la classe n'a pas de sorts */
+:root .g2-sp-grid:has(> .g2-sp-side:not(:has(*))) { grid-template-columns: minmax(0, 1fr); }
+:root .g2-sp-grid > .g2-sp-side:not(:has(*)) { display: none; }
+
+/* ------------------------------------------------------------ Carte de héros : la carte et ses gestes, centrés ensemble */
+:root .hr-carte-acts { justify-content: center; }
+:root .hr-carte-autres { text-align: center; }
+:root .hr-carte-autres .chips { justify-content: center; }
+
+/* ------------------------------------------------------------ quêtes : les statuts dits une fois */
+@media (min-width: 900px) { :root .seg.wk-colseg { display: none; } }
+:root .wk-colempty { border: 0; background: none; color: var(--texte-3); padding: var(--esp-3); font-size: var(--t-s); }
+@media (min-width: 900px) {
+  :root .wk-col { background: var(--fond-2); border-radius: var(--r-2); border: 1px solid transparent; }
+  :root .wk-col.drop { border-color: var(--action); background: var(--action-doux); }
+}
+
+/* ------------------------------------------------------------ carnet : « Noter » ne se coupe jamais */
+:root .esp-compose-row .btn { flex: none; white-space: nowrap; }
+:root .esp-compose-row .btn span { overflow-wrap: normal; word-break: keep-all; }
+
+/* ------------------------------------------------------------ Réglages : le menu est une simple liste */
+:root .ou-navi {
+  border: 0; border-radius: var(--r-2); background: none; color: var(--texte); font-weight: 600; font-size: var(--t-s);
+  min-height: 44px; padding: 0 var(--esp-3); position: relative;
+}
+:root .ou-navi:hover { background: var(--surface-2); }
+:root .ou-navi[aria-current="true"] { background: var(--action-doux); color: var(--action-texte); }
+:root .ou-navi[aria-current="true"]::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--action);
+}
+@media (min-width: 1100px) {
+  :root .ou-subnav ul { gap: 0; border-left: 1px solid var(--bord); }
+  :root .ou-navi[aria-current="true"]::before { left: -1px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
+}
+
+/* ------------------------------------------------------------ accueil des campagnes : de grandes cartes illustrées */
+:root .wide-auth { width: min(1120px, 100%); }
+:root .wide-auth > .auth-h { align-items: flex-start; text-align: left; gap: var(--esp-1); padding: 0 0 var(--esp-3); color: var(--texte); }
+:root .wide-auth > .auth-h .emblem { display: none; }
+:root .wide-auth > .auth-h h1 { font-size: var(--t-3xl); }
+@media (min-width: 900px) { :root .wide-auth > .auth-h h1 { font-size: var(--t-4xl); } }
+:root .wide-auth > .auth-h p { color: var(--texte-2); font-size: var(--t-m); }
+/* auto-fit : une seule table occupe toute la largeur (la table du soir en grand), deux se partagent la ligne */
+:root .wide-auth .clist { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--esp-4); }
+:root .ccard {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center; gap: var(--esp-3); padding: calc(var(--couv-h, 176px) + var(--esp-3)) var(--esp-4) var(--esp-4) calc(var(--esp-4) + 56px + var(--esp-4));
+  border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--bord); box-shadow: var(--elev-1); color: var(--texte);
+}
+/* l'image : une carte générée (teinte propre à la place de la carte dans la liste, dessin donné par l'apparence) */
+:root .ccard::before, :root .ccard::after {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: var(--couv-h, 176px); z-index: -1; pointer-events: none;
+}
+:root .ccard::before { background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 16%, var(--surface)); border-bottom: 1px solid var(--bord); }
+:root .ccard::after {
+  background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 55%, var(--surface));
+  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
+  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
+}
+:root .clist > .ccard:nth-child(8n+2) { --ccard-teinte: var(--joueur-5); --ccard-x: 70%; }
+:root .clist > .ccard:nth-child(8n+3) { --ccard-teinte: var(--joueur-4); --ccard-x: 10%; }
+:root .clist > .ccard:nth-child(8n+4) { --ccard-teinte: var(--joueur-7); --ccard-x: 90%; }
+:root .clist > .ccard:nth-child(8n+5) { --ccard-teinte: var(--joueur-2); --ccard-x: 50%; }
+:root .clist > .ccard:nth-child(8n+6) { --ccard-teinte: var(--joueur-6); --ccard-x: 20%; }
+:root .clist > .ccard:nth-child(8n+7) { --ccard-teinte: var(--joueur-1); --ccard-x: 80%; }
+:root .clist > .ccard:nth-child(8n) { --ccard-teinte: var(--joueur-8); --ccard-x: 0%; }
+:root .ccard > .emblem {
+  position: absolute; left: var(--esp-4); top: calc(var(--couv-h, 176px) - 28px); width: 56px; height: 56px; border-radius: var(--r-2); background: var(--surface); color: var(--texte);
+  box-shadow: inset 0 0 0 2px var(--texte), var(--elev-1);
+}
+:root .ccard > .emblem .ic { width: 28px; height: 28px; }
+:root .ccard .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:root .ccard .grow b { font-family: var(--police-titre); font-size: var(--t-l); line-height: var(--ht-titre, 1.15); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root .ccard .grow > span { font-size: var(--t-s); color: var(--texte-2); }
+:root .ccard:hover { border-color: var(--action); box-shadow: var(--elev-2); }
+:root .ccard.cv-off::before { filter: grayscale(1); }
+:root .wide-auth > .row { justify-content: flex-start; }
+
+/* ------------------------------------------------------------ Réglages → Apparence (views/_apparence-reglages.js) */
+:root .ap-apercus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--esp-3); }
+:root .ap-apercu {
+  margin: 0; display: grid; gap: var(--esp-2); padding: var(--esp-3); border-radius: var(--r-3); background: var(--fond);
+  color: var(--texte); border: 1px solid var(--bord); font-family: var(--police-texte);
+}
+:root .ap-apercu figcaption { font-size: var(--t-xs); font-weight: 600; color: var(--texte-2); }
+:root .ap-fiche { display: grid; gap: var(--esp-2); padding: var(--esp-3); margin: 0; }
+:root .ap-tete { display: flex; flex-direction: column; }
+:root .ap-nom { font-family: var(--police-titre); font-size: var(--t-l); line-height: var(--ht-titre, 1.15); }
+:root .ap-classe { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-pv { display: flex; align-items: baseline; gap: var(--esp-1); }
+:root .ap-pv-n { font-family: var(--police-chiffres); font-size: var(--t-3xl); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+:root .ap-pv-m { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-barre { height: 8px; border-radius: var(--r-1); background: var(--pv-piste); overflow: hidden; }
+:root .ap-barre i { display: block; height: 100%; width: 79%; background: var(--pv); }
+:root .ap-cars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-1); }
+:root .ap-cars span { display: flex; flex-direction: column; align-items: center; padding: var(--esp-1); border: 1px solid var(--bord); border-radius: var(--r-2); background: var(--surface); }
+:root .ap-cars small { font-size: var(--t-xs); color: var(--texte-2); font-weight: 600; }
+:root .ap-cars b { font-size: var(--t-l); font-variant-numeric: tabular-nums; }
+:root .ap-actes { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; }
+:root .ap-actes .btn { pointer-events: none; }
+:root .ap-carte {
+  position: relative; height: 96px; border-radius: var(--r-2); overflow: hidden; border: 1px solid var(--bord);
+  background: color-mix(in oklch, var(--action) 10%, var(--surface));
+}
+:root .ap-carte::before {
+  content: ""; position: absolute; inset: 0; background: var(--action-bord);
+  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) 40% 50% / 560px auto no-repeat;
+  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) 40% 50% / 560px auto no-repeat;
+}
+:root .ap-piste { position: absolute; left: 12%; right: 30%; top: 58%; height: 0; border-top: 3px dashed var(--marque); transform: rotate(-8deg); }
+:root .ap-jeton {
+  position: absolute; right: 26%; top: 38%; width: 22px; height: 22px; border-radius: var(--r-plein);
+  background: var(--joueur-1); box-shadow: 0 0 0 2px var(--surface), var(--elev-1);
+}
+:root .ap-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--esp-2); }
+:root .ap-carte-choix {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--esp-3); align-items: center;
+  padding: var(--esp-3); border-radius: var(--r-3); border: 1px solid var(--bord-2); background: var(--surface); cursor: pointer;
+}
+:root .ap-carte-choix input { position: absolute; opacity: 0; pointer-events: none; }
+:root .ap-carte-choix:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); background: var(--action-doux); }
+:root .ap-carte-choix:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+:root .ap-carte-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:root .ap-carte-t b { font-family: var(--police-titre); font-size: var(--t-m); }
+:root .ap-carte-t small { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-vignette {
+  display: grid; grid-template-rows: 10px 1fr; gap: 4px; width: 64px; height: 48px; padding: 6px; border-radius: var(--r-2);
+  background: var(--fond); border: 1px solid var(--bord-2);
+}
+:root .ap-vignette i { display: block; border-radius: var(--r-1); background: var(--surface); box-shadow: inset 0 0 0 1px var(--bord); }
+:root .ap-vignette i:first-child { background: var(--balise, var(--marque)); box-shadow: none; width: 24px; height: 6px; }
+:root .ap-vignette i:last-child { background: var(--action); width: 50%; height: 8px; box-shadow: none; }
+:root .ap-accents { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+:root .ap-accent {
+  position: relative; display: inline-flex; align-items: center; gap: var(--esp-2); min-height: 44px; padding: 0 var(--esp-3) 0 var(--esp-2);
+  border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); cursor: pointer; font-size: var(--t-s); font-weight: 600;
+}
+:root .ap-accent input { position: absolute; opacity: 0; pointer-events: none; }
+:root .ap-pastille { width: 24px; height: 24px; border-radius: var(--r-plein); background: var(--action); box-shadow: inset 0 0 0 1px var(--bord-fort); }
+:root .ap-accent:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+:root .ap-accent:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ------------------------------------------------------------ session : la saisie et le fil sont le héros */
+/* onglets de la soirée : soulignés comme les autres onglets (jamais un bloc plein) */
+:root .so-tabs .ptab[aria-current="page"] { background: none; color: var(--texte); border-color: transparent; box-shadow: inset 0 -2px 0 var(--marque); }
+/* genre de la ligne : un choix exclusif, pas une action (le bouton plein de l'écran est « Ajouter ») */
+:root .so-kind span { border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte-2); }
+:root .so-kind input:checked + span { background: var(--action-doux); border-color: var(--action); color: var(--action-texte); box-shadow: inset 0 -2px 0 var(--action); }
+
+/* ------------------------------------------------------------ états vides : une action, sans doubler le bouton plein de l'écran */
+:root :is(.card.empty, .c-vide, .empty) .btn.primary {
+  background: var(--surface); color: var(--action-texte); border: 1px solid var(--action); box-shadow: none;
+}
+:root :is(.card.empty, .c-vide, .empty) .btn.primary:hover { background: var(--action-doux); }
+
+/* ------------------------------------------------------------ dés : le résultat est le héros, les dés sont dessinés */
+:root .so-result { min-height: 128px; border-radius: var(--r-3); background: var(--fond-2); border: 1px solid var(--bord); padding: var(--esp-4); }
+:root .so-result .so-total { font-family: var(--police-chiffres); font-size: var(--t-4xl); line-height: 1; font-variant-numeric: tabular-nums; }
+:root .so-result-empty { color: var(--texte-2); font-size: var(--t-s); }
+:root .so-die { flex-direction: column; gap: var(--esp-1); min-height: 64px; padding: var(--esp-2) var(--esp-1); font-variant-numeric: tabular-nums; }
+:root .so-die::before {
+  content: ""; width: 26px; height: 26px; background: var(--texte-2);
+  -webkit-mask: var(--de, none) center / contain no-repeat; mask: var(--de, none) center / contain no-repeat;
+}
+:root .so-die:hover::before { background: var(--action); }
+:root .so-die[data-e="1d4"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 3 21 20H3Z'/><path d='M12 3v17'/></svg>"); }
+:root .so-die[data-e="1d6"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M4 4h16v16H4Z'/><circle cx='12' cy='12' r='1.2' fill='%23000'/></svg>"); }
+:root .so-die[data-e="1d8"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 12 12 22 3 12Z'/><path d='M3 12h18'/></svg>"); }
+:root .so-die[data-e="1d10"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 10 12 22 3 10Z'/><path d='M3 10l9 4 9-4M12 14v8'/></svg>"); }
+:root .so-die[data-e="1d12"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21.5 9 18 20.5H6L2.5 9Z'/><path d='M12 7l4.5 3.3-1.7 5.2H9.2L7.5 10.3Z'/></svg>"); }
+:root .so-die[data-e="1d20"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 7v10l-9 5-9-5V7Z'/><path d='M12 7l5 9H7Z'/></svg>"); }
+:root .so-die[data-e="1d100"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M7 3l5 5-5 13-5-13Z'/><path d='M17 3l5 5-5 13-5-13Z'/></svg>"); }
+
+/* ------------------------------------------------------------ contrôles du banc (QA9) */
+/* puce choisie des récits du bilan : la même que partout (fond doux, icône de l'action) */
+:root .rc-tabs .chip.on { background: var(--action-doux); color: var(--texte); border-color: var(--action); }
+/* pastille du sondage : cible de 44 px au téléphone */
+@media (max-width: 899px) { :root .top-pill { min-height: 44px; } }
+
+/* ------------------------------------------------------------ boutons à description (préréglages, choix en carte) : ils passent à la ligne */
+:root .btn:is(.mod-preset, .block):has(small), :root .btn.mod-preset { white-space: normal; height: auto; }
+
+/* ---- banc visuel final : « +5 » et « +10 » du pavé des PV à la couleur du texte (APCA Lc 66 en couleur d'action à 16 px) */
+:root .hp-k.hp-add, :root[data-ambient="night"] .hp-k.hp-add { color: var(--texte); }
+
+/* ---- visite : états « choisi » que la règle commune des boutons cerclés ou des puces écrasait (icône à 1:1) */
+:root .iconbtn.bordered.hub-pin.on { background: var(--action-doux); color: var(--action-texte); border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+:root .ss-tabs .chip.on { background: var(--action-doux); color: var(--texte); border-color: var(--action); }
+@media (max-width: 899px) { :root .chip { min-width: var(--h-ctrl); justify-content: center; } }
+/* identité de l'instance (connexion, réglages de l'administrateur) : le disque prend la couleur principale de l'instance ;
+   l'or par défaut sur le rouge du balisage tombait à 2,4:1 */
+:root .adr-inst .emblem { background: var(--inst-1, var(--emblem-bg)); }
+/* titre d'aptitude de la fiche : la couleur d'action est réservée aux gestes (Lc 63 de nuit en 16 px) */
+:root .esp-feat-h { color: var(--texte); }

@@ -18,15 +18,15 @@
   .view-combat > .view-h h1 { font-size: var(--fs-4); }
   /* grille sans écart de ligne (les marges du bas en tiennent lieu) : la barre du tour couvre toutes les lignes sans en
      ajouter de vides */
-  .view-combat:has(> .so-turn) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 188px); column-gap: 12px; row-gap: 0; align-items: start; }
+  .view-combat:has(> .so-turn) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 188px); column-gap: var(--esp-3); row-gap: 0; align-items: start; }
   .view-combat:has(> .so-turn) > *, .view-combat:has(> .so-turn) > .so-side > * { grid-column: 1; margin: 0 0 var(--gap); min-width: 0; }
   .view-combat:has(> .so-turn) > .so-side { display: contents; }
   /* compacte : Suivant reste visible sous l'en-tête sans défiler (≈ 260 px pour quatre boutons) */
-  .view-combat > .so-turn { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 8px; z-index: 2; flex-direction: column; align-items: stretch; gap: 6px;
-    max-height: calc(100dvh - 16px); overflow-y: auto; padding: 10px; }
+  .view-combat > .so-turn { grid-column: 2; grid-row: 1 / span 40; position: sticky; top: 8px; z-index: 2; flex-direction: column; align-items: stretch; gap: var(--esp-1);
+    max-height: calc(100dvh - 16px); overflow-y: auto; padding: var(--esp-2); }
   .view-combat .so-turn-l { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .view-combat .so-turnname { font-size: 1rem; line-height: 1.25; }
-  .view-combat .so-turnbtns { flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin-left: 0; gap: 6px; }
-  .view-combat .so-turnbtns .btn { width: 100%; min-height: 44px; padding-block: 4px; justify-content: flex-start; line-height: 1.15; }
+  .view-combat .so-turnname { font-size: var(--t-m); line-height: 1.25; }
+  .view-combat .so-turnbtns { flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin-left: 0; gap: var(--esp-1); }
+  .view-combat .so-turnbtns .btn { width: 100%; min-height: 44px; padding-block: var(--esp-1); justify-content: flex-start; line-height: 1.15; }
   .view-combat .so-turnbtns .btn.primary { justify-content: center; }
 }

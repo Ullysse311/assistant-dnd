@@ -1,6 +1,6 @@
 /* Santé du serveur (Réglages → Administration) */
 .ou-health > li { align-items: flex-start; justify-content: flex-start; }
-.ou-health > li > .pill { padding: 3px 6px; margin-top: 1px; }
+.ou-health > li > .pill { padding: var(--esp-1) var(--esp-1); margin-top: 1px; }
 .ou-health > li > .pill svg { width: 14px; height: 14px; }
 .ou-health .grow { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .ou-health .t { font-weight: 600; }

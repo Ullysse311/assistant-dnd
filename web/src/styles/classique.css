@@ -1,10 +1,10 @@
 /* Fiches des versions de règles de 2014 (2.10, chantier T4) : bandeau de version, table de classe, « à la main ». */
-.cl-ver { margin: 0 0 8px; }
+.cl-ver { margin: 0 0 var(--esp-2); }
 .esp-feat summary .pill, .g2-det summary .pill { white-space: nowrap; flex: none; }
 .esp-feat summary small { white-space: nowrap; }
-.cl-cols { flex-wrap: wrap; margin: 4px 0 8px; }
-.cl-manual h3 { display: flex; align-items: center; gap: 6px; }
+.cl-cols { flex-wrap: wrap; margin: var(--esp-1) 0 var(--esp-2); }
+.cl-manual h3 { display: flex; align-items: center; gap: var(--esp-1); }
 .cl-manlist { margin: 0; padding-left: 1.2em; }
 .cl-manlist li { padding: 2px 0; }
-.g2-eqfixed { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }
-.g2-eqfixed svg { flex: none; margin-top: 3px; color: var(--ok); }
+.g2-eqfixed { display: flex; gap: var(--esp-1); align-items: flex-start; margin: var(--esp-1) 0; }
+.g2-eqfixed svg { flex: none; margin-top: var(--esp-1); color: var(--ok); }

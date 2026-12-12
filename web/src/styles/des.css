@@ -65,7 +65,7 @@
 @keyframes dz-shake { 0%, 100% { transform: none; } 20% { transform: translateX(-7px) rotate(-1deg); } 40% { transform: translateX(6px) rotate(1deg); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
 
 /* ---------- écran de table : calque des cartes (au-dessus de l'écran, ne prend aucun clic) */
-.tvd-layer { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; pointer-events: none; font-size: clamp(1rem, 1.5vw, 2.6rem); background: transparent; transition: background-color .3s; --tvd-w: 34vw; --dz-size: clamp(52px, min(6vw, 10vh), 150px); }
+.tvd-layer { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 3vh 3vw; pointer-events: none; font-size: clamp(1rem, 1.5vw, 2.6rem); background: transparent; transition: background-color var(--dur-3); --tvd-w: 34vw; --dz-size: clamp(52px, min(6vw, 10vh), 150px); }
 .tvd-layer.on { background: rgba(12, 10, 8, .45); }
 .tvd-grid { display: grid; grid-template-columns: repeat(var(--tvd-cols, 1), minmax(0, var(--tvd-w))); justify-content: center; align-content: center; gap: 1.6vw; width: 100%; max-height: 94vh; }
 .tvd-layer[data-size="s"] { --tvd-w: 27vw; --dz-size: clamp(40px, min(4.4vw, 7.5vh), 110px); font-size: clamp(.9rem, 1.25vw, 2.2rem); }
@@ -106,7 +106,7 @@
 /* ---------- petite carte du lanceur (appli) : discrète, ne prend aucun clic */
 .dz-mine { position: fixed; z-index: 990; left: 50%; transform: translateX(-50%); top: calc(var(--top-h, 48px) + 10px + env(safe-area-inset-top)); width: min(340px, calc(100vw - 24px)); pointer-events: none; }
 @media (min-width: 900px) { .dz-mine { top: auto; bottom: 20px; } }
-.dz-mini { --dz-size: 38px; font-size: .95rem; border-width: 2px; animation: dz-mini-in .28s cubic-bezier(.2, 1.2, .4, 1) both; }
+.dz-mini { --dz-size: 38px; font-size: var(--t-m); border-width: 2px; animation: dz-mini-in .28s cubic-bezier(.2, 1.2, .4, 1) both; }
 .dz-mini .dz-what { margin-top: .4em; }
 .dz-mini .dz-row { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: .3em .7em; padding: .35em .7em .3em; }
 .dz-mini .dz-num { font-size: 2.3em; }
@@ -117,7 +117,7 @@
 @keyframes dz-fadeout { to { opacity: 0; } }
 
 /* ---------- dés dans le résultat de l'écran Dés (CSS seulement : joué une fois à l'arrivée du jet) */
-.dz-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; --dz-size: 40px; }
+.dz-inline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1); --dz-size: 40px; }
 .dz-inline .dz-die { animation: dz-throw .7s cubic-bezier(.3, .7, .4, 1) both; animation-delay: calc(var(--i, 0) * 60ms); }
 .dz-inline .dz-v { animation: dz-fade .2s both; animation-delay: calc(.55s + var(--i, 0) * 60ms); }
 .dz-inline .dz-strike { animation: dz-strike .3s both; animation-delay: .75s; }
@@ -128,22 +128,22 @@
 .so-hasdz > .dz-inline { flex: 1 0 100%; }
 .so-hasdz .so-total { animation: dz-pop .45s .6s cubic-bezier(.2, 1.5, .4, 1) both; }
 .so-hasdz:has(> .dz-still) .so-total { animation: none; }
-.so-hist .dz-chip { margin: 2px 8px 0 0; }
+.so-hist .dz-chip { margin: 2px var(--esp-2) 0 0; }
 .dz-looklink { margin-left: auto; }
 .dz-looklink .dz-chip { width: 20px; height: 20px; }
 
 /* ---------- Réglages → Mes dés */
-.dz-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 14px; margin-bottom: 10px; border-radius: var(--radius); background: var(--surface2, color-mix(in srgb, var(--ink) 5%, var(--surface))); --dz-size: 54px; }
+.dz-preview { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); padding: var(--esp-3); margin-bottom: var(--esp-2); border-radius: var(--radius); background: var(--surface2, color-mix(in srgb, var(--ink) 5%, var(--surface))); --dz-size: 54px; }
 .dz-colors { align-items: center; }
 .dz-sw > span[aria-hidden] { display: grid; place-items: center; color: var(--dz-band-ink, #fff); }
 .dz-sw > span[aria-hidden] .ic { width: 16px; height: 16px; color: #fff; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .7)); }
-.dz-custom { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; cursor: pointer; font-size: .9rem; }
+.dz-custom { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 44px; padding: 0 var(--esp-1); cursor: pointer; font-size: var(--t-s); }
 .dz-custom input[type="color"] { width: 40px; height: 40px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: none; cursor: pointer; }
 .dz-custom input[type="color"][data-on] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--ink); }
 .dz-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
 .dz-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.dz-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
-.dz-style { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 8px 6px; border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; text-align: center; font-size: .9rem; }
+.dz-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--esp-2); }
+.dz-style { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1); min-height: 44px; padding: var(--esp-2) var(--esp-1); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; text-align: center; font-size: var(--t-s); }
 .dz-style input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
 .dz-style:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
 .dz-style:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -151,17 +151,17 @@
 .dz-stile .dz-svg { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3)); }
 
 /* ---------- écran du MJ : réglages des dés de l'écran de table */
-.dz-tvset > summary { gap: 8px; }
+.dz-tvset > summary { gap: var(--esp-2); }
 .dz-tvset > summary .ic { width: 18px; height: 18px; }
-.dz-tvset .field { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.dz-tvset .field .lbl { font-weight: 600; font-size: .9rem; }
+.dz-tvset .field { display: flex; flex-direction: column; gap: var(--esp-1); margin-top: var(--esp-2); }
+.dz-tvset .field .lbl { font-weight: 600; font-size: var(--t-s); }
 .dz-tvset .seg { flex-wrap: wrap; }
 
 /* 3.0 (VP4) : dés 3D. La carte attend que les dés 3D se posent (dés et total cachés), puis se pose (dz-landed). */
 .dz-await .dz-die, .dz-await .dz-num, .dz-await .dz-badges, .dz-await .dz-strike, .dz-await .dz-more { opacity: 0; animation: none !important; }
 .so-result.dz-await .so-total, .so-result.dz-await .dz-inline, .so-result.dz-await .so-rdet .pill { visibility: hidden; }
 /* 3.0 (VP36) : barre du ralenti (et de « Revoir ») : titre et « Passer », au-dessus du canvas des dés, jamais sur la saisie */
-.d3-ralenti { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 989; display: flex; align-items: center; gap: var(--esp-3, 12px); max-width: calc(100vw - 24px); padding: var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-4, 16px); border-radius: 999px; background: color-mix(in oklch, var(--surface) 92%, transparent); color: var(--ink); box-shadow: var(--prof-3, 0 6px 20px rgba(0, 0, 0, .25)); }
+.d3-ralenti { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 989; display: flex; align-items: center; gap: var(--esp-3, 12px); max-width: calc(100vw - 24px); padding: var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-1, 4px) var(--esp-4, 16px); border-radius: var(--r-plein); background: color-mix(in oklch, var(--surface) 92%, transparent); color: var(--ink); box-shadow: var(--prof-3, 0 6px 20px rgba(0, 0, 0, .25)); }
 .d3-ralenti .btn { min-height: 44px; }
 .d3-ralenti-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .d3-voile { position: fixed; inset: 0; z-index: 984; background: radial-gradient(ellipse at center, rgba(12, 10, 8, .28), rgba(12, 10, 8, .62)); animation: d3-voile .4s ease-out; cursor: pointer; }
@@ -169,14 +169,14 @@
 @media (prefers-reduced-motion: reduce) { .d3-voile { animation: none; } }
 /* réglages des dés : signatures du critique */
 .dz-sigs { display: flex; flex-wrap: wrap; gap: var(--esp-2, 8px); }
-.dz-sig { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 var(--esp-3, 12px); border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.dz-sig { position: relative; display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 44px; padding: 0 var(--esp-3, 12px); border-radius: var(--r-plein); border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .dz-sig input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .dz-sig:has(input:checked) { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); background: color-mix(in oklch, var(--brand) 10%, var(--surface)); }
 .dz-sig:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dz-sig-ic { width: 14px; height: 14px; border-radius: 50%; background: var(--sig, var(--brand)); flex: none; }
 /* 3.0 (VP36) : « Revoir » dans l'historique des jets */
 /* cible de 36 px au moins (44 au doigt, comme acces-2.css) */
-.so-hist .d3-revoir { margin-inline-start: var(--s-1, 4px); min-height: 36px; padding-inline: 8px; }
+.so-hist .d3-revoir { margin-inline-start: var(--s-1, 4px); min-height: 36px; padding-inline: var(--esp-2); }
 @media (pointer: coarse) { .so-hist .d3-revoir { min-height: 44px; } }
 .so-hist .d3-revoir span { font-size: var(--fs-xs, 12px); }
 /* 3.0 (VP36) : ralenti du soir — carte des moments, étoile du MJ */

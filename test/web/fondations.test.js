@@ -111,18 +111,18 @@ test('textes des fondations : FR et EN complets (espaces, onglets, visite)', () 
   for (const txt of [html, JSON.stringify(parts)]) assert.ok(!/D&(amp;)?D|Dungeons/i.test(txt), 'aucune marque');
 });
 
-test('thèmes : Registre et Registre de nuit déclarés, choisis par « Automatique » ; fichiers CSS présents', async () => {
+test('thèmes : Registre et Registre de nuit déclarés, choisis par « Automatique » ; anciennes primitives reliées aux rôles 4.0', async () => {
   const src = fs.readFileSync(new URL('../../web/src/core/theme.js', import.meta.url), 'utf8');
   assert.match(src, /id: 'registre', group: 'neutre', motif: 'sceau', dark: false/);
   assert.match(src, /id: 'registre-nuit', group: 'neutre', motif: 'sceau', dark: true/);
   assert.match(src, /AUTO = \{ light: 'registre', dark: 'registre-nuit' \}/);
-  for (const f of ['registre.css', 'registre-nuit.css']) {
-    const css = fs.readFileSync(new URL('../../web/src/themes/' + f, import.meta.url), 'utf8');
-    for (const v of ['--bg', '--surface', '--ink', '--muted', '--brand', '--brand-ink', '--header-bg', '--tab-on', '--nav-bg', '--focus', '--font-title', '--font-body']) assert.ok(css.includes(v + ':'), `${f} : ${v}`);
-  }
-  // Atkinson Hyperlegible Next auto-hébergée (licence libre citée)
+  // 4.0 (socle-v4) : plus de feuille par thème ; le pont du socle relie chaque ancienne primitive à un rôle de l'apparence
+  const css = ['socle.css', 'topo.css'].map((f) => fs.readFileSync(new URL('../../web/src/styles/apparences/' + f, import.meta.url), 'utf8')).join('\n');
+  for (const v of ['--bg', '--surface', '--ink', '--muted', '--brand', '--brand-ink', '--header-bg', '--tab-on', '--nav-bg', '--focus', '--font-title', '--font-body']) assert.ok(css.includes(v + ':'), `socle.css, topo.css : ${v}`);
+  // polices de Topo auto-hébergées (licence libre citée)
   const fonts = fs.readFileSync(new URL('../../web/fonts/fonts.css', import.meta.url), 'utf8');
-  assert.match(fonts, /Atkinson Hyperlegible Next/);
+  assert.match(fonts, /Source Sans 3/);
+  assert.match(fonts, /Pathway Extreme/);
   const lic = fs.readFileSync(new URL('../../web/fonts/LICENCES.md', import.meta.url), 'utf8');
-  assert.match(lic, /Atkinson Hyperlegible Next — OFL-1\.1/);
+  assert.match(lic, /Source Sans 3 — OFL-1\.1/);
 });

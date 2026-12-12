@@ -3,7 +3,8 @@
    Campagne (MJ) · Administration (administrateur) · À propos. Chaque choix s'applique et s'enregistre tout de suite ;
    les clés et le webhook ne sont jamais réaffichés (seulement « …1234 »). Lien direct : #/c/<cid>/settings/<section>. */
 import { fieldHtml } from '../core/dom.js';
-import { themePicker, langSeg } from './_shared.js';
+import { langSeg } from './_shared.js';
+import { apparenceBloc } from './_apparence-reglages.js'; // 4.0 (socle-v4)
 import { hiddenSet, visibleSpaces } from '../core/spaces.js';
 import { viewLabel } from '../core/shell.js';
 import { ambient } from '../core/theme.js';
@@ -153,11 +154,12 @@ function apparence(ctx) {
   const p = ctx.prefs;
   const ch = ctx.character;
   const chTheme = ch?.theme ? t('theme.' + ch.theme) : '';
-  return `${sub(`${th('settings.theme')} <span class="pill">${th('settings.theme.current', { name: t('theme.' + ctx.theme) })}</span>`, `<label class="check"><input type="checkbox" data-a="set-pref" data-k="themeFollowsCharacter"${p.themeFollowsCharacter ? ' checked' : ''}><span>${th('settings.theme.follow')}<small>${ch ? (chTheme ? th('settings.theme.followHint', { name: ch.name, theme: chTheme }) : th('settings.theme.followNone', { name: ch.name })) : th('settings.theme.followNoChar')}</small></span></label>
-      ${themePicker({ value: p.theme || 'auto' })}
-      <p class="hint" data-key="atelier"><a href="#/atelier">${icon('brush')} ${th('atelier.lien')}</a> · ${th('atelier.lien.desc')}</p>`, 'a-theme')}
+  // 4.0 (socle-v4) : apparence, jour ou nuit, couleur des actions, matière, densité, contraste (views/_apparence-reglages.js) ;
+  // l'ancien choix parmi les thèmes est traduit (shared/apparences.js) et n'est plus proposé
+  return `${apparenceBloc(ctx, sub)}
+    ${sub(th('settings.theme.follow'), `<label class="check"><input type="checkbox" data-a="set-pref" data-k="themeFollowsCharacter"${p.themeFollowsCharacter ? ' checked' : ''}><span>${th('settings.theme.follow')}<small>${ch ? (chTheme ? th('settings.theme.followHint', { name: ch.name, theme: chTheme }) : th('settings.theme.followNone', { name: ch.name })) : th('settings.theme.followNoChar')}</small></span></label>
+      <p class="hint" data-key="atelier"><a href="#/atelier">${icon('brush')} ${th('atelier.lien')}</a> ${th('atelier.lien.desc')}</p>`, 'a-theme')}
     ${sub(th('settings.textSize'), seg(ctx, 'textSize', [['s', 'settings.text.s'], ['m', 'settings.text.m'], ['l', 'settings.text.l'], ['xl', 'settings.text.xl']], p.textSize, 'settings.textSize'), 'a-text')}
-    ${sub(th('settings.density'), `${seg(ctx, 'density', [['comfy', 'settings.density.comfy'], ['compact', 'settings.density.compact']], p.density === 'compact' ? 'compact' : 'comfy', 'settings.density')}<p class="hint">${th('settings.densityHint')}</p>`, 'a-density')}
     ${sub(th('a11y.set.title'), `${check(ctx, 'bigTargets', p.bigTargets, t('a11y.set.big'), t('a11y.set.bigHint'))}${check(ctx, 'colorblind', p.colorblind, t('a11y.set.cb'), t('a11y.set.cbHint'))}<p class="hint">${th('a11y.set.hint')}</p>`, 'a-a11y')}
     ${sub(th('pouce.title'), `${check(ctx, 'oneHand', p.oneHand, t('pouce.on'), t('pouce.hint'))}<p class="hint">${th('pouce.side')}</p>${seg(ctx, 'oneHandSide', [['right', 'pouce.side.right'], ['left', 'pouce.side.left']], p.oneHandSide === 'left' ? 'left' : 'right', 'pouce.side')}`, 'a-onehand')}
     ${sub(th('hp.db.title'), `${check(ctx, 'beginner', p.beginner, t('hp.db.on'), t('hp.db.hint'))}`, 'a-beginner')}

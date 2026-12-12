@@ -119,6 +119,15 @@ export function chargerTousLesThemes() {
   return Promise.all(Object.keys(m.themes).map(chargerTheme));
 }
 
+/* ------------------------------------------------------------------ apparences (4.0) */
+/** Feuilles d'une apparence (jetons d'une apparence autre que celle par défaut, feuille de personnalité). */
+export const feuillesApparence = (id) => manifeste()?.apparences?.[id] || [];
+/** Charge les feuilles d'une apparence ; tenue quand elles sont appliquées (jamais rejetée). */
+export function chargerApparence(id) {
+  return Promise.all(feuillesApparence(id).map((f) => feuille(f).then(() => { feuillesAppliquees.add(f); }, () => {}))).then(() => true);
+}
+export const apparencePrete = (id) => feuillesApparence(id).every((f) => feuillesAppliquees.has(f));
+
 /* ------------------------------------------------------------------ textes */
 /** Adresse des textes d'une langue et d'une zone (null : pas de découpage, ou zone sans texte propre). */
 export function texteDe(lang, z) {

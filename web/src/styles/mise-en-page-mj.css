@@ -7,7 +7,7 @@
 .mj-screen.lay-free > .lay-slot > .card { height: 100%; }
 .lay-free .lay-pos { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lay.editing .lay-free { background-image: linear-gradient(to right, color-mix(in srgb, var(--brand) 10%, transparent) 1px, transparent 1px); background-size: calc((100% + var(--gap)) / 12) 100%; border-radius: var(--radius); }
-.lay-rs { position: absolute; right: 2px; bottom: 2px; z-index: 3; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: 8px 0 var(--radius) 0; background: var(--surface2); color: var(--muted); cursor: nwse-resize; touch-action: none; }
+.lay-rs { position: absolute; right: 2px; bottom: 2px; z-index: 3; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 1px solid var(--line); border-radius: var(--r-3) 0 var(--radius) 0; background: var(--surface2); color: var(--muted); cursor: nwse-resize; touch-action: none; }
 .lay-rs .ic { width: 1rem; height: 1rem; transform: rotate(45deg); }
 .lay-rs:hover, .lay-rs:focus-visible { color: var(--brand); border-color: var(--brand); }
 .lay-free .wd-grip { cursor: grab; touch-action: none; }
@@ -16,7 +16,7 @@
 .lay-ghost { border: 2px dashed var(--brand); border-radius: var(--radius); background: color-mix(in srgb, var(--brand) 10%, transparent); pointer-events: none; z-index: 1; }
 .lay-free-hint { margin: 0; }
 /* proposition « Scène en cours » */
-.lay-offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lay-offer { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
 .lay-offer p { margin: 0; }
-.lay-offer-acts { gap: 6px; }
+.lay-offer-acts { gap: var(--esp-1); }
 @media print { .lay-rs, .lay-ghost, .lay-offer { display: none !important; } .mj-screen.lay-free { display: block; } }

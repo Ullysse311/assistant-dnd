@@ -2,25 +2,25 @@
    (#/c/<cid>/wiki/<id>) montre la liste à gauche (recherche, type, entrée sélectionnée marquée) et l'entrée à droite ;
    la liste reste à l'écran pendant la lecture (collante, défile seule). Au téléphone : l'entrée seule, comme avant. */
 .wk-md { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: var(--gap); align-items: start; }
-.wk-master { position: sticky; top: calc(var(--top-h, 64px) + 12px); display: flex; flex-direction: column; gap: 10px; padding: 12px; max-height: calc(100dvh - var(--top-h, 64px) - 32px); min-height: 0; }
-.wk-master-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.wk-master-h h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-2, 1.1rem); min-width: 0; }
+.wk-master { position: sticky; top: calc(var(--top-h, 64px) + 12px); display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-3); max-height: calc(100dvh - var(--top-h, 64px) - 32px); min-height: 0; }
+.wk-master-h { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); }
+.wk-master-h h2 { display: flex; align-items: center; gap: var(--esp-2); margin: 0; font-size: var(--fs-2, 1.1rem); min-width: 0; }
 .wk-master-h h2 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-mtools { display: flex; flex-direction: column; gap: 8px; }
+.wk-mtools { display: flex; flex-direction: column; gap: var(--esp-2); }
 .wk-mtools .wk-search { min-width: 0; }
 .wk-mtools .wk-search input { min-height: 44px; }
 .wk-mtools .wk-sel { justify-content: space-between; }
 .wk-mtools .wk-sel select { flex: 1 1 auto; max-width: none; }
-.wk-master-l { overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; overscroll-behavior: contain; }
+.wk-master-l { overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 var(--esp-1); scrollbar-width: thin; overscroll-behavior: contain; }
 .wk-mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.wk-mitem { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; border-radius: calc(var(--radius) - 2px); color: var(--ink); text-decoration: none; border: 1px solid transparent; }
+.wk-mitem { display: flex; align-items: center; gap: var(--esp-2); min-height: 48px; padding: var(--esp-1) var(--esp-2); border-radius: calc(var(--radius) - 2px); color: var(--ink); text-decoration: none; border: 1px solid transparent; }
 .wk-mitem:hover { background: color-mix(in srgb, var(--brand) 8%, transparent); }
 .wk-mitem.on, .wk-mitem[aria-current] { background: color-mix(in srgb, var(--brand) 14%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
 .wk-mitem .wk-portrait { width: 34px; height: 34px; flex: none; }
 .wk-mitem-b { display: flex; flex-direction: column; min-width: 0; }
 .wk-mitem-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-mitem-s { font-size: .82rem; color: var(--muted); }
-.wk-mempty, .wk-mmore { margin: 6px 4px; }
+.wk-mitem-s { font-size: var(--t-s); color: var(--muted); }
+.wk-mempty, .wk-mmore { margin: var(--esp-1) var(--esp-1); }
 .wk-detail { min-width: 0; }
 /* l'entrée garde sa colonne d'à-côté seulement quand il reste la place (sinon une seule colonne sous l'en-tête) */
 @media (min-width: 1100px) and (max-width: 1439px) {

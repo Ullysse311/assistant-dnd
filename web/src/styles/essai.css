@@ -1,8 +1,8 @@
 /* 2.7 (chantier A5) : bandeau de l'environnement d'essai (core/essai.js), en haut de chaque écran, connexion comprise.
    Couleurs du thème : texte du thème sur un fond teinté de l'avertissement (contraste du texte courant), filet plein. */
-.essai-bandeau { position: relative; z-index: 31; padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+.essai-bandeau { position: relative; z-index: 31; padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) var(--esp-1) max(12px, env(safe-area-inset-left));
   background: color-mix(in srgb, var(--warn) 22%, var(--surface)); color: var(--ink); border-bottom: 3px solid var(--warn);
-  font-size: .86rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+  font-size: var(--t-s); line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
 .essai-bandeau strong { font-weight: 700; margin-right: .25em; }
 /* pas de position collante : le bandeau défile avec la page et la barre du haut (collante) garde sa place ; le titre de
    l'onglet (« Essai · … ») reste, lui, toujours visible */

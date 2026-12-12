@@ -187,10 +187,14 @@ def t_settings(b):
     assert fs1 > fs0 * 1.2, (fs0, fs1)
     no_overflow(p, 'réglages texte XL')
     p.click('label:has(input[name="textSize"][value="m"])'); settle(p)
-    p.click('label:has(input[name="density"][value="compact"])'); settle(p)
+    # 4.0 (socle-v4) : densité de l'apparence (compacte, normale, aérée) ; l'ancien réglage suit
+    p.click('label:has(input[name="look-densite"][value="compacte"])'); settle(p)
     assert p.evaluate("document.documentElement.dataset.density") == 'compact'
-    p.click('label.tcard:has(input[value="forge"])'); settle(p, 300)
+    assert p.evaluate("document.documentElement.dataset.densite") == 'compacte'
+    # 4.0 : plus de choix parmi les anciens thèmes ; un ancien thème enregistré reste traduit (Forge : Topo de nuit)
+    set_prefs(p, look=None, theme='forge'); settle(p, 300)
     assert 'theme-forge' in p.evaluate('document.documentElement.className')
+    assert p.evaluate("document.documentElement.dataset.mode") == 'nuit'
     shot(p, 'base_settings_forge_mobile')
     # suivre le personnage : Tobin a le thème « tobin »
     p.click('label.check:has(input[data-k="themeFollowsCharacter"])'); settle(p, 300)

@@ -94,11 +94,14 @@ test('analyse statique : feuilles (commentaires, sélecteurs à deux-points) et 
 test('analyse statique de tout le client : chaque catégorie est chiffrée, les thèmes comptés à part', () => {
   const st = inventaireStatique(racine);
   assert.ok(st.feuilles.length > 50, 'feuilles des écrans');
-  assert.ok(st.themes.length >= 5, 'feuilles des thèmes');
+  // 4.0 (socle-v4) : base.css, puis les jetons du socle et de chaque apparence (styles/apparences/socle.css, topo.css)
+  assert.ok(st.themes.length >= 3, 'feuilles des thèmes');
+  assert.ok(st.themes.some((f) => f.fichier === 'web/src/styles/apparences/topo.css'), 'jetons de Topo comptés avec les thèmes');
   const c = chiffresDe(st.cumul.horsThemes);
   assert.deepEqual(Object.keys(c), CATEGORIES);
   assert.ok(c.couleurs.distinctes > 0 && c.tailles.occurrences > 0);
   assert.ok(st.feuilles.every((f) => f.fichier.startsWith('web/src/styles/')));
+  assert.ok(st.feuilles.some((f) => f.fichier === 'web/src/styles/apparences/composants.css'), 'composants communs comptés avec les feuilles');
 });
 
 test('synthèse du banc : écrans du thème de référence réunis, thèmes comparés, axe-core dédoublonné avec les règles maison', () => {

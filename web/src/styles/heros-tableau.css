@@ -1,21 +1,21 @@
 /* 3.1 (lot 5, chantier heros-prestige, JO7) : mon tableau de bord (views/tableau.js). Graphiques SVG au trait tremblé,
    une seule série par graphique (couleur de la marque du thème), textes aux encres du texte, grille discrète ; une
    bulle au survol de chaque marque (<title>), une table pour chaque graphique. */
-.hr-tb-filters { gap: .6rem; margin: .2rem 0 .8rem; align-items: center; }
+.hr-tb-filters { gap: var(--esp-2); margin: var(--esp-1) 0 var(--esp-3); align-items: center; }
 .hr-tb-char select { min-height: 36px; }
-.hr-tb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--gap, 10px); margin-bottom: .8rem; }
-.hr-tb-tile { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
-.hr-tb-tile span { font-size: .8rem; color: var(--muted); }
-.hr-tb-tile b { font-family: var(--font-title); font-size: 1.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.hr-tb-tile small { font-size: .75rem; color: var(--muted); }
-.hr-tb-maudit { margin-bottom: .8rem; }
+.hr-tb-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: var(--gap, 10px); margin-bottom: var(--esp-3); }
+.hr-tb-tile { display: grid; gap: 2px; padding: var(--esp-2) var(--esp-3); border-radius: var(--radius); background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+.hr-tb-tile span { font-size: var(--t-xs); color: var(--muted); }
+.hr-tb-tile b { font-family: var(--font-title); font-size: var(--t-2xl); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hr-tb-tile small { font-size: var(--t-xs); color: var(--muted); }
+.hr-tb-maudit { margin-bottom: var(--esp-3); }
 .hr-tb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--gap, 10px); }
 .hr-tb-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .hr-tb-svg text { font-family: var(--font-body); fill: var(--ink); }
-.hr-tb-lab { font-size: 11px; font-weight: 700; }
-.hr-tb-val { font-size: 10px; fill: var(--muted) !important; font-variant-numeric: tabular-nums; }
+.hr-tb-lab { font-size: var(--t-xs); font-weight: 700; }
+.hr-tb-val { font-size: var(--t-xs); fill: var(--muted) !important; font-variant-numeric: tabular-nums; }
 .hr-tb-note { font-size: 9.5px; fill: var(--muted) !important; }
-.hr-tb-name { font-size: 11px; }
+.hr-tb-name { font-size: var(--t-xs); }
 .hr-tb-bar { fill: color-mix(in srgb, var(--brand) 78%, var(--surface)); }
 .hr-tb-sk { fill: none; stroke: color-mix(in srgb, var(--brand) 60%, var(--ink)); stroke-width: 1.2; stroke-linecap: round; opacity: .55; }
 .hr-tb-axis { fill: none; stroke: color-mix(in srgb, var(--ink) 22%, transparent); stroke-width: 1.2; stroke-linecap: round; }
@@ -23,8 +23,8 @@
 .hr-tb-hit { fill: transparent; }
 .hr-tb-row:hover .hr-tb-hit, .hr-tb-col:hover .hr-tb-hit { fill: color-mix(in srgb, var(--brand) 8%, transparent); }
 .hr-tb-col.twenty .hr-tb-bar { fill: color-mix(in srgb, var(--brand) 95%, var(--ink)); }
-.hr-tb-table { margin-top: .5rem; font-size: .85rem; }
-.hr-tb-table table { width: 100%; border-collapse: collapse; margin-top: .3rem; }
-.hr-tb-table th, .hr-tb-table td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.hr-tb-table { margin-top: var(--esp-2); font-size: var(--t-s); }
+.hr-tb-table table { width: 100%; border-collapse: collapse; margin-top: var(--esp-1); }
+.hr-tb-table th, .hr-tb-table td { text-align: right; padding: var(--esp-1) var(--esp-1); border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .hr-tb-table th:first-child { text-align: left; }
 @media (forced-colors: active) { .hr-tb-bar { fill: CanvasText; } .hr-tb-exp, .hr-tb-axis { stroke: CanvasText; } }

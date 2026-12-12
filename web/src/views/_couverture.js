@@ -75,7 +75,7 @@ function friseHtml(ctx, b) {
   const items = b.frise || [];
   const book = views.has('livre') ? `<a class="btn ghost sm couv-book" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('scroll')}<span>${th('couv.book')}</span></a>` : '';
   return `<section class="couv-frise-w" data-key="couv-frise" aria-labelledby="couv-frise-h"><div class="couv-frise-h"><h2 id="couv-frise-h" class="c-sc">${th('couv.frise')}</h2>${book}</div>
-    ${items.length ? `<ol class="couv-frise">${items.map((x) => `<li data-key="couvf-${esc(x.id)}">${icon(EVENT_ICON[x.kind] || 'feather')}<span class="couv-frise-t couv-m">${esc(x.text)}</span><time datetime="${esc(x.at)}">${esc(ctx.fmtRel(x.at))}</time></li>`).join('')}</ol>`
+    ${items.length ? `<ol class="couv-frise" tabindex="0" aria-labelledby="couv-frise-h">${items.map((x) => `<li data-key="couvf-${esc(x.id)}">${icon(EVENT_ICON[x.kind] || 'feather')}<span class="couv-frise-t couv-m">${esc(x.text)}</span><time datetime="${esc(x.at)}">${esc(ctx.fmtRel(x.at))}</time></li>`).join('')}</ol>`
       : `<p class="couv-frise-none">${th('couv.frise.none')}</p>`}</section>`;
 }
 

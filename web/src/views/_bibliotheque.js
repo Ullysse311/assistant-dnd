@@ -22,7 +22,7 @@ export const libRefresh = (ctx) => { store.invalidate(LIB_KEY); store.invalidate
 /** Bouton « Envoyer à ma bibliothèque » d'un élément de la campagne (MJ, campagne active ou archivée). */
 export function sendButton(ctx, kind, id, title, { small = true } = {}) {
   if (!isGm(ctx) || !LIB_KINDS.includes(kind)) return '';
-  return `<button type="button" class="btn ghost${small ? ' sm' : ''}" data-a="lib-send" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-label="${esc(t('lib.sendOneA', { title }))}">${icon('mjShelf')}<span>${th('lib.sendTo')}</span></button>`;
+  return `<button type="button" class="btn ghost${small ? ' sm' : ''}" data-a="lib-send" data-kind="${esc(kind)}" data-id="${esc(id)}">${icon('mjShelf')}<span>${th('lib.sendTo')}</span><span class="sr"> — ${esc(t('lib.sendOneA', { title }))}</span></button>`; // 4.0 (socle-v4) : nom accessible = texte visible d'abord (axe)
 }
 
 /** Envoie un élément à la bibliothèque du compte ; renvoie la réponse du serveur ({ item, created }). */
@@ -49,7 +49,7 @@ export function sourcesHtml(ctx, data) {
       const name = k === 'monstre' || k === 'objet' ? ctx.term(x.title, x.sub, { bold: false }) : esc(x.title);
       const label = k === 'monstre' || k === 'objet' ? ctx.termText(x.title, x.sub) : x.title;
       return `<li data-key="s-${esc(x.id)}"><span class="grow"><span class="t">${name}</span>${x.inLibrary ? `<span class="s">${icon('check')} ${th('lib.inLib')}</span>` : ''}</span>
-        <button type="button" class="btn sm${x.inLibrary ? ' ghost' : ''}" data-a="lib-send" data-kind="${esc(k)}" data-id="${esc(x.id)}" data-in-sheet="1" aria-label="${esc(t('lib.sendOneA', { title: label }))}">${icon(x.inLibrary ? 'refresh' : 'mjShelf')}<span>${th(x.inLibrary ? 'lib.update' : 'lib.sendOne')}</span></button></li>`;
+        <button type="button" class="btn sm${x.inLibrary ? ' ghost' : ''}" data-a="lib-send" data-kind="${esc(k)}" data-id="${esc(x.id)}" data-in-sheet="1">${icon(x.inLibrary ? 'refresh' : 'mjShelf')}<span>${th(x.inLibrary ? 'lib.update' : 'lib.sendOne')}</span><span class="sr"> — ${esc(t('lib.sendOneA', { title: label }))}</span></button></li>`;
     }).join('')}</ul></section>`).join('')}`;
 }
 

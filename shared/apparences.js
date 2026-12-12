@@ -1,0 +1,261 @@
+// Registre des apparences (4.0, chantier socle-v4 ; contrat design/systeme-v4.md § 3-4, docs/DIRECTION_ARTISTIQUE.md).
+// Logique pure, partagée par le client (core/theme.js, Réglages → Apparence), le serveur (nettoyage des préférences) et
+// le script des jetons (scripts/apparences.mjs). Une apparence = une fiche ici + un fichier de jetons
+// web/src/styles/apparences/<id>.css + une feuille de personnalité <id>-perso.css (chargée à la demande) + une encre de
+// carte (shared/encres.js). Ajouter une apparence : sa fiche (etat 'active'), ses graines de couleur, ses deux feuilles ;
+// `node scripts/apparences.mjs` écrit ses couleurs, test/shared/apparences.test.js vérifie ses contrastes.
+import { echelle, ajuster, aplatPour, mesurer, hexVersOklch, oklchVersHex, ratioWcag, apca } from './couleurs.js';
+
+/**
+ * @typedef {{ jour: string, nuit: string }} Paire
+ * @typedef {{ id: string, noms: { fr: string, en: string }, graines: Paire }} Accent
+ * @typedef {{ fond: string, surface: string, texte: string, texte2: string, neutre: string, marque: string,
+ *   marqueTexte?: string, danger: string, succes: string, avert: string, info: string, magie: string, pv: string }} Graines
+ * @typedef {{ id: string, etat: 'active'|'a-venir', noms: { fr: string, en: string }, parle: { fr: string, en: string },
+ *   polices: { titre: string, texte: string }, modeParDefaut: 'jour'|'nuit', modes: { jour: Graines, nuit: Graines },
+ *   accents: Accent[], encre: string }} Apparence
+ */
+
+/** Les six accents de Topo : couleurs de l'action (boutons pleins, liens, sélection), jamais celle du danger. */
+const ACCENTS_TOPO = [
+  { id: 'glace', noms: { fr: 'Glace', en: 'Ice' }, graines: { jour: '#2a6f90', nuit: '#7cc3e0' } },
+  { id: 'lac', noms: { fr: 'Lac d’altitude', en: 'Tarn' }, graines: { jour: '#1d6f66', nuit: '#6fcfc0' } },
+  { id: 'alpage', noms: { fr: 'Alpage', en: 'Meadow' }, graines: { jour: '#3b6e2c', nuit: '#94d27e' } },
+  { id: 'gentiane', noms: { fr: 'Gentiane', en: 'Gentian' }, graines: { jour: '#4a4fae', nuit: '#aeb2f6' } },
+  { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, graines: { jour: '#7a5a00', nuit: '#e8b740' } },
+  { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#9a4a1c', nuit: '#f0a070' } },
+];
+
+/** @type {Apparence[]} */
+export const APPARENCES = [
+  {
+    id: 'topo', etat: 'active', encre: 'topo',
+    noms: { fr: 'Topo d’altitude', en: 'Alpine Survey' },
+    parle: { fr: 'Courbes de niveau, balisage rouge et blanc, précision de refuge. Neige le jour, bivouac la nuit.', en: 'Contour lines, red-and-white trail marks, mountain-hut precision. Snow by day, bivouac by night.' },
+    polices: { titre: 'Pathway Extreme', texte: 'Source Sans 3' },
+    modeParDefaut: 'jour',
+    modes: {
+      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#52606c', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
+      nuit: { fond: '#0e1620', surface: '#16222e', texte: '#e4ecf1', texte2: '#abbac5', neutre: '#6b7f90', marque: '#d2233a', marqueTexte: '#ffa3a5', danger: '#ff8a8c', succes: '#8fd27a', avert: '#e8b740', info: '#8ab8f0', magie: '#c9a6f5', pv: '#5ccf8a' },
+    },
+    accents: ACCENTS_TOPO,
+  },
+  // Vague 1, à venir (agent suivant) : fiches réservées, jamais proposées tant que leur état n'est pas « active ».
+  { id: 'enseigne', etat: 'a-venir', encre: 'enseigne', noms: { fr: 'L’Enseigne', en: 'The Signboard' }, parle: { fr: 'Taverne : bois ciré, ardoise, laiton.', en: 'Tavern: waxed wood, slate, brass.' }, polices: { titre: 'Holtwood One SC', texte: 'Source Sans 3' }, modeParDefaut: 'nuit', modes: null, accents: [] },
+  { id: 'carnet', etat: 'a-venir', encre: 'carnet', noms: { fr: 'Carnet de rôdeur', en: 'Ranger’s Field Notes' }, parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen.', en: 'Forest: watercolour paper, specimen cards.' }, polices: { titre: 'Ysabeau', texte: 'Source Sans 3' }, modeParDefaut: 'jour', modes: null, accents: [] },
+  { id: 'taille-douce', etat: 'a-venir', encre: 'taille-douce', noms: { fr: 'Taille-douce', en: 'Copperplate' }, parle: { fr: 'Gravure : hachures seulement, cadres gravés.', en: 'Engraving: hatching only, engraved frames.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
+  { id: 'codex', etat: 'a-venir', encre: 'codex', noms: { fr: 'Codex', en: 'Illuminated Codex' }, parle: { fr: 'Manuscrit enluminé : vélin, rubriques, signets.', en: 'Illuminated manuscript: vellum, rubrics, ribbons.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
+];
+const PAR_ID = new Map(APPARENCES.map((a) => [a.id, a]));
+export const APPARENCE_DEFAUT = 'topo';
+/** Apparences proposées au joueur (les « à venir » ne le sont pas). */
+export const apparencesActives = () => APPARENCES.filter((a) => a.etat === 'active');
+export const apparence = (id) => { const a = PAR_ID.get(id); return a && a.etat === 'active' ? a : PAR_ID.get(APPARENCE_DEFAUT); };
+export const estActive = (id) => PAR_ID.get(id)?.etat === 'active';
+export const accentsDe = (id) => apparence(id).accents;
+export const accentDe = (id, accent) => accentsDe(id).find((x) => x.id === accent) || accentsDe(id)[0];
+
+// ------------------------------------------------------------------ couleurs par rôles
+const TEINTES_JOUEURS = [28, 62, 100, 148, 192, 236, 282, 328];
+const choisirSur = (plein, clair, sombre) => {
+  const a = mesurer(clair, plein, 'secondaire'), b = mesurer(sombre, plein, 'secondaire');
+  return (a.ok && (!b.ok || a.lc >= b.lc - 8)) ? clair : b.ok ? sombre : (a.lc >= b.lc ? clair : sombre);
+};
+
+/**
+ * Rôles de couleur d'une apparence, dans un mode et avec un accent : { '--fond': '#…', … } (couleurs sRGB écrites en hex,
+ * calculées en OKLCH). Les rôles sont les mêmes dans toutes les apparences (contrat § 2).
+ * @param {string} id @param {'jour'|'nuit'} mode @param {string} [accent]
+ */
+export function rolesDe(id, mode, accent) {
+  const app = apparence(id);
+  const m = mode === 'nuit' ? 'nuit' : 'jour';
+  const g = app.modes[m];
+  const sombre = m === 'nuit';
+  const n = echelle({ graine: g.neutre, mode: m, ancres: { 1: g.fond, 11: g.texte2, 12: g.texte }, chroma: hexVersOklch(sombre ? g.surface : g.neutre).c * (sombre ? 1 : 0.35), plat: true });
+  const surface = g.surface;
+  const fonds = [g.fond, surface, n[1], n[2], n[3]];
+  /** @type {Record<string, string>} */
+  const r = {};
+  r['--fond'] = g.fond; r['--fond-2'] = n[1];
+  r['--surface'] = surface; r['--surface-2'] = n[2]; r['--surface-3'] = n[3]; r['--surface-4'] = n[4];
+  r['--bord'] = n[5]; r['--bord-2'] = n[6];
+  r['--bord-fort'] = ajuster(n[7], [surface, g.fond, n[2]], 'graphique');
+  r['--texte'] = ajuster(g.texte, fonds, 'texte');
+  // la nuit, le texte secondaire de 16 px (états vides, sommaires, unités) passe aussi Lc 75 : APCA y est plus sévère que WCAG
+  r['--texte-2'] = ajuster(g.texte2, fonds, sombre ? 'courant' : 'secondaire');
+  r['--texte-3'] = ajuster(oklchVersHex({ ...hexVersOklch(g.texte2), l: sombre ? 0.74 : 0.56 }), fonds, 'secondaire');
+  // action (accent choisi)
+  const ac = accentDe(app.id, accent);
+  const a = echelle({ graine: ac.graines[m], mode: m });
+  r['--action'] = ac.graines[m];
+  r['--action-survol'] = sombre ? oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: Math.min(0.95, hexVersOklch(ac.graines[m]).l + 0.06) }) : oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: hexVersOklch(ac.graines[m]).l - 0.06 });
+  r['--action-doux'] = a[2]; r['--action-doux-2'] = a[3]; r['--action-bord'] = a[6];
+  // liens et boutons en contour : de nuit, Lc 75 aussi (texte de 16 px)
+  r['--action-texte'] = ajuster(ac.graines[m], [...fonds, a[2]], sombre ? 'courant' : 'secondaire');
+  r['--sur-action'] = choisirSur(ac.graines[m], '#ffffff', sombre ? g.fond : g.texte);
+  // marque (balise) : filets, repères, onglet actif ; jamais les boutons
+  r['--marque'] = ajuster(g.marque, [surface, g.fond, n[1], n[2]], 'graphique');
+  r['--marque-plein'] = g.marque;
+  r['--marque-texte'] = ajuster(g.marqueTexte || g.marque, fonds, 'secondaire');
+  r['--sur-marque'] = choisirSur(g.marque, '#ffffff', g.texte);
+  // états : texte (toujours avec icône et mot), fond doux, aplat
+  for (const [nom, graine] of [['danger', g.danger], ['succes', g.succes], ['avert', g.avert], ['info', g.info], ['magie', g.magie]]) {
+    const e = echelle({ graine, mode: m });
+    r[`--${nom}-doux`] = e[2];
+    r[`--${nom}`] = ajuster(graine, [...fonds, e[2]], 'secondaire');
+    const sur = choisirSur(graine, '#ffffff', sombre ? g.fond : g.texte);
+    r[`--${nom}-plein`] = aplatPour(graine, sur);
+    r[`--sur-${nom}`] = sur;
+  }
+  // jauge de vie : aplat lisible sur la piste (surface-2), sans texte dessus
+  r['--pv'] = ajuster(g.pv, [surface, n[2]], 'graphique');
+  r['--pv-piste'] = n[3];
+  // huit couleurs de joueurs, toujours distinctes (teintes réparties), lisibles comme icônes sur les fonds
+  TEINTES_JOUEURS.forEach((h, i) => { r[`--joueur-${i + 1}`] = ajuster(oklchVersHex({ l: sombre ? 0.74 : 0.55, c: 0.13, h }), [surface, g.fond], 'graphique'); });
+  r['--focus'] = sombre ? ajuster(ac.graines[m], [g.fond, surface], 'graphique') : ajuster(ac.graines[m], [g.fond, surface], 'graphique');
+  return r;
+}
+
+/**
+ * Couples à contrôler dans chaque apparence (contrat § 2) : [texte, fond, niveau]. Le test échoue si l'un ne passe pas.
+ * texte courant ≥ 7:1 et Lc 75 ; texte secondaire ≥ 4,5:1 et Lc 60 ; icônes, jauges et bordures utiles ≥ 3:1 et Lc 45.
+ */
+export const COUPLES = [
+  ...['--fond', '--surface', '--surface-2', '--fond-2'].flatMap((f) => [
+    ['--texte', f, 'texte'], ['--texte-2', f, 'secondaire'], ['--texte-3', f, 'secondaire'], ['--action-texte', f, 'secondaire'],
+    ['--marque-texte', f, 'secondaire'], ['--danger', f, 'secondaire'], ['--succes', f, 'secondaire'], ['--avert', f, 'secondaire'],
+    ['--info', f, 'secondaire'], ['--magie', f, 'secondaire'],
+  ]),
+  ['--texte', '--surface-3', 'texte'], ['--texte-2', '--surface-3', 'secondaire'],
+  ['--action-texte', '--action-doux', 'secondaire'], ['--texte', '--action-doux', 'texte'],
+  ['--sur-action', '--action', 'secondaire'], ['--sur-marque', '--marque-plein', 'secondaire'],
+  ...['danger', 'succes', 'avert', 'info', 'magie'].flatMap((e) => [[`--${e}`, `--${e}-doux`, 'secondaire'], [`--sur-${e}`, `--${e}-plein`, 'secondaire'], ['--texte', `--${e}-doux`, 'texte']]),
+  ['--bord-fort', '--surface', 'graphique'], ['--bord-fort', '--fond', 'graphique'],
+  ['--pv', '--surface', 'graphique'], ['--pv', '--surface-2', 'graphique'], ['--focus', '--fond', 'graphique'], ['--focus', '--surface', 'graphique'],
+  ['--marque', '--surface', 'graphique'], ['--marque', '--fond', 'graphique'], ['--action', '--surface', 'graphique'],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [[`--joueur-${i}`, '--surface', 'graphique'], [`--joueur-${i}`, '--fond', 'graphique']]),
+];
+
+/** Contrôle complet d'une apparence : liste des couples qui échouent (vide = conforme), pour chaque mode et accent. */
+export function controler(id) {
+  const app = apparence(id);
+  const echecs = [];
+  for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
+    for (const ac of app.accents) {
+      const r = rolesDe(id, mode, ac.id);
+      for (const [t, f, niveau] of COUPLES) {
+        const x = mesurer(r[t], r[f], niveau);
+        if (!x.ok) echecs.push({ apparence: id, mode, accent: ac.id, texte: t, fond: f, niveau, wcag: x.wcag, lc: x.lc });
+      }
+    }
+  }
+  return echecs;
+}
+/** Les 8 couleurs de joueurs se distinguent-elles (écart de teinte ≥ 30° entre voisines) ? */
+export function joueursDistincts(r) {
+  const hs = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => hexVersOklch(r[`--joueur-${i}`]).h);
+  return hs.every((h, i) => { const d = Math.abs(h - hs[(i + 1) % 8]); return Math.min(d, 360 - d) >= 30; });
+}
+export { ratioWcag, apca };
+
+// ------------------------------------------------------------------ anciens thèmes (3.x) → (apparence, mode, accent, emblème)
+/** Les 21 thèmes de la 3.x, avec ce qu'il faut pour les traduire sans perte : sombre ou clair, teinte de l'accent, emblème. */
+export const ANCIENS_THEMES = {
+  registre: { sombre: false, teinte: 258, embleme: 'sceau' }, 'registre-nuit': { sombre: true, teinte: 260, embleme: 'sceau' },
+  clair: { sombre: false, teinte: 190, embleme: 'blason' }, sombre: { sombre: true, teinte: 186, embleme: 'blason' },
+  grimoire: { sombre: false, teinte: 29, embleme: 'livre' }, atlas: { sombre: false, teinte: 249, embleme: 'boussole' },
+  forge: { sombre: true, teinte: 51, embleme: 'enclume' }, feerique: { sombre: true, teinte: 296, embleme: 'lune' },
+  'antre-mj': { sombre: false, teinte: 27, embleme: 'bougie' }, taverne: { sombre: true, teinte: 85, embleme: 'chope' },
+  'atelier-lefty': { sombre: true, teinte: 60, embleme: 'botte' }, mimique: { sombre: true, teinte: 10, embleme: 'coffre' },
+  tobin: { sombre: true, teinte: 85, embleme: 'crochets' }, 'mass-baf': { sombre: false, teinte: 39, embleme: 'baguette' },
+  aldwyn: { sombre: false, teinte: 83, embleme: 'lampe' }, saz: { sombre: false, teinte: 139, embleme: 'totem' },
+  alyiosha: { sombre: true, teinte: 152, embleme: 'oeil' }, joe: { sombre: true, teinte: 300, embleme: 'spirale' },
+  buttercup: { sombre: false, teinte: 5, embleme: 'fleur' }, john: { sombre: false, teinte: 157, embleme: 'feuille' },
+  ren: { sombre: true, teinte: 36, embleme: 'epi' },
+};
+/** Accent de Topo le plus proche d'une teinte (les rouges deviennent cuivre : l'action n'est jamais la couleur du danger). */
+export function accentPourTeinte(h) {
+  const x = ((h % 360) + 360) % 360;
+  if (x < 60 || x >= 330) return 'cuivre';
+  if (x < 120) return 'lichen';
+  if (x < 150) return 'alpage';
+  if (x < 215) return 'lac';
+  if (x < 280) return 'glace';
+  return 'gentiane';
+}
+/**
+ * Traduit un ancien identifiant de thème (préférence `theme`, thème d'un personnage) : { apparence, mode, accent, embleme }.
+ * 'auto' (ou rien) → mode « systeme ». Identifiant inconnu : null.
+ * @returns {{ apparence: string, mode: 'jour'|'nuit'|'systeme', accent: string, embleme: string } | null}
+ */
+export function depuisAncienTheme(id) {
+  if (!id || id === 'auto') return { apparence: APPARENCE_DEFAUT, mode: 'systeme', accent: 'glace', embleme: 'sceau' };
+  if (PAR_ID.has(id)) return { apparence: apparence(id).id, mode: 'systeme', accent: accentsDe(id)[0].id, embleme: 'sceau' };
+  const t = Object.prototype.hasOwnProperty.call(ANCIENS_THEMES, id) ? ANCIENS_THEMES[id] : null;
+  if (!t) return null;
+  return { apparence: APPARENCE_DEFAUT, mode: t.sombre ? 'nuit' : 'jour', accent: accentPourTeinte(t.teinte), embleme: t.embleme };
+}
+
+// ------------------------------------------------------------------ préférences « Apparence » (user.prefs.look)
+export const MODES = ['systeme', 'jour', 'nuit', 'horaire'];
+export const DENSITES = ['compacte', 'normale', 'aeree'];
+export const CONTRASTES = ['normal', 'fort'];
+export const MATIERE_DEFAUT = 2;
+/**
+ * Nettoie la préférence d'apparence (écrite par le client, relue par le serveur) : forme fixe, valeurs connues.
+ * { jour, nuit, mode, accent, matiere, densite, contraste, ecritures, heures: [début nuit, fin nuit] }
+ */
+export function nettoyerLook(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const id = (x) => (typeof x === 'string' && estActive(x) ? x : APPARENCE_DEFAUT);
+  const jour = id(o.jour);
+  const heure = (x, d) => (Number.isInteger(x) && x >= 0 && x <= 23 ? x : d);
+  const h = Array.isArray(o.heures) ? o.heures : [];
+  return {
+    jour, nuit: id(o.nuit ?? o.jour),
+    mode: MODES.includes(o.mode) ? o.mode : 'systeme',
+    accent: accentsDe(jour).some((a) => a.id === o.accent) ? o.accent : accentsDe(jour)[0].id,
+    matiere: Number.isInteger(o.matiere) && o.matiere >= 0 && o.matiere <= 3 ? o.matiere : MATIERE_DEFAUT,
+    densite: DENSITES.includes(o.densite) ? o.densite : 'normale',
+    contraste: CONTRASTES.includes(o.contraste) ? o.contraste : 'normal',
+    ecritures: o.ecritures !== false,
+    heures: [heure(h[0], 20), heure(h[1], 7)],
+  };
+}
+
+/**
+ * Préférence d'apparence du joueur, nettoyée : `prefs.look`, ou à défaut l'ancien `prefs.theme` traduit (et l'ancienne
+ * densité). Sert aux réglages (valeurs cochées) et à resoudre().
+ * @param {{ look?: any, theme?: string, density?: string }} [prefs]
+ */
+export function lookDesPrefs(prefs = {}) {
+  if (prefs.look) return nettoyerLook(prefs.look);
+  const ancien = depuisAncienTheme(prefs.theme) || depuisAncienTheme('auto');
+  return nettoyerLook({ jour: ancien.apparence, mode: ancien.mode, accent: ancien.accent, densite: prefs.density === 'compact' ? 'compacte' : 'normale' });
+}
+
+/**
+ * Apparence effective : préférences du joueur (look, ou à défaut l'ancien `theme` traduit), personnage actif dont le
+ * joueur suit le thème, mode de l'appareil et heure. Rend ce que core/theme.js pose sur <html>.
+ * @param {{ look?: any, theme?: string, themeFollowsCharacter?: boolean, density?: string }} prefs
+ * @param {{ theme?: string } | null} [personnage]
+ * @param {{ sombre?: boolean, heure?: number }} [env]
+ */
+export function resoudre(prefs = {}, personnage = null, env = {}) {
+  const ancien = depuisAncienTheme(prefs.theme) || depuisAncienTheme('auto');
+  const look = lookDesPrefs(prefs);
+  let { mode, accent } = look;
+  let embleme = prefs.look ? 'sceau' : ancien.embleme;
+  const perso = prefs.themeFollowsCharacter && personnage?.theme ? depuisAncienTheme(personnage.theme) : null;
+  if (perso) { accent = perso.accent; embleme = perso.embleme; if (perso.mode !== 'systeme') mode = perso.mode; }
+  const h = env.heure ?? 12;
+  const [debut, fin] = look.heures;
+  const nuitHoraire = debut > fin ? (h >= debut || h < fin) : (h >= debut && h < fin);
+  const effectif = mode === 'jour' || mode === 'nuit' ? mode : mode === 'horaire' ? (nuitHoraire ? 'nuit' : 'jour') : (env.sombre ? 'nuit' : 'jour');
+  const id = effectif === 'nuit' ? look.nuit : look.jour;
+  return {
+    apparence: id, mode: /** @type {'jour'|'nuit'} */ (effectif), accent: accentDe(id, accent).id, embleme,
+    matiere: look.matiere, densite: look.densite, contraste: look.contraste, ecritures: look.ecritures, choix: mode,
+  };
+}

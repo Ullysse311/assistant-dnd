@@ -69,7 +69,7 @@
 @media (min-width: 720px) {
   dialog.sheet[open] { animation: mvt-sheet-pop var(--mvt-duree-moyen) var(--mvt-courbe-ressort); }
 }
-dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), opacity 180ms linear; opacity: 0; }
+dialog.sheet.mvt-flung { transition: transform var(--dur-2) var(--mvt-courbe-entree), opacity var(--dur-2) linear; opacity: 0; }
 @keyframes mvt-sheet-in { from { transform: translateY(48px); opacity: .5; } }
 @keyframes mvt-sheet-pop { from { transform: scale(.96); opacity: 0; } }
 
@@ -85,10 +85,10 @@ dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), o
 /* ------------------------------------------------------------ VP6 : retour des gestes
    Secousse et lueur rouge (dégâts), halo vert qui monte (soins) : animations Web posées par core/motion.js ; ici le halo
    et la chandelle du repos long. Calques décoratifs : jamais de clic pris. */
-.mvt-halo { position: fixed; z-index: 1400; margin: -6px; padding: 6px; box-sizing: content-box; pointer-events: none;
+.mvt-halo { position: fixed; z-index: 1400; margin: -6px; padding: var(--esp-1); box-sizing: content-box; pointer-events: none;
   background: radial-gradient(60% 70% at 50% 100%, color-mix(in srgb, var(--ok) 45%, transparent), transparent 70%); mix-blend-mode: normal; }
 .mvt-candle { position: fixed; z-index: 1500; left: 50%; top: 38%; translate: -50% -50%; pointer-events: none; color: var(--ink);
-  padding: 18px 22px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--surface) 92%, transparent), transparent);
+  padding: var(--esp-4) var(--esp-5); border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--surface) 92%, transparent), transparent);
   filter: drop-shadow(0 0 18px color-mix(in srgb, var(--warn) 40%, transparent)); }
 .mvt-candle svg { display: block; overflow: visible; }
 .mvt-candle-flame { transform-box: fill-box; transform-origin: 50% 100%; }
@@ -100,14 +100,14 @@ dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), o
    (core/motion.js : animation Web au changement), case cochée d'un trait de plume, onglet dont l'indicateur glisse
    comme un liquide (calque .mvt-liquid de core/motion.js), champ qui s'illumine au focus. */
 .btn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-2), filter var(--dur-2), box-shadow var(--mvt-duree-court); }
-.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); transition-duration: 60ms; box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 22%, transparent); }
+.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); transition-duration: var(--dur-1); box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 22%, transparent); }
 .iconbtn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-1); }
-.iconbtn:active:not(:disabled) { transform: scale(.9); transition-duration: 60ms; }
-.chip:active { transform: scale(.95); transition-duration: 60ms; }
+.iconbtn:active:not(:disabled) { transform: scale(.9); transition-duration: var(--dur-1); }
+.chip:active { transform: scale(.95); transition-duration: var(--dur-1); }
 .chip { transition: background-color var(--dur-1), border-color var(--dur-1), transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort); }
 
 /* case à cocher : un trait de plume (plein puis délié) qui se trace de gauche à droite */
-.check > input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px;
+.check > input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-2);
   border: 2px solid var(--control-line); background: var(--surface); cursor: pointer; transition: background-color var(--mvt-duree-court), border-color var(--mvt-duree-court); }
 .check > input[type="checkbox"]::before { content: ""; width: 16px; height: 16px; background: var(--brand-ink);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 8.6c1.3.5 2.6 1.9 3.6 3.9.3.5.8.5 1.1 0C8.2 8.3 10.9 4.6 14.6 2.2c.3-.2.1-.6-.3-.5C10.6 3 7.9 6.3 5.9 10.1 5.1 8.7 3.6 7.6 2.1 7.4c-.6-.1-.9.9-.5 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -124,7 +124,7 @@ dialog.sheet.mvt-flung { transition: transform 180ms var(--mvt-courbe-entree), o
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus, var(--brand)) 18%, transparent), 0 2px 16px color-mix(in srgb, var(--brand) 24%, transparent); }
 
 /* indicateur d'onglet liquide (calque posé par core/motion.js le temps du passage, puis le vrai indicateur reprend) */
-.mvt-liquid { z-index: 60; pointer-events: none; border-radius: 4px; background: var(--brand); transform-origin: 0 0; will-change: transform; }
+.mvt-liquid { z-index: 60; pointer-events: none; border-radius: var(--r-2); background: var(--brand); transform-origin: 0 0; will-change: transform; }
 .mvt-liquid[data-edge="top"] { background: var(--tab-on, var(--brand)); }
 .mvt-liquid[data-edge="left"] { background: var(--nav-ink, var(--brand)); }
 

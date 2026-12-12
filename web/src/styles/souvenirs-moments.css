@@ -11,17 +11,17 @@
 .ssm-out { animation: ssm-sortie .3s ease-in both; pointer-events: none; }
 @keyframes ssm-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ssm-sortie { from { opacity: 1; } to { opacity: 0; } }
-.ssm-in { width: min(30rem, 100%); display: grid; gap: 12px; justify-items: center; text-align: center; cursor: auto; }
+.ssm-in { width: min(30rem, 100%); display: grid; gap: var(--esp-3); justify-items: center; text-align: center; cursor: auto; }
 .ssm-k { margin: 0; color: var(--muted); }
 .ssm-t { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(1.4rem, 5.4vw, 2rem); line-height: 1.15; overflow-wrap: anywhere; }
-.ssm-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.ssm-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--esp-2); margin-top: var(--esp-2); }
 .ssm-acts .btn { min-height: 44px; }
 
 /* ------------------------------------------------------------ VP26 : le parchemin, la cire, l'envol, l'or */
-.ssm-parch { position: relative; width: 100%; display: grid; gap: 10px; justify-items: center; padding: 26px 22px 36px; border-radius: 6px 6px 10px 10px;
+.ssm-parch { position: relative; width: 100%; display: grid; gap: var(--esp-2); justify-items: center; padding: var(--esp-5) var(--esp-5) var(--esp-6); border-radius: var(--r-2) var(--r-2) var(--r-3) var(--r-3);
   background: linear-gradient(180deg, color-mix(in oklch, var(--or) 14%, var(--surface)) 0%, var(--surface) 30%, var(--surface) 70%, color-mix(in oklch, var(--or) 12%, var(--surface)) 100%);
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--or) 45%, transparent), var(--elev-3, var(--shadow)); }
-.ssm-parch::before, .ssm-parch::after { content: ''; position: absolute; left: -6px; right: -6px; height: 12px; border-radius: 6px;
+.ssm-parch::before, .ssm-parch::after { content: ''; position: absolute; left: -6px; right: -6px; height: 12px; border-radius: var(--r-2);
   background: linear-gradient(180deg, color-mix(in oklch, var(--or) 55%, var(--surface)), color-mix(in oklch, var(--or) 30%, var(--ombre, black))); }
 .ssm-parch::before { top: -6px; }
 .ssm-parch::after { bottom: -6px; }
@@ -36,20 +36,20 @@
 .ssm-big.ssm-scelle .ssm-cachet { animation: ssm-sceau .55s cubic-bezier(.3, 1.35, .5, 1) both; }
 @keyframes ssm-sceau { 0% { opacity: 0; transform: translateY(-40px) scale(1.7); } 65% { opacity: 1; transform: scale(.9); } 100% { opacity: 1; transform: none; } }
 .ssm-reward { margin: 0; }
-.ssm-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; border-radius: 999px; font-weight: 700; overflow-wrap: anywhere;
+.ssm-chip { display: inline-flex; align-items: center; gap: var(--esp-1); max-width: 100%; padding: var(--esp-1) var(--esp-3); border-radius: var(--r-plein); font-weight: 700; overflow-wrap: anywhere;
   background: color-mix(in oklch, var(--or) 20%, var(--surface)); border: 1px solid color-mix(in oklch, var(--or) 60%, transparent); }
 .ssm-chip .ic { flex: none; }
 .ssm-big .ssm-reward { animation: ssm-in .4s ease-out .5s both; }
-.ssm-or { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-num); font-variant-numeric: tabular-nums lining-nums; font-size: 1.6rem; font-weight: 700;
+.ssm-or { margin: 0; display: inline-flex; align-items: center; gap: var(--esp-2); font-family: var(--font-num); font-variant-numeric: tabular-nums lining-nums; font-size: var(--t-2xl); font-weight: 700;
   color: color-mix(in oklch, var(--or) 55%, var(--ink)); }
 .ssm-or .ic { width: 1.6rem; height: 1.6rem; color: var(--or); }
 
 /* ------------------------------------------------------------ VP27 : le coffre, les objets un à un, la pluie d'or */
-.ssm-coffre { position: relative; width: 132px; height: 104px; margin-bottom: 4px; perspective: 400px; }
-.ssm-caisse { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; border-radius: 6px 6px 12px 12px;
+.ssm-coffre { position: relative; width: 132px; height: 104px; margin-bottom: var(--esp-1); perspective: 400px; }
+.ssm-caisse { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; border-radius: var(--r-2) var(--r-2) var(--r-3) var(--r-3);
   background: linear-gradient(180deg, color-mix(in oklch, var(--brand) 35%, color-mix(in oklch, var(--or) 40%, var(--ombre, black))), color-mix(in oklch, var(--brand) 25%, var(--ombre, black)));
   box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--or) 75%, transparent), inset 0 -10px 0 color-mix(in oklch, var(--ombre, black) 25%, transparent), var(--elev-2, var(--shadow)); }
-.ssm-couvercle { position: absolute; z-index: 1; left: -3px; right: -3px; top: 8px; height: 38px; border-radius: 48px 48px 4px 4px; transform-origin: 50% 100%;
+.ssm-couvercle { position: absolute; z-index: 1; left: -3px; right: -3px; top: 8px; height: 38px; border-radius: 48px 48px var(--r-2) var(--r-2); transform-origin: 50% 100%;
   background: linear-gradient(180deg, color-mix(in oklch, var(--brand) 40%, color-mix(in oklch, var(--or) 45%, var(--ombre, black))), color-mix(in oklch, var(--brand) 30%, var(--ombre, black)));
   box-shadow: inset 0 0 0 3px color-mix(in oklch, var(--or) 75%, transparent); }
 .ssm-lueur { position: absolute; left: 8%; right: 8%; top: 26px; height: 34px; border-radius: 50%; opacity: 0; pointer-events: none;
@@ -60,14 +60,14 @@
 .ssm-big.ssm-ouvert .ssm-lueur { animation: ssm-lueur .6s ease-out both; }
 @keyframes ssm-couvercle { from { transform: none; } to { transform: translateY(-16px) rotateX(58deg); } }
 @keyframes ssm-lueur { from { opacity: 0; transform: scale(.6); } to { opacity: .9; transform: none; } }
-.ssm-objs { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
-.ssm-obj { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 10px; padding: 8px 12px; border-radius: var(--radius, 8px);
+.ssm-objs { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: var(--esp-1); }
+.ssm-obj { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--esp-1) var(--esp-2); padding: var(--esp-2) var(--esp-3); border-radius: var(--radius, 8px);
   background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--line) 80%, transparent); overflow-wrap: anywhere; }
 .ssm-obj[data-rarity], .ssm-obj[data-magic] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--or) 55%, transparent); }
 .ssm-obj.ssm-inconnu { background: color-mix(in oklch, var(--surface) 88%, var(--muted)); font-style: italic; }
-.ssm-tag { font-size: .8rem; color: var(--muted); font-style: normal; }
+.ssm-tag { font-size: var(--t-xs); color: var(--muted); font-style: normal; }
 .ssm-big .ssm-obj { opacity: 0; transform: translateY(14px) scale(.96); }
-.ssm-big .ssm-obj.on { opacity: 1; transform: none; transition: opacity .32s ease-out, transform .38s cubic-bezier(.3, 1.3, .5, 1); }
+.ssm-big .ssm-obj.on { opacity: 1; transform: none; transition: opacity var(--dur-3) ease-out, transform var(--dur-3) cubic-bezier(.3, 1.3, .5, 1); }
 .ssm-butin .ssm-or { position: relative; }
 .ssm-big.ssm-pluie .ssm-or::before, .ssm-big.ssm-pluie .ssm-or::after { content: ''; position: absolute; top: -26px; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--or) 60%, white), var(--or) 60%); animation: ssm-tombe .5s cubic-bezier(.5, 0, .75, 0) 4 both; }
@@ -78,16 +78,16 @@
 /* version fixe : tout est posé, rien ne bouge */
 .ssm-fixed, .ssm-fixed *, .ssm-fixed *::before, .ssm-fixed *::after { animation: none !important; transition: none !important; }
 .ssm-fixed { pointer-events: none; background: color-mix(in oklch, var(--bg) 55%, transparent); }
-.ssm-fixed .ssm-in { pointer-events: auto; padding: 18px; border-radius: calc(var(--radius, 8px) + 4px); background: color-mix(in oklch, var(--bg) 92%, transparent); box-shadow: var(--elev-3, var(--shadow)); }
+.ssm-fixed .ssm-in { pointer-events: auto; padding: var(--esp-4); border-radius: calc(var(--radius, 8px) + 4px); background: color-mix(in oklch, var(--bg) 92%, transparent); box-shadow: var(--elev-3, var(--shadow)); }
 @media (prefers-reduced-motion: reduce) { .ssm, .ssm *, .ssm *::before, .ssm *::after { animation: none !important; transition: none !important; } .ssm .ssm-obj, .ssm .ssm-cachet { opacity: 1; transform: none; } }
 @media (forced-colors: active) { .ssm-cachet { forced-color-adjust: none; background: Canvas; color: CanvasText; box-shadow: inset 0 0 0 2px CanvasText; } .ssm-obj { border: 1px solid CanvasText; } }
 
 /* ------------------------------------------------------------ VP15 : aperçu de la carte souvenir (feuille) */
-.ss-apercu { margin: 0; display: grid; gap: 8px; justify-items: center; }
-.ss-img { display: block; width: min(100%, 22rem); height: auto; aspect-ratio: 1080 / 1350; border-radius: 10px; background: var(--surface2, var(--surface));
+.ss-apercu { margin: 0; display: grid; gap: var(--esp-2); justify-items: center; }
+.ss-img { display: block; width: min(100%, 22rem); height: auto; aspect-ratio: 1080 / 1350; border-radius: var(--r-3); background: var(--surface2, var(--surface));
   box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--line) 70%, transparent), var(--elev-2, var(--shadow)); }
 .ss-apercu figcaption { text-align: center; max-width: 26rem; }
 
 /* montée de niveau : « Carte souvenir » à côté de « Passer » */
-.hr-lv-acts { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.hr-lv-acts { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--esp-2); }
 .hr-lv-acts .hr-lv-skip { position: static; }

@@ -11,7 +11,7 @@
 .fl-flot .fl-n { font-size: .62em; -webkit-text-stroke-width: 3px; }
 .fl-flot.fl-soin { color: #46c46f; }
 .fl-flot.fl-temp { color: #4fc0d3; }
-.fl-flot.fl-texte { color: #f2efe8; font-size: 18px; }
+.fl-flot.fl-texte { color: #f2efe8; font-size: var(--t-l); }
 .fl-flot.fl-t-fire { color: #ff7a1a; }
 .fl-flot.fl-t-cold { color: #7ccfff; }
 .fl-flot.fl-t-lightning { color: #ffd84a; }
@@ -23,7 +23,7 @@
 .fl-flot.fl-t-force { color: #ef7be0; }
 .fl-flot.fl-t-psychic { color: #ff9acb; }
 .fl-flot.fl-t-bludgeoning, .fl-flot.fl-t-piercing, .fl-flot.fl-t-slashing { color: #f4efe6; }
-.fl-flot.fl-crit { font-size: 40px; -webkit-text-stroke-width: 5px; animation: fl-crit 1.9s cubic-bezier(.2, .7, .3, 1) forwards; }
+.fl-flot.fl-crit { font-size: var(--t-4xl); -webkit-text-stroke-width: 5px; animation: fl-crit 1.9s cubic-bezier(.2, .7, .3, 1) forwards; }
 .fl-flot.fl-bump { animation: fl-bump .35s ease-out, fl-monte 1.4s cubic-bezier(.2, .7, .3, 1) .35s forwards; }
 .fl-flot.fl-crit.fl-bump { animation: fl-bump .35s ease-out, fl-crit 1.9s cubic-bezier(.2, .7, .3, 1) .35s forwards; }
 .fl-flot[data-motion="reduced"] { animation: fl-fond 1.5s linear forwards; }

@@ -1,0 +1,242 @@
+/* Composants communs 4.0 (chantier socle-v4 ; contrat design/systeme-v4.md § 1-2, docs/DIRECTION_ARTISTIQUE.md § Composants).
+   Remis à plat sur les jetons : mêmes dessins dans toutes les apparences, seules les valeurs des jetons changent.
+   Assemblé à la fin d'app.css (après les feuilles communes des écrans) ; « :root » en tête d'un sélecteur lui donne le
+   poids nécessaire face aux feuilles d'écran chargées ensuite (même dessin partout : c'est le contrat).
+   Hiérarchie : un seul bouton plein par écran (l'action principale) ; contour pour le reste ; discret dans les barres. */
+
+/* ------------------------------------------------------------ typographie */
+html { background: var(--fond); }
+body { font-family: var(--police-texte); font-size: var(--t-m); line-height: var(--ht-texte); color: var(--texte); font-variant-numeric: lining-nums; }
+body::before { background: var(--fond); }
+h1, h2, h3, h4 { font-family: var(--police-titre); line-height: var(--ht-titre); letter-spacing: var(--titre-approche-app, 0); text-wrap: balance; }
+h3, h4 { font-family: var(--police-texte); font-weight: 700; letter-spacing: 0; }
+h1 { font-size: var(--t-2xl); } h2 { font-size: var(--t-l); } h3 { font-size: var(--t-m); } h4 { font-size: var(--t-m); }
+p, li { text-wrap: pretty; }
+small, .small { font-size: var(--t-s); } .xsmall { font-size: var(--t-xs); }
+.muted { color: var(--texte-2); }
+:where(.prose, .md, .wk-body) { max-width: var(--mesure); }
+/* chiffres : égaux et alignés partout où ils s'alignent ; zéro barré seulement dans les champs de saisie */
+.num, table, td, th, .kv b, output, time, [role="timer"], .pill, .hud, .stat, .badge, kbd { font-variant-numeric: tabular-nums lining-nums; }
+input, textarea, select { font-variant-numeric: tabular-nums lining-nums slashed-zero; }
+code, kbd, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--t-s); }
+a { color: var(--action-texte); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+::selection { background: var(--action-doux-2); color: var(--texte); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 4px var(--surface); border-radius: var(--r-1); }
+
+/* termes de jeu bilingues : le second terme en retrait (plus petit, --texte-3), jamais une pilule qui passe à la ligne */
+.term { white-space: normal; }
+.term > b { font-weight: inherit; }
+.term-fr { font-size: .86em; font-weight: 400; color: var(--texte-3); }
+:is(.pill, .chip, .btn, .hud-chip) .term { white-space: nowrap; }
+:is(.pill, .chip, .hud-chip) .term-fr { display: none; }
+
+/* troncature : une ligne et des points de suspension ; deux lignes au plus pour un extrait */
+.tronque, .list .t, .card-h h2 > span, .card-h h3 > span { overflow: hidden; text-overflow: ellipsis; }
+.tronque { white-space: nowrap; }
+.extrait, .list .s { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* ------------------------------------------------------------ boutons : plein, contour, discret (36 / 44 px) */
+:root .btn {
+  min-height: var(--h-ctrl); padding: 0 var(--esp-4); gap: var(--esp-2);
+  border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte);
+  font-family: var(--police-texte); font-size: var(--t-s); font-weight: 600; line-height: 1.2; letter-spacing: 0;
+  box-shadow: none; text-shadow: none; white-space: nowrap; filter: none;
+  transition: background-color var(--dur-1) var(--courbe), border-color var(--dur-1) var(--courbe), color var(--dur-1) var(--courbe);
+}
+:root .btn > span { overflow: hidden; text-overflow: ellipsis; }
+:root .btn .ic { width: 1.125rem; height: 1.125rem; }
+:root .btn:hover { background: var(--surface-2); border-color: var(--bord-fort); }
+:root .btn:active { transform: none; background: var(--surface-3); }
+:root .btn.primary { background: var(--action); border-color: var(--action); color: var(--sur-action); box-shadow: none; }
+:root .btn.primary:hover { background: var(--action-survol); border-color: var(--action-survol); }
+:root .btn.ghost, :root .btn.onbg { background: transparent; border-color: transparent; color: var(--texte); }
+:root .btn.ghost:hover, :root .btn.onbg:hover { background: var(--surface-2); border-color: transparent; }
+:root .btn.chipbtn { background: var(--surface-2); border-color: transparent; color: var(--texte); }
+/* danger et succès : contour et mot, jamais un aplat (le seul plein est l'action principale) */
+:root .btn.danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
+:root .btn.danger:hover { background: var(--danger-doux); }
+:root .btn.ghost.danger { background: transparent; border-color: transparent; color: var(--danger); }
+:root .btn.okb { background: var(--surface); border-color: var(--succes); color: var(--succes); }
+:root .btn.sm { min-height: var(--h-ctrl); padding: 0 var(--esp-3); font-size: var(--t-s); }
+:root .btn.lg { min-height: var(--h-ctrl-l); padding: 0 var(--esp-5); font-size: var(--t-m); }
+@media (min-width: 900px) { :root .btn.block { width: auto; } :root .btn.block.sheet-ok, :root .sheet .btn.block { width: 100%; } }
+:root .btn:disabled, :root .btn[aria-disabled="true"] { opacity: 1; color: var(--texte-3); background: var(--surface-2); border-color: var(--surface-2); cursor: default; }
+:root .iconbtn { width: var(--h-ctrl-l); height: var(--h-ctrl-l); border-radius: var(--r-2); color: var(--texte-2); }
+:root .iconbtn:hover { background: var(--surface-2); color: var(--texte); }
+:root .iconbtn.sm { width: var(--h-ctrl); height: var(--h-ctrl); }
+:root .iconbtn.bordered { border-color: var(--bord-2); background: var(--surface); box-shadow: none; }
+@media (max-width: 899px) { :root .iconbtn.sm { width: 44px; height: 44px; } }
+
+/* ------------------------------------------------------------ choix : segments (exclusif), puces (filtres), onglets soulignés */
+:root .seg { gap: 2px; padding: 2px; border-radius: var(--r-2); background: var(--surface-2); border: 1px solid var(--bord); box-shadow: none; }
+:root .seg span { min-height: var(--h-ctrl); padding: 0 var(--esp-3); border-radius: var(--r-1); color: var(--texte-2); font-size: var(--t-s); font-weight: 600; background: transparent; box-shadow: none; }
+:root .seg input:checked + span { background: var(--surface); color: var(--texte); box-shadow: var(--elev-1), inset 0 -2px 0 var(--action); }
+:root .seg.sm span { min-height: var(--h-ctrl); }
+:root .chip { min-height: var(--h-ctrl); padding: 0 var(--esp-3); border-radius: var(--r-pilule, var(--r-1)); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte); font-size: var(--t-s); font-weight: 600; box-shadow: none; }
+:root .chip:hover { background: var(--surface-2); }
+:root .chip[aria-pressed="true"], :root .chip.on { background: var(--action-doux); color: var(--texte); border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+:root .chip[aria-pressed="true"] .ic, :root .chip.on .ic { color: var(--action-texte); }
+/* onglets (navigation) : soulignés, la marque de l'apparence sous l'onglet actif */
+:root .ptabs { gap: 0; padding: 0; border-bottom: 1px solid var(--bord); overflow-x: auto; scrollbar-width: none; }
+:root .ptab { position: relative; min-height: var(--h-ctrl-l); padding: 0 var(--esp-4); border: 0; border-radius: 0; background: transparent; color: var(--texte-2); font-size: var(--t-s); font-weight: 600; box-shadow: none; }
+:root .ptab:hover { color: var(--texte); background: transparent; }
+:root .ptab[aria-selected="true"] { background: transparent; color: var(--texte); border: 0; }
+:root .ptab[aria-selected="true"]::after { content: ""; position: absolute; left: var(--esp-3); right: var(--esp-3); bottom: -1px; height: 3px; background: var(--marque); }
+.stab { border-radius: 0; color: var(--texte-2); font-size: var(--t-s); font-weight: 600; }
+.stab:hover { background: transparent; color: var(--texte); }
+.stab.on { color: var(--texte); }
+.stab.on::after { left: var(--esp-3); right: var(--esp-3); bottom: 0; height: 3px; border-radius: 0; background: var(--marque); }
+/* bande d'onglets qui défile : fondu au bord et indication qu'il y en a d'autres */
+.subnav-tabs, :root .ptabs, .chips.scroll, .subnav-seg {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000);
+}
+.subnav-tabs[data-fin], :root .ptabs[data-fin] { mask-image: none; -webkit-mask-image: none; }
+.subnav { border-bottom: 1px solid var(--bord); background: var(--surface); padding-top: 0; }
+.subnav-tabs { gap: 0; }
+
+/* ------------------------------------------------------------ champs et menus déroulants (dessinés, plus de <select> brut) */
+:root :is(input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=date], input[type=time], input[type=url], input[type=datetime-local], input:not([type]), select, textarea) {
+  min-height: var(--h-ctrl); padding: 0 var(--esp-3); border: 1px solid var(--bord-fort); border-radius: var(--r-1);
+  background-color: var(--surface); color: var(--texte); font-size: var(--t-m); box-shadow: none;
+}
+:root textarea { padding: var(--esp-2) var(--esp-3); line-height: var(--ht-texte); }
+:root select {
+  appearance: none; -webkit-appearance: none; padding-right: var(--esp-7); cursor: pointer;
+  background-image: linear-gradient(45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px)), linear-gradient(-45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px));
+  background-size: 6px 6px, 6px 6px; background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-repeat: no-repeat;
+}
+:root select:hover { border-color: var(--texte-2); }
+:root :is(input, select, textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-color: var(--focus); box-shadow: none; }
+:root :is(input, textarea)::placeholder { color: var(--texte-3); opacity: 1; }
+.field > label, .field > legend { font-size: var(--t-s); font-weight: 600; color: var(--texte); }
+.check input, input[type=checkbox], input[type=radio] { accent-color: var(--action); }
+
+/* ------------------------------------------------------------ cartes et panneaux : trois poids */
+/* niveau 2 (contenu) : surface, filet, élévation 1 */
+:root .card { background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--r-3); padding: var(--pad); box-shadow: var(--elev-1); background-image: none; }
+/* niveau 3 (accessoires) : à plat sur le fond doux, sans filet */
+:root .card.inner, :root .card.flat, :root .card.accessoire { background: var(--surface-2); border-color: transparent; box-shadow: none; }
+/* niveau 1 (bloc héroïque de l'écran) : plus d'air, titre plus grand, repère de la marque */
+:root .heros, :root .card.heros { padding: var(--esp-5); border-color: var(--bord-2); box-shadow: var(--elev-2); }
+:root .heros > .card-h h2, :root .card.heros > .card-h h2 { font-size: var(--t-xl); }
+:root .card-h { margin-bottom: var(--esp-3); gap: var(--esp-3); }
+:root .card-h h2 { font-family: var(--police-titre); font-size: var(--t-l); font-weight: 700; }
+:root .card-h h2 .ic, :root .card-h h3 .ic { color: var(--texte-2); width: 1.125rem; height: 1.125rem; }
+.card-h h2, .card-h h3 { min-width: 0; }
+
+/* pastilles : plaquettes (rayon de l'apparence), états codés forme + couleur + mot */
+:root .pill { padding: 1px var(--esp-2); border-radius: var(--r-1); background: var(--surface-2); color: var(--texte); font-size: var(--t-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+:root .pill.brand { background: var(--action-doux); color: var(--action-texte); }
+:root :is(.pill.ok, .pill.warn, .pill.bad, .pill.info) { padding-left: var(--esp-3); box-shadow: inset 3px 0 0 var(--etat); background: var(--etat-doux); color: var(--etat-texte); }
+:root .pill.ok { --etat: var(--succes); --etat-doux: var(--succes-doux); --etat-texte: var(--succes); }
+:root .pill.warn { --etat: var(--avert-plein); --etat-doux: var(--avert-doux); --etat-texte: var(--avert); }
+:root .pill.bad { --etat: var(--danger); --etat-doux: var(--danger-doux); --etat-texte: var(--danger); }
+:root .pill.info { --etat: var(--info); --etat-doux: var(--info-doux); --etat-texte: var(--info); }
+:root .pill.line { background: transparent; border: 1px solid var(--bord-2); color: var(--texte-2); }
+.badge, .tab-dot { font-variant-numeric: tabular-nums; }
+
+/* jauges */
+.jauge, .gauge, .hp-bar, progress { accent-color: var(--pv); }
+progress { height: 8px; border-radius: var(--r-1); }
+
+/* listes */
+.list > li { padding: var(--esp-3) 0; border-bottom-color: var(--bord); gap: var(--esp-3); }
+.list .t { font-weight: 600; }
+.list .s { font-size: var(--t-s); color: var(--texte-2); }
+.kv { gap: var(--esp-2); }
+.kv > div { background: var(--surface-2); border-radius: var(--r-2); padding: var(--esp-2) var(--esp-3); }
+.kv span { font-size: var(--t-xs); color: var(--texte-2); }
+.kv b { font-size: var(--t-l); }
+
+/* bandeaux */
+:root .banner { border-radius: var(--r-2); padding: var(--esp-3) var(--esp-4); background: var(--surface-2); box-shadow: inset 3px 0 0 var(--bord-fort); }
+:root .banner.warn { background: var(--avert-doux); box-shadow: inset 3px 0 0 var(--avert-plein); }
+:root .banner.bad { background: var(--danger-doux); box-shadow: inset 3px 0 0 var(--danger); }
+:root .banner.ok { background: var(--succes-doux); box-shadow: inset 3px 0 0 var(--succes); }
+
+/* feuilles et dialogues */
+:root dialog.sheet { background: var(--surface); color: var(--texte); border: 1px solid var(--bord); box-shadow: var(--elev-3); }
+@media (max-width: 899px) { :root dialog.sheet { border-radius: var(--r-feuille) var(--r-feuille) 0 0; } }
+@media (min-width: 900px) { :root dialog.sheet { border-radius: var(--r-feuille); } }
+.sheet-h h2 { font-size: var(--t-l); }
+
+/* états vides : une phrase, une action, un pictogramme de l'apparence */
+:root .card.empty { padding: var(--esp-6) var(--esp-4); text-align: center; color: var(--texte-2); background: var(--surface); border-style: dashed; border-color: var(--bord-2); box-shadow: none; }
+:root .card.empty::before { width: 48px; height: 48px; margin: 0 auto var(--esp-3); background: var(--texte-3); opacity: 1; mask: var(--picto-vide, none) center / contain no-repeat; -webkit-mask: var(--picto-vide, none) center / contain no-repeat; }
+:root .card.empty .btn { margin-top: var(--esp-3); }
+
+/* ------------------------------------------------------------ coquille : en-tête, onglets, barre, rail */
+/* en-tête : 48 px, une seule ligne de contexte ; plus de double filet */
+:root .top { background: var(--surface); color: var(--texte); border-bottom: 1px solid var(--bord); box-shadow: none; }
+:root .top::after { display: none; }
+.top-row { min-height: 48px; gap: var(--esp-1); flex-wrap: nowrap; }
+.top-t b { font-family: var(--police-titre); font-size: var(--t-m); font-weight: 700; }
+.top-t small { font-size: var(--t-xs); color: var(--texte-2); opacity: 1; }
+:root .top .iconbtn { color: var(--texte-2); }
+:root .top .iconbtn:hover { color: var(--texte); background: var(--surface-2); }
+:root .top .sync .emblem { width: 32px; height: 32px; box-shadow: none; }
+/* pastilles de l'en-tête (sondage ouvert) */
+.top-pills { display: flex; gap: var(--esp-1); flex: none; }
+.top-pill { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 32px; padding: 0 var(--esp-2); border: 1px solid var(--marque); border-radius: var(--r-plein); background: var(--surface); color: var(--texte);
+  font: 600 var(--t-xs)/1 var(--police-texte); cursor: pointer; white-space: nowrap; }
+.top-pill .ic { width: 1rem; height: 1rem; color: var(--marque-texte); }
+.top-pill:hover { background: var(--surface-2); }
+.top-pill::before { content: ""; position: absolute; inset: -6px 0; }
+.top-pill { position: relative; }
+/* bandeau du personnage dans l'en-tête */
+:root .top-hud { margin: 0; max-width: none; width: auto; min-width: 0; }
+:root .top .hud { padding: 0; gap: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+:root .top .hud-main { min-height: 40px; gap: var(--esp-1); }
+:root .top .hud-hp { min-width: 120px; padding: 2px var(--esp-2) 6px; border-radius: var(--r-2); background: var(--surface-2); }
+:root .top .hud-name { font-size: var(--t-xs); color: var(--texte-2); }
+:root .top .hud-hpn b { font-family: var(--police-titre); font-size: var(--t-xl); font-weight: 700; line-height: var(--ht-chiffre); }
+:root .top .hud-hpn small { font-size: var(--t-xs); }
+:root .top .hud-bar { height: 4px; background: var(--pv-piste); }
+:root .top .hud-bar-hp { background: var(--pv); }
+:root .top .hud-stat { min-width: 44px; min-height: 40px; border-radius: var(--r-2); background: var(--surface-2); }
+:root .top .hud-stat b { font-size: var(--t-m); font-weight: 700; }
+:root .top .hud-stat small { font-size: var(--t-xs); }
+:root .top .hud-night.on { background: var(--action-doux); color: var(--action-texte); box-shadow: inset 0 0 0 1px var(--action); }
+/* téléphone : première ligne (48 px) puis bandeau du personnage ; la première ligne se replie au défilement */
+@media (max-width: 899px) {
+  .top-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "sync titre pills actions" "hud hud hud hud"; align-items: center; column-gap: var(--esp-1); row-gap: 0; }
+  .top-row > .sync { grid-area: sync; } .top-row > .top-t { grid-area: titre; } .top-row > .top-pills { grid-area: pills; } .top-row > .top-r { grid-area: actions; }
+  .top-row > .top-hud { grid-area: hud; padding-bottom: var(--esp-1); }
+  .top-row > .top-hud .hud-states { padding-top: var(--esp-1); }
+  .top-pill > span:not(.num) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .top-pill { min-width: 44px; justify-content: center; }
+  :root .top { transition: transform var(--dur-2) var(--courbe); }
+  :root .top[data-replie].has-hud { transform: translateY(calc(-48px - env(safe-area-inset-top))); }
+  :root .top[data-replie]:not(.has-hud):not(.has-banner) { transform: translateY(-100%); }
+}
+/* ordinateur : la barre de contexte porte le personnage à droite du titre */
+@media (min-width: 900px) {
+  .top-row > .top-hud { flex: 0 1 auto; margin-left: auto; }
+  .top-row > .top-hud .hud-states { display: none; }
+  .top-row > .top-pills { margin-left: var(--esp-2); }
+  .top-row > .top-hud + .top-pills, .top-row > .top-hud ~ .top-r { margin-left: var(--esp-2); }
+}
+/* barre du bas (téléphone) */
+:root .tabs { background: var(--surface); border-top: 1px solid var(--bord); box-shadow: none; }
+:root .tab { color: var(--texte-2); font-size: var(--t-xs); font-weight: 600; border-radius: 0; }
+:root .tab[aria-current="page"] { color: var(--texte); }
+:root .tab[aria-current="page"] .ic { color: var(--marque); }
+:root .tab[aria-current="page"]::before { top: 0; width: 28px; height: 3px; margin-left: -14px; background: var(--marque); border-radius: 0; clip-path: none; mask: none; -webkit-mask: none; }
+/* rail (ordinateur) : clair, l'espace courant marqué par la balise */
+:root .rail { background: var(--surface); color: var(--texte); border-right: 1px solid var(--bord); background-image: none; box-shadow: none; }
+:root .rail-i { color: var(--texte-2); border-radius: var(--r-2); font-size: var(--t-xs); font-weight: 600; }
+:root .rail-i:hover { background: var(--surface-2); color: var(--texte); }
+:root .rail-i[aria-current="page"], :root .rail-i.on { background: var(--surface-2); color: var(--texte); box-shadow: inset 3px 0 0 var(--marque); }
+:root .rail-i[aria-current="page"] .ic { color: var(--marque); }
+:root .rail .emblem { box-shadow: none; }
+:root .rail-s.on { box-shadow: inset 3px 0 0 var(--marque); }
+
+/* ------------------------------------------------------------ mise en page : une grille, largeur utile au grand écran */
+.view-h { gap: var(--esp-3); margin-bottom: var(--esp-4); }
+.view-h h1 { font-size: var(--t-2xl); }
+.view-h p, .view-h .muted { color: var(--texte-2); max-width: var(--mesure); }
+@media (min-width: 900px) { .view-h h1 { font-size: var(--t-3xl); } }
+@media (min-width: 1600px) {
+  :root { --largeur-utile: 1560px; }
+  .subnav-in, .top-banner { max-width: var(--largeur-utile); }
+}

@@ -167,7 +167,7 @@ def t_hud(b):
     hud = p.locator('#top .hud').bounding_box()
     assert hud['y'] + hud['height'] < 300, hud
     assert int(p.inner_text('#top .hud-hpn b')) == hp0
-    ac = p.get_attribute('#top .hud-ac', 'aria-label')
+    ac = p.text_content('#top .hud-ac .sr')  # 4.0 : le détail suit le texte visible (nom accessible, axe)
     assert 'Classe d’armure' in ac, ac
     # 2.0 : la CA du bandeau ouvre le détail du calcul
     acv = p.inner_text('#top .hud-ac b').strip()

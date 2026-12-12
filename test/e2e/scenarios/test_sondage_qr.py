@@ -248,17 +248,23 @@ def t_sondage(b):
         no_overflow(pJ, 'mode Soirée avec sondage 390')
         assert not low_contrast(pJ, '[data-key="sv-poll"]'), low_contrast(pJ, '[data-key="sv-poll"]')
         shot(pJ, 'sondage_carte_390_fr')
-        # ---- sarah : le bandeau arrive partout ailleurs (ici sur sa fiche), vote d'un toucher
+        # ---- sarah : 4.0 (socle-v4) : le sondage ouvert est une pastille de l'en-tête, partout ailleurs (ici l'activité) ;
+        # elle ouvre une feuille où l'on vote d'un toucher
         go(pS, f'#/c/{cid}/activite')
-        pS.wait_for_selector('.pl-bar [data-a="pl-vote"][data-n="2"]', timeout=10000)
-        bar = pS.inner_text('.pl-bar')
+        pS.wait_for_selector('#top .pl-pill', timeout=10000)
+        assert 'Le pont ou la forêt ?' in (pS.get_attribute('#top .pl-pill', 'aria-label') or ''), pS.get_attribute('#top .pl-pill', 'aria-label')
+        hp = pS.locator('#top .pl-pill').bounding_box()
+        assert hp['height'] >= 32, hp
+        no_overflow(pS, 'pastille 390')
+        pS.click('#top .pl-pill')
+        pS.wait_for_selector('dialog.pl-sheet[open] [data-a="pl-vote"][data-n="2"]', timeout=8000)
+        bar = pS.inner_text('dialog.pl-sheet[open]')
         assert 'Poll' in bar and 'Le pont ou la forêt ?' in bar, bar
-        left = french_left(pS, '.pl-bar'); assert not left, f'bandeau sarah : {left}'
-        no_overflow(pS, 'bandeau 390')
-        assert not low_contrast(pS, '.pl-bar'), low_contrast(pS, '.pl-bar')
+        left = french_left(pS, 'dialog.pl-sheet[open]'); assert not left, f'feuille sarah : {left}'
+        assert not low_contrast(pS, 'dialog.pl-sheet[open]'), low_contrast(pS, 'dialog.pl-sheet[open]')
         shot(pS, 'sondage_bandeau_390_en')
-        pS.click('.pl-bar [data-a="pl-vote"][data-n="2"]')
-        pS.wait_for_function("!document.querySelector('.pl-bar')", timeout=8000)
+        pS.click('dialog.pl-sheet[open] [data-a="pl-vote"][data-n="2"]')
+        pS.wait_for_function("!document.querySelector('#top .pl-pill') && !document.querySelector('dialog.pl-sheet[open]')", timeout=8000)
         # ---- noah (MJ) : l'écran du MJ montre le sondage dans le panneau des demandes de jet, il vote aussi
         go(pN, f'#/c/{cid}/ecran-mj')
         pN.wait_for_selector('.mj-p-rolls [data-key="mj-poll"]', timeout=10000)

@@ -10,12 +10,12 @@
 .cbm-choice > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .cbm-choice small { color: var(--muted); overflow-wrap: anywhere; }
 .cbm-choice.so-spent { opacity: .6; cursor: not-allowed; }
-.cbm-choice input { margin-top: 4px; }
+.cbm-choice input { margin-top: var(--esp-1); }
 .cbm-act .ic { width: 1rem; height: 1rem; }
 
 /* ------------------------------------------------ groupes : grille de PV individuels */
 .so-mchips.cbm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr)); gap: var(--esp-2); }
-.cbm-grid .so-mchip { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px 6px; min-height: 48px; padding: 6px 10px; position: relative; text-align: left; }
+.cbm-grid .so-mchip { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 2px var(--esp-1); min-height: 48px; padding: var(--esp-1) var(--esp-2); position: relative; text-align: left; }
 .cbm-bar { flex-basis: 100%; height: 4px; border-radius: var(--pill); background: var(--line); overflow: hidden; }
 .cbm-bar > i { display: block; height: 100%; background: var(--good, var(--ok)); border-radius: inherit; transition: width var(--mvt-duree-moyen, 240ms) var(--mvt-courbe-sortie, ease); }
 .cbm-bar.warn > i { background: var(--warn); } .cbm-bar.bad > i { background: var(--bad); }
@@ -50,7 +50,7 @@
 
 /* ------------------------------------------------ JO4 : réactions sur les lignes du fil */
 .rf-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1); margin-top: var(--esp-1); }
-.rf-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; min-width: 44px; padding: 2px 10px; border: 1px solid var(--line);
+.rf-chip { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 32px; min-width: 44px; padding: 2px var(--esp-2); border: 1px solid var(--line);
   border-radius: var(--pill); background: var(--surface, var(--card)); color: inherit; font: inherit; font-size: .9em; line-height: 1; cursor: pointer; }
 span.rf-chip { cursor: default; }
 .rf-chip b { font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -62,7 +62,7 @@ span.rf-chip { cursor: default; }
 .rf-add > summary .ic { width: 1rem; height: 1rem; }
 .rf-pick { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-start: 0; display: grid; grid-template-columns: repeat(4, 44px); gap: 2px;
   padding: var(--esp-1); border: 1px solid var(--line); border-radius: var(--radius, 12px); background: var(--surface, var(--card)); box-shadow: var(--prof-2, 0 6px 18px rgb(0 0 0 / .18)); }
-.rf-em { width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm, 8px); background: transparent; font-size: 1.35rem; cursor: pointer; }
+.rf-em { width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm, 8px); background: transparent; font-size: var(--t-xl); cursor: pointer; }
 .rf-em:hover { background: color-mix(in oklch, var(--brand) 10%, transparent); }
 
 /* ------------------------------------------------ JO4 : chuchotements */
@@ -98,17 +98,17 @@ span.rf-chip { cursor: default; }
 .cdf-sugg .ic { width: 1rem; height: 1rem; flex: none; }
 
 /* ------------------------------------------------ VP43 : présence vivante (barre des portraits dans l'en-tête) */
-.pb-bar { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--header-ink); }
-.pb-list { display: flex; gap: 2px 10px; list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
+.pb-bar { display: flex; flex-direction: column; gap: var(--esp-1); min-width: 0; color: var(--header-ink); }
+.pb-list { display: flex; gap: 2px var(--esp-2); list-style: none; margin: 0; padding: 2px; overflow-x: auto; scrollbar-width: none; }
 .pb-list::-webkit-scrollbar { display: none; }
-.pb-p { flex: none; display: grid; grid-template-columns: auto minmax(0, auto); grid-template-rows: auto auto; align-items: center; column-gap: 8px; max-width: 14rem; }
+.pb-p { flex: none; display: grid; grid-template-columns: auto minmax(0, auto); grid-template-rows: auto auto; align-items: center; column-gap: var(--esp-2); max-width: 14rem; }
 .pb-face { grid-row: 1 / span 2; position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
   background: none; color: inherit; cursor: pointer; }
 .pb-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--surface); color: var(--ink);
-  font-weight: 800; font-size: .78rem; letter-spacing: .02em; box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 5px var(--header-bg); transition: box-shadow .2s ease; }
+  font-weight: 800; font-size: var(--t-xs); letter-spacing: .02em; box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 5px var(--header-bg); transition: box-shadow var(--dur-2) ease; }
 .pb-av img { width: 100%; height: 100%; object-fit: cover; }
 .pb-p.on .pb-av { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 5px var(--header-ink); }
-.pb-gm { position: absolute; top: 0; right: -4px; padding: 0 4px; border-radius: 6px; background: var(--header-ink); color: var(--header-bg); font-size: .6rem; font-weight: 800; line-height: 1.5; }
+.pb-gm { position: absolute; top: 0; right: -4px; padding: 0 var(--esp-1); border-radius: var(--r-2); background: var(--header-ink); color: var(--header-bg); font-size: .6rem; font-weight: 800; line-height: 1.5; }
 .pb-badge { position: absolute; right: -2px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center;
   background: var(--surface); color: var(--ink); box-shadow: 0 0 0 2px var(--pb-c); }
 .pb-badge .ic, .pb-badge svg { width: 12px; height: 12px; }
@@ -116,19 +116,19 @@ span.rf-chip { cursor: default; }
 .pb-dots i { width: 3px; height: 3px; border-radius: 50%; background: currentColor; animation: rt-blink 1.2s infinite both; }
 .pb-dots i:nth-child(2) { animation-delay: .2s; }
 .pb-dots i:nth-child(3) { animation-delay: .4s; }
-.pb-name { font-size: .78rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9rem; }
-.pb-where { grid-column: 2; font-size: .7rem; opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 10rem; }
+.pb-name { font-size: var(--t-xs); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 9rem; }
+.pb-where { grid-column: 2; font-size: var(--t-xs); opacity: .88; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 10rem; }
 .pb-p.typing .pb-av { animation: pb-ecrit 1.4s ease-in-out infinite; }
 .pb-p.rolling .pb-av { animation: pb-des .8s ease-out 3; }
 @keyframes pb-ecrit { 50% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 8px color-mix(in srgb, var(--pb-c) 45%, transparent); } }
 @keyframes pb-des { 0% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 4px color-mix(in srgb, var(--pb-c) 70%, transparent); }
   100% { box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 14px color-mix(in srgb, var(--pb-c) 0%, transparent); } }
-.pb-card { --focus: var(--brand); display: flex; flex-direction: column; gap: 4px; align-self: flex-start; max-width: min(100%, 28rem); padding: 8px 10px;
+.pb-card { --focus: var(--brand); display: flex; flex-direction: column; gap: var(--esp-1); align-self: flex-start; max-width: min(100%, 28rem); padding: var(--esp-2) var(--esp-2);
   border-radius: var(--radius); border-left: 4px solid var(--pb-c); background: var(--surface); color: var(--ink); box-shadow: 0 4px 14px rgb(0 0 0 / .22); }
 .pb-card p { margin: 0; }
 .pb-card .row { gap: var(--esp-2); }
 /* téléphone (en-tête étroit) : les portraits seuls ; le nom et l'écran sont dans la carte du portrait touché */
-@container top (max-width: 40rem) { .pb-name, .pb-where { display: none; } .pb-list { gap: 2px 4px; } }
+@container top (max-width: 40rem) { .pb-name, .pb-where { display: none; } .pb-list { gap: 2px var(--esp-1); } }
 @media (prefers-reduced-motion: reduce) {
   .pb-p.typing .pb-av, .pb-p.rolling .pb-av { animation: none; box-shadow: 0 0 0 3px var(--pb-c), 0 0 0 7px color-mix(in srgb, var(--pb-c) 45%, transparent); }
   .pb-dots i { animation: none; opacity: .8; }

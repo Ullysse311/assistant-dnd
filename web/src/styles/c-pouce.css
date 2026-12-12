@@ -16,7 +16,7 @@
 .umain-fab .ic { width: 1.75rem; height: 1.75rem; }
 .umain-fab:hover { filter: brightness(1.06); }
 .umain-fab:active { transform: scale(.94); }
-.umain-plus { width: 44px; height: 44px; margin-bottom: 8px; border-radius: 50%; border: var(--border); display: grid; place-items: center; padding: 0;
+.umain-plus { width: 44px; height: 44px; margin-bottom: var(--esp-2); border-radius: 50%; border: var(--border); display: grid; place-items: center; padding: 0;
   background: var(--surface); color: var(--ink); box-shadow: var(--elev-2); cursor: pointer; touch-action: manipulation; }
 .umain-plus[hidden] { display: none; }
 .umain-fab:focus-visible, .umain-plus:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -31,7 +31,7 @@ dialog.sheet.umain-sheet .sheet-b { display: flex; flex-direction: column; gap: 
 @media (max-width: 899px) {
   html.une-main { --top-h: 44px; }
   html.une-main .top-t { padding-block: 1px; line-height: 1.1; }
-  html.une-main .top-t b { font-size: 1rem; }
+  html.une-main .top-t b { font-size: var(--t-m); }
   html.une-main #view { padding-bottom: calc(var(--tabs-h) + 100px + env(safe-area-inset-bottom)); }
   html.une-main #toasts { bottom: calc(var(--tabs-h) + 88px + env(safe-area-inset-bottom)); }
   html.une-main .esp-fab { bottom: calc(var(--tabs-h) + 92px + env(safe-area-inset-bottom)); }
