@@ -77,7 +77,7 @@ export const APPARENCES = [
     polices: { titre: 'Holtwood One SC', texte: 'Bitter' },
     modeParDefaut: 'nuit',
     modes: {
-      jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#55473a', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
+      jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#514336', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
       nuit: { fond: '#241a13', surface: '#33251b', texte: '#f1e7d3', texte2: '#cdbda2', neutre: '#8a735c', marque: '#d9b055', danger: '#f27d6b', succes: '#a9c478', avert: '#eba245', info: '#93b9d6', magie: '#c4a5f0', pv: '#9ccc6a' },
     },
     accents: ACCENTS_ENSEIGNE,
