@@ -225,17 +225,19 @@ export function render(ctx) {
   topEl.classList.toggle('sans-onglets', !sub.tabs);
   morph(topEl, `<div class="top-row" data-key="top-row">${tel ? syncHtml() : ''}<div class="top-t" data-key="titre"><b>${esc(viewTitle)}</b><small>${esc(main)}</small></div>${sub.html}${helpBtn}`
     + (pills ? `<div class="top-pills" data-key="top-pills">${pills}</div>` : '')
+    + (hudTop ? `<div class="top-hud" data-key="top-hud">${hudTop}</div>` : '')
     + `<div class="top-r" data-key="top-r">`
     + (search && !ouverte ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" data-a="palette-open" data-prevent="1" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${lucide('search')}</a>` : '')
     + (tel ? '' : ib('night', 'ambient-toggle', th('fd.top.night'), 'sun-moon', ` aria-pressed="${night}"`))
     + ib('undo', 'undo', esc(undoLabel), 'undo-2', canUndo() ? '' : ' disabled') + bell
     + (tel ? '' : `<button type="button" class="btn-claude" data-key="claude" data-a="claude" aria-label="${th('claude.open')}">${lucide('sparkles')}<span>${th('claude.name')}</span></button>`)
     + (ctx.me ? ib('menu', 'menu-open', th('fd.top.menu'), 'ellipsis') : '')
-    + `</div>${hudTop ? `<div class="top-hud" data-key="top-hud">${hudTop}</div>` : ''}</div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
+    + `</div></div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
   const subEl = document.getElementById('subnav');
   if (subEl) {
     // l'onglet courant reste visible dans la bande qui défile
-    requestAnimationFrame(() => { const on = subEl.querySelector('.stab.on'); const row = subEl.querySelector('.subnav-tabs'); if (on && row && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - 16; });
+    // (positions à l'écran : au PC, la bande suit le fil d'Ariane, offsetLeft compterait sa largeur)
+    requestAnimationFrame(() => { const on = subEl.querySelector('.stab.on'), row = subEl.querySelector('.subnav-tabs'); if (!on || !row) return; const r = row.getBoundingClientRect(), o = on.getBoundingClientRect(); if (o.left < r.left || o.right > r.right) row.scrollLeft += o.left - r.left - 16; });
   }
   installRepli();
 
