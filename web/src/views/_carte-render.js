@@ -652,6 +652,8 @@ export function mapSvg(m, o = {}) {
       // vélin pâli ; hachures gravées sinon) et bord doux (trois passes de plus en plus larges et légères)
       const motifFog = styleBrouillard(e) === 'hachures' ? pat : `${key}-c42-fog`;
       parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${motifFog})" fill-rule="evenodd" d="${d}"/>${edge ? `${bordDoux(edge, S)}<path class="cv-volute" stroke-width="${f(S * 0.46)}" stroke-dasharray="0 ${f(S * 0.62)}" style="--cv-vol:${f(S * 0.62 * 4)}px" d="${edge}"/>` : ''}`);
+      // 4.0 (lieux-batiments) : murs et portes d'un bâtiment au bord du brouillard, redessinés par-dessus son bord doux
+      if (BT?.brume) parts.push(BT.brume);
     } else {
       const d = cellsPath(m, (i) => m.rev[i] !== 'r');
       if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);

@@ -1260,6 +1260,39 @@ export function casesEntree(model, entree, n) {
 }
 
 /**
+ * Case du repère du lieu (caché aux joueurs, il mène à la fiche) : dans la pièce d'entrée du rez-de-chaussée, la case
+ * libre la plus proche de son centre, hors de la place du nom de la pièce (le repère ne le cache pas), du mobilier et
+ * de la case derrière la porte d'entrée. Renvoie un indice de case, ou -1 (pas de pièce d'entrée).
+ */
+export function caseRepere(model, entree) {
+  const g = model, S = g.cell || CELL_BATIMENT, ox = g.ox || 0, oy = g.oy || 0;
+  const ci = entree?.c, ri = entree?.r - 2;
+  const salle = (g.rooms || []).find((x) => ci >= x.x && ci < x.x + x.w && ri >= x.y && ri < x.y + x.h);
+  if (!salle) return -1;
+  const pris = new Set();
+  for (const it of g.plan?.items || []) {
+    const d = MOBILIER[it.t];
+    if (!d || d.forme === 'flat') continue;
+    const b = boite(it);
+    for (let r = b.r; r < b.r + b.h; r++) for (let c = b.c; c < b.c + b.w; c++) pris.add(r * g.cols + c);
+  }
+  const noms = (g.labels || []).filter((l) => l.k === 'p').map((l) => {
+    const x = (l.x - ox) / S, y = (l.y - oy) / S, w = (Number(l.lw) || 1) / 2, h = (Number(l.lh) || 1) / 2;
+    return [Math.floor(x - w + 0.01), Math.ceil(x + w - 0.01) - 1, Math.floor(y - h + 0.01), Math.ceil(y + h - 0.01) - 1];
+  });
+  const cx = salle.x + salle.w / 2 - 0.5, cy = salle.y + salle.h / 2 - 0.5;
+  let best = -1, bd = Infinity;
+  for (let r = salle.y; r < salle.y + salle.h; r++) for (let c = salle.x; c < salle.x + salle.w; c++) {
+    const i = r * g.cols + c;
+    if (g.cells[i] === '#' || pris.has(i) || (c === ci && r === ri)) continue;
+    if (noms.some(([c0, c1, r0, r1]) => c >= c0 && c <= c1 && r >= r0 && r <= r1)) continue;
+    const d = (c - cx) ** 2 + (r - cy) ** 2;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+
+/**
  * Plan d'une nouvelle génération qui garde les retouches du MJ (appelé par regenMerge de mapgen.js).
  * cur : plan actuel ; prev : plan de la génération d'origine recalculée (null : inconnue) ; next : nouveau plan.
  * o.cells : reporter aussi les murs, portes, fenêtres et sols retouchés (grille identique) ; o.seulementLiens : ne garder

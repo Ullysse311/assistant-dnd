@@ -442,7 +442,8 @@ function extras(t, W, H, S, sd) {
 const CACHE = new Map();
 /**
  * Dessin d'un bâtiment généré. m : modèle décodé (plan en clair) ; e : encre ; o : { key, view, showGm, doors, lang }.
- * Renvoie { defs, html, ids (étiquettes déjà dessinées : noms des pièces) }.
+ * Renvoie { defs, dessous, sols, dessus, brume (murs et portes à redessiner sur le brouillard des joueurs), ids (étiquettes
+ * déjà dessinées : noms des pièces) }.
  */
 export function batimentSvg(m, e, o = {}) {
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
@@ -575,10 +576,12 @@ function dessiner(m, e, o) {
   // 5. murs (façades épaisses, cloisons), selon l'encre ; ombre des murs (trait net)
   const M = murs(m, A, eff.eh, eff.ev, showGm, T);
   const tous = M.ext + M.int;
+  let debutMurs = dessus.length;
   if (tous) {
     if (G.ombre === 'douce') {
       if (M.ext) dessus.push(`<path class="bt-mur" stroke-opacity=".22" transform="translate(${f(S * 0.06)} ${f(S * 0.08)})" stroke-width="${f(T.ext)}" d="${M.ext}"/>`);
       if (M.int) dessus.push(`<path class="bt-mur" stroke-opacity=".22" transform="translate(${f(S * 0.06)} ${f(S * 0.08)})" stroke-width="${f(T.int)}" d="${M.int}"/>`);
+      debutMurs = dessus.length;
     }
     // craie : poussière large, trait plein un peu transparent, seconde passe fine et cassée (tirets à l'échelle de la case)
     const passe = (d, w) => (G.mur === 'craie'
@@ -632,6 +635,9 @@ function dessiner(m, e, o) {
   if (arcs) dessus.push(`<path class="bt-arc" stroke-opacity=".5" stroke-width="${f(S * 0.022)}" stroke-dasharray="${f(S * 0.06)} ${f(S * 0.06)}" d="${arcs}"/>`);
   if (battants) dessus.push(`<path class="bt-porte" data-key="btd" stroke-width="${f(S * 0.035)}" d="${battants}"/>`);
   if (battantsLk) dessus.push(`<path class="bt-porte lk" stroke-width="${f(S * 0.05)}" d="${battantsLk}"/><path class="bt-cle" d="${cles}"/>`);
+  // vue des joueurs : murs, portes et fenêtres redessinés par-dessus le brouillard (son bord doux les couvrirait : la
+  // porte fermée devant laquelle se tient un personnage doit se voir) ; ce sont les arêtes d'une case levée seulement
+  const brume = showGm ? '' : `<g class="bt-brume">${dessus.slice(debutMurs).join('').replaceAll(' data-key="btd"', '')}</g>`;
   if (sec) dessus.push(`<path class="bt-sec" stroke-width="${f(S * 0.04)}" stroke-dasharray="${f(S * 0.08)} ${f(S * 0.06)}" d="${sec}"/>${secT}`);
   // 7. noms des pièces (étiquettes du générateur, k = 'p') : police de titre de l'encre, dans la place libre gardée
   const ids = new Set();
@@ -672,7 +678,7 @@ function dessiner(m, e, o) {
     noms += lignes.map((t, k) => `<text class="bt-nom${l.gm ? ' gm' : ''}" data-key="btn-${esc(l.id)}${k ? '-' + k : ''}" x="${f(l.x)}" y="${f(y0 + k * fs * 1.05)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.28)}"${style}>${esc(t)}</text>`).join('');
   }
   if (noms) dessus.push(`<g class="bt-noms">${noms}</g>`);
-  return { defs: defs.join(''), dessous: dessous.join(''), sols: sols.join(''), dessus: dessus.join(''), ids };
+  return { defs: defs.join(''), dessous: dessous.join(''), sols: sols.join(''), dessus: dessus.join(''), brume, ids };
 }
 /** Un objet est-il sur une case que la vue montre (joueur : cases révélées seulement) ? */
 function boxVue(m, A, it) {

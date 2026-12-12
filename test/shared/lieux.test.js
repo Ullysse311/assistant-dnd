@@ -4,7 +4,7 @@
 // shared/mapgen.js (nouvelle génération qui garde les retouches et les liens entre niveaux) ; cases de l'entrée.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { genererBatiment, genererEtage, genDe, relierEtages, verifierNiveau, casesEntree, fusionnerPlan, TYPES_BATIMENT, VARIANTES, TAILLES, OPTIONS_TYPE, DUREE_MAX_MS } from '../../shared/lieux.js';
+import { genererBatiment, genererEtage, genDe, relierEtages, verifierNiveau, casesEntree, caseRepere, fusionnerPlan, TYPES_BATIMENT, VARIANTES, TAILLES, OPTIONS_TYPE, DUREE_MAX_MS } from '../../shared/lieux.js';
 import { generate, modelToData, regenMerge } from '../../shared/mapgen.js';
 import { decodeMap, validateMapData, projectMapData } from '../../shared/mapdata.js';
 import { PLAN_LIMITS, MOBILIER, decodePlan, validatePlan, edgeBlocksMove } from '../../shared/plan.js';
@@ -149,5 +149,22 @@ test('lieux : les jetons du groupe se posent dans la rue, devant l’entrée, sa
     const dit = `${p.type}/${p.variante}/${p.taille} : ${JSON.stringify(pos)}`;
     assert.ok(pos.every(([dc, dr]) => dr === 0 && dc % 2 === 0), dit);
     assert.ok(pos.every(([dc], k) => !k || Math.abs(dc) >= Math.abs(pos[k - 1][0])), dit);
+  }
+});
+
+test('lieux : le repère du lieu se pose dans la pièce d’entrée, sur une case libre, à côté du nom de la pièce (jamais dessus)', () => {
+  for (const p of tous().filter((x, k) => k % 2 === 0)) {
+    const res = genererBatiment({ ...p, graine: 'repere' });
+    const m = res.niveaux.find((x) => x.n === 0).model;
+    assert.ok(Number.isFinite(m.width) && Number.isFinite(m.height), 'dimensions de la carte');
+    const i = caseRepere(m, res.entree);
+    const dit = `${p.type}/${p.variante}/${p.taille}`;
+    assert.ok(i >= 0, `${dit} : une case`);
+    const c = i % m.cols, r = (i - c) / m.cols;
+    const salle = m.rooms.find((x) => res.entree.c >= x.x && res.entree.c < x.x + x.w && res.entree.r - 2 >= x.y && res.entree.r - 2 < x.y + x.h);
+    assert.ok(c >= salle.x && c < salle.x + salle.w && r >= salle.y && r < salle.y + salle.h, `${dit} : dans la pièce d’entrée`);
+    assert.ok(!m.plan.items.some((it) => MOBILIER[it.t]?.forme !== 'flat' && c >= boite(it).c && c < boite(it).c + boite(it).w && r >= boite(it).r && r < boite(it).r + boite(it).h), `${dit} : case libre`);
+    const nom = m.labels.find((l) => l.k === 'p' && l.text === salle.name);
+    if (nom) assert.ok(Math.abs((c + 0.5) * m.cell - nom.x) >= (nom.lw / 2) * m.cell || Math.abs((r + 0.5) * m.cell - nom.y) >= (nom.lh / 2) * m.cell, `${dit} : pas sur le nom`);
   }
 });

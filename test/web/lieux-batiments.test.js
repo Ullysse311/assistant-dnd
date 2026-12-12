@@ -11,6 +11,7 @@ import { decodeMap, projectMapData, rleEncode } from '../../shared/mapdata.js';
 import { encreDe, toutesEncres } from '../../shared/encres.js';
 import { mapSvg } from '../../web/src/views/_carte-render.js';
 import { estBatiment, batimentSvg } from '../../web/src/views/_carte-batiment.js';
+import { habillageHtml } from '../../web/src/views/_carte-habillage.js';
 import { RULESETS } from '../../shared/rulesets.js';
 import { SHOPS, SIZES, MARKUPS } from '../../web/src/views/_marchand-logic.js';
 
@@ -140,7 +141,12 @@ test('dessin : chaque type dans chaque encre (jour et nuit), reproductible, sans
     return mapSvg(v, { key: `brume-${moitie}`, view: 'player', encre: jour });
   };
   assert.ok(lever(false).includes(`btn-${nom.id}"`), 'pièce levée : son nom');
-  assert.ok(!lever(true).includes(`btn-${nom.id}"`), 'pièce à moitié levée : pas de nom coupé');
+  const moitie = lever(true);
+  assert.ok(!moitie.includes(`btn-${nom.id}"`), 'pièce à moitié levée : pas de nom coupé');
+  // murs et portes au bord du brouillard : redessinés par-dessus son bord doux (la porte fermée se voit)
+  const brume = moitie.indexOf('<g class="bt-brume">');
+  assert.ok(brume > moitie.indexOf('class="ct-fog"') && moitie.indexOf('class="bt-mur"', brume) > brume, 'murs sur le brouillard');
+  assert.ok(!mj.includes('bt-brume'), 'MJ : rien à redessiner');
 });
 
 test('dessin : un bâtiment se dessine en quelques millisecondes', () => {
@@ -152,4 +158,16 @@ test('dessin : un bâtiment se dessine en quelques millisecondes', () => {
   for (let k = 0; k < 5; k++) { const m2 = { ...m, labels: m.labels.map((l) => ({ ...l, id: `${l.id}${k}` })) }; const t0 = performance.now(); mapSvg(m2, { key: `perf${k}`, encre: e }); durees.push(performance.now() - t0); }
   durees.sort((a, b) => a - b);
   assert.ok(durees[2] < 150, `médiane ${durees[2].toFixed(1)} ms`);
+});
+
+test('cartouche : le nom d’un lieu tient dans le cartouche de chaque encre (enseigne : police de titre large), jamais coupé', () => {
+  const res = genererBatiment({ type: 'taverne', variante: 'taverne', taille: 'm', graine: 'cartouche' });
+  const m = decodeMap(modelToData(res.niveaux.find((x) => x.n === 0).model, { fog: false }));
+  const largeur = (h) => Number(/class="c4-hab-cart" viewBox="0 0 ([\d.]+)/.exec(h)[1]);
+  const titre = 'Au Tonneau Hurlant';
+  const enseigne = largeur(habillageHtml(m, encreDe('enseigne', 'nuit'), { titre, lang: 'fr' }));
+  assert.ok(enseigne >= titre.length * 18 * 0.77 + 14, `enseigne : ${enseigne}`);
+  assert.ok(largeur(habillageHtml(m, encreDe('topo', 'jour'), { titre, lang: 'fr' })) < enseigne, 'les autres encres restent plus étroites');
+  const long = habillageHtml(m, encreDe('enseigne', 'jour'), { titre: 'À la Lanterne du Vieux Pont des Tanneurs et des Teinturiers', lang: 'fr' });
+  assert.match(long, /class="c4-ctit"[^>]*textLength="[\d.]+" lengthAdjust="spacingAndGlyphs"/, 'trop long : resserré, pas coupé');
 });

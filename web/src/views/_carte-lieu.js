@@ -15,7 +15,7 @@ import { sheet } from '../core/dom.js';
 import { esc } from '../core/util.js';
 import { mapSvg } from './_carte-render.js';
 import * as ED from './_carte-edit.js';
-import { genererBatiment, relierEtages, casesEntree, TYPES_BATIMENT, VARIANTES, TAILLES, OPTIONS_TYPE, optionsParDefaut } from '../../../shared/lieux.js';
+import { genererBatiment, relierEtages, casesEntree, caseRepere, TYPES_BATIMENT, VARIANTES, TAILLES, OPTIONS_TYPE, optionsParDefaut } from '../../../shared/lieux.js';
 import { generate, modelToData, regenMerge, handmade, hashSeed } from '../../../shared/mapgen.js';
 import { decodeMap, cellCenter } from '../../../shared/mapdata.js';
 import { snapToken, playerColor, BOARD_LIMITS } from '../../../shared/board.js';
@@ -217,11 +217,11 @@ export async function creerLieu(ctx, ch, o = {}) {
     pnj.push({ id: e.id, nom: p.nom });
   }
   await ctx.api.patch(ctx.path(`/entries/${lieu.id}`), { body: corpsLieu(c, t, { ...liens, pnj }), ifVersion: lieu.version }, { queue: false, label: 'note' }).catch(() => null);
-  // 5. repère caché au MJ, au milieu de la pièce d'entrée du rez-de-chaussée : il mène à la fiche du lieu
-  const dans = (p, c, r) => c >= p.x && c < p.x + p.w && r >= p.y && r < p.y + p.h;
-  const p0 = res.pieces.find((p) => p.n === 0 && dans(p, res.entree.c, res.entree.r - 2)) || res.pieces.find((p) => p.n === 0 && !p.gm) || null;
-  const S = rdcModel.cell;
-  const px = p0 ? (p0.x + p0.w / 2) * S : (res.entree.c + 0.5) * S, py = p0 ? (p0.y + p0.h / 2) * S : (res.entree.r + 0.5) * S;
+  // 5. repère caché au MJ, dans la pièce d'entrée du rez-de-chaussée (près du milieu, à côté de son nom) : il mène à la
+  // fiche du lieu
+  const S = rdcModel.cell, ir = caseRepere(rdcModel, res.entree);
+  const [cr, rr] = ir >= 0 ? [ir % rdcModel.cols, Math.floor(ir / rdcModel.cols)] : [res.entree.c, res.entree.r];
+  const px = (rdcModel.ox || 0) + (cr + 0.5) * S, py = (rdcModel.oy || 0) + (rr + 0.5) * S;
   await post({ type: 'pin', title: nom, body: '', visibility: 'gm', parentId: rdc, data: { x: px / rdcModel.width, y: py / rdcModel.height, entryId: lieu.id, revealed: false, kind: 'pin' } }).catch(() => null);
   // 6. repère d'atlas d'où l'on venait : il mène maintenant au rez-de-chaussée
   if (o.pin) await patchData(ctx, o.pin, (d) => ({ ...d, entryId: rdc }), { label: 'note' });
