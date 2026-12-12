@@ -1,7 +1,6 @@
 // La Forge (QA1) : dimensions de la matrice des cas d'usage. Les valeurs tirées du code (modules, versions de règles,
 // thèmes) sont lues à chaque chargement : un module ou un thème ajouté entre dans la matrice sans rien toucher ici.
 // Combinaisons : test/forge/lib/paires.mjs (par paires ; droits = acteurs × états croisés en entier).
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODULE_IDS } from '../../../shared/modules.js';

@@ -191,11 +191,11 @@ def t_micro(b):
     # choix segmenté : petit rebond (animation Web), le choix est pris tout de suite
     p.evaluate("""() => { window.__bounce = 0; const o = Element.prototype.animate; Element.prototype.animate = function (k, t) {
       if (this.matches && this.matches('.seg input + span')) window.__bounce++; return o.call(this, k, t); }; }""")
-    p.click('label:has(input[name="density"][value="compact"])')
+    p.click('label:has(input[name="look-densite"][value="compacte"])')
     p.wait_for_function('window.__bounce > 0', timeout=2000)
-    assert p.is_checked('input[name="density"][value="compact"]')
+    assert p.is_checked('input[name="look-densite"][value="compacte"]')
     settle(p, 400)
-    p.click('label:has(input[name="density"][value="comfy"])'); settle(p, 400)
+    p.click('label:has(input[name="look-densite"][value="normale"])'); settle(p, 400)
     # onglet liquide : l'indicateur s'étire de l'ancien onglet au nouveau, puis disparaît ; aucun clic pris
     go(p, f'#/c/{c}/wiki'); settle(p, 900)
     tabs = p.locator('#subnav .subnav-tabs .stab')
@@ -253,22 +253,15 @@ def t_lumiere(b):
     ctx.close()
 
 
-@test('mouvement : en-têtes en plans superposés, titre qui s’efface au défilement, versions fixes et impression (VP18)', real=True)
+@test('mouvement : plus de décor derrière les titres (4.0), titre qui s’efface au défilement, version fixe', real=True)
 def t_tableau(b):
+    # 4.0 (socle-v4, contrat §1.2) : le tableau en plans superposés (VP18) derrière les titres est retiré ; aucun espace
+    # n'en pose ; le titre s'efface toujours en douceur au défilement
     ctx, p = open_app(b)
     c = cid(p)
     for space, path in [('soir', ''), ('perso', '/fiche'), ('compagnie', '/wiki'), ('marches', '/expeditions'), ('plus', '/settings')]:
         go(p, f'#/c/{c}{path}'); settle(p, 700)
-        t = p.locator('#view > .mvt-tableau')
-        assert t.count() == 1, (space, p.evaluate('location.hash'))
-        if space in ('soir', 'perso', 'compagnie', 'marches'):
-            assert t.get_attribute('data-space') == space, (space, t.get_attribute('data-space'))
-        assert t.get_attribute('aria-hidden') == 'true'
-        assert t.locator('svg .mvt-t-ciel').count() == 1 and t.locator('svg .mvt-t-relief').count() == 1
-        # décoratif : aucun clic pris
-        r = p.locator('#view > .mvt-tableau .mvt-t-in').bounding_box()
-        hit = p.evaluate(f"document.elementFromPoint({r['x'] + r['width'] - 8}, {r['y'] + r['height'] / 2})?.closest('.mvt-tableau') ? 'tableau' : 'ok'")
-        assert hit == 'ok', space
+        assert p.locator('#view .mvt-tableau').count() == 0, (space, p.evaluate('location.hash'))
     # défilement : le titre s'efface en douceur (animation liée au défilement), il revient en haut
     go(p, f'#/c/{c}/wiki'); settle(p, 700)
     h1 = "getComputedStyle(document.querySelector('#view .view-h h1, #view h1')).opacity"
@@ -277,17 +270,13 @@ def t_tableau(b):
     assert float(p.evaluate(h1)) < 0.9, p.evaluate(h1)
     p.mouse.wheel(0, -2000); settle(p, 600)
     assert float(p.evaluate(h1)) > 0.95
-    # impression : aucun tableau
-    p.emulate_media(media='print')
-    assert p.evaluate("getComputedStyle(document.querySelector('#view > .mvt-tableau')).display") == 'none'
-    p.emulate_media(media='screen')
     clean(p); assert_clean(p, 'mouvement tableau')
     ctx.close()
-    # préférence de l'appareil : tableau fixe, le titre ne s'efface pas
+    # préférence de l'appareil : le titre ne s'efface pas
     ctx, p = open_app(b, reduced=True)
     c = cid(p)
     go(p, f'#/c/{c}/wiki'); settle(p, 700)
-    assert p.locator('#view > .mvt-tableau').count() == 1
+    assert p.locator('#view .mvt-tableau').count() == 0
     p.mouse.wheel(0, 400); settle(p, 600)
     assert float(p.evaluate(h1)) > 0.95
     ctx.close()
