@@ -106,10 +106,10 @@ export const APPARENCES = [
       ['--laiton-clair', '--ardoise', 'graphique'], ['--laiton-clair', '--cadre', 'graphique'], ['--sur-laiton', '--laiton-clair', 'secondaire'],
       ['--laiton', '--surface', 'graphique'], ['--laiton', '--fond', 'graphique'],
       // en plein jour, les textes de nuit sur le bois du cadre et sur l'ardoise (scopesNuit)
-      ...['--texte', '--texte-2', '--texte-3', '--action-texte', '--danger', '--succes', '--avert', '--info', '--magie', '--marque-texte'].flatMap((t) => [
+      ...['--texte', '--texte-2', '--texte-3', '--action-texte', '--danger', '--succes', '--avert', '--info', '--magie', '--marque-texte'].flatMap((t) => /** @type {Couple[]} */ ([
         [t, '--cadre', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--cadre-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
         [t, '--ardoise', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--ardoise-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
-      ]),
+      ])),
       ['--marque', '--cadre', 'graphique', 'nuit'], ['--action', '--cadre', 'graphique', 'nuit'], ['--pv', '--ardoise', 'graphique', 'nuit'],
     ],
     scopesNuit: ['.top', '.tabs', '.rail', ...ARDOISES],
