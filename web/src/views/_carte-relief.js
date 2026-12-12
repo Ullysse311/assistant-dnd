@@ -38,11 +38,11 @@ export function teintesRelief(e) {
   const b = e.biomes, P = e.papier.fond, nuit = e.mode === 'nuit', st = e.montagne;
   if (nuit) {
     const t = {
-      clair: melange(b.m, b.montagne, 0.2), ombre: melange(b.m, '#000000', 0.4), trait: melange(b.montagne, b.m, 0.25),
+      clair: melange(b.m, b.montagne, 0.36), ombre: melange(b.m, '#000000', 0.4), trait: melange(b.montagne, b.m, 0.15),
       neige: melange(b.montagne, b.m, 0.1), sol: '#000000', lumiere: b.montagne, rehaut: b.montagne, coll: b.h,
     };
-    if (st === 'enluminure') { t.rehaut = e.dessin.dore; t.clair = melange(b.m, b.montagne, 0.16); }
-    if (st === 'craie') { t.clair = melange(b.m, b.montagne, 0.12); t.trait = b.montagne; }
+    if (st === 'enluminure') { t.rehaut = e.dessin.dore; t.clair = melange(b.m, b.montagne, 0.3); }
+    if (st === 'craie') { t.clair = melange(b.m, b.montagne, 0.3); t.trait = b.montagne; }
     if (st === 'hachures') { t.clair = b.m; t.ombre = b.m; t.trait = b.montagne; }
     return t;
   }
@@ -60,7 +60,7 @@ export function teintesRelief(e) {
 /** Manière de chaque style de montagne de l'encre (épaisseurs en fractions de case). */
 const MANIERES = {
   ombree: { formes: false, sol: 'imhof', courbes: true, sommets: true },
-  hachures: { formes: true, sol: 'hachures', trait: 0.02, hach: 0.042, hachTrait: 0.012, arete: 0.012, neige: true },
+  hachures: { formes: true, sol: 'hachures', trait: 0.025, hach: 0.042, hachTrait: 0.013, arete: 0.013, neige: true },
   craie: { formes: true, sol: 'lavis', lavis: 0.5, trait: 0.022, double: true, hach: 0.11, hachTrait: 0.014, neige: true },
   lavis: { formes: true, sol: 'lavis', lavis: 0.55, trait: 0.02, double: true, hach: 0.07, hachTrait: 0.011, neige: false },
   enluminure: { formes: true, sol: 'lavis', lavis: 0.32, trait: 0.016, hach: 0.06, hachTrait: 0.009, rehaut: 0.02, neige: true },
@@ -70,7 +70,10 @@ export const maniereRelief = (e) => MANIERES[e.montagne] || MANIERES.ombree;
 // ------------------------------------------------------------ sol
 /** Ombrage du sol en une image (ombre et lumière mêlées, opacité par pixel) ; force : opacité de l'ensemble. */
 function solOmbre(R, e, force = 1, o = {}) {
-  const O = ombrage(R, o);
+  // l'ombrage ne dépend que du champ et des réglages : gardé avec le champ (partagé par les encres d'une carte)
+  const memo = R.ombrages || (R.ombrages = new Map()), cle = JSON.stringify(o);
+  if (!memo.has(cle)) memo.set(cle, ombrage(R, o));
+  const O = memo.get(cle);
   const nuit = e.mode === 'nuit';
   const T = teintesRelief(e);
   const so = nuit ? [0, 0, 0] : hexRgb(T.sol), li = nuit ? hexRgb(e.biomes.montagne) : [255, 255, 255];

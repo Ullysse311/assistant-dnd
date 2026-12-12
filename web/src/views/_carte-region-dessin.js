@@ -153,6 +153,52 @@ function boitesSymboles(m, S, showGm) {
   if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) { const [x, y] = cellCenter(m, i); out.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); }
   return out;
 }
+const GEO = new Map();
+/** Géométrie d'une région, commune à toutes les encres : { sd, F, masses (chemins du fond), riv, RF, obstacles, formes }. */
+function geometrie(m, key, sig, noms, showGm) {
+  const hit = GEO.get(key);
+  if (hit && hit.sig === sig && hit.cells === m.cells && hit.feat === m.feat && hit.symbols === m.symbols) return hit.g;
+  const sd = graine(`${m.gen?.seed || key}|region`);
+  const F = champsTerrains(m, sd);
+  const S = F.S;
+  const masses = [];
+  for (const c of ['h', 'f', 's', 'm', 'w']) {
+    // 4.0 (cartes-v4-2) : rivage organique (anses et pointes : deux échelles de bruit), jamais un disque
+    const r = c === 'w' ? anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S).map((p) => chaikin(bruiter(bruiter(p, S * 0.16, sd + 61, S * 1.1, true), S * 0.05, sd + 62, S * 0.3, true), 1, true))
+      : anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S);
+    if (!r.length) continue;
+    const d = r.map((p) => cheminD(p, true)).join('');
+    if (c === 'w') {
+      // côte : lignes d'eau qui s'éloignent du rivage, puis l'eau, puis le trait de côte
+      masses.push(`<path class="c4-cote-h" stroke-width="${f(S * 0.42)}" stroke-opacity=".12" d="${d}"/><path class="c4-cote-h" stroke-width="${f(S * 0.2)}" stroke-opacity=".22" d="${d}"/>`);
+      masses.push(`<path class="c4-t c4-t-w" fill-rule="evenodd" d="${d}"/><path class="c4-cote" stroke-width="${f(S * 0.045)}" d="${d}"/>`);
+    } else if (c === 'h' || c === 'm') {
+      // 4.0 (cartes-montagnes) : collines et montagnes fondues dans la plaine (trois seuils, de plus en plus couvrants),
+      // jamais une pièce découpée posée sur la carte
+      const bord = anneaux(F, F.ch[c], 0.28, sd + c.charCodeAt(0), S), coeur = anneaux(F, F.ch[c], 0.62, sd + c.charCodeAt(0), S);
+      if (bord.length) masses.push(`<path class="c4-t c4-t-${c}" fill-opacity=".35" fill-rule="evenodd" d="${bord.map((p) => cheminD(p, true)).join('')}"/>`);
+      masses.push(`<path class="c4-t c4-t-${c}" fill-opacity=".5" fill-rule="evenodd" d="${d}"/>`);
+      if (coeur.length) masses.push(`<path class="c4-t c4-t-${c}" fill-opacity=".8" fill-rule="evenodd" d="${coeur.map((p) => cheminD(p, true)).join('')}"/>`);
+    } else masses.push(`<path class="c4-t c4-t-${c}" fill-rule="evenodd" d="${d}"/>`);
+  }
+  // rivières d'abord (lignes lissées) : elles creusent leur vallée et les pics s'en écartent
+  // trois largeurs (ruisseau, rivière, fleuve) : un chemin par largeur, quel que soit le nombre de cours d'eau
+  const R = rivieres(m, sd);
+  const riv = R.lignes.map((l) => {
+    // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
+    // (points intermédiaires d'abord : un cours d'eau de quelques cases alignées doit pouvoir se courber)
+    const dense = l.pts.flatMap((a, k) => (k === l.pts.length - 1 ? [a] : [0, 1, 2].map((j) => [a[0] + ((l.pts[k + 1][0] - a[0]) * j) / 3, a[1] + ((l.pts[k + 1][1] - a[1]) * j) / 3])));
+    return { pts: chaikin(bruiter(bruiter(dense, S * 0.5, sd + 11, S * 1.6, false), S * 0.08, sd + 12, S * 0.4, false), 3, false), q: Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9)) };
+  });
+  // 4.0 (cartes-montagnes) : relief dessiné (shared/relief.js) : champ d'altitude continu, puis pics et croupes de profil
+  const RF = champRelief(F, sd, { rivieres: riv.map((l) => l.pts) });
+  const g = { sd, F, masses, riv, RF, obstacles: noms.concat(boitesSymboles(m, S, showGm)), formes: null };
+  GEO.delete(key);
+  GEO.set(key, { sig, cells: m.cells, feat: m.feat, symbols: m.symbols, g });
+  if (GEO.size > 6) GEO.delete(GEO.keys().next().value);
+  return g;
+}
+
 /**
  * Couches géographiques d'une région : { fond (sous la grille), dessus (rivières, relief, forêts) }. o.noms : boîtes des
  * noms posés (placementNoms) : aucun pic dessous.
@@ -167,47 +213,16 @@ export function regionSvg(m, e, o = {}) {
   const ck = `${key}|${e.cle}`;
   const hit = CACHE.get(ck);
   if (hit && hit.sig === sig && hit.cells === m.cells && hit.feat === m.feat && hit.symbols === m.symbols) return hit.res;
-  const sd = graine(`${m.gen?.seed || key}|region`);
-  const F = champsTerrains(m, sd);
+  // 4.0 (cartes-montagnes) : la géométrie (terrains, masses, rivières, altitude, pics) ne dépend pas de l'encre : calculée
+  // une fois par carte, partagée par toutes les encres (changer d'encre ne fait que redessiner)
+  const G = geometrie(m, key, sig.slice(sig.indexOf('|') + 1), noms, o.showGm !== false);
+  const { sd, F, riv, RF, obstacles } = G;
   const S = F.S, W = m.width, H = m.height;
-  const fond = [`<rect class="c4-t c4-t-p" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`];
-  // grain de la plaine
-  const masses = {};
-  for (const c of ['h', 'f', 's', 'm', 'w']) {
-    // 4.0 (cartes-v4-2) : rivage organique (anses et pointes : deux échelles de bruit), jamais un disque
-    const r = c === 'w' ? anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S).map((p) => chaikin(bruiter(bruiter(p, S * 0.16, sd + 61, S * 1.1, true), S * 0.05, sd + 62, S * 0.3, true), 1, true))
-      : anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S);
-    masses[c] = r;
-    if (!r.length) continue;
-    const d = r.map((p) => cheminD(p, true)).join('');
-    if (c === 'w') {
-      // côte : lignes d'eau qui s'éloignent du rivage, puis l'eau, puis le trait de côte
-      fond.push(`<path class="c4-cote-h" stroke-width="${f(S * 0.42)}" stroke-opacity=".12" d="${d}"/><path class="c4-cote-h" stroke-width="${f(S * 0.2)}" stroke-opacity=".22" d="${d}"/>`);
-      fond.push(`<path class="c4-t c4-t-w" fill-rule="evenodd" d="${d}"/><path class="c4-cote" stroke-width="${f(S * 0.045)}" d="${d}"/>`);
-    } else if (c === 'h' || c === 'm') {
-      // 4.0 (cartes-montagnes) : collines et montagnes fondues dans la plaine (trois seuils, de plus en plus couvrants),
-      // jamais une pièce découpée posée sur la carte
-      const bord = anneaux(F, F.ch[c], 0.28, sd + c.charCodeAt(0), S), coeur = anneaux(F, F.ch[c], 0.62, sd + c.charCodeAt(0), S);
-      if (bord.length) fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".35" fill-rule="evenodd" d="${bord.map((p) => cheminD(p, true)).join('')}"/>`);
-      fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".5" fill-rule="evenodd" d="${d}"/>`);
-      if (coeur.length) fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".8" fill-rule="evenodd" d="${coeur.map((p) => cheminD(p, true)).join('')}"/>`);
-    } else fond.push(`<path class="c4-t c4-t-${c}" fill-rule="evenodd" d="${d}"/>`);
-  }
-  // rivières d'abord (lignes lissées) : elles creusent leur vallée et les pics s'en écartent
-  // trois largeurs (ruisseau, rivière, fleuve) : un chemin par largeur, quel que soit le nombre de cours d'eau
-  const R = rivieres(m, sd);
-  const riv = R.lignes.map((l) => {
-    // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
-    // (points intermédiaires d'abord : un cours d'eau de quelques cases alignées doit pouvoir se courber)
-    const dense = l.pts.flatMap((a, k) => (k === l.pts.length - 1 ? [a] : [0, 1, 2].map((j) => [a[0] + ((l.pts[k + 1][0] - a[0]) * j) / 3, a[1] + ((l.pts[k + 1][1] - a[1]) * j) / 3])));
-    return { pts: chaikin(bruiter(bruiter(dense, S * 0.5, sd + 11, S * 1.6, false), S * 0.08, sd + 12, S * 0.4, false), 3, false), q: Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9)) };
-  });
-  // 4.0 (cartes-montagnes) : relief dessiné (shared/relief.js) : champ d'altitude continu, puis pics et croupes de profil
-  const RF = champRelief(F, sd, { rivieres: riv.map((l) => l.pts) });
-  const obstacles = noms.concat(boitesSymboles(m, S, o.showGm !== false));
+  const fond = [`<rect class="c4-t c4-t-p" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, ...G.masses];
   const M = maniereRelief(e);
   const monde = m.gen?.type === 'world';
-  const formes = M.formes ? formesRelief(F, RF, { sd, W, H, obstacles, couloirs: riv.flatMap((l) => l.pts).concat(pointsRoutes(m, S)), echelle: monde ? 0.82 : 1 }) : [];
+  if (M.formes && !G.formes) G.formes = formesRelief(F, RF, { sd, W, H, obstacles, couloirs: riv.flatMap((l) => l.pts).concat(pointsRoutes(m, S)), echelle: monde ? 0.82 : 1 });
+  const formes = M.formes ? G.formes : [];
   fond.push(solRelief(RF, F, e));
   const dessus = [];
   const dans = (c, s) => (x, y) => echant(F, F.ch[c], x, y) >= s;
