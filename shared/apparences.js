@@ -17,9 +17,9 @@ import { echelle, ajuster, aplatPour, mesurer, hexVersOklch, oklchVersHex, ratio
  *   accents: Accent[], encre: string, propres?: { jour: Record<string, string>, nuit: Record<string, string> },
  *   couplesPropres?: Couple[], scopesNuit?: string[], reglages?: Reglages }} Apparence
  * @typedef {{ matiere?: { fr: string[], en: string[] }, aideMatiere?: { fr: string, en: string },
- *   aideAccent?: { fr: string, en: string } }} Reglages
+ *   aideAccent?: { fr: string, en: string }, aideEcritures?: { fr: string, en: string } }} Reglages
  * reglages : textes propres à l'apparence dans Réglages → Apparence (les quatre crans de matière et leur aide, l'aide de
- *   la couleur des actions), quand ceux du socle (écrits pour Topo : balisage, courbes de niveau) ne lui vont pas.
+ *   la couleur des actions, l'aide des repères décoratifs), quand ceux du socle (écrits pour Topo : balisage, courbes de niveau) ne lui vont pas.
  * propres : couleurs propres à l'apparence (matières qui portent du texte : cadre de bois, ardoise…), ajoutées aux rôles
  * et contrôlées par couplesPropres (un couple peut ne valoir que dans un mode) ; scopesNuit : sélecteurs qui gardent les
  * couleurs de nuit en mode jour (le cadre de bois de L'Enseigne, ses ardoises), écrits par scripts/apparences.mjs.
@@ -90,6 +90,10 @@ export const APPARENCES = [
         fr: 'La couleur des boutons, des liens et des sélections : un métal ou un verre d’auberge. Le laiton des plaques reste la marque.',
         en: 'The colour of buttons, links and selections: a tavern metal or glass. The brass of the plates stays the brand.',
       },
+      aideEcritures: {
+        fr: 'La craie des ardoises et les lettres d’affiche des médaillons. Décoché : des lettres sobres.',
+        en: 'Chalk on the slates and poster lettering in the medallions. Unticked: plain lettering.',
+      },
     },
     modes: {
       jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#514336', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
@@ -131,6 +135,10 @@ export const APPARENCES = [
       aideAccent: {
         fr: 'La couleur des boutons, des liens et des sélections, prise à la forêt. L’ocre reste la marque.',
         en: 'The colour of buttons, links and selections, taken from the forest. Ochre stays the brand.',
+      },
+      aideEcritures: {
+        fr: 'Les titres écrits à la main. Décoché : des titres sobres.',
+        en: 'Handwritten titles. Unticked: plain titles.',
       },
     },
     modes: {

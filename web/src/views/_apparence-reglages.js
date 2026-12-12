@@ -15,7 +15,7 @@ const parleDe = (a, lang) => a.parle[lang === 'en' ? 'en' : 'fr'];
 function segLook(ctx, k, options, value, labelKey) {
   return `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="look-${k}" value="${ctx.esc(String(v))}" data-a="look-set" data-k="${k}"${String(v) === String(value) ? ' checked' : ''}><span>${typeof l === 'string' ? ctx.th(l) : ctx.esc(l.t)}</span></label>`).join('')}</span>`;
 }
-const checkLook = (ctx, k, on, label, hint) => `<label class="check"><input type="checkbox" data-a="look-set" data-k="${k}"${on ? ' checked' : ''}><span>${ctx.th(label)}<small>${ctx.th(hint)}</small></span></label>`;
+const checkLook = (ctx, k, on, label, hint) => `<label class="check"><input type="checkbox" data-a="look-set" data-k="${k}"${on ? ' checked' : ''}><span>${ctx.th(label)}<small>${typeof hint === 'string' ? ctx.th(hint) : ctx.esc(hint.t)}</small></span></label>`;
 
 /** Cartes de choix d'une apparence (jour ou nuit). */
 function choixApparence(ctx, k, value) {
@@ -65,7 +65,7 @@ export function apparenceBloc(ctx, sub) {
     ${sub(th0(ctx, 'socle.ap.matiere'), `${segLook(ctx, 'matiere', [0, 1, 2, 3].map((n) => [n, reg.matiere ? { t: reg.matiere[L][n] } : 'socle.ap.matiere.' + n]), look.matiere, 'socle.ap.matiere')}<p class="hint">${reg.aideMatiere ? ctx.esc(reg.aideMatiere[L]) : ctx.th('socle.ap.matiereHint')}</p>`, 'a-matiere')}
     ${sub(th0(ctx, 'socle.ap.densite'), segLook(ctx, 'densite', DENSITES.map((d) => [d, 'socle.ap.densite.' + d]), look.densite, 'socle.ap.densite'), 'a-density')}
     ${sub(th0(ctx, 'socle.ap.contraste'), checkLook(ctx, 'contraste', look.contraste === 'fort', 'socle.ap.contraste', 'socle.ap.contrasteHint'), 'a-contraste')}
-    ${sub(th0(ctx, 'socle.ap.ecritures'), checkLook(ctx, 'ecritures', look.ecritures, 'socle.ap.ecritures', 'socle.ap.ecrituresHint'), 'a-ecritures')}`;
+    ${sub(th0(ctx, 'socle.ap.ecritures'), checkLook(ctx, 'ecritures', look.ecritures, 'socle.ap.ecritures', reg.aideEcritures ? { t: reg.aideEcritures[L] } : 'socle.ap.ecrituresHint'), 'a-ecritures')}`;
 }
 const th0 = (ctx, k) => ctx.th(k);
 

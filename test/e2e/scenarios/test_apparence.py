@@ -169,7 +169,8 @@ def t_apparence_enseigne(b):
             assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="1"])').strip() == 'Cadre'
             aides = p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')")
             assert 'Clous et chandelles' in aides, aides
-            assert 'balisage' not in p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')").lower()
+            assert 'balisage' not in p.evaluate("() => [...document.querySelectorAll('.hint, label.check small')].map((h) => h.textContent).join(' ')").lower()
+            assert 'La craie des ardoises' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
             p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000); settle(p, 300)
             shot(p, f'apparence_enseigne_reglages_{w}')
             # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
@@ -222,6 +223,7 @@ def t_apparence_carnet(b):
             p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
             assert len(p.query_selector_all('.ap-accent input')) == 6
             assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="2"])').strip() == 'Lavis et ruban'
+            assert 'titres écrits à la main' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
             settle(p, 300); shot(p, f'apparence_carnet_reglages_{w}')
             go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
             assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'

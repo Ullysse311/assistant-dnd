@@ -123,8 +123,8 @@ test('réglages : crans de matière et aides propres, en français et en anglais
     for (const l of ['fr', 'en']) {
       assert.equal(r.matiere[l].length, 4, `${id} ${l} : quatre crans`);
       assert.ok(r.matiere[l].every((x) => typeof x === 'string' && x.length > 1), `${id} ${l}`);
-      assert.ok(r.aideMatiere[l].length > 20 && r.aideAccent[l].length > 20, `${id} ${l} : aides`);
-      assert.doesNotMatch(r.aideMatiere[l] + r.aideAccent[l], /balisage|courbes|trail|contour/i, `${id} ${l} : pas de Topo`);
+      assert.ok(r.aideMatiere[l].length > 20 && r.aideAccent[l].length > 20 && r.aideEcritures[l].length > 20, `${id} ${l} : aides`);
+      assert.doesNotMatch(r.aideMatiere[l] + r.aideAccent[l] + r.aideEcritures[l], /balisage|courbes|trail|contour/i, `${id} ${l} : pas de Topo`);
     }
   }
 });
