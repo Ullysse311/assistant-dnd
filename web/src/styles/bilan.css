@@ -8,6 +8,9 @@
 .rc-page { display: grid; gap: var(--esp-3); min-width: 0; }
 .rc-pick { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; font-weight: 700; }
 .rc-pick select { min-height: 44px; flex: 1 1 14rem; max-width: 100%; }
+/* 4.0 (finitions-c) : les cibles de 44 px de cet écran (onglets, choix de la séance) passent devant la hauteur commune
+   des contrôles (--h-ctrl : 36 px à l'ordinateur), posée par composants.css avec la force de :root */
+:root .rc-tabs .chip, :root .rc-page .rc-pick select { min-height: var(--h-ctrl-l); }
 
 /* bilan */
 .rc-recap { display: grid; gap: var(--esp-3); min-width: 0; }
