@@ -257,6 +257,15 @@ function rocheEtHachures(m, C, e, sd, S) {
   return out.join('');
 }
 
+/**
+ * 4.0 (lieux-batiments) : roche et hachures de l'encre autour d'un sol quelconque (cave d'un bâtiment généré) ;
+ * dedansPt(x, y) : point sur le sol. Même dessin que la roche des souterrains (aucun autre rendu ne change).
+ */
+export function rocheAutour(m, e, dedansPt, sd = 1) {
+  const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
+  return rocheEtHachures(m, champ(m, dedansPt), e, sd, S);
+}
+
 // ------------------------------------------------------------ sols par matière
 /** Motifs des sols (tuile) à l'encre : dalles, roche (grotte), quadrillage de relevé. */
 function motifs(key, e, S, sd = 1, o = {}) {

@@ -77,7 +77,7 @@ const langDe = (l) => (l === 'en' ? 'en' : 'fr');
 /** Emprise du bâtiment (cases de 5 pieds) par type, variante et taille : [largeur, profondeur]. */
 const EMPRISE = {
   taverne: { s: [11, 9], m: [14, 11], l: [18, 13] },
-  boutique: { s: [7, 6], m: [9, 7], l: [11, 8] },
+  boutique: { s: [8, 7], m: [10, 9], l: [12, 10] },
   'maison-modeste': { s: [6, 5], m: [8, 6], l: [10, 7] },
   'maison-aisee': { s: [10, 8], m: [12, 9], l: [15, 10] },
   temple: { s: [8, 11], m: [10, 15], l: [12, 19] },
@@ -434,6 +434,33 @@ function tablees(L, R, p, zx, zy, zw, zh, genres, max = 99, ctx = null) {
   return Math.max(0, n);
 }
 
+/**
+ * Présentoirs au milieu d'une pièce (tables, tonneaux, mannequins, vitrines, rayonnages) : posés un à un aux places
+ * tirées au sort, une case libre autour de chacun (allées). 'vitrine' : une table nommée.
+ */
+function presentoirs(L, R, p, zx, zy, zw, zh, types, lang) {
+  if (zw < 1 || zh < 1) return 0;
+  const prises = [];
+  const cands = [];
+  for (let r = zy; r < zy + zh; r++) for (let c = zx; c < zx + zw; c++) cands.push([c, r, R()]);
+  cands.sort((a, b) => a[2] - b[2]);
+  let k = 0, pose = 0;
+  for (const [c, r] of cands) {
+    if (k >= types.length * 2) break;
+    const t0 = types[k % types.length];
+    const t = t0 === 'vitrine' ? 'table' : t0;
+    const d = MOBILIER[t];
+    const w = d.w, h = d.h;
+    if (c + w > zx + zw || r + h > zy + zh) continue;
+    if (prises.some((q) => c < q[0] + q[2] + 1 && c + w + 1 > q[0] && r < q[1] + q[3] + 1 && r + h + 1 > q[1])) continue;
+    const it = poser(L, p, t, c, r, 0, t0 === 'vitrine' ? { nom: lang === 'en' ? 'Display case' : 'Vitrine' } : {});
+    if (!it) continue;
+    prises.push([c, r, w, h]);
+    k++; pose++;
+  }
+  return pose;
+}
+
 // ------------------------------------------------------------ passages entre niveaux
 /** Escalier (2 × 1, horizontal) ou trappe et échelle posés à la même case sur deux niveaux. */
 function passage(L, p, t, c, r, rot, vers, nom) {
@@ -468,7 +495,7 @@ function etiqueter(L, p, cell, txt) {
   const lettres = txt.length;
   // taille 1 (petite) dans une place de moins de 5 cases, 2 au-delà ; le texte tient dans la largeur (≈ 0,5 case par lettre en taille 1)
   const size = best.w >= 6 && lettres * 0.48 * 0.85 <= best.w ? 2 : 1;
-  L.labels.push({ id: `np${p.k}`, x: Math.round((best.c + best.w / 2) * cell * 10) / 10, y: Math.round((best.r + best.hh / 2) * cell * 10) / 10, text: txt.slice(0, 120), size, k: 'p', ...(p.gm ? { gm: true } : {}) });
+  L.labels.push({ id: `np${p.k}`, x: Math.round((best.c + best.w / 2) * cell * 10) / 10, y: Math.round((best.r + best.hh / 2) * cell * 10) / 10, text: txt.slice(0, 120), size, k: 'p', lw: best.w, lh: best.hh, ...(p.gm ? { gm: true } : {}) });
 }
 
 // ------------------------------------------------------------ dehors (rez-de-chaussée)
@@ -516,7 +543,7 @@ function cadre(type, variante, taille, opt) {
   const [w, h] = emprise(type, variante, taille);
   const ml = taille === 's' ? 2 : 3;
   const mr = ml + (opt.cour && type === 'taverne' ? 5 : opt.cour && type === 'boutique' && variante === 'forge' ? 3 : 0);
-  const mt = opt.cour ? (type === 'taverne' ? 6 : 4) : 2;
+  const mt = opt.cour ? (type === 'taverne' ? 4 : 3) : 2;
   const mb = 4;
   return { cols: w + ml + mr, rows: h + mt + mb, F: { x: ml, y: mt, w, h }, rue: 3 };
 }
@@ -592,7 +619,7 @@ function versModele(ctx, L) {
     labels: L.labels.map((l) => ({ ...l, id: `${l.id}n${L.n < 0 ? 'm' + -L.n : L.n}` })), symbols: [], rooms, notes: {},
     width: Math.round(ext.w), height: Math.round(ext.h),
     gen: genDe(res, L.n),
-    plan: { eh: L.eh.join(''), ev: L.ev.join(''), sol: L.sol.join(''), items: L.items, lights: L.lights, etage: { b: P.b, n: L.n, ...(L.nomNiveau ? { nom: L.nomNiveau } : {}) } },
+    plan: { eh: L.eh.join(''), ev: L.ev.join(''), sol: L.sol.join(''), items: L.items, lights: L.lights, etage: { b: P.b, n: L.n, ...(L.nomNiveau ? { nom: L.nomNiveau } : {}), bat: P.type } },
   };
 }
 
@@ -746,7 +773,7 @@ function arbres(L, R, n) {
   for (let k = 0; k < 60 && pose < n; k++) {
     const c = Math.floor(R() * L.cols), r = Math.floor(R() * (L.rows - 4));
     const i = idx(L, c, r);
-    if (L.pieceDe[i] !== -1 || L.sol[i] !== SOL.herbe) continue;
+    if (L.pieceDe[i] !== -1 || (L.sol[i] !== SOL.herbe && !(L.sol[i] === SOL.terre && R() < 0.5))) continue;
     // pas contre un mur (une case d'herbe libre tout autour)
     let ok = true;
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const cc = c + dc, rr = r + dr; if (dedans(L, cc, rr) && (L.pieceDe[idx(L, cc, rr)] !== -1 || L.garde[idx(L, cc, rr)] || L.occ[idx(L, cc, rr)])) ok = false; }
@@ -820,7 +847,12 @@ function caveTaverne(ctx, trappe) {
   if (cache) porte(L, R, cache, grande, 's', 'milieu') || porte(L, R, cache, vin, 's', 'milieu');
   // tonneaux en rangées contre les murs, puis une rangée au milieu (allées gardées)
   garnir(L, R, grande, ['tonneau', 'tonneau', 'tonneau', 'tonneau', 'caisse', 'tonneau', 'caisse', 'sac', 'tonneau', 'tonneau', 'etagere'], 'nesw');
-  for (let c = grande.x + 2; c < grande.x + grande.w - 2; c += 2) if (R() < 0.6) poser(L, grande, 'tonneau', c, grande.y + Math.floor(grande.h / 2));
+  // rangées de tonneaux couchés au milieu (casiers), une allée entre deux rangées
+  for (let r = grande.y + 2; r < grande.y + grande.h - 2; r += 3) {
+    const lg = Math.max(2, Math.min(5, grande.w - 5));
+    const c0 = grande.x + 2 + Math.floor(R() * Math.max(1, grande.w - 4 - lg));
+    for (let c = c0; c < c0 + lg; c++) if (R() < 0.85) poser(L, grande, R() < 0.8 ? 'tonneau' : 'caisse', c, r);
+  }
   garnir(L, R, vin, ['etagere', 'etagere', 'etagere', 'tonneau', 'etagere'], 'nesw');
   if (cache) garnir(L, R, cache, ['coffre', 'caisse', 'caisse', 'sac'], 'nesw');
   poser(L, grande, 'chandelier', grande.x + Math.floor(grande.w / 2), grande.y + 1, 0, { off: true });
@@ -829,12 +861,12 @@ function caveTaverne(ctx, trappe) {
 
 // ------------------------------------------------------------ BOUTIQUE
 const ATELIER = {
-  general: { nom: 'arriere', sol: SOL.pierre, objets: ['caisse', 'caisse', 'tonneau', 'sac', 'sac', 'etagere', 'caisse', 'tonneau', 'coffre'], boutique: ['etagere', 'tonneau', 'caisse', 'sac', 'tonneau'] },
-  forge: { nom: 'forge', sol: SOL.terre, objets: ['forge', 'enclume', 'tonneau', 'etagere', 'table', 'caisse', 'chaudron'], boutique: ['etagere', 'mannequin', 'caisse'] },
-  apothicaire: { nom: 'labo', sol: SOL.carrelage, objets: ['chaudron', 'etagere', 'table', 'four', 'etagere', 'bureau', 'plante'], boutique: ['etagere', 'etagere', 'plante', 'tonneau'] },
-  curiosites: { nom: 'cabinet', sol: SOL.parquet, objets: ['bibliotheque', 'bureau', 'coffre', 'statue', 'chandelier', 'miroir'], boutique: ['etagere', 'statue', 'cage', 'miroir', 'coffre'] },
-  armurier: { nom: 'atelier', sol: SOL.pierre, objets: ['enclume', 'table', 'etagere', 'mannequin', 'tonneau', 'caisse'], boutique: ['mannequin', 'mannequin', 'etagere', 'banniere', 'mannequin'] },
-  libraire: { nom: 'scriptorium', sol: SOL.parquet, objets: ['bureau', 'bibliotheque', 'pupitre', 'chandelier', 'coffre', 'bureau'], boutique: ['bibliotheque', 'bibliotheque', 'pupitre', 'etagere'] },
+  general: { milieu: ['tonneau', 'caisse', 'sac', 'table', 'tonneau'], nom: 'arriere', sol: SOL.pierre, objets: ['caisse', 'caisse', 'tonneau', 'sac', 'sac', 'etagere', 'caisse', 'tonneau', 'coffre'], boutique: ['etagere', 'tonneau', 'caisse', 'sac', 'tonneau'] },
+  forge: { milieu: ['mannequin', 'table', 'mannequin'], nom: 'forge', sol: SOL.terre, objets: ['forge', 'enclume', 'tonneau', 'etagere', 'table', 'caisse', 'chaudron'], boutique: ['etagere', 'mannequin', 'caisse'] },
+  apothicaire: { milieu: ['table', 'plante', 'table', 'plante'], nom: 'labo', sol: SOL.carrelage, objets: ['chaudron', 'etagere', 'table', 'four', 'etagere', 'bureau', 'plante'], boutique: ['etagere', 'etagere', 'plante', 'tonneau'] },
+  curiosites: { milieu: ['vitrine', 'statue', 'vitrine', 'cage'], nom: 'cabinet', sol: SOL.parquet, objets: ['bibliotheque', 'bureau', 'coffre', 'statue', 'chandelier', 'miroir'], boutique: ['etagere', 'statue', 'cage', 'miroir', 'coffre'] },
+  armurier: { milieu: ['mannequin', 'mannequin', 'table', 'mannequin'], nom: 'atelier', sol: SOL.pierre, objets: ['enclume', 'table', 'etagere', 'mannequin', 'tonneau', 'caisse'], boutique: ['mannequin', 'mannequin', 'etagere', 'banniere', 'mannequin'] },
+  libraire: { milieu: ['bibliotheque', 'bibliotheque', 'pupitre'], nom: 'scriptorium', sol: SOL.parquet, objets: ['bureau', 'bibliotheque', 'pupitre', 'chandelier', 'coffre', 'bureau'], boutique: ['bibliotheque', 'bibliotheque', 'pupitre', 'etagere'] },
 };
 function planBoutique(ctx) {
   const { P, R, T, K, F } = ctx;
@@ -877,7 +909,8 @@ function planBoutique(ctx) {
   // derrière le comptoir : étagères contre le mur du fond
   for (let c = bo.x; c < bo.x + bo.w - 1; c += 2) poser(L0, bo, A.boutique.includes('bibliotheque') ? 'bibliotheque' : 'etagere', c, bo.y, 0);
   garnir(L0, R, bo, A.boutique, 'ew');
-  if (bo.h >= 5) poser(L0, bo, P.variante === 'libraire' ? 'pupitre' : 'table', bo.x + Math.floor((bo.w - 2) / 2), bo.y + bo.h - 2, 0);
+  // présentoirs au milieu de la boutique (allées d'une case), selon le commerce
+  presentoirs(L0, R, bo, bo.x + 1, bo.y + 3, bo.w - 2, bo.h - 4, A.milieu || ['table'], P.lang);
   garnir(L0, R, at, A.objets, 'nesw');
   if (re) garnir(L0, R, re, ['caisse', 'tonneau', 'sac', 'etagere', 'caisse'], 'nesw');
   if (P.variante === 'curiosites' && at.w >= 5 && at.h >= 3) poser(L0, at, 'cercle-rituel', at.x + Math.floor((at.w - 3) / 2), at.y + Math.max(0, at.h - 3), 0, { surGarde: false });
