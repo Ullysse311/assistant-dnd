@@ -87,3 +87,14 @@ test('créature découverte : chaque apparence a son geste, les animations rédu
   assert.match(lire('web/src/views/regles.js'), /data-geste="decouverte"/);
   assert.match(lire('web/src/views/wiki.js'), /wk-srd-stats\$\{rule\.decouverte\(id\) \? ' geste-joue' : ''\}" data-key="srd-stats" data-geste="decouverte"/);
 });
+
+test('hors ligne : l\'accueil d\'un espace est gardé (sa dernière copie sert quel que soit ?seen=), rien n\'est préparé sans réseau', () => {
+  const sw = lire('web/sw.js');
+  const lectures = sw.slice(sw.indexOf('const LECTURES = ['), sw.indexOf('];', sw.indexOf('const LECTURES = [')));
+  assert.ok(lectures.includes('hubs'), 'accueil d\'un espace parmi les lectures gardées');
+  const re = new RegExp(sw.match(/const SANS_RECHERCHE = \/(.+)\/;/)[1]);
+  assert.ok(re.test('/api/campaigns/abc123/hubs/compagnie'));
+  assert.ok(!re.test('/api/campaigns/abc123/entries'), 'les autres lectures restent exactes');
+  assert.match(sw, /matchAll\(req, \{ ignoreVary: true, ignoreSearch: true \}\)/);
+  assert.match(lire('web/src/core/prelecture.js'), /navigator\.onLine === false\) return true/);
+});

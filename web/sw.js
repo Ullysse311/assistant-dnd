@@ -39,7 +39,12 @@ const LECTURES = [
   /^\/api\/campaigns\/[\w-]+\/(?:characters|entries|members|prefs|couverture|first-steps|homebrew|gifts|roll-requests|polls|recaps|season|book|pantheon|combat)(?:\/[\w-]+)?$/,
   /^\/api\/campaigns\/[\w-]+\/characters\/[\w-]+\/chronicle$/,
   /^\/api\/campaigns\/[\w-]+\/sessions\/live$/,
+  // 4.0 (finitions-c) : accueil d'un espace (« quoi de neuf » depuis ta dernière visite, views/_hub.js)
+  /^\/api\/campaigns\/[\w-]+\/hubs\/[\w-]+$/,
 ];
+// lectures dont la recherche ne fait que régler un détail (?seen=… : depuis quand compter les nouveautés) : hors ligne,
+// la dernière copie de la même adresse sert, quelle que soit sa recherche (la visite d'une page change ?seen=)
+const SANS_RECHERCHE = /^\/api\/campaigns\/[\w-]+\/hubs\/[\w-]+$/;
 const JAMAIS = /secret|token|admin|export|\/ai(?:\/|$)|events|2fa|mfa|discord|slack|invites|display-tokens/;
 const COPIE_MAX_MS = 30 * 864e5;
 const COPIES_MAX = 400;
@@ -83,7 +88,13 @@ async function lecture(req, url) {
   }
   if (id && lisible(url)) {
     try {
-      const hit = await (await caches.open(`${API_PREFIX}${id}`)).match(req, { ignoreVary: true });
+      const cache = await caches.open(`${API_PREFIX}${id}`);
+      let hit = await cache.match(req, { ignoreVary: true });
+      if (!hit && SANS_RECHERCHE.test(url.pathname)) {
+        // la plus récente des copies de cette adresse
+        const at = (r) => Date.parse(r.headers.get('x-gdg-at') || '') || 0;
+        hit = (await cache.matchAll(req, { ignoreVary: true, ignoreSearch: true })).sort((a, b) => at(b) - at(a))[0];
+      }
       const at = hit?.headers.get('x-gdg-at');
       if (hit && at && Date.now() - Date.parse(at) < COPIE_MAX_MS) {
         const h = new Headers(hit.headers); h.set('x-gdg-copie', at);
