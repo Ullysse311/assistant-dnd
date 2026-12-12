@@ -243,7 +243,11 @@ test('résumé de la semaine : le lundi à 8 h, ce que le membre peut lire, sans
   const tok = tokenIn(m.text, 'desinscription');
   const anon = srv.client();
   assert.deepEqual((await anon.get(`/api/mail/unsubscribe/${tok}`)).body, { what: 'digest' });
-  assert.equal((await anon.post('/api/mail/unsubscribe', { token: `${tok.slice(0, -2)}xx` })).status, 404, 'lien modifié');
+  // (4.0, finitions-c) jeton modifié à coup sûr : le dernier caractère remplacé par un autre (« …xx » pouvait être le jeton
+  // lui-même, une fois sur 4 096 : échec vu une fois dans la suite)
+  const modifie = `${tok.slice(0, -1)}${tok.endsWith('x') ? 'y' : 'x'}`;
+  assert.notEqual(modifie, tok);
+  assert.equal((await anon.post('/api/mail/unsubscribe', { token: modifie })).status, 404, 'lien modifié');
   assert.equal((await anon.post('/api/mail/unsubscribe', { token: tok })).status, 200);
   const info = (await julien.get('/api/me/mail')).body;
   assert.equal(info.digest, false);
