@@ -7,6 +7,7 @@
 import { cellAt, cellCenter, neighbors, UNKNOWN } from '../../../shared/mapdata.js';
 import { isolignes, chaikin, bruiter, cheminD, poisson, fbm, h01, graine, aire, ecoulement, pngAlpha, placerEtiquettes, largeurTexte } from '../../../shared/cartographie.js';
 import { esc } from '../core/util.js';
+import { COINS_HABILLAGE } from '../../../shared/mapgen.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const TER = ['p', 'f', 'h', 'm', 'w', 's'];
@@ -119,15 +120,34 @@ export function rivieres(m, sd) {
   // pluie : les hauteurs donnent plus d'eau (sources dans les montagnes et les collines)
   const T = Math.max(4, Math.round(Math.sqrt(n) * 0.42));
   const est = (i) => flux[i] >= T && m.cells[i] !== 'w';
-  const heads = [];
-  for (let i = 0; i < n; i++) if (est(i)) {
+  let heads = [];
+  // 4.0 (cartes-v4-2) : les rivières naissent dans les montagnes et les collines (sources espacées, les plus hautes
+  // d'abord) et descendent jusqu'à l'eau ou au bord ; sans relief, elles naissent où le flux devient une rivière
+  const hautes = [];
+  for (let i = 0; i < n; i++) if ((m.cells[i] === 'm' || m.cells[i] === 'h') && !isBord(i)) hautes.push(i);
+  if (hautes.length) {
+    hautes.sort((a, b) => alt[b] - alt[a] || a - b);
+    const K = Math.max(2, Math.round(Math.sqrt(n) / 4)), ecart = m.cell * 3.2;
+    const pris = [];
+    for (const i of hautes) {
+      if (pris.length >= K) break;
+      const [x, y] = cellCenter(m, i);
+      if (pris.some(([, px, py]) => Math.hypot(px - x, py - y) < ecart)) continue;
+      // une source qui ne descend pas d'au moins quatre cases avant l'eau ou une autre rivière ne fait qu'un ruisseau
+      let l = 0, j = i; while (j >= 0 && l < 5 && m.cells[j] !== 'w') { j = vers[j]; l++; }
+      if (l < 4) continue;
+      pris.push([i, x, y]);
+    }
+    heads = pris.map(([i]) => i);
+  }
+  if (!heads.length) for (let i = 0; i < n; i++) if (est(i)) {
     let amont = false;
     for (const j of neighbors(m, i)) if (vers[j] === i && est(j)) { amont = true; break; }
     if (!amont) heads.push(i);
   }
   const vu = new Uint8Array(n);
   const lignes = [];
-  heads.sort((a, b) => flux[a] - flux[b] || a - b);
+  heads.sort((a, b) => alt[b] - alt[a] || flux[a] - flux[b] || a - b);
   for (const h of heads) {
     const pts = []; let i = h, fmax = 0;
     while (i >= 0) {
@@ -158,7 +178,9 @@ export function regionSvg(m, e, o = {}) {
   // grain de la plaine
   const masses = {};
   for (const c of ['h', 'f', 's', 'm', 'w']) {
-    const r = anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S);
+    // 4.0 (cartes-v4-2) : rivage organique (anses et pointes : deux échelles de bruit), jamais un disque
+    const r = c === 'w' ? anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S).map((p) => chaikin(bruiter(bruiter(p, S * 0.16, sd + 61, S * 1.1, true), S * 0.05, sd + 62, S * 0.3, true), 1, true))
+      : anneaux(F, F.ch[c], 0.45, sd + c.charCodeAt(0), S);
     masses[c] = r;
     if (!r.length) continue;
     const d = r.map((p) => cheminD(p, true)).join('');
@@ -191,7 +213,8 @@ export function regionSvg(m, e, o = {}) {
   const R = rivieres(m, sd);
   const parLargeur = new Map();
   for (const l of R.lignes) {
-    const pts = chaikin(bruiter(l.pts, S * 0.12, sd + 11, S * 0.8, false), 3, false);
+    // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
+    const pts = chaikin(bruiter(bruiter(l.pts, S * 0.24, sd + 11, S * 1.3, false), S * 0.07, sd + 12, S * 0.45, false), 3, false);
     const q = Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9));
     parLargeur.set(q, (parLargeur.get(q) || '') + cheminD(pts, false));
   }
@@ -199,12 +222,15 @@ export function regionSvg(m, e, o = {}) {
   // collines, montagnes, forêts : de l'arrière vers l'avant
   const coll = poisson(W, H, S * 0.62, sd + 8, { accept: dans('h', 0.55) }).map((p) => ['h', ...p]);
   const mont = poisson(W, H, S * 0.5, sd + 9, { accept: dans('m', 0.5) }).map((p) => ['m', ...p]);
-  const arb = poisson(W, H, S * (e.arbre === 'points' ? 0.3 : 0.3), sd + 10, { accept: dans('f', 0.5) }).map((p) => ['f', ...p]);
+  // 4.0 (cartes-v4-2) : forêt topographique clairsemée (la teinte dit la forêt, quelques signes suffisent)
+  const arb = poisson(W, H, S * (e.arbre === 'points' ? 0.46 : 0.3), sd + 10, { accept: dans('f', 0.5) }).map((p) => ['f', ...p]);
   const tous = [...coll, ...mont, ...arb].sort((a, z) => a[2] - z[2] || a[1] - z[1]);
   let dc = '', dcd = '', tc = '', td = '', mc = '', mo = '', md = '';
   tous.forEach(([t, x, y], k) => {
     if (t === 'h') { const r = S * 0.3; dc += `M${f(x - r)} ${f(y)}Q${f(x)} ${f(y - r * 1.2)} ${f(x + r)} ${f(y)}`; dcd += `M${f(x + r * 0.25)} ${f(y - r * 0.35)}l${f(r * 0.12)} ${f(r * 0.3)}M${f(x + r * 0.55)} ${f(y - r * 0.15)}l${f(r * 0.1)} ${f(r * 0.2)}`; } else if (t === 'm') {
-      const g = montagne(e.montagne, x, y, S * 0.42, k);
+      // 4.0 (cartes-v4-2) : sommets plus hauts au cœur de la chaîne, contreforts plus bas sur ses bords
+      const coeur = Math.max(0, Math.min(1, (echant(F, F.ch.m, x, y) - 0.5) * 2));
+      const g = montagne(e.montagne, x, y, S * 0.42 * (0.62 + 0.75 * coeur + 0.25 * h01(k * 13 + 1)), k);
       mc += g.c; mo += g.o; md += g.d;
     } else { const g = arbre(e.arbre, x, y, S * (e.arbre === 'points' ? 0.085 : 0.17) * (0.8 + 0.4 * h01(k * 5)), k); tc += g.c; td += g.d; }
   });
@@ -232,7 +258,8 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
     const k = l.k || 'x';
     const zone = 'fmsw'.includes(k) && k !== 'x';
     const fs = S * (zone ? 0.5 : k === 'v' ? 0.42 : 0.4 * (l.size === 3 ? 1.5 : l.size === 1 ? 0.8 : 1));
-    const w = largeurTexte(l.text, fs, zone ? 1.35 : 1), h = fs * 1.2;
+    // capitales espacées des zones : plus larges que le texte courant (4.0 cartes-v4-2 : 1,6, sinon coupées au bord)
+    const w = largeurTexte(l.text, fs, zone ? 1.6 : 1), h = fs * 1.2;
     const ax = Math.max(w / 2 + S * 0.2, Math.min(m.width - w / 2 - S * 0.2, l.x));
     items.push({ id: l.id, x: zone ? ax : l.x, y: l.y, w, h, prio: zone ? 2 : k === 'v' ? 3 : 4, libre: k === 'x', pos: zone ? [[0, 0], [0, -h], [0, h]] : k === 'v' ? [[0, -S * 0.62], [w / 2 + S * 0.35, 0], [-w / 2 - S * 0.35, 0], [0, S * 0.62]] : [[0, 0]] });
     src.push({ l, fs, zone, k });
@@ -241,6 +268,8 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
   // la plaque de l'échelle (en bas à gauche, voir echelleSvg) : aucun nom dessous
   const fe = Math.max(m.cell * 0.42, m.width * 0.011), he = Math.max(m.cell * 0.22, m.width * 0.006);
   const ye = m.height - m.cell * 0.9 - he - fe * 1.9;
+  // 4.0 (cartes-v4-2) : coins de l'habillage (cartouche, rose, légende) : aucun nom dessous non plus
+  for (const [a0, b0, a1, b1] of COINS_HABILLAGE) obs.push({ x: a0 * m.width, y: b0 * m.height, w: (a1 - a0) * m.width, h: (b1 - b0) * m.height });
   obs.push({ x: 0, y: ye, w: Math.min(m.width * 0.5, fe * 0.55 * 40 + fe * 2.5), h: m.height - ye });
   const placed = placerEtiquettes(items, obs, { x: 0, y: 0, w: m.width, h: m.height });
   let out = '';
