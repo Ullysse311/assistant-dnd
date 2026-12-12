@@ -6,6 +6,7 @@
    Tout est calculé une fois par carte et par encre (cache), déterministe (même carte, même dessin). Dessins originaux. */
 import { SQ, UNKNOWN, isWalk, cellAt, cellCenter, cellCorners, neighbors } from '../../../shared/mapdata.js';
 import { isolignes, chaikin, bruiter, cheminD, poisson, bruit2, h01, graine, aire } from '../../../shared/cartographie.js';
+import { esc } from '../core/util.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const isW = (ch) => ch != null && isWalk(ch);
@@ -354,7 +355,7 @@ function releve(m, S, sd) {
     const r = S * 0.17;
     tri += `M${f(x)} ${f(y - r)}L${f(x + r * 0.87)} ${f(y + r * 0.5)}L${f(x - r * 0.87)} ${f(y + r * 0.5)}Z`;
     const prof = -Math.round(2 + k * 1.5 + h01(sd + k) * 3);
-    if (k % 2 === 0 || k === st.length - 1) txt += `<text class="c4-cote" x="${f(x + S * 0.3)}" y="${f(y - S * 0.25)}" font-size="${f(S * 0.36)}" stroke-width="${f(S * 0.09)}">${prof} m</text>`;
+    if (k % 2 === 0 || k === st.length - 1) txt += `<text class="c4-prof" x="${f(x + S * 0.3)}" y="${f(y - S * 0.25)}" font-size="${f(S * 0.36)}" stroke-width="${f(S * 0.09)}">${prof} m</text>`;
   });
   return `<g class="c4-releve"><path class="c4-chem" stroke-width="${f(S * 0.03)}" stroke-dasharray="${f(S * 0.16)} ${f(S * 0.1)}" d="${d}"/><path class="c4-station" stroke-width="${f(S * 0.03)}" d="${tri}"/>${txt}</g>`;
 }
@@ -379,8 +380,8 @@ export const DESSIN_RULES = `
 .c4-verrou{stroke:var(--ct-lock)}
 .c4-cle{fill:none;stroke:var(--ct-lock);stroke-linecap:round}
 .c4-secret-l{fill:none;stroke:var(--ct-secret)}
-.c4-secret,.c4-cote{fill:var(--ct-secret);stroke:var(--ct-symbg);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:800;text-anchor:middle;dominant-baseline:central}
-.c4-cote{fill:var(--ct-label);stroke:var(--ct-halo);font-family:var(--ct-font);font-weight:600;text-anchor:start;font-variant-numeric:tabular-nums}
+.c4-secret,.c4-prof{fill:var(--ct-secret);stroke:var(--ct-symbg);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:800;text-anchor:middle;dominant-baseline:central}
+.c4-prof{fill:var(--ct-label);stroke:var(--ct-halo);font-family:var(--ct-font);font-weight:600;text-anchor:start;font-variant-numeric:tabular-nums}
 .c4-esc{fill:var(--ct-symbg);stroke:var(--ct-ink);stroke-linejoin:round}
 .c4-chem{fill:none;stroke:var(--ct-accent)}
 .c4-station{fill:var(--ct-symbg);stroke:var(--ct-accent);stroke-linejoin:round}
@@ -422,7 +423,7 @@ export function numerosSvg(m, e, { showGm = true } = {}) {
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     ids.add(l.id);
     const fs = S * 0.5, w = fs * (0.62 * String(l.text).length + 0.7), h = fs * 1.3;
-    out += `<rect class="c4-num" x="${f(l.x - w / 2)}" y="${f(l.y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(e.id === 'enseigne' || e.id === 'carnet' ? h * 0.3 : 0)}" stroke-width="${f(S * 0.04)}"/><text class="ct-label${l.gm ? ' gm' : ''} c4-numt" x="${f(l.x)}" y="${f(l.y + fs * 0.04)}" font-size="${f(fs)}">${String(l.text)}</text>`;
+    out += `<rect class="c4-num" x="${f(l.x - w / 2)}" y="${f(l.y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(e.id === 'enseigne' || e.id === 'carnet' ? h * 0.3 : 0)}" stroke-width="${f(S * 0.04)}"/><text class="ct-label${l.gm ? ' gm' : ''} c4-numt" x="${f(l.x)}" y="${f(l.y + fs * 0.04)}" font-size="${f(fs)}">${esc(String(l.text))}</text>`;
   }
   return { svg: out, ids };
 }
