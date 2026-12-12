@@ -19,6 +19,7 @@
   --heros-ombre: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--texte);
   --heros-titre-police: var(--police-titre);
   --heros-titre-couleur: var(--marque-texte);
+  --heros-titre-taille: var(--t-2xl);
   --heros-chiffre-police: var(--police-titre);
   --heros-chiffre-graisse: 600;
 
@@ -101,7 +102,7 @@
     padding: 0 0 0 var(--esp-4); font-style: italic; font-size: var(--t-s);
   }
   :root[data-apparence="codex"] #view .wk-aside .card.card > .card-h { border-bottom: 0; background: none; padding-bottom: var(--esp-1); }
-  :root[data-apparence="codex"] #view .wk-aside .card.card > .card-h :is(h2, h3) { font-size: var(--t-l); font-style: normal; }
+  :root[data-apparence="codex"] #view .wk-aside .card.card > .card-h :is(h2, h3) { font-size: var(--t-l); font-style: normal; color: var(--texte); }
   :root[data-apparence="codex"] #view .wk-aside .btn { font-style: normal; }
 }
 
