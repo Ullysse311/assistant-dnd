@@ -154,7 +154,13 @@ export function inventaireStatique(racine) {
   const rel = (f) => path.relative(racine, f).split(path.sep).join('/');
   const feuilles = [];
   const themes = [];
-  for (const f of fichiers(path.join(racine, 'web/src/styles'), /\.css$/)) feuilles.push({ fichier: rel(f), ...analyserCss(fs.readFileSync(f, 'utf8')) });
+  // 4.0 (socle-v4) : les fichiers de jetons des apparences (styles/apparences/socle.css et <apparence>.css, ceux qui
+  // portent le bloc de couleurs généré) sont des définitions de jetons, comptées avec les thèmes
+  const jetons = (f, texte) => /[\\/]apparences[\\/]/.test(f) && (/socle\.css$/.test(f) || texte.includes('/* <couleurs générées> */'));
+  for (const f of fichiers(path.join(racine, 'web/src/styles'), /\.css$/)) {
+    const texte = fs.readFileSync(f, 'utf8');
+    (jetons(f, texte) ? themes : feuilles).push({ fichier: rel(f), ...analyserCss(texte) });
+  }
   for (const f of fichiers(path.join(racine, 'web/src/themes'), /\.css$/)) themes.push({ fichier: rel(f), ...analyserCss(fs.readFileSync(f, 'utf8')) });
   const js = [];
   for (const f of fichiers(path.join(racine, 'web/src'), /\.js$/)) {

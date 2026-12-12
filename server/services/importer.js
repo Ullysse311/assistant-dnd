@@ -12,6 +12,7 @@ import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as assets from './assets.js';
 import { loadRules } from './characters.js';
+import { ANCIENS_THEMES } from '../../shared/apparences.js';
 
 const QUEST_STATUS = { ouverte: 'open', 'en cours': 'active', encours: 'active', terminee: 'done', 'terminée': 'done', abandonnee: 'abandoned', 'abandonnée': 'abandoned', personnelle: 'personal' };
 const HQ_RE = /\bHQ\s*$/i;
@@ -71,20 +72,14 @@ export function normalizeBackup(b) {
 }
 
 // ------------------------------------------------------------ thème d'après le personnage
-let themeCache = null;
-function themeIds(ctx) {
-  if (themeCache) return themeCache;
-  try {
-    // 3.0 : un fichier par famille de thèmes ; les thèmes sont les classes .theme-<id> qu'ils déclarent
-    const dir = path.join(ctx.config.webDir, 'src', 'themes');
-    themeCache = [...new Set(fs.readdirSync(dir).filter((f) => f.endsWith('.css') && f !== 'base.css')
-      .flatMap((f) => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/\.theme-([a-z0-9-]+)/g)].map((m) => m[1])))];
-  } catch { themeCache = ['tobin', 'mass-baf']; }
-  return themeCache;
+// 4.0 (socle-v4) : plus de feuilles de thèmes ; les identifiants des thèmes 3.x (dont ceux des personnages) vivent dans
+// le registre des apparences, qui les traduit en (apparence, mode, accent, emblème)
+function themeIds() {
+  return Object.keys(ANCIENS_THEMES);
 }
 /** Thème d'un personnage importé : celui qui porte son nom ou le préfixe de son appli (« mass-baf », « tobin »), sinon aucun. */
 export function pickTheme(ctx, prefix, name) {
-  const byKey = new Map(themeIds(ctx).map((t) => [slug(t), t]));
+  const byKey = new Map(themeIds().map((t) => [slug(t), t]));
   const first = String(name || '').trim().split(/[\s«»"“”(]+/)[0];
   for (const cand of [name, prefix, first]) { const t = byKey.get(slug(cand)); if (t && slug(cand).length >= 3) return t; }
   return null;

@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODULE_IDS } from '../../../shared/modules.js';
 import { RULESET_IDS } from '../../../shared/rulesets.js';
+import { ANCIENS_THEMES, depuisAncienTheme, estActive, rolesDe } from '../../../shared/apparences.js';
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
@@ -65,23 +66,25 @@ export function oklchHex(v) {
 /** Rapport de contraste WCAG entre deux couleurs « #rrggbb ». */
 export function contraste(a, b) { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); }
 
-/** Thèmes du client (web/src/themes/*.css, sauf base.css) et leur plus faible contraste texte/fond. 3.0 : un fichier par
-    famille de thèmes, nommé d'après son thème chef de file (donc un identifiant de thème valable). */
-export function themes(racine = RACINE) {
-  const dir = path.join(racine, 'web', 'src', 'themes');
-  const out = [];
-  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.css') && x !== 'base.css').sort()) {
-    const css = fs.readFileSync(path.join(dir, f), 'utf8');
-    // valeur littérale (hexadécimal, ou OKLCH des familles 3.0) ; une valeur dérivée (var(), teinte du thème) est ignorée
-    const brut = (n) => { const m = new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{3,6}\\b|oklch\\([^)]*\\))`).exec(css)?.[1] || null; return m && m.startsWith('oklch') ? oklchHex(m) : m; };
-    // texte posé sur le fond : --bg-ink / --bg-muted quand le thème les donne (sinon --ink / --muted, comme base.css)
-    const v = (n) => brut(n) || (n === 'bg-ink' ? brut('ink') : n === 'bg-muted' ? brut('muted') : null);
-    const couples = [['bg-ink', 'bg'], ['bg-muted', 'bg'], ['ink', 'surface'], ['muted', 'surface'], ['brand', 'surface'], ['bad', 'surface'], ['warn', 'surface'], ['tab-ink', 'tab-bg'], ['nav-ink', 'nav-bg']];
-    const mesures = couples.filter(([a, b]) => v(a) && v(b)).map(([a, b]) => ({ couple: `${a}/${b}`, rapport: contraste(v(a), v(b)) }));
-    const pire = mesures.sort((x, y) => x.rapport - y.rapport)[0] || null;
-    out.push({ id: f.replace(/\.css$/, ''), pire: pire ? { couple: pire.couple, rapport: Math.round(pire.rapport * 100) / 100 } : null });
+/** Thèmes à essayer et leur plus faible contraste texte/fond. 4.0 (socle-v4) : plus de feuille par thème ; un thème 3.x se
+    traduit en (apparence, mode, accent) par le registre (shared/apparences.js) : on garde un identifiant 3.x par
+    combinaison distincte (le banc et la Forge le posent toujours par prefs.theme), mesuré sur les rôles générés. */
+export function themes(_racine = RACINE) {
+  const vus = new Map();
+  for (const id of ['registre', 'registre-nuit', ...Object.keys(ANCIENS_THEMES)]) {
+    const l = depuisAncienTheme(id);
+    if (!l || !estActive(l.apparence)) continue;
+    const k = `${l.apparence}/${l.mode}/${l.accent}`;
+    if (!vus.has(k)) vus.set(k, { id, l });
   }
-  return out;
+  const couples = [['--texte', '--fond'], ['--texte-2', '--fond'], ['--texte', '--surface'], ['--texte-2', '--surface'], ['--action-texte', '--surface'],
+    ['--danger', '--surface'], ['--avert', '--surface'], ['--sur-action', '--action'], ['--texte', '--surface-2']];
+  return [...vus.values()].map(({ id, l }) => {
+    const r = rolesDe(l.apparence, l.mode, l.accent);
+    const mesures = couples.filter(([x, y]) => r[x] && r[y]).map(([x, y]) => ({ couple: `${x.slice(2)}/${y.slice(2)}`, rapport: contraste(r[x], r[y]) }));
+    const pire = mesures.sort((x, y) => x.rapport - y.rapport)[0] || null;
+    return { id, pire: pire ? { couple: pire.couple, rapport: Math.round(pire.rapport * 100) / 100 } : null };
+  }).sort((x, y) => x.id.localeCompare(y.id));
 }
 /** Les n thèmes les plus difficiles en contraste (niveau chantier : 2 ; niveau version : tous). */
 export function themesDifficiles(n = 2, racine = RACINE) {
