@@ -82,7 +82,8 @@ export function rolesDe(id, mode, accent) {
   r['--bord'] = n[5]; r['--bord-2'] = n[6];
   r['--bord-fort'] = ajuster(n[7], [surface, g.fond, n[2]], 'graphique');
   r['--texte'] = ajuster(g.texte, fonds, 'texte');
-  r['--texte-2'] = ajuster(g.texte2, fonds, 'secondaire');
+  // la nuit, le texte secondaire de 16 px (états vides, sommaires, unités) passe aussi Lc 75 : APCA y est plus sévère que WCAG
+  r['--texte-2'] = ajuster(g.texte2, fonds, sombre ? 'courant' : 'secondaire');
   r['--texte-3'] = ajuster(oklchVersHex({ ...hexVersOklch(g.texte2), l: sombre ? 0.74 : 0.56 }), fonds, 'secondaire');
   // action (accent choisi)
   const ac = accentDe(app.id, accent);

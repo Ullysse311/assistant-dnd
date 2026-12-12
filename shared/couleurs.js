@@ -105,9 +105,11 @@ export function aplatir(hex, fond, alpha) {
 export const SEUILS = {
   texte: { wcag: 7, lc: 75 },
   secondaire: { wcag: 4.5, lc: 60 },
+  // 4.0 (socle-v4) : texte secondaire à taille de lecture (16 px : états vides, sommaires, unités) ; la nuit, APCA y demande plus que WCAG
+  courant: { wcag: 4.5, lc: 75 },
   graphique: { wcag: 3, lc: 45 },
 };
-/** Mesure d'un couple : { wcag, lc, ok } selon le niveau demandé (« texte », « secondaire », « graphique »). */
+/** Mesure d'un couple : { wcag, lc, ok } selon le niveau demandé (« texte », « courant », « secondaire », « graphique »). */
 export function mesurer(texte, fond, niveau = 'texte') {
   const s = SEUILS[niveau];
   const wcag = ratioWcag(texte, fond), lc = Math.abs(apca(texte, fond));

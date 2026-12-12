@@ -62,6 +62,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
     // 4.0 (socle-v4) : le nom accessible contient le texte visible (axe : label-content-name-mismatch) ; le détail est lu après
     ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}"${hpAttrs(c.id, cur)}>${hpInner}<span class="sr">${esc(hpLabel)}</span></button>`
     : `<div class="hud-hp tone-${tone(cur, max)}" role="group"${hpAttrs(c.id, cur)}>${hpInner}<span class="sr">${esc(hpLabel)}</span></div>`;
+  // 4.0 (socle-v4) : CA, emplacements et concentration aussi : texte visible d'abord, détail en texte masqué (axe)
   // 2.0 : la CA ouvre le détail du calcul (même feuille que la pastille « CA » de la fiche, action globale g1-explain)
   // 2.5 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
   const wild = wildFormOf(c.sheet)?.creature;
@@ -69,7 +70,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   const acWhy = wild ? ` · ${termText('Wild Shape', 'Forme sauvage')}${t('ui.colon')}${creatureName(wild, ctx.lang)}` : '';
   const acInner = `${icon(wild ? 'crPaw' : 'shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">${esc(acN)}</b></span>`;
   const ac = ctx.role !== 'guest'
-    ? `<button type="button" class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}" aria-label="${esc(`${t('fd.hud.acLong', { n: acN })}${acWhy} — ${t('fd.hud.acTap')}`)}">${acInner}</button>`
+    ? `<button type="button" class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}">${acInner}<span class="sr">${esc(` — ${t('fd.hud.acLong', { n: acN })}${acWhy} — ${t('fd.hud.acTap')}`)}</span></button>`
     : `<span class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" role="img" aria-label="${esc(t('fd.hud.acLong', { n: acN }) + acWhy)}">${acInner}</span>`;
   const insp = !!c.sheet.inspiration;
   const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}"${own ? '' : ' disabled'} aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${icon('star')}</button>`;
@@ -80,7 +81,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (slots.m) slotParts.push(t('fd.hud.slotsLong', { n: slots.n, max: slots.m }));
   if (pact) slotParts.push(t('fd.hud.pactLong', { n: pact.available, max: pact.max }));
   const slotsEl = slots.m || pact
-    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'sorts', id: c.id }))}" aria-label="${esc(slotParts.join(' · '))}">${icon('hudSlot')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span></a>` : '';
+    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'sorts', id: c.id }))}">${icon('hudSlot')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span><span class="sr">${esc(` — ${slotParts.join(' · ')}`)}</span></a>` : '';
   const night = document.documentElement.dataset.ambient === 'night';
   const nightEl = `<button type="button" class="hud-stat hud-night${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}" aria-label="${th('fd.top.night')}" title="${th('fd.top.night')}">${icon('night')}</button>`;
   // second rang : seulement ce qui existe (états, épuisement, concentration, 0 PV)
@@ -94,7 +95,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (d.exhaustion) states.push(`<button type="button" class="hud-chip hud-exh" data-a="hud-conds" data-id="${esc(c.id)}" aria-label="${esc(`${termText('Exhaustion', 'Épuisement')} ${d.exhaustion} — ${t('fd.hud.condsEdit')}`)}"${own ? '' : ' disabled'}>${icon('condExhaustion')}<span>${esc(termText('Exhaustion', 'Épuisement'))} <b class="num">${d.exhaustion}</b></span></button>`);
   if (d.concentration) {
     const spell = concentrationLabel(c.sheet, ctx.lang) || String(d.concentration.spell || ''); // G2 : « Bless (Bénédiction) » en français
-    states.push(`<button type="button" class="hud-chip hud-conc" data-a="hud-conc" data-id="${esc(c.id)}" aria-label="${esc(t('fd.hud.concEnd', { spell }))}"${own ? '' : ' disabled'}>${icon('hudConc')}<span>${esc(termText('Concentration', 'Concentration'))}${spell ? `${ctx.lang === 'en' ? ': ' : ' : '}${esc(spell)}` : ''}</span>${own ? icon('x', 'hud-x') : ''}</button>`);
+    states.push(`<button type="button" class="hud-chip hud-conc" data-a="hud-conc" data-id="${esc(c.id)}"${own ? '' : ' disabled'}>${icon('hudConc')}<span>${esc(termText('Concentration', 'Concentration'))}${spell ? `${ctx.lang === 'en' ? ': ' : ' : '}${esc(spell)}` : ''}</span><span class="sr">${esc(` — ${t('fd.hud.concEnd', { spell })}`)}</span>${own ? icon('x', 'hud-x') : ''}</button>`);
   }
   if (cur <= 0 && max > 0) {
     const ds = c.sheet.deathSaves || {};
