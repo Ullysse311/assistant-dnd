@@ -414,7 +414,7 @@ Les succès du groupe débloquent, pour toute la campagne, des cadres de portrai
 ## 5. Les cartes
 <!-- aide: carte -->
 
-**Marches → Carte → Nouvelle carte** : **Titre**, **Fond de la carte** (**Image**, **Parchemin**, **Donjon**, **Grotte**, **Région**), **Grille** (Aucune, Cases carrées, Hexagones ; pour une image ou un parchemin), **Palette** (Souterrain ou Extérieur, pour un parchemin quadrillé), **Brouillard de découverte** (coché par défaut), **Visibilité**, puis **Créer la carte**. **Tous les types de carte existent en cases carrées comme en hexagones** : un donjon en hexagones, une région en cases carrées, un parchemin quadrillé de l'une ou l'autre forme.
+**Marches → Carte → Nouvelle carte** : **Titre**, **Fond de la carte** (**Image**, **Parchemin**, **Donjon**, **Grotte**, **Région**, **Ville** — voir plus bas), **Grille** (Aucune, Cases carrées, Hexagones ; pour une image ou un parchemin), **Palette** (Souterrain ou Extérieur, pour un parchemin quadrillé), **Brouillard de découverte** (coché par défaut), **Visibilité**, puis **Créer la carte**. **Tous les types de carte existent en cases carrées comme en hexagones** : un donjon en hexagones, une région en cases carrées, un parchemin quadrillé de l'une ou l'autre forme.
 
 **Image de carte plus légère** (3.2) : une image de carte envoyée est réduite à 4096 px au plus et convertie en WebP par ton navigateur, bien plus rapide à charger pour toute la table (et sur l'écran de table). Pour un plan dont chaque détail compte, coche **Garder l’image d’origine** : elle part telle quelle (dans la limite de taille du serveur). Les cartes déjà envoyées ne changent pas.
 
@@ -461,6 +461,20 @@ Les cartes générées (donjon, grotte, région) et les cartes dessinées à la 
 - **Gabarits de sort** : un gabarit partagé garde la couleur de son type de dégâts et prend une matière d'ondes qui partent du point d'origine (cercles d'une sphère, arcs d'un cône, travers d'une ligne ou d'un cube).
 - **Repères de l'atlas** : un repère qui mène à une autre carte de l'atlas se dessine à l'encre de la carte selon le niveau de cette carte — globe (monde), blason (région), tour crénelée (ville), porte à herse (donjon) — avec son nom dessous ; un repère vers une fiche du wiki garde sa goutte.
 - **Carte du monde** : à la création d'une carte, **Monde** génère des continents et des îles entourés de mer, des côtes découpées, des chaînes de montagnes au cœur des terres, des rivières, des villes reliées par la route sur chaque terre (jamais sur la mer) et les noms des continents en grandes capitales. Son échelle par défaut est dix fois celle d'une région, et l'atlas la range au niveau **Monde**.
+
+### Villes et villages : générer, jouer, entrer dans les lieux (4.0)
+<!-- aide: carte-ville -->
+
+**Nouvelle carte → Ville** dessine un hameau, un village, un bourg ou une ville, en cases carrées de 3 m (10 pieds) : de quoi y jouer une poursuite, une embuscade ou une promenade au marché.
+
+- **Réglages** : **Taille** (**Hameau**, **Village**, **Bourg**, **Ville murée**), **Eau** (**Au hasard**, **Aucune**, **Rivière** avec ses ponts, **Côte et port** avec quai et jetées), **Enceinte** (**Selon la taille** : rien au hameau et au village, palissade possible au bourg, muraille, portes et tours à la ville ; ou **Aucune**, **Palissade**, **Muraille**), **Densité**, **Graine** (même graine, mêmes réglages : même ville). L'aperçu montre le plan, son nom (repris comme titre tant que tu n'en écris pas un) et le nombre de lieux notables.
+- **Ce qui est dessiné** : routes d'arrivée devenues rues principales, place du marché (halle couverte au bourg et à la ville), rues secondaires et ruelles, maisons alignées sur la rue avec leurs cours et dépendances, temple et parvis, château (citadelle d'une ville, parfois au bourg), quartiers nommés, faubourgs le long des routes, champs en lanières, prés, vergers, vignes et bois autour. Les noms (ville, rues, quartiers, portes, rivière, routes « vers … ») sont inventés dans ta langue, et ce sont des étiquettes ordinaires.
+- **À l'encre de ton apparence** : toits en aplat avec ombre portée (topographique), toits gravés et hachurés (taille-douce), bardeaux de bois et cuivre (enseigne), lavis d'ardoise (carnet), toits enluminés et temple au vermillon (codex), de jour comme de nuit. L'habillage dit la taille (« Bourg, 112 × 84 cases de 3 m »), l'échelle est en cases et en mètres, la légende ne montre que ce qui est sur la carte.
+- **Lieux notables** : tavernes et auberges, boutiques (bazar, forge, apothicaire, curiosités magiques, armurerie, librairie), maisons et demeures, temple, château deviennent des **repères cachés aux joueurs**, posés sur leur bâtiment (trois ou quatre au hameau, une dizaine au bourg, une quinzaine à la ville). Révèle un repère comme un autre quand la table le découvre.
+- **Entrer** : sur le repère d'un lieu, **Entrer** ouvre sa fiche du wiki ; la première fois, la fiche est créée en **brouillon privé** (type « Lieu », reliée à la carte et au repère), à toi de la compléter puis de la publier. Les joueurs ne voient jamais ce bouton.
+- **En jeu** : la ville s'ouvre comme toute carte quadrillée — brouillard (tout est caché au départ), jetons, règle, gabarits, écran de table. Les maisons et les murs sont des cases pleines, les portes de la ville des portes, l'eau de l'eau, les bois du terrain difficile : repeindre une case dans l'éditeur change aussi le dessin. Le serveur n'envoie aux joueurs que les rues, maisons et murs des cases révélées, jamais la graine.
+- **Atlas** : une ville générée se range d'elle-même au niveau **Ville**, entre la région (pose sur la région un repère qui mène à la ville) et les lieux.
+- **Générer…** sur une ville garde tes retouches comme pour les autres cartes, et met à jour les repères de lieux posés automatiquement que tu n'as ni renommés ni reliés à une fiche ; les autres restent tels quels.
 
 ### Le plateau de jeu : jetons, mesures et combat sur la carte
 

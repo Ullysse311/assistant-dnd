@@ -3,7 +3,7 @@
 // l'eau, lieux notables selon la taille, durée, autres générateurs inchangés, données validées et projetées, encres.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generate, modelToData, hashSeed, GEN_TYPES } from '../../shared/mapgen.js';
+import { generate, modelToData, hashSeed, GEN_TYPES, regenMerge } from '../../shared/mapgen.js';
 import { decodeMap, encodeMap, validateMapData, projectMapData, gridInfo, cellAt, PROTECTED_KEYS } from '../../shared/mapdata.js';
 import { genererVille, TAILLES_VILLE, DIM_VILLE, TYPES_LIEU, VARIANTES_LIEU, TAILLES_LIEU } from '../../shared/ville.js';
 import { validerVille, projeterVille, VILLE_LIMITES } from '../../shared/ville-donnees.js';
@@ -277,4 +277,21 @@ test('ville : une encre de ville par apparence, de jour et de nuit, complète et
   }
   assert.equal(toits.size, app.length, 'chaque encre a ses toits (jamais une inversion)');
   assert.ok(Object.keys(ENCRES_VILLE).length >= 5);
+});
+
+test('ville : régénérer garde les retouches du MJ (étiquettes, cases repeintes) et donne le nouveau dessin', () => {
+  const a = ville('village', 'regen-a');
+  const cur = decodeMap(modelToData(a));
+  cur.labels = [...cur.labels, { id: 'mj1', x: 64, y: 64, text: 'Planque des contrebandiers', size: 1 }];
+  const i = cur.cells.indexOf('.');
+  cur.cells = cur.cells.slice(0, i) + '#' + cur.cells.slice(i + 1);
+  const next = ville('village', 'regen-b');
+  const { m, kept } = regenMerge(cur, next, 'cells');
+  assert.equal(kept.labels, 1);
+  assert.ok(m.labels.some((l) => l.id === 'mj1'), 'étiquette du MJ gardée');
+  assert.ok(!m.labels.some((l) => a.labels.some((x) => x.id === l.id && x.text === l.text) && !next.labels.some((x) => x.id === l.id)), 'les noms de l’ancienne ville partent');
+  assert.equal(m.cells[i], '#', 'case repeinte gardée');
+  assert.equal(m.ville.nom, next.ville.nom, 'nouveau dessin');
+  assert.equal(m.gen.seed, 'regen-b');
+  assert.equal(m.rev, 'h'.repeat(m.n), 'tout redevient caché aux joueurs');
 });

@@ -274,7 +274,7 @@ export function villeSvg(m, e, o = {}) {
   if (T[0]) dessus.push(`<path class="vl-toit" d="${T[0]}"/>`);
   if (T[1]) dessus.push(`<path class="vl-toit mi" d="${T[1]}"/>`);
   if (T[2]) dessus.push(`<path class="vl-toit o" d="${T[2]}"/>`);
-  if (hach) dessus.push(`<path class="vl-hach" stroke-width="${f(S * 0.035)}" d="${hach}"/>`);
+  if (hach) dessus.push(`<path class="vl-hach" stroke-width="${f(S * 0.045)}" d="${hach}"/>`);
   if (tuiles) dessus.push(`<path class="vl-tuile" stroke-width="${f(S * 0.03)}" d="${tuiles}"/>`);
   if (faites) dessus.push(`<path class="vl-faite" stroke-width="${f(S * (man === 'hachure' ? 0.04 : 0.035))}" d="${faites}"/>`);
   if (cerneB && man === 'lavis') {

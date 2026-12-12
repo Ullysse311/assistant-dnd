@@ -21,6 +21,10 @@ const NOM_FIN = ['ard', 'ier', 'on', 'ain', 'et', 'ot', 'eau', 'and', 'ille', 'a
 export function nomFamille(R) {
   return (pick(R, NOM_DEB) + pick(R, NOM_FIN)).replace(/([aeiou])\1+/g, '$1');
 }
+const voyelle = (s) => /^[AEIOUYÉÈÊÂÎÔ]/i.test(s);
+/** « de » devant un nom de lieu, élidé devant une voyelle (Porte d'Esclieu, Faubourg de Silbourg). */
+export const de = (nom) => (voyelle(nom) ? `d'${nom}` : `de ${nom}`);
+
 /** Village voisin (destination d'une route). */
 export function nomVillage(R, lang) {
   if (lang === 'en') return pick(R, EN_DEB) + pick(R, EN_FIN);
@@ -69,7 +73,7 @@ export function nomsRues(R, lang) {
   const unique = (n) => { if (pris.has(n)) return null; pris.add(n); return n; };
   return {
     grande: () => unique(L ? 'High Street' : 'Grand-Rue'),
-    vers: (dest) => unique(L ? `${dest} Road` : `Rue de ${dest}`),
+    vers: (dest) => unique(L ? `${dest} Road` : `Rue ${de(dest)}`),
     pont: () => unique(L ? 'Bridge Street' : 'Rue du Pont'),
     port: () => unique(L ? 'Harbour Street' : 'Rue du Port'),
     temple: () => unique(L ? 'Temple Hill' : 'Montée du Temple'),
@@ -79,7 +83,7 @@ export function nomsRues(R, lang) {
 }
 export const nomMarche = (lang, taille) => (lang === 'en' ? (taille === 'ville' ? 'Great Market' : taille === 'hameau' ? 'The Green' : 'Market Square') : taille === 'ville' ? 'Grand-Place' : taille === 'hameau' ? 'Place du Puits' : 'Place du Marché');
 export const nomParvis = (lang) => (lang === 'en' ? 'Temple Close' : 'Parvis du Temple');
-export const nomPorte = (lang, dest) => (lang === 'en' ? `${dest} Gate` : `Porte de ${dest}`);
+export const nomPorte = (lang, dest) => (lang === 'en' ? `${dest} Gate` : `Porte ${de(dest)}`);
 export const nomVers = (lang, dest) => (lang === 'en' ? `to ${dest}` : `vers ${dest}`);
 export const nomPort = (lang) => (lang === 'en' ? 'Harbour' : 'Port');
 
@@ -93,7 +97,7 @@ export function nomQuartier(R, lang, genre, dest = '') {
     case 'port': return en ? pick(R, ['Quayside', 'The Harbour', 'Wharf Ward']) : pick(R, ['Le Port', 'Les Quais', 'Quartier des Bateliers']);
     case 'beaux': return en ? pick(R, ["Aldermen's Ward", 'The Closes', 'Garden Ward']) : pick(R, ['Quartier des Échevins', 'Les Hauts-Clos', 'Les Jardins']);
     case 'chateau': return en ? 'Castle Ward' : 'La Citadelle';
-    case 'faubourg': return en ? `${dest} End` : `Faubourg de ${dest}`;
+    case 'faubourg': return en ? `${dest} End` : `Faubourg ${de(dest)}`;
     default: return '';
   }
 }
@@ -105,7 +109,6 @@ const BETES = [['Sanglier', 'm', 'Boar'], ['Coq', 'm', 'Cockerel'], ['Griffon', 
 const QUALITES = [['Doré', 'Dorée', 'Golden'], ['Fendu', 'Fendue', 'Cracked'], ['Vert', 'Verte', 'Green'], ['Hardi', 'Hardie', 'Bold'], ['Ivre', 'Ivre', 'Drunken'],
   ['Borgne', 'Borgne', 'One-Eyed'], ['Rouge', 'Rouge', 'Red'], ['Joyeux', 'Joyeuse', 'Merry'], ['Noir', 'Noire', 'Black'], ['Endormi', 'Endormie', 'Sleeping'],
   ['Boiteux', 'Boiteuse', 'Lame'], ['Argenté', 'Argentée', 'Silver']];
-const voyelle = (s) => /^[AEIOUYÉÈÊ]/i.test(s);
 function enseigne(R, lang, auberge, port = false) {
   const b = port && R() < 0.6 ? pick(R, BETES.filter((x) => ['Ancre', 'Corbeau', 'Oie', 'Chope'].includes(x[0]))) : pick(R, BETES);
   const q = pick(R, QUALITES);

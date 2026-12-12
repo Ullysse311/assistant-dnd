@@ -708,6 +708,12 @@ export function genererVille(o = {}) {
     // logis le long d'un côté
     const lp = Math.min(3, (f - kd) / 2 - 1.6);
     if (lp >= 1.6) poser([a[0] + t[0] * 1.3 + n[0] * 1.6, a[1] + t[1] * 1.3 + n[1] * 1.6], n, t, d - 3.6, lp, { type: 'logis' });
+    // communs (écuries, chapelle, magasins) contre la courtine d'en face, la cour reste ouverte devant la porte
+    const lc = Math.min(2.6, lp);
+    if (lc >= 1.6) {
+      const ac = [a[0] + t[0] * (f - 1.3) + n[0] * (d * 0.42), a[1] + t[1] * (f - 1.3) + n[1] * (d * 0.42)];
+      poser(ac, n, [-t[0], -t[1]], d * 0.58 - 2, lc);
+    }
     // porte du château face au centre
     const gp = [a[0] + t[0] * f / 2, a[1] + t[1] * f / 2];
     portesV.push({ p: gp, t: [-n[0], -n[1]], w: 2.2, chateau: true });
@@ -984,8 +990,8 @@ export function genererVille(o = {}) {
     for (const g of ['marche', 'temple', 'artisans', 'port', 'beaux', 'chateau']) {
       const pts = parQ[g];
       if (!pts || pts.length < (g === 'chateau' ? 1 : 6)) continue;
-      const c = centre(pts);
-      // posé sur la rue la plus proche du centre du quartier (lisible entre les toits)
+      // le château : nom posé devant sa porte, côté ville (jamais sur le donjon ni le logis)
+      const c = g === 'chateau' && chateau ? [chateau.c[0] - chateau.n[0] * (chateau.d / 2 + 2.6), chateau.c[1] - chateau.n[1] * (chateau.d / 2 + 2.6)] : centre(pts);
       lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, g), 2, 'q', { q: g });
     }
     for (const [r, pts] of faubDest) if (pts.length >= 4) { const c = centre(pts); lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, 'faubourg', r?.dest || ''), 2, 'q', { q: 'faubourg' }); }
@@ -1020,7 +1026,7 @@ export function genererVille(o = {}) {
   if (mer) {
     const al0 = C[0] * mer.us[0] + C[1] * mer.us[1];
     const tr = mer.rive(al0) + (mer.vs[0] ? W : H) * 0.1;
-    lab('vw2', mer.us[0] * al0 + mer.vs[0] * tr, mer.us[1] * al0 + mer.vs[1] * tr, lang === 'en' ? `${N.nomVillage(RN, 'en')} Bay` : `Baie de ${N.nomVillage(RN, 'fr')}`, 2, 'w');
+    lab('vw2', mer.us[0] * al0 + mer.vs[0] * tr, mer.us[1] * al0 + mer.vs[1] * tr, lang === 'en' ? `${N.nomVillage(RN, 'en')} Bay` : `Baie ${N.de(N.nomVillage(RN, 'fr'))}`, 2, 'w');
   }
   routes.forEach((ro, k) => {
     if (mure && ro.porte) { const g = portes.find((x) => x.route === ro); if (g) lab(`vpt${k}`, g.p[0], g.p[1], N.nomPorte(lang, ro.dest), 1, 'pt'); }

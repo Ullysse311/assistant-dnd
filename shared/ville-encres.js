@@ -23,12 +23,12 @@ const V = {
       ble: '#3A3A26', pre: '#1F3328', vigne: '#33322A', verger: '#1C3424', potager: '#26332A', champTrait: '#7F9C6A', sillon: '#7E7A52' },
   },
   'taille-douce': {
-    // gravure : toits blancs cernés au burin, versants à l'ombre hachurés, aucune couleur
-    jour: { toit: 'hachure', toitClair: '#FFFFFF', toitOmbre: '#FFFFFF', faitage: '#151515', toitTrait: '#151515', noble: '#FFFFFF', nobleTrait: '#151515',
+    // gravure : toits blancs cernés au burin, versants à l'ombre hachurés sur un gris de plomb (lisible en vignette), aucune couleur
+    jour: { toit: 'hachure', toitClair: '#FFFFFF', toitOmbre: '#E0DFD8', faitage: '#151515', toitTrait: '#151515', noble: '#FFFFFF', nobleTrait: '#151515',
       rue: '#FAFAF7', rueGrande: '#FAFAF7', rueBord: '#55554F', route: '#FAFAF7', routeBord: '#151515', place: '#FAFAF7', sol: '#FAFAF7',
       mur: '#FFFFFF', murTrait: '#151515', ombre: '#151515', ombreForce: 0,
       ble: '#FAFAF7', pre: '#FAFAF7', vigne: '#FAFAF7', verger: '#FAFAF7', potager: '#FAFAF7', champTrait: '#55554F', sillon: '#55554F' },
-    nuit: { toit: 'hachure', toitClair: '#2A2622', toitOmbre: '#2A2622', faitage: '#EAE6DD', toitTrait: '#EAE6DD', noble: '#2A2622', nobleTrait: '#EAE6DD',
+    nuit: { toit: 'hachure', toitClair: '#2E2A25', toitOmbre: '#211E1A', faitage: '#EAE6DD', toitTrait: '#EAE6DD', noble: '#2A2622', nobleTrait: '#EAE6DD',
       rue: '#161412', rueGrande: '#161412', rueBord: '#8F897E', route: '#161412', routeBord: '#EAE6DD', place: '#161412', sol: '#161412',
       mur: '#2A2622', murTrait: '#EAE6DD', ombre: '#000000', ombreForce: 0,
       ble: '#161412', pre: '#161412', vigne: '#161412', verger: '#161412', potager: '#161412', champTrait: '#8F897E', sillon: '#8F897E' },
