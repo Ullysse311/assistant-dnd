@@ -249,6 +249,44 @@ def t_apparence_carnet(b):
             ctx.close()
 
 
+@test('apparence : Carnet de rôdeur, la fiche d’une créature découverte s’épingle d’un ruban (Règles, bestiaire) ; cachée, pas de ruban', real=True)
+def t_apparence_carnet_creature(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    savedN = pN.evaluate("() => window.__GDG.prefs.userPrefs()")
+    cR, pR = new_page(b, w=390, h=844, real=True)
+    login(pR, 'remy')
+    pR.errors.clear()
+    savedR = pR.evaluate("() => window.__GDG.prefs.userPrefs()")
+    look = {'jour': 'carnet', 'nuit': 'carnet', 'mode': 'jour', 'matiere': 2}
+    try:
+        # le MJ voit les statistiques : la fiche de la créature est épinglée d'un bout de ruban
+        set_prefs(pN, look=look)
+        pN.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+        go(pN, f'#/c/{cid}/regles/monstre/goblin-warrior'); pN.wait_for_selector('.ou-entry .ou-statblock', timeout=10000); settle(pN, 900)
+        assert 'svg' in couleur(pN, '.card.ou-entry', 'maskImage', '::after') or 'svg' in couleur(pN, '.card.ou-entry', 'webkitMaskImage', '::after'), 'ruban de la fiche'
+        assert couleur(pN, '.card.ou-entry', 'content', '::after') not in (None, 'none', 'normal'), 'ruban posé'
+        no_overflow(pN, 'créature épinglée 1366')
+        pN.evaluate('scrollTo(0, 0)'); shot(pN, 'apparence_carnet_creature_1366')
+        # le joueur : statistiques cachées (après révélation) : pas de ruban
+        set_prefs(pR, look=look)
+        pR.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+        go(pR, f'#/c/{cid}/regles/monstre/goblin-boss'); pR.wait_for_selector('.ou-entry .wk-nostats', timeout=10000); settle(pR, 600)
+        assert couleur(pR, '.card.ou-entry', 'content', '::after') in (None, 'none', 'normal'), 'créature cachée : pas de ruban'
+        no_overflow(pR, 'créature cachée 390')
+        assert_clean(pN, 'créature MJ'); assert_clean(pR, 'créature joueur')
+    finally:
+        pN.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", savedN)
+        pR.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", savedR)
+        pN.wait_for_timeout(800)
+        cN.close(); cR.close()
+
+
 def api(p, method, path, body=None):
     return p.evaluate("""async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b == null ? undefined : JSON.stringify(b) });
       let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])

@@ -110,7 +110,7 @@ Accents : Mousse, Rivière, Lichen, Myrtille, Écorce, Bruyère.
 
 **Matière** : 0 les couleurs seules ; 1 « Encre » : les traits d'encre, le quadrillage du carnet, les marque-pages ; 2 « Lavis et ruban » (par défaut) : le ruban, le lavis, le grain du papier, les fougères de la couverture ; 3 « Quadrillé partout » : aussi le quadrillage sous les blocs héroïques.
 
-**Gestes signature** (mouvement « se pose » : la carte se pose, à peine de travers). Critique : une tache de couleur fleurit derrière le chiffre. Échec critique : l'encre bave autour du chiffre. Horloge : le dernier palier se déroule comme une crosse de fougère. État vide : une fougère.
+**Gestes signature** (mouvement « se pose » : la carte se pose, à peine de travers). Critique : une tache de couleur fleurit derrière le chiffre. Échec critique : l'encre bave autour du chiffre. Horloge : le dernier palier se déroule comme une crosse de fougère. Créature découverte : sa fiche (statistiques visibles : `.card.ou-entry` des Règles, `.wk-srd-stats` du bestiaire) s'épingle d'un bout de ruban et se pose à l'ouverture ; cachée (cadenas), pas de ruban. État vide : une fougère.
 
 **Couverture** (`--couverture-dessin`) : trois frondes de fougère à l'encre.
 

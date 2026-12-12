@@ -112,6 +112,19 @@
 }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::before { left: -12px; transform: rotate(-38deg); }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::after { right: -12px; transform: rotate(38deg); }
+/* créature découverte : sa fiche (statistiques visibles : révélées par le MJ, ou toujours visibles) s'épingle d'un bout de
+   ruban, dans les Règles comme dans le bestiaire du wiki, où elle se pose à l'ouverture ; cachée (cadenas), pas de ruban */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock)) { position: relative; overflow: visible; }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-srd-stats:has(.ou-statblock) {
+  box-sizing: border-box; margin-top: var(--esp-3); padding: var(--esp-5) var(--esp-4) var(--esp-4); border: 1.5px solid var(--trait); border-radius: var(--r-2);
+  background: var(--surface); box-shadow: var(--elev-1); animation: carnet-epingle var(--dur-3) var(--courbe-sortie) both;
+}
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock))::after {
+  content: ""; position: absolute; top: -11px; left: 50%; width: 96px; height: 24px; margin-left: -48px; z-index: 2; pointer-events: none;
+  background: color-mix(in oklab, var(--ruban) 78%, var(--marque)); transform: rotate(-3deg);
+  mask: var(--forme-ruban) center / 100% 100% no-repeat; -webkit-mask: var(--forme-ruban) center / 100% 100% no-repeat;
+}
+@keyframes carnet-epingle { from { transform: translateY(-8px) rotate(-1.5deg); opacity: .4; } to { transform: none; opacity: 1; } }
 /* étiquette de spécimen : la ligne d'auteur et de date sous le titre d'une entrée */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-head .wk-by {
   display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--esp-2); margin-top: var(--esp-2); padding: 2px var(--esp-3) 2px var(--esp-5);
@@ -178,7 +191,7 @@
 [data-apparence="carnet"] .clk .clk-line { stroke: var(--texte); }
 /* mouvement réduit : fondus seulement */
 @media (prefers-reduced-motion: reduce) {
-  [data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre), [data-apparence="carnet"] .dz-card::before { animation: none !important; }
+  [data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats), [data-apparence="carnet"] .dz-card::before { animation: none !important; }
 }
-:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre),
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats),
 :root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] .dz-card::before { animation: none !important; }
