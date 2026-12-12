@@ -66,11 +66,14 @@ function connusHtml(ctx, r) {
 function revueHtml(ctx, s, r) {
   const { th, esc, icon } = ctx;
   const types = r.types?.length ? r.types : TYPES_NOUVEAUX;
-  const items = r.items.map((it, i) => `<li data-key="apn-${i}" class="ap-nouveau"><div class="row wrap">
-      <label class="check"><input type="checkbox" name="on" value="${i}" data-keep="1"${it.on ? ' checked' : ''} aria-label="${esc(ctx.t('ap.keep', { name: it.nom }))}"><span class="sr">${th('ap.keep', { name: it.nom })}</span></label>
-      <label class="sr" for="ap-nom-${i}">${th('ap.name')}</label><input id="ap-nom-${i}" class="grow" name="nom-${i}" maxlength="${MAX_NOM}" value="${esc(it.nom)}" data-keep="1" autocomplete="off">
-      <label class="sr" for="ap-type-${i}">${th('ap.type')}</label><select id="ap-type-${i}" name="type-${i}" data-keep="1">${types.map((ty) => `<option value="${ty}"${ty === it.type ? ' selected' : ''}>${typeLabel(ctx, ty)}</option>`).join('')}</select></div>
-      ${it.extrait ? `<p class="s small muted">${esc(it.extrait)}</p>` : ''}</li>`).join('');
+  // une ligne par nom : case « Créer la page », puis nom et type (côte à côte sur un écran large : grille .form)
+  const items = r.items.map((it, i) => `<li data-key="apn-${i}" class="ap-nouveau"><div class="grow">
+      <label class="check"><input type="checkbox" name="on" value="${i}" data-keep="1"${it.on ? ' checked' : ''}><span class="t">${th('ap.keep', { name: it.nom })}</span></label>
+      <div class="form">
+        <div class="field"><label for="ap-nom-${i}">${th('ap.name')}</label><input id="ap-nom-${i}" name="nom-${i}" maxlength="${MAX_NOM}" value="${esc(it.nom)}" data-keep="1" autocomplete="off"></div>
+        <div class="field"><label for="ap-type-${i}">${th('ap.type')}</label><select id="ap-type-${i}" name="type-${i}" data-keep="1">${types.map((ty) => `<option value="${ty}"${ty === it.type ? ' selected' : ''}>${typeLabel(ctx, ty)}</option>`).join('')}</select></div>
+      </div>
+      ${it.extrait ? `<p class="s small muted">${esc(it.extrait)}</p>` : ''}</div></li>`).join('');
   return `${connusHtml(ctx, r)}
   <form class="card form" data-form="ap-create" data-key="ap-f2" novalidate aria-labelledby="ap-new-h">
     <div class="card-h full"><h2 id="ap-new-h">${icon('plus')}<span>${th('ap.new', { n: r.items.length })}</span></h2></div>
