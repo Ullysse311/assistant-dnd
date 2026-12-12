@@ -15,7 +15,11 @@ import { echelle, ajuster, aplatPour, mesurer, hexVersOklch, oklchVersHex, ratio
  * @typedef {{ id: string, etat: 'active'|'a-venir', noms: { fr: string, en: string }, parle: { fr: string, en: string },
  *   polices: { titre: string, texte: string }, modeParDefaut: 'jour'|'nuit', modes: { jour: Graines, nuit: Graines },
  *   accents: Accent[], encre: string, propres?: { jour: Record<string, string>, nuit: Record<string, string> },
- *   couplesPropres?: Couple[], scopesNuit?: string[] }} Apparence
+ *   couplesPropres?: Couple[], scopesNuit?: string[], reglages?: Reglages }} Apparence
+ * @typedef {{ matiere?: { fr: string[], en: string[] }, aideMatiere?: { fr: string, en: string },
+ *   aideAccent?: { fr: string, en: string } }} Reglages
+ * reglages : textes propres à l'apparence dans Réglages → Apparence (les quatre crans de matière et leur aide, l'aide de
+ *   la couleur des actions), quand ceux du socle (écrits pour Topo : balisage, courbes de niveau) ne lui vont pas.
  * propres : couleurs propres à l'apparence (matières qui portent du texte : cadre de bois, ardoise…), ajoutées aux rôles
  * et contrôlées par couplesPropres (un couple peut ne valoir que dans un mode) ; scopesNuit : sélecteurs qui gardent les
  * couleurs de nuit en mode jour (le cadre de bois de L'Enseigne, ses ardoises), écrits par scripts/apparences.mjs.
@@ -76,6 +80,17 @@ export const APPARENCES = [
     parle: { fr: 'Taverne : cadre de bois ciré, ardoises à la craie, plaques de laiton. Nuit d’auberge, jour de marché.', en: 'Tavern: waxed-wood frame, chalk slates, brass plates. Inn by night, market day by day.' },
     polices: { titre: 'Holtwood One SC', texte: 'Bitter' },
     modeParDefaut: 'nuit',
+    reglages: {
+      matiere: { fr: ['Aucune', 'Cadre', 'Clous et chandelles', 'Bois veiné'], en: ['None', 'Frame', 'Nails and candles', 'Grained wood'] },
+      aideMatiere: {
+        fr: 'Cadre : le bois autour de l’écran, les ardoises et les plaques. Clous et chandelles : les clous de laiton des ardoises et la lueur venue d’en haut. Bois veiné : aussi le veinage du cadre des ardoises.',
+        en: 'Frame: the wood around the screen, the slates and the plates. Nails and candles: brass nails on the slates and light from above. Grained wood: wood grain on the slate frames too.',
+      },
+      aideAccent: {
+        fr: 'La couleur des boutons, des liens et des sélections : un métal ou un verre d’auberge. Le laiton des plaques reste la marque.',
+        en: 'The colour of buttons, links and selections: a tavern metal or glass. The brass of the plates stays the brand.',
+      },
+    },
     modes: {
       jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#514336', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
       nuit: { fond: '#241a13', surface: '#33251b', texte: '#f1e7d3', texte2: '#cdbda2', neutre: '#8a735c', marque: '#d9b055', danger: '#f27d6b', succes: '#a9c478', avert: '#eba245', info: '#93b9d6', magie: '#c4a5f0', pv: '#9ccc6a' },
@@ -107,6 +122,17 @@ export const APPARENCES = [
     parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen scotchées, lavis. Grand air le jour, sous-bois la nuit.', en: 'Forest: watercolour paper, taped specimen cards, washes. Open air by day, undergrowth by night.' },
     polices: { titre: 'Shantell Sans', texte: 'Ysabeau Office' },
     modeParDefaut: 'jour',
+    reglages: {
+      matiere: { fr: ['Aucune', 'Encre', 'Lavis et ruban', 'Quadrillé partout'], en: ['None', 'Ink', 'Wash and tape', 'Grid everywhere'] },
+      aideMatiere: {
+        fr: 'Encre : les traits repassés, les marque-pages, le papier quadrillé du carnet. Lavis et ruban : le lavis derrière les portraits et les pictogrammes, le ruban adhésif, le grain du papier, les fougères de l’accueil. Quadrillé partout : aussi sous les blocs principaux.',
+        en: 'Ink: retraced lines, bookmarks, grid paper in the notebook. Wash and tape: the wash behind portraits and pictograms, the tape, the paper grain, the ferns on the home screen. Grid everywhere: under the main blocks too.',
+      },
+      aideAccent: {
+        fr: 'La couleur des boutons, des liens et des sélections, prise à la forêt. L’ocre reste la marque.',
+        en: 'The colour of buttons, links and selections, taken from the forest. Ochre stays the brand.',
+      },
+    },
     modes: {
       jour: { fond: '#eef1e8', surface: '#fbfcf8', texte: '#26301f', texte2: '#4f5a46', neutre: '#6b7562', marque: '#94620f', danger: '#9c2f57', succes: '#2f6e34', avert: '#a85a12', info: '#3d6f8e', magie: '#6a4c93', pv: '#3f7f3a' },
       nuit: { fond: '#172019', surface: '#1f2a22', texte: '#e2e8da', texte2: '#b8c3ad', neutre: '#6f7d68', marque: '#e0b25a', danger: '#f0a0c0', succes: '#9fd18a', avert: '#eba066', info: '#8ec1e0', magie: '#c7a9ee', pv: '#8fd27a' },

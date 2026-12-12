@@ -162,6 +162,11 @@ def t_apparence_enseigne(b):
             a = attrs(p)
             assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'laiton' and a['matiere'] == '2', a
             assert len(p.query_selector_all('.ap-accent input')) == 6
+            # les crans de matière et les aides sont ceux de l'apparence (pas le balisage de Topo)
+            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="1"])').strip() == 'Cadre'
+            aides = p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')")
+            assert 'Clous et chandelles' in aides, aides
+            assert 'balisage' not in p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')").lower()
             p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000); settle(p, 300)
             shot(p, f'apparence_enseigne_reglages_{w}')
             # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
@@ -213,6 +218,7 @@ def t_apparence_carnet(b):
             assert a['apparence'] == 'carnet' and a['mode'] == 'jour' and a['accent'] == 'mousse', a
             p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
             assert len(p.query_selector_all('.ap-accent input')) == 6
+            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="2"])').strip() == 'Lavis et ruban'
             settle(p, 300); shot(p, f'apparence_carnet_reglages_{w}')
             go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
             assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'

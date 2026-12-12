@@ -4,7 +4,7 @@
    le bouton principal sont des plaques de laiton, la lumière des chandelles tombe du haut. Le contenu reste sur des
    aplats calmes (aucune matière sous le texte courant).
    Matière (data-matiere) : 0 aucune (aplats seulement) ; 1 cadre de bois, ardoises encadrées, plaques ; 2 (par défaut)
-   + clous de laiton, lumière des chandelles ; 3 + veinage plus marqué et cheville sur les séparateurs des cartes.
+   + clous de laiton, lumière des chandelles ; 3 (« Bois veiné ») + veinage sur le cadre des ardoises.
    Écritures sobres (data-ecritures="sobres") : la craie passe en Bitter.
    Gestes : critique = éclat de laiton ; échec = coup d'éponge ; tour = ligne soulignée à la craie ; horloge = chandelle
    qui se consume ; mouvement « choppe posée » (le résultat des dés tombe de 8 px et rebondit à peine).
@@ -107,6 +107,17 @@
     radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) left bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
     radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) right bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
     var(--poussiere-craie) padding-box, var(--ardoise) padding-box;
+}
+/* matière 3 (« Bois veiné ») : le cadre des ardoises porte le veinage du cadre de l'écran */
+[data-apparence="enseigne"][data-matiere="3"] {
+  --ardoise-bord: var(--esp-2) solid #0000;
+  --ardoise-fond:
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) left top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) right top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) left bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) right bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    var(--poussiere-craie) padding-box, linear-gradient(var(--ardoise), var(--ardoise)) padding-box,
+    var(--veinage) 0 0 / 640px 120px border-box, var(--bois-cadre);
 }
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   background: var(--ardoise-fond); border: var(--ardoise-bord); border-radius: var(--r-2); box-shadow: var(--ardoise-ombre); color: var(--texte);

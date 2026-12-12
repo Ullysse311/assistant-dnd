@@ -115,3 +115,16 @@ test('L’Enseigne la nuit : le texte posé sur un état plein (pastille de noti
     }
   }
 });
+
+test('réglages : crans de matière et aides propres, en français et en anglais (ceux du socle parlent de Topo)', () => {
+  for (const id of IDS) {
+    const r = apparence(id).reglages;
+    assert.ok(r, id);
+    for (const l of ['fr', 'en']) {
+      assert.equal(r.matiere[l].length, 4, `${id} ${l} : quatre crans`);
+      assert.ok(r.matiere[l].every((x) => typeof x === 'string' && x.length > 1), `${id} ${l}`);
+      assert.ok(r.aideMatiere[l].length > 20 && r.aideAccent[l].length > 20, `${id} ${l} : aides`);
+      assert.doesNotMatch(r.aideMatiere[l] + r.aideAccent[l], /balisage|courbes|trail|contour/i, `${id} ${l} : pas de Topo`);
+    }
+  }
+});

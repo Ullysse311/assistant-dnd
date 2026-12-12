@@ -81,7 +81,7 @@ Accents : Laiton, Cuivre, Étain, Vert-de-gris, Verre de bouteille, Prunelle (de
 
 **Traitements de bloc** (mécanismes communs) : héros = la table sous la chandelle (halo de laiton venu d'en haut, liseré de laiton en tête) ; section = un titre sur une planche, une tête de clou bombée devant ; accessoire = un aplat de bois clair ; portrait généré = médaillon de laiton (anneau gravé). Une ardoise reste une ardoise quand l'écran la range parmi les sections ou les héros (`--ardoise-fond`, `--ardoise-bord`, `--ardoise-ombre` repris par `--section-*` et `--heros-*`).
 
-**Matière** : 0 les couleurs seules ; 1 le cadre veiné, les ardoises encadrées, les plaques ; 2 (par défaut) les clous de laiton, la lueur des chandelles ; 3 idem.
+**Matière** (crans nommés dans les réglages : `reglages.matiere` du registre) : 0 les couleurs seules ; 1 « Cadre » : le cadre veiné, les ardoises encadrées, les plaques ; 2 « Clous et chandelles » (par défaut) : les clous de laiton, la lueur des chandelles ; 3 « Bois veiné » : aussi le veinage sur le cadre des ardoises.
 
 **Gestes signature** (mouvement « chope posée » : on pose, léger rebond). Critique : éclat de laiton (anneau et lueur). Échec critique : coup d'éponge (le chiffre s'estompe de côté puis revient, une traînée reste). Horloge : le dernier palier rempli vacille deux fois comme une flamme. Tour d'initiative : la ligne active soulignée d'un trait de craie qui se trace. État vide : une chope.
 
@@ -108,7 +108,7 @@ Accents : Mousse, Rivière, Lichen, Myrtille, Écorce, Bruyère.
 
 **Traitements de bloc** : héros = fiche de spécimen (papier clair, trait d'encre double, un peu de travers ; ruban en tête, l'ornement du héros) ; section = pas de boîte, un titre à la main sur un trait d'encre ; accessoire = un cadre tracé au crayon (tirets) ; portrait généré = étiquette de spécimen, lavis de la couleur du joueur derrière les initiales.
 
-**Matière** : 0 les couleurs seules ; 1 les traits d'encre, le quadrillage du carnet, les marque-pages ; 2 (par défaut) le ruban, le lavis, le grain du papier, les fougères de la couverture ; 3 aussi le quadrillage sous les blocs héroïques.
+**Matière** : 0 les couleurs seules ; 1 « Encre » : les traits d'encre, le quadrillage du carnet, les marque-pages ; 2 « Lavis et ruban » (par défaut) : le ruban, le lavis, le grain du papier, les fougères de la couverture ; 3 « Quadrillé partout » : aussi le quadrillage sous les blocs héroïques.
 
 **Gestes signature** (mouvement « se pose » : la carte se pose, à peine de travers). Critique : une tache de couleur fleurit derrière le chiffre. Échec critique : l'encre bave autour du chiffre. Horloge : le dernier palier se déroule comme une crosse de fougère. État vide : une fougère.
 
@@ -139,7 +139,7 @@ Crème + serif + terre cuite ; quasi-noir + un seul accent acide ; filets de jou
 
 ## 7. Ajouter une apparence
 
-1. Son entrée dans `shared/apparences.js` (graines de jour et de nuit, 6 accents, polices, `etat: 'active'`) ; tant qu'elle est « à venir » (`taille-douce`, `codex`), elle n'est jamais proposée. Au besoin : des couleurs **propres** (`propres`, par mode : bois, ardoise, laiton…), leurs **couples contrôlés** (`couplesPropres`, un quatrième élément `'jour'` ou `'nuit'` pour un seul mode) et des **zones de nuit** (`scopesNuit` : sélecteurs qui gardent les rôles de nuit en mode jour, comme le cadre de bois de L'Enseigne ; le générateur écrit leur bloc et `controler()` vérifie les rôles de nuit sur ces couleurs).
+1. Son entrée dans `shared/apparences.js` (graines de jour et de nuit, 6 accents, polices, `etat: 'active'`) ; tant qu'elle est « à venir » (`taille-douce`, `codex`), elle n'est jamais proposée. Au besoin : des couleurs **propres** (`propres`, par mode : bois, ardoise, laiton…), leurs **couples contrôlés** (`couplesPropres`, un quatrième élément `'jour'` ou `'nuit'` pour un seul mode) et des **zones de nuit** (`scopesNuit` : sélecteurs qui gardent les rôles de nuit en mode jour, comme le cadre de bois de L'Enseigne ; le générateur écrit leur bloc et `controler()` vérifie les rôles de nuit sur ces couleurs). Des **textes de réglages** propres (`reglages` : les quatre crans de matière, l'aide de la matière et celle de la couleur des actions) quand ceux du socle, écrits pour Topo, ne vont pas.
 2. Son fichier de jetons `styles/apparences/<id>.css` (rayons, ombres, polices, courbes, marques `/* <couleurs générées> */`), puis `node scripts/apparences.mjs` ; `npm test` échoue si un couple ne passe pas ou si le bloc n'est pas à jour.
 3. Sa feuille de personnalité `styles/apparences/<id>-perso.css` (matière, dessins, gestes), chargée avec l'apparence.
 4. Ses polices dans `scripts/fonts.mjs` (`POLICES`) et son encre de carte (`shared/encres.js`, chantier des cartes).

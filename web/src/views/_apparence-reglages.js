@@ -6,14 +6,14 @@
 import { registerGlobalActions } from '../core/actions.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { prechargerApparences } from '../core/theme.js';
-import { apparencesActives, accentsDe, lookDesPrefs, MODES, DENSITES } from '../../../shared/apparences.js';
+import { apparence, apparencesActives, accentsDe, lookDesPrefs, MODES, DENSITES } from '../../../shared/apparences.js';
 
 const nomDe = (a, lang) => a.noms[lang === 'en' ? 'en' : 'fr'];
 const parleDe = (a, lang) => a.parle[lang === 'en' ? 'en' : 'fr'];
 
 /** Une rangée de choix exclusifs (segments) sur une clé de prefs.look. */
 function segLook(ctx, k, options, value, labelKey) {
-  return `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="look-${k}" value="${ctx.esc(String(v))}" data-a="look-set" data-k="${k}"${String(v) === String(value) ? ' checked' : ''}><span>${ctx.th(l)}</span></label>`).join('')}</span>`;
+  return `<span class="seg" role="radiogroup" aria-label="${ctx.th(labelKey)}">${options.map(([v, l]) => `<label><input type="radio" name="look-${k}" value="${ctx.esc(String(v))}" data-a="look-set" data-k="${k}"${String(v) === String(value) ? ' checked' : ''}><span>${typeof l === 'string' ? ctx.th(l) : ctx.esc(l.t)}</span></label>`).join('')}</span>`;
 }
 const checkLook = (ctx, k, on, label, hint) => `<label class="check"><input type="checkbox" data-a="look-set" data-k="${k}"${on ? ' checked' : ''}><span>${ctx.th(label)}<small>${ctx.th(hint)}</small></span></label>`;
 
@@ -55,12 +55,14 @@ export function apparenceBloc(ctx, sub) {
   const look = lookDesPrefs(ctx.prefs || {});
   prechargerApparences();
   const modeVu = document.documentElement.dataset.mode === 'nuit' ? 'nuit' : 'jour';
+  // 4.0 (apparences-b) : crans de matière et aides propres à l'apparence de jour (comme les couleurs des actions), s'il y en a
+  const reg = apparence(look.jour)?.reglages || {}, L = ctx.lang === 'en' ? 'en' : 'fr';
   return `${sub(th0(ctx, 'socle.ap.apercu'), `<p class="hint">${ctx.th('socle.ap.apercuHint')}</p><div class="ap-apercus" data-key="ap-apercus">${apercu(ctx, look, 'jour')}${apercu(ctx, look, 'nuit')}</div>`, 'a-apercu')}
     ${sub(th0(ctx, 'socle.ap.mode'), `${segLook(ctx, 'mode', MODES.map((m) => [m, 'socle.ap.mode.' + m]), look.mode, 'socle.ap.mode')}${look.mode === 'horaire' ? `<p class="hint">${ctx.th('socle.ap.modeHint', { debut: look.heures[0], fin: look.heures[1] })}</p>` : ''}`, 'a-mode')}
     ${sub(th0(ctx, 'socle.ap.jour'), choixApparence(ctx, 'jour', look.jour), 'a-jour')}
     ${sub(th0(ctx, 'socle.ap.nuit'), choixApparence(ctx, 'nuit', look.nuit), 'a-nuit')}
-    ${sub(th0(ctx, 'socle.ap.accent'), `${choixAccent(ctx, look, modeVu)}<p class="hint">${ctx.th('socle.ap.accentHint')}</p>`, 'a-accent')}
-    ${sub(th0(ctx, 'socle.ap.matiere'), `${segLook(ctx, 'matiere', [0, 1, 2, 3].map((n) => [n, 'socle.ap.matiere.' + n]), look.matiere, 'socle.ap.matiere')}<p class="hint">${ctx.th('socle.ap.matiereHint')}</p>`, 'a-matiere')}
+    ${sub(th0(ctx, 'socle.ap.accent'), `${choixAccent(ctx, look, modeVu)}<p class="hint">${reg.aideAccent ? ctx.esc(reg.aideAccent[L]) : ctx.th('socle.ap.accentHint')}</p>`, 'a-accent')}
+    ${sub(th0(ctx, 'socle.ap.matiere'), `${segLook(ctx, 'matiere', [0, 1, 2, 3].map((n) => [n, reg.matiere ? { t: reg.matiere[L][n] } : 'socle.ap.matiere.' + n]), look.matiere, 'socle.ap.matiere')}<p class="hint">${reg.aideMatiere ? ctx.esc(reg.aideMatiere[L]) : ctx.th('socle.ap.matiereHint')}</p>`, 'a-matiere')}
     ${sub(th0(ctx, 'socle.ap.densite'), segLook(ctx, 'densite', DENSITES.map((d) => [d, 'socle.ap.densite.' + d]), look.densite, 'socle.ap.densite'), 'a-density')}
     ${sub(th0(ctx, 'socle.ap.contraste'), checkLook(ctx, 'contraste', look.contraste === 'fort', 'socle.ap.contraste', 'socle.ap.contrasteHint'), 'a-contraste')}
     ${sub(th0(ctx, 'socle.ap.ecritures'), checkLook(ctx, 'ecritures', look.ecritures, 'socle.ap.ecritures', 'socle.ap.ecrituresHint'), 'a-ecritures')}`;
