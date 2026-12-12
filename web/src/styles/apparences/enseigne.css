@@ -62,8 +62,13 @@
   --hud-bg: var(--surface); --hud-ink: var(--texte); --hud-muted: var(--texte-2); --hud-line: var(--bord); --hud-hp: var(--pv);
   --hud-temp: var(--info); --on-ink: var(--texte); --on-muted: var(--texte-2); --bg-ink: var(--texte); --bg-muted: var(--texte-2);
   --bg-brand: var(--action-texte); --bg-bad: var(--danger);
+  --on-brand: var(--action-texte); --on-bad: var(--danger); --ok-soft: var(--succes-doux); --warn-soft: var(--avert-doux);
+  --bad-soft: var(--danger-doux); --focus-halo: var(--surface); --priv-border: 2px dashed var(--avert-plein); --priv-bg: var(--avert-doux);
+  /* les états pleins (danger, avertissement, réussite, action) sont clairs la nuit : le texte posé dessus est sombre */
+  --on-solid: var(--fond);
   color-scheme: dark;
 }
+[data-apparence="enseigne"][data-mode="nuit"] { --on-solid: var(--fond); }
 
 /* <couleurs générées> */
 [data-apparence="enseigne"] {

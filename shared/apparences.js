@@ -108,7 +108,7 @@ export const APPARENCES = [
     polices: { titre: 'Shantell Sans', texte: 'Ysabeau Office' },
     modeParDefaut: 'jour',
     modes: {
-      jour: { fond: '#eef1e8', surface: '#fbfcf8', texte: '#26301f', texte2: '#535e4a', neutre: '#6b7562', marque: '#94620f', danger: '#9c2f57', succes: '#2f6e34', avert: '#a85a12', info: '#3d6f8e', magie: '#6a4c93', pv: '#3f7f3a' },
+      jour: { fond: '#eef1e8', surface: '#fbfcf8', texte: '#26301f', texte2: '#4f5a46', neutre: '#6b7562', marque: '#94620f', danger: '#9c2f57', succes: '#2f6e34', avert: '#a85a12', info: '#3d6f8e', magie: '#6a4c93', pv: '#3f7f3a' },
       nuit: { fond: '#172019', surface: '#1f2a22', texte: '#e2e8da', texte2: '#b8c3ad', neutre: '#6f7d68', marque: '#e0b25a', danger: '#f0a0c0', succes: '#9fd18a', avert: '#eba066', info: '#8ec1e0', magie: '#c7a9ee', pv: '#8fd27a' },
     },
     accents: ACCENTS_CARNET,

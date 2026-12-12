@@ -102,3 +102,16 @@ test('polices : chaque apparence a son fichier, Shantell Sans variable (axes d�
   for (const t of [e, c]) assert.match(t, /latin-ext/);
   for (const m of (e + c).matchAll(/url\(\/fonts\/([^)]+)\)/g)) assert.ok(fs.existsSync(new URL(`../../web/fonts/${m[1]}`, import.meta.url)), m[1]);
 });
+
+test('L’Enseigne la nuit : le texte posé sur un état plein (pastille de notification, toast, bouton actif) reste lisible', () => {
+  // le pont des anciens noms pose --on-solid sur --bad, --warn, --ok, --brand : clairs la nuit en Enseigne, donc texte sombre
+  const t = css('enseigne.css');
+  assert.match(t, /\[data-apparence="enseigne"\]\[data-mode="nuit"\] \{ --on-solid: var\(--fond\); \}/);
+  for (const ac of accentsDe('enseigne')) {
+    const r = rolesDe('enseigne', 'nuit', ac.id);
+    for (const plein of ['--danger', '--avert', '--succes', '--action']) {
+      const x = mesurer(r['--fond'], r[plein], 'secondaire');
+      assert.ok(x.ok, `${ac.id} : texte sombre sur ${plein} (${x.wcag}:1, Lc ${x.lc})`);
+    }
+  }
+});
