@@ -219,7 +219,9 @@ def t_apparence_carnet(b):
             assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
             # fiche de spécimen : le trait d'encre repassé ; lavis derrière le portrait
             assert couleur(p, '.esp-vitals', 'content', '::before') not in (None, 'none', 'normal'), 'trait d’encre'
-            assert couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
+            # (un portrait généré, mécanisme commun des apparences, porte son propre lavis : l'ornement du portrait)
+            gen = p.query_selector('.fss-h-pt .pt-gen') is not None
+            assert (float(couleur(p, '.fss-h-pt .pt-gen', 'opacity', '::before')) > 0) if gen else couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
             assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'papier clair de jour'
             no_overflow(p, f'carnet fiche {w}')
             shot(p, f'apparence_carnet_fiche_{w}')
