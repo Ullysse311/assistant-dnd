@@ -36,7 +36,8 @@ test('rendu : chaque générateur dans chaque encre (jour et nuit), reproductibl
   assert.match(grotte, /class="c4-station"/, 'grotte en topo : relevé spéléologique');
   const reg = mapSvg(modele(CARTES.region), { key: 'r', encre: encreDe('topo', 'jour') });
   assert.match(reg, /class="c4-imhof[ "]/, 'région en topo : ombrage d’Imhof');
-  assert.match(mapSvg(modele(CARTES.region), { key: 'r', encre: encreDe('taille-douce', 'jour') }), /class="c4-mont-d"/, 'taille-douce : hachures des montagnes');
+  // 4.0 (cartes-montagnes) : versant à l'ombre gravé en hachures (relief dessiné, _carte-relief.js)
+  assert.match(mapSvg(modele(CARTES.region), { key: 'r', encre: encreDe('taille-douce', 'jour') }), /class="c4-mont-d c4-rel-h"/, 'taille-douce : hachures des montagnes');
 });
 
 test('rendu : porte secrète vue du MJ (« S »), jamais des joueurs ; verrou visible de tous', () => {
