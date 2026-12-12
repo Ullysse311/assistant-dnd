@@ -15,6 +15,8 @@
      vision    (2.5, M9) vision et lumière : format et calcul dans shared/vision.js
      doors     (4.0, plans-lieux) { clé d'arête: lettre de porte } état en jeu des portes du plan (shared/plan.js), qui
                l'emporte sur l'état préparé dans l'éditeur ; écrit par l'opération door { edges, state } (auteur ou MJ)
+     meteo     (4.0, immersion-cartes) false : le MJ coupe la météo et l'heure sur cette carte (ni pluie, ni nuit ; les
+               feux et l'eau vivent toujours) ; absent : la carte suit la météo et l'heure de la campagne
    Projection (lecteur qui n'est ni l'auteur ni MJ, écran de table) : jetons cachés retirés, jetons liés à un
    combattant caché retirés, jetons qui ne sont pas des personnages de joueurs (ni leurs créatures) posés sur une case sous le brouillard
    retirés, notes du MJ et monstre du SRD retirés (un jeton « Silhouette » ne trahit pas le vampire) ; vision activée :
@@ -234,6 +236,7 @@ export function normalizeBoard(b, ext = {}) {
   const out = { tokens: tokens.map((t) => normalizeToken(t, ext)), templates: templates.map((t) => normalizeTemplate(t, ext)), playersMove: !!src.playersMove, ft: ftOf(src) };
   if (src.tv) { out.tv = true; if (typeof src.tvAt === 'string') out.tvAt = src.tvAt.slice(0, 40); }
   if (BOARD_SOLS.includes(src.sol)) out.sol = src.sol;
+  if (src.meteo === false) out.meteo = false;
   const vision = normalizeVision(src.vision, ext, out.tokens);
   if (vision) out.vision = vision;
   const doors = normalizeDoors(src.doors);
@@ -295,6 +298,7 @@ export function projectBoard(board, { full = false, mapData = null, hiddenCombat
   if (b.doors && mapData?.grid) { const d = projectDoors(b.doors, mapData.grid, rev, mapData.plan || null); if (d) out.doors = d; }
   if (b.tv) out.tv = true;
   if (b.sol) out.sol = b.sol;
+  if (b.meteo === false) out.meteo = false;
   if (b.vision?.on) {
     const shownIds = new Set(tokens.map((t) => t.id));
     out.vision = projectVision(b.vision, { level, g: vg, shownIds, tokensById: new Map(tokens.map((t) => [t.id, t])), clock: sight?.clock });
@@ -313,7 +317,7 @@ const badInput = (e) => { throw new BoardError('bad_board', e?.message || 'Plate
 /**
  * Applique une opération au plateau (forme stockée) et renvoie le nouveau plateau. who : { full (auteur ou MJ),
  * userId, canWrite (rôle joueur ou MJ : un invité ne déplace rien) } ; ext : { w, h } étendue de la carte ; at : date ISO.
- * Ops : add { tokens }, move { id, x, y }, update { id, patch }, remove { ids }, settings { playersMove, ft, tv },
+ * Ops : add { tokens }, move { id, x, y }, update { id, patch }, remove { ids }, settings { playersMove, ft, tv, sol, meteo },
  * tplAdd { tpl }, tplRemove { ids }, clear { what: 'tokens'|'templates' }, link { links: [{ id, combatantId }] } (jetons
  * reliés aux combattants d'un combat lancé depuis la carte), reveal { ids } (jetons cachés montrés d'un geste ; sans ids :
  * tous, sauf les pièges) ; vision, light, unlight, door, eye : vision et lumière (shared/vision.js applyVisionOp) ;
@@ -381,6 +385,7 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         if ('ft' in o) { const v = num(o.ft); if (!(v > 0 && v <= BOARD_LIMITS.ft)) throw new Error('échelle invalide'); b.ft = v; }
         if ('tv' in o) { if (o.tv) { b.tv = true; b.tvAt = at; } else { delete b.tv; delete b.tvAt; } }
         if ('sol' in o) { if (o.sol && !BOARD_SOLS.includes(o.sol)) throw new Error('sol invalide'); if (o.sol) b.sol = o.sol; else delete b.sol; }
+        if ('meteo' in o) { if (o.meteo === false) b.meteo = false; else delete b.meteo; }
         return b;
       }
       case 'tplAdd': {

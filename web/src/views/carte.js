@@ -37,6 +37,10 @@ import * as LX from './_carte-lieu.js'; // 4.0 (lieux-batiments) : « Générer 
 // 4.0 (cartes-v4) : encre de l'apparence, habillage (cartouche, rose, légende) posé sur le cadre de la carte
 import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { habillageHtml } from './_carte-habillage.js';
+// 4.0 (immersion-cartes) : vie des cartes (météo, heure, feux, eau, fumées)
+import { preparerVie, hoteVie, brancherVie } from './_carte-vie.js';
+import { modeVieAppareil } from '../core/vie-cartes.js';
+import { lumiereCourante } from '../core/lumiere.js';
 import { varsEncre } from '../../../shared/encres.js';
 import { getLang } from '../core/i18n.js';
 import * as PL from './_carte-plein.js'; // 4.0 (cartes-v4-2) : carte plein cadre
@@ -196,8 +200,15 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const img = imgSrc ? `<img class="mj-map-img" src="${esc(imgSrc)}" alt="" draggable="false" data-a="map-tap" decoding="async">` : '';
   let grid = '';
   const relief = stRelief(id);
+  // 4.0 (immersion-cartes) : vie de la carte (pas dans l'éditeur, pas sur une image importée) : calque fixe dans le
+  // SVG, calque animé sous les jetons ; le lecteur qui n'est pas MJ ne voit vivre que les cases que le serveur lui montre
+  const vieOk = !!m && !ctx.ui.ct && !imgSrc && !map.data?.image;
+  const gmVue = bd ? !!bd.canEdit && !ctx.ui.asPlayers : s.view === 'full';
+  const vus = vieOk && !gmVue && bd?.b?.vision?.on && bd.b.sight ? decodeSight(bd.b.sight, m.n) : null;
+  const VIE = vieOk ? preparerVie(m, { lumiere: lumiereCourante(), board: bd?.b || null, vus, sight: bd?.b?.sight || '', mode: modeVieAppareil() }) : null;
   if (m) {
     grid = mapSvg(m, {
+      vie: VIE ? VIE.svg : null,
       key: `v-${map.id}`, view: s.view, overlay: !!imgSrc || !!map.data?.image, showGm: s.view === 'full',
       relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
@@ -227,14 +238,23 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>${outilBord(tool) && m ? bordVise(ctx, m) : ''}` : '';
   const cls = tool ? ` tool-${tool.kind === 'tap' ? 'tap' : tool.kind === 'select' ? 'select' : 'paint'}` : !ctx.ui.ct && bd && (ctx.ui.bt === 'ruler' || ctx.ui.bt === 'tpl') ? ' tool-paint' : '';
   // 3.1 : teinte du moment du monde (au-dessus de la carte, sous les jetons) ; lecteur des effets après le rendu
-  const tint = m && !ctx.ui.ct ? FX.teinteHtml() : '';
+  // 4.0 (immersion-cartes) : sur une carte dessinée, la vie de la carte remplace la teinte (la nuit tombe dehors, pas
+  // dans les pièces) ; une image importée garde la teinte
+  const tint = m && !ctx.ui.ct && !vieOk ? FX.teinteHtml() : '';
+  const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? hoteVie(id) : '';
   if (m && bd?.b && !ctx.ui.ct) setTimeout(() => brancherFx(ctx, id, m, bd), 0);
+  setTimeout(() => {
+    const racine = document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
+    const calque = racine?.querySelector(':scope > .mj-pz-layer') || null;
+    brancherVie({ cle: id, hote: hote ? calque?.querySelector(':scope > .cvie-hote') : null, prep: VIE, m, vus, calque, cadre: racine, relief: !!relief,
+      ref: () => calque?.querySelector(':scope > svg.ct-svg'), encre: encreActive(), surLent: () => app.render() });
+  }, 0);
   // 4.0 (cartes-v4-2) : en plein cadre, le cadre prend l'écran et le calque, à la proportion de la carte, s'y centre
   const plein = PL.pleinActif();
   const cadre = plein ? `--c42-ar:${(W / H).toFixed(4)}` : `aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))`;
   return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}${plein ? '-plein' : ''}">
     <div class="ct-pz mj-pz-map${cls}${plein ? ' c42-libre' : ''}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="${cadre}">
-      <div class="mj-pz-layer" style="${stStyle(id)}${m && !imgSrc ? ';' + varsEncre(encreActive()) : ''}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
+      <div class="mj-pz-layer" style="${stStyle(id)}${m && !imgSrc ? ';' + varsEncre(encreActive()) : ''}">${img}${grid}${tint}${hote}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
       ${m && !imgSrc && !map.data?.image ? habillage(ctx, map, m, s) : ''}
     </div></div>`;
 }

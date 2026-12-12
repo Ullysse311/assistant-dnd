@@ -15,6 +15,7 @@ import { play } from '../core/sound.js';
 import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
 import { enableTilt } from '../core/motion-lumiere.js'; // 3.0 (VP17) : lumière qui suit l'inclinaison
 import { teinteVoulue, setTeinteVoulue, FONDS, fondReglage, setFondReglage, fondLent } from '../core/lumiere.js'; // 3.1 (lot 6, VP12 + VP19)
+import { REGLAGES_VIE, vieReglage, setVieReglage, vieLente } from '../core/vie-cartes.js'; // 4.0 (immersion-cartes)
 import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday, addDays, fromMonthDay } from '../../../shared/calendar.js';
 import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
 import { PROGRESSIONS, progressionOf } from './_marches-logic.js';
@@ -174,6 +175,7 @@ function apparence(ctx) {
     ${sub(th('fd.set.ambient'), `<label class="check"><input type="checkbox" data-a="ambient-toggle"${ambient() ? ' checked' : ''}><span>${th('fd.set.ambientOn')}<small>${th('fd.menu.nightHint')}</small></span></label>`, 'a-ambient')}
     ${sub(th('monde.set.light'), `<label class="check"><input type="checkbox" data-a="lm-teinte"${teinteVoulue() ? ' checked' : ''}><span>${th('monde.set.lightOn')}<small>${th('monde.set.lightHint')}</small></span></label>`, 'a-monde')}
     ${sub(th('monde.set.fond'), `${radios(ctx, 'lm-fond', FONDS.map((v) => [v, t('monde.set.fond.' + v)]), fondReglage(), t('monde.set.fond'), 'lm-fond')}<p class="hint">${th('monde.set.fondHint')}${fondLent() && fondReglage() === 'auto' ? ` ${th('monde.set.fondSlow')}` : ''}</p>`, 'a-fond')}
+    ${sub(th('vie.set.title'), `${radios(ctx, 'vie-reglage', REGLAGES_VIE.map((v) => [v, t('vie.set.' + v)]), vieReglage(), t('vie.set.title'), 'vie-reglage')}<p class="hint">${th('vie.set.hint')}${vieLente() && vieReglage() === 'auto' ? ` ${th('vie.set.slow')}` : ''}</p>`, 'a-vie')}
     ${ctx.cid ? sub(th('settings.tabs'), tabsBlock(ctx), 'a-tabs') : ''}`;
 }
 
@@ -867,6 +869,7 @@ export default {
     // 3.1 (lot 6, VP12 + VP19) : réglages de l'appareil, gardés dans ce navigateur
     'lm-teinte': (el) => setTeinteVoulue(el.checked),
     'lm-fond': (el, ctx) => { setFondReglage(el.value); ctx.render(); },
+    'vie-reglage': (el, ctx) => { setVieReglage(el.value); ctx.render(); },
     'ou-color': (el) => setUserPrefs({ color: el.value }),
     // 3.2 (lot 10, UX14) : commandes vocales, coupées par défaut ; l'avertissement passe avant l'activation
     'voix-pref': async (el, ctx) => {
