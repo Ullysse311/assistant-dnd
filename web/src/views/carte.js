@@ -40,6 +40,8 @@ import { habillageHtml } from './_carte-habillage.js';
 import { varsEncre } from '../../../shared/encres.js';
 import { getLang } from '../core/i18n.js';
 import * as PL from './_carte-plein.js'; // 4.0 (cartes-v4-2) : carte plein cadre
+import * as LV from './_lieu-entrer.js'; // 4.0 (lieux-ville) : lieux notables d'une ville, « Entrer »
+import { varsVille } from '../../../shared/ville-encres.js';
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -216,8 +218,9 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
     const y = k === 'path' ? p.data.path[p.data.path.length - 1][1] : p.data.y;
     // 4.0 (cartes-v4-2) : un repère qui mène à une carte de l'atlas se dessine (blason, tour, porte, globe) à l'encre, nom dessous
     const rep = k === 'pin' ? AT.repereDessine(ctx, p) : null;
-    const corps = rep ? `${rep.svg}<span class="at-rep-nom" aria-hidden="true">${esc(p.title)}</span>` : ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin');
-    return `<button type="button" class="mj-pin mj-pin-${k}${rep ? ` at-repere at-repere-${rep.niveau}` : ''}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${corps}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
+    const lieu = !rep && k === 'pin' && LV.estLieu(p);
+    const corps = rep ? `${rep.svg}<span class="at-rep-nom" aria-hidden="true">${esc(p.title)}</span>` : lieu ? LV.pictoLieu(ctx, p.data.lieu) : ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin');
+    return `<button type="button" class="mj-pin mj-pin-${k}${rep ? ` at-repere at-repere-${rep.niveau}` : ''}${lieu ? ' lv-repere' : ''}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${corps}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
   }).join('');
   const draftDots = draft.map(([x, y], i) => `<span class="mj-dot-draft" style="left:${pct(x)};top:${pct(y)}" aria-hidden="true">${i + 1}</span>`).join('');
   const aiming = !!(mode || tool);
@@ -243,7 +246,7 @@ let encreSuivie = false;
 function habillage(ctx, map, m, s) {
   if (!encreSuivie) { encreSuivie = true; surChangementEncre(() => app.render()); }
   const e = encreActive();
-  return habillageHtml(m, e, { titre: map.title, t: ctx.t, lang: getLang(), replie: habReplie(), showGm: s.view === 'full', vars: varsEncre(e) });
+  return habillageHtml(m, e, { titre: map.title, t: ctx.t, lang: getLang(), replie: habReplie(), showGm: s.view === 'full', vars: varsEncre(e) + (m.ville ? ';' + varsVille(e) : '') });
 }
 
 /**
@@ -467,7 +470,7 @@ function side(ctx, map, pins, places, s, bd = null, rg = null, dj = null) {
     const linked = sel.data?.entryId ? places.find((x) => x.id === sel.data.entryId) : null;
     detail = `<div class="card inner mj-pin-detail" data-key="det-${esc(sel.id)}" aria-live="polite"><div class="row between"><b>${esc(sel.title)}</b>${visPill(ctx, sel)}</div>
       ${sel.body ? `<div class="prose small">${ctx.md(sel.body)}</div>` : ''}
-      ${linked ? `<p class="small">${icon('link')} <a href="${esc(entryHref(ctx, linked.id))}">${esc(linked.title)}</a></p>` : ''}${AT.pinHtml(ctx, sel)}
+      ${linked ? `<p class="small">${icon('link')} <a href="${esc(entryHref(ctx, linked.id))}">${esc(linked.title)}</a></p>` : ''}${AT.pinHtml(ctx, sel)}${LV.boutonEntrer(ctx, sel)}
       ${byline(ctx, sel, { verb: sel.revealedAt && gm ? 'revealed' : 'by' })}
       <div class="row end">${sel.mine && hiddenPin(sel) ? `<button type="button" class="btn sm primary" data-a="map-reveal" data-id="${esc(sel.id)}">${icon('eye')}<span>${th(gm ? 'mj.map.reveal' : 'mj.publish.ok')}</span></button>` : ''}
         ${sel.mine && gm && !sel.data?.entryId ? `<button type="button" class="btn sm" data-a="lieu-pin" data-id="${esc(sel.id)}">${icon('home')}<span>${th('lieu.pin')}</span></button>` : ''}
@@ -535,6 +538,24 @@ async function historyStep(ctx, map, dir) {
   }
   ctx.announce?.(ctx.t(dir < 0 ? 'cartes.undone' : 'cartes.redone', { what: label || ctx.t('cartes.history.draw') }));
   ctx.render();
+  suivreLieux(ctx, map, ed);
+}
+/**
+ * 4.0 (lieux-ville) : les repères des lieux notables suivent la génération de la ville (relance, annulation, rétablissement) :
+ * mêmes réglages, mêmes lieux (le générateur est reproductible) ; un repère lié ou retouché par le MJ ne bouge pas.
+ */
+async function suivreLieux(ctx, map, ed) {
+  const g = ed?.m?.gen;
+  if (g?.type !== 'town') return;
+  const sig = JSON.stringify(g);
+  if (ed.lvSig === undefined) ed.lvSig = map.data?.gen ? JSON.stringify(map.data.gen) : '';
+  if (ed.lvSig === sig) return;
+  ed.lvSig = sig;
+  try {
+    const lieux = generate(g).lieux || [];
+    const n = await LV.poserLieux(ctx, map, lieux, ctx.store.get(pinsKey(ctx, map.id))?.items || []);
+    if (n) ctx.toast(ctx.t('lv.lieux.maj', { n }), { type: 'ok' });
+  } catch (e) { ctx.toast(e.message, { type: 'error' }); }
 }
 /** Supprime l'élément sélectionné (dessin) ou le repère choisi. */
 async function deleteSelected(ctx, map) {
@@ -852,7 +873,7 @@ function newMapSheet(ctx) {
   const gm = isGm(ctx);
   const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
   const th = ctx.th;
-  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['world', th('cartes.gen.world')], ['uvtt', th('cartes.src.uvtt')]];
+  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['world', th('cartes.gen.world')], ['town', th('cartes.gen.town')], ['uvtt', th('cartes.src.uvtt')]];
   const segR = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const s = sheet({
     title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
@@ -878,7 +899,7 @@ function newMapSheet(ctx) {
     f.querySelector('[data-part="image"]').hidden = v !== 'image';
     f.querySelector('[data-part="uvtt"]').hidden = v !== 'uvtt';
     f.querySelector('[data-part="grid"]').hidden = v !== 'image' && v !== 'blank';
-    genBox.hidden = !['dungeon', 'cave', 'hex', 'world'].includes(v);
+    genBox.hidden = !['dungeon', 'cave', 'hex', 'world', 'town'].includes(v);
     const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
     f.querySelector('[data-part="pal"]').hidden = v !== 'blank' || igrid === 'none';
     f.querySelector('[data-part="fog"]').hidden = (v === 'blank' || v === 'image') && igrid === 'none';
@@ -888,9 +909,10 @@ function newMapSheet(ctx) {
       if (cur !== v) {
         const seed = genBox.querySelector('[name="gseed"]')?.value || ED.randomSeedSafe();
         // autre type : la forme de case revient à celle du type (région en hexagones, donjon et grotte en cases carrées)
-        genBox.innerHTML = ED.genFieldsHtml(ctx, { type: v, size: 'm', density: '0.5', seed, orient: 'flat' }, [v]);
+        genBox.innerHTML = ED.genFieldsHtml(ctx, { type: v, size: 'm', density: '0.5', seed, orient: 'flat', taille: 'village' }, [v]);
       }
-      if (!drawPrev) drawPrev = ED.bindGenPreview(ctx, genBox);
+      // 4.0 (lieux-ville) : le titre d'une ville reprend son nom tant que le MJ ne l'a pas écrit lui-même
+      if (!drawPrev) drawPrev = ED.bindGenPreview(ctx, genBox, null, (m) => { const t = el('title'); if (m.nom && t && (!t.value.trim() || t.value === t.dataset.auto)) { t.value = m.nom; t.dataset.auto = m.nom; } });
       else drawPrev();
     }
   };
@@ -946,17 +968,20 @@ function newMapSheet(ctx) {
         m.fogOn = fog;
         data = ED.dataOfModel(m);
         after = { ct: 'draw' };
-      } else if (['dungeon', 'cave', 'hex', 'world'].includes(srcV)) {
+      } else if (['dungeon', 'cave', 'hex', 'world', 'town'].includes(srcV)) {
         const p = ED.readGen(f);
         const m = generate(p);
         data = modelToData(m, { fog });
         after = fog ? { ct: 'fog', tool: 'area' } : {};
+        if (m.lieux?.length) after.lieux = m.lieux;
       }
       const created = await ctx.api.post(ctx.path('/entries'), { type: 'map', title, visibility, data }, { queue: false, label: 'note' });
       refreshEntries(ctx);
       ctx.set({ mapId: created.id, sel: null, mode: '', cell: null, ct: '', calib: null });
       s.close(true);
       ctx.toast(ctx.t('mj.map.created', { title }), { type: 'ok' });
+      // 4.0 (lieux-ville) : les lieux notables de la ville deviennent des repères cachés aux joueurs
+      if (after.lieux) { const n = await LV.poserLieux(ctx, created, after.lieux, []); if (n) ctx.toast(ctx.t('lv.lieux.poses', { n }), { type: 'ok' }); }
       if (after.uvtt) {
         ctx.toast(ctx.t('plan.uvtt.done', after.uvtt), { type: 'ok' });
         // brouillard sur une image importée : l'image masquée des joueurs est préparée au premier enregistrement
@@ -975,15 +1000,16 @@ function newMapSheet(ctx) {
 function regenSheet(ctx, map, ed) {
   const th = ctx.th;
   const g = ed.m.gen || {};
-  const kinds = ['dungeon', 'cave', 'hex', 'world'];
+  // 4.0 (lieux-ville) : une ville se relance en ville (taille, eau, enceinte)
+  const kinds = g.type === 'town' ? ['town'] : ['dungeon', 'cave', 'hex', 'world'];
   const type = kinds.includes(g.type) ? g.type : palOf(ed.m) === 'terrain' ? 'hex' : 'dungeon';
-  const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t]).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
+  const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t] || {}).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
   const hm = handmade(ed.m);
   const manual = hm.labels + hm.symbols + hm.notes;
   const keepSeg = `<fieldset class="field full"><legend>${th('cartes.regen.keep')}</legend><div class="seg ct-keep">${[['items', 'cartes.regen.items'], ['cells', 'cartes.regen.cells'], ['none', 'cartes.regen.none']].map(([v, k]) => `<label><input type="radio" name="keep" value="${v}"${v === 'items' ? ' checked' : ''}><span>${th(k)}</span></label>`).join('')}</div><span class="hint" data-keephint>${th('cartes.regen.itemsHint', { n: manual })}</span></fieldset>`;
   const s = sheet({
     title: `${ctx.icon('dice')} ${th('cartes.gen.title')}`, wide: true,
-    body: `<form class="form ct-genf" novalidate>${keepSeg}<div class="full" data-gen>${ED.genFieldsHtml(ctx, { type, size: sizeOf(type), density: String(g.density ?? 0.5), seed: g.seed || ED.randomSeedSafe(), orient: ed.m.orient || 'flat', grid: ed.m.kind }, kinds)}</div></form>`,
+    body: `<form class="form ct-genf" novalidate>${keepSeg}<div class="full" data-gen>${ED.genFieldsHtml(ctx, { type, size: sizeOf(type), density: String(g.density ?? 0.5), seed: g.seed || ED.randomSeedSafe(), orient: ed.m.orient || 'flat', grid: ed.m.kind, taille: g.taille, eau: g.eau, enceinte: g.enceinte }, kinds)}</div></form>`,
     foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${ctx.icon('dice')}<span>${th('cartes.gen.ok')}</span></button>`,
   });
   const f = s.el.querySelector('form');
@@ -1009,6 +1035,7 @@ function regenSheet(ctx, map, ed) {
     const kept = ED.regenerate(ed, p, keep);
     s.close(true);
     scheduleSave(ctx, map.id, 300);
+    suivreLieux(ctx, map, ed);
     const n = (kept.labels || 0) + (kept.symbols || 0) + (kept.notes || 0);
     ctx.toast(ctx.t(keep === 'none' ? 'cartes.regen.doneNone' : 'cartes.regen.done', { n, cells: kept.cells || 0 }), { type: 'ok', action: { label: ctx.t('cartes.undo'), run: () => historyStep(ctx, map, -1) } });
   };
@@ -1284,6 +1311,8 @@ export default {
       await patchData(ctx, p, (d) => ({ ...d, revealed: false }), { extra: { visibility: 'gm' } });
     },
     'map-pin-del': async (el, ctx) => { const p = findPin(ctx, el.dataset.id); if (p) await deletePin(ctx, p); },
+    // 4.0 (lieux-ville) : entrer dans un lieu notable (sa fiche, créée au besoin ; plus tard son plan : _lieu-entrer.js)
+    'lv-entrer': async (el, ctx) => { const p = findPin(ctx, el.dataset.id); if (p) await LV.entrerLieu(ctx, p, curMap(ctx)); },
     'map-publish': async (el, ctx) => {
       const m = findMap(ctx, el.dataset.id);
       if (!m || !(await confirmPublish(ctx, ctx.t('mj.map.publishConfirm')))) return;

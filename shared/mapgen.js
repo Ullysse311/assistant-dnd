@@ -7,6 +7,7 @@ import { SQ, HEX, FEAT, featChar, featMask, gridInfo, gridExtent, cellCenter, ne
 import { carryDetails } from './rooms.js';
 import { nomLieu } from './cartographie.js';
 import { genererEtage, fusionnerPlan } from './lieux.js';
+import { genererVille, TAILLES_VILLE, DIM_VILLE, EAUX_VILLE, ENCEINTES_VILLE } from './ville.js';
 
 // ------------------------------------------------------------ hasard reproductible
 /** Empreinte 32 bits d'une chaîne (xmur3). */
@@ -39,13 +40,15 @@ export function randomSeed(rand = Math.random) {
   return s;
 }
 
-export const GEN_TYPES = ['dungeon', 'cave', 'hex', 'world'];
+// 4.0 (lieux-ville) : « town », hameau, village, bourg ou ville (shared/ville.js), à la suite (l'ordre des autres ne change pas)
+export const GEN_TYPES = ['dungeon', 'cave', 'hex', 'world', 'town'];
 /** Tailles proposées (colonnes × lignes). */
 export const GEN_SIZES = {
   dungeon: { s: [40, 30], m: [60, 45], l: [80, 60] },
   cave: { s: [48, 36], m: [72, 54], l: [96, 72] },
   hex: { s: [16, 12], m: [24, 18], l: [36, 27] },
   world: { s: [28, 20], m: [40, 28], l: [56, 40] },
+  // (ville : pas ici — sa taille se choisit par son nom, hameau, village, bourg ou ville : TAILLES_VILLE, DIM_VILLE)
 };
 export const CELL = { square: 32, hex: 24 };
 /** Taille d'une case selon le type et la forme : un hexagone de souterrain est un peu plus petit (largeur proche d'une case). */
@@ -616,6 +619,7 @@ export function generate(o = {}) {
   // 4.0 (lieux-batiments) : un niveau d'un bâtiment (taverne, boutique, maison, temple), tiré par shared/lieux.js
   if (o.type === 'building') return genererEtage(o);
   const type = GEN_TYPES.includes(o.type) ? o.type : 'dungeon';
+  if (type === 'town') return carteVille(o);
   const size = GEN_SIZES[type].m;
   const terre = type === 'hex' || type === 'world';
   const cols = clamp(Math.trunc(Number(o.cols) || size[0]), terre ? 4 : 12, terre ? 80 : 160);
@@ -647,6 +651,30 @@ export function generate(o = {}) {
     labels: res.labels, symbols: res.symbols, rooms: res.rooms, notes: {},
     width: Math.round(ext.w), height: Math.round(ext.h),
     gen: { type, seed, density, cols, rows, orient, v: MAP_V, ...(kind !== defaultGrid(type) ? { grid: kind } : {}), ...(algo > 1 ? { algo } : {}) },
+  };
+}
+
+/**
+ * 4.0 (lieux-ville) : carte d'un hameau, d'un village, d'un bourg ou d'une ville (cases carrées de 3 m). o : { taille,
+ * density, seed, eau, enceinte, lang } (voir shared/ville.js). Le modèle porte en plus `ville` (dessin vectoriel,
+ * enregistré) et `lieux` (lieux notables, que le client pose en repères ; jamais enregistrés dans la carte).
+ */
+function carteVille(o) {
+  const taille = TAILLES_VILLE.includes(o.taille) ? o.taille : 'village';
+  const [cols, rows] = DIM_VILLE[taille];
+  const density = clamp(Number.isFinite(Number(o.density)) ? Number(o.density) : 0.5, 0, 1);
+  const seed = String(o.seed ?? '').slice(0, 64) || 'grimoire';
+  const eau = EAUX_VILLE.includes(o.eau) ? o.eau : 'auto';
+  const enceinte = ENCEINTES_VILLE.includes(o.enceinte) ? o.enceinte : 'auto';
+  const lang = o.lang === 'en' ? 'en' : 'fr';
+  const g = gridInfo({ kind: 'square', cols, rows, cell: CELL.square });
+  const res = genererVille({ taille, cols, rows, density, seed, eau, enceinte, lang });
+  const ext = gridExtent(g);
+  return {
+    ...g, pal: null, cells: res.cells, feat: '', rev: 'h'.repeat(g.n), fogOn: true,
+    labels: res.labels, symbols: res.symbols, rooms: [], notes: {}, ville: res.ville, lieux: res.lieux, nom: res.nom,
+    width: Math.round(ext.w), height: Math.round(ext.h),
+    gen: { type: 'town', seed, density, cols, rows, orient: 'flat', v: MAP_V, taille, eau, enceinte, lang },
   };
 }
 

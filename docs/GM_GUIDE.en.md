@@ -414,7 +414,7 @@ The party's achievements unlock, for the whole campaign, portrait frames, auras,
 ## 5. Maps
 <!-- aide: carte -->
 
-**Marches → Map → New map**: a title, **Map background** (**Picture**, **Parchment**, **Dungeon**, **Cave**, **Region**), **Grid** (None, Squares, Hexes; for a picture or a parchment), **Palette** (Underground or Outdoors, for a gridded parchment), **Fog of discovery** (ticked by default), **Visibility**, then **Create map**. **Every kind of map comes in squares or hexes**: a dungeon on hexes, a region on squares, a gridded parchment of either shape.
+**Marches → Map → New map**: a title, **Map background** (**Picture**, **Parchment**, **Dungeon**, **Cave**, **Region**, **Town** — see below), **Grid** (None, Squares, Hexes; for a picture or a parchment), **Palette** (Underground or Outdoors, for a gridded parchment), **Fog of discovery** (ticked by default), **Visibility**, then **Create map**. **Every kind of map comes in squares or hexes**: a dungeon on hexes, a region on squares, a gridded parchment of either shape.
 
 **Lighter map images** (3.2): a map image you send is scaled down to 4096 px at most and converted to WebP by your browser, much faster to load for the whole table (and on the table screen). For a plan where every detail matters, tick **Keep the original image**: it is sent as is (within the server's size limit). Maps already sent do not change.
 
@@ -474,6 +474,20 @@ Generated maps (dungeon, cave, region) and hand-drawn maps are drawn as a cartog
 - **Open in play** does the same, then shows the maps to the table **under fog** (confirmation), puts the active characters' tokens **in the street, in front of the entrance**, and turns **vision** on (light chosen in **Light when opened**: game time, bright, dim, darkness; fog lifted as they go). Each player sees only what their character sees: a closed door stops sight, a window lets it through. You open a door live from the square next to it, as on any plan.
 - **From a marker** on a city or region map: **Generate a place here**; the marker then leads to the ground floor (the building nests under that map in the atlas).
 - **Touching up**: in **Draw**, the **Building** palette works as on any plan (wall, door, furniture, floor, floor level). **Generate…** on a building offers **Size** and **Seed** and regenerates **all its levels together**: with **My additions**, furniture, lights, labels and notes you placed stay, and the stairs still lead to the same maps; **Additions and repainted cells** also keeps the walls, doors and floors you changed (same size). "Undo" brings back the open level's previous plan.
+
+### Towns and villages: generate, play, enter places (4.0)
+<!-- aide: carte-ville -->
+
+**New map → Town** draws a hamlet, a village, a market town or a walled city on 10-foot (3 m) squares: enough to play a chase, an ambush or a stroll through the market.
+
+- **Settings**: **Size** (**Hamlet**, **Village**, **Market town**, **Walled city**), **Water** (**Random**, **None**, **River** with its bridges, **Coast and harbour** with a quay and jetties), **Walls** (**By size**: nothing for a hamlet or a village, maybe a palisade for a market town, stone walls, gates and towers for a city; or **None**, **Palisade**, **Stone walls**), **Density**, **Seed** (same seed, same settings: same town). The preview shows the plan, its name (used as the title until you type one) and how many notable places it has.
+- **What is drawn**: approach roads turned into high streets, a market square (with a covered hall in a market town or a city), side streets and alleys, houses lined along the street with their yards and outbuildings, a temple and its forecourt, a castle (a city's citadel, sometimes a market town's), named wards, suburbs along the roads, strip fields, meadows, orchards, vineyards and woods around. Names (town, streets, wards, gates, river, "to …" roads) are made up in your language, and they are ordinary labels.
+- **In your appearance's ink**: flat roofs with cast shadows (topographic), engraved hatched roofs (copperplate), wooden shingles and copper (signboard), slate wash (sketchbook), illuminated roofs and a vermilion temple (codex), by day and by night. The cartouche gives the size ("Market town, 112 × 84 squares of 10 ft"), the scale is in squares and feet, the key shows only what is on the map.
+- **Notable places**: taverns and inns, shops (general store, smithy, apothecary, curio shop, armourer, bookshop), houses and manor houses, the temple and the castle become **pins hidden from players**, set on their building (three or four in a hamlet, about ten in a market town, about fifteen in a city). Reveal a pin like any other when the party finds it.
+- **Enter**: on a place's pin, **Enter** opens its wiki page; the first time, the page is created as a **private draft** ("Place" type, linked to the map and the pin) for you to fill in and publish. Players never see this button.
+- **In play**: the town opens like any gridded map — fog (everything starts hidden), tokens, ruler, templates, table screen. Houses and walls are solid squares, town gates are doors, water is water, woods are difficult terrain: repainting a square in the editor changes the drawing too. The server only sends players the streets, houses and walls of revealed squares, never the seed.
+- **Atlas**: a generated town files itself at the **City** level, between the region (put a pin on the region that leads to the town) and the places.
+- **Generate…** on a town keeps your edits as on other maps, and updates the automatically placed place pins you have neither renamed nor linked to a page; the others stay as they are.
 
 ### The game board: tokens, measuring and combat on the map
 

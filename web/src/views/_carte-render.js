@@ -19,6 +19,9 @@ import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessi
 // 4.0 (cartes-v4-2) : matière du papier et cadre de la feuille, propres à chaque encre
 import { papierDefs, papierDessous, papierDessus, bordureSvg, PAPIER_RULES } from './_carte-papier.js';
 import { brouillardDefs, bordDoux, styleBrouillard, BROUILLARD_RULES } from './_carte-brouillard.js'; // 4.0 (cartes-v4-2) : brouillard de chaque encre
+// 4.0 (lieux-ville) : dessin des villes générées (toits, rues, enceinte, champs) et leurs couleurs par encre
+import { villeSvg, VILLE_RULES } from './_carte-ville-dessin.js';
+import { varsVille } from '../../../shared/ville-encres.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -80,7 +83,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${BAT_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}`;
+${PLAN_RULES}${BAT_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}${VILLE_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -520,6 +523,52 @@ function mursRelief(m) {
 }
 
 // ------------------------------------------------------------ zones (brouillard, sélection)
+/**
+ * 4.0 (lieux-ville) : contour d'un ensemble de cases carrées (boucles fermées, coins seulement), sans les arêtes
+ * intérieures : un trou fait de bandes (cellsPath) laisse voir une couture claire entre deux rangées, très visible sur
+ * le dessin serré d'une ville. Même surface que cellsPath, en règle evenodd comme en nonzero (les bords d'un trou
+ * tournent à l'envers). Grille d'hexagones : cellsPath.
+ */
+export function cellsContour(m, test) {
+  if (m.kind !== 'square') return cellsPath(m, test);
+  const C = m.cols, R = m.rows, V = C + 1;
+  const dans = (c, r) => c >= 0 && r >= 0 && c < C && r < R && test(r * C + c);
+  // arêtes orientées (la case de l'ensemble à droite, sens des aiguilles d'une montre à l'écran) : sommet → suivants
+  const suite = new Map();
+  const arete = (a, b) => { const l = suite.get(a); if (l) l.push(b); else suite.set(a, [b]); };
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (!test(r * C + c)) continue;
+    const p = r * V + c;
+    if (!dans(c, r - 1)) arete(p, p + 1);
+    if (!dans(c + 1, r)) arete(p + 1, p + 1 + V);
+    if (!dans(c, r + 1)) arete(p + 1 + V, p + V);
+    if (!dans(c - 1, r)) arete(p + V, p);
+  }
+  const xy = (v) => `${f(m.ox + (v % V) * m.cell)} ${f(m.oy + Math.floor(v / V) * m.cell)}`;
+  const out = [];
+  for (const depart of [...suite.keys()].sort((a, b) => a - b)) {
+    while (suite.get(depart)?.length) {
+      const pts = [depart];
+      let v = depart;
+      for (let garde = 0; garde < 4 * C * R + 4; garde++) {
+        const l = suite.get(v);
+        if (!l?.length) break;
+        v = l.shift();
+        if (v === depart) break;
+        pts.push(v);
+      }
+      // coins seulement (deux arêtes de même direction se suivent : le point du milieu tombe)
+      const n = pts.length, coins = [];
+      for (let k = 0; k < n; k++) {
+        const a = pts[(k + n - 1) % n], b = pts[k], c = pts[(k + 1) % n];
+        if (b - a !== c - b) coins.push(b);
+      }
+      if (coins.length > 2) out.push(`M${coins.map(xy).join('L')}Z`);
+    }
+  }
+  return out.join('');
+}
+
 /** Chemin couvrant un ensemble de cases (bandes pour les carrés, polygones pour les hexagones). */
 export function cellsPath(m, test) {
   const out = [];
@@ -571,7 +620,9 @@ export function mapSvg(m, o = {}) {
   const showGm = o.showGm !== false && o.view !== 'player';
   // 4.0 (lieux-batiments) : bâtiment généré (taverne, boutique…) : son propre dessin à la place des cases et du plan simple
   const BT = !o.overlay && estBatiment(m) ? batimentSvg(m, e, { key, view: o.view, showGm, doors: o.doors || null, lang: o.lang }) : null;
-  const carto = !BT && !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
+  // 4.0 (lieux-ville) : une ville générée (dessin vectoriel enregistré) se dessine en ville, pas en souterrain
+  const VL = !BT && !o.overlay && m.ville && m.kind === 'square' && m.cells ? villeSvg(m, e, { key, showGm }) : null;
+  const carto = !BT && !VL && !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
   const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm, lang: o.lang, t: o.t }) : null;
   const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
   const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
@@ -586,11 +637,12 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4-2) : sans sol choisi, le sol de l'encre (papier, ardoise, planche ou vélin qui transparaît), puis lavis et quadrillage
   const solMj = o.sol && SOLS.includes(o.sol);
   const apresSol = (solSalles ? `<path class="c4-salle" ${solMj ? `style="fill:url(#${key}-sol)"` : U.solOp < 1 ? `fill-opacity="${U.solOp}"` : ''} d="${solSalles}"/>` : '') + (U && carto === 'donjon' ? U.lavis + U.grille : '');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${BT ? BT.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${BT ? BT.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}${VL ? VL.defs : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, papierDessous(key, e, m));
   if (U) parts.push(U.dessous);
   if (RG) parts.push(RG.fond);
   if (BT) parts.push(BT.dessous, BT.sols, BT.dessus);
+  else if (VL) parts.push(VL.fond, VL.dessus);
   else parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
   if (RG) parts.push(RG.dessus);
   if (U?.grotte && m.kind === 'square' && U.grille) parts.push(U.grille);
@@ -603,13 +655,17 @@ export function mapSvg(m, o = {}) {
   if (U) parts.push(U.dessus);
   // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
   if (m.plan && !BT) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
-  if (!o.overlay && !RG && !BT) parts.push(reliefHtml(m, key));
+  if (!o.overlay && !RG && !BT && !VL) parts.push(reliefHtml(m, key));
   if (o.relief && !o.overlay && !BT) parts.push(mursRelief(m));
   // 4.0 (cartes-v4-2) : matière du papier par-dessus (régions) et bords brunis ou assombris de la feuille
-  if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG }));
+  if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG || !!VL }));
   // symboles et étiquettes
   let numIds = null;
-  if (RG) {
+  if (VL) {
+    parts.push(symbolesSvg(m, e, { showGm }));
+    parts.push(VL.etiquettes);
+    numIds = VL.ids;
+  } else if (RG) {
     parts.push(symbolesSvg(m, e, { showGm }));
     const villages = [];
     if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
@@ -644,7 +700,8 @@ export function mapSvg(m, o = {}) {
     if (o.view === 'player') {
       // tout est brouillard (bords compris), sauf les cases révélées (trous, règle evenodd)
       const shown = (i) => m.cells[i] !== UNKNOWN && m.rev[i] === 'r';
-      const d = `M0 0H${f(W)}V${f(H)}H0Z${cellsPath(m, shown)}`;
+      // 4.0 (lieux-ville) : la ville révélée se découpe d'un seul contour (aucune couture entre les rangées)
+      const d = `M0 0H${f(W)}V${f(H)}H0Z${VL ? cellsContour(m, shown) : cellsPath(m, shown)}`;
       // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
       const edge = cellsBorder(m, shown);
       // 3.1 (VP8) : volutes le long du bord (du brouillard en plus, jamais en moins : rien ne se voit dessous)
@@ -691,7 +748,7 @@ export function mapSvg(m, o = {}) {
   if (o.kc) parts.push(kcMark(o.kc[0], o.kc[1], Math.max(S, Math.min(W, H) / 30)));
   // variables de l'encre en style de l'élément (un style déjà donné dans o.attrs y est ajouté)
   let attrs = o.attrs || 'aria-hidden="true" focusable="false"';
-  let style = varsEncre(e);
+  let style = varsEncre(e) + (VL ? ';' + varsVille(e) : '');
   attrs = attrs.replace(/\sstyle="([^"]*)"/, (_, st) => { style += ';' + st; return ''; });
   return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
 }

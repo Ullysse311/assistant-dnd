@@ -12,6 +12,7 @@
 // valeur libre qui n'a pas d'équivalent reste telle quelle). `_v` ne sort jamais du serveur (present le retire).
 import { z, texte, nombre, entier, bool, id, parmi, date, heure, instant, https, liste, listeBrute, objet, objetBrut, dico, ou, lien } from './outils.js';
 import { npcAttitude, CREATURE_STATUSES, creatureStatus, IMAGE_LICENSES } from '../../shared/statuts.js';
+import { TYPES_LIEU, TAILLES_LIEU } from '../../shared/ville-donnees.js';
 
 /** Version actuelle des données d'entrée. */
 export const VERSION_DONNEES = 1;
@@ -77,8 +78,12 @@ export const SCHEMAS_DONNEES = Object.freeze({
     labels: listeBrute(), symbols: listeBrute(), rooms: listeBrute(), notes: ou(objetBrut(), listeBrute()),
     // 3.1 (MJ5) : niveau dans l'atlas (shared/atlas.js NIVEAUX ; absent = déduit de la grille)
     level: parmi(['world', 'region', 'city', 'dungeon']),
+    // 4.0 (lieux-ville) : dessin vectoriel d'une ville générée (vérifié en détail par shared/ville-donnees.js)
+    ville: objetBrut(),
   }),
-  pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute() }),
+  pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute(),
+    // 4.0 (lieux-ville) : lieu notable d'une ville (bâtiment où l'on entre)
+    lieu: objet({ type: parmi(TYPES_LIEU), variante: texte(), taille: parmi(TAILLES_LIEU), graine: texte(), nom: texte(), auto: bool(), ref: texte() }) }),
   expedition: type({
     status: parmi(STATUTS.expedition), goal: texte(), date: date(), time: heure(), max: nombre(0), gmApproved: bool(), sessionId: id(), reportId: id(),
     signups: liste(objet({ userId: id(), characterId: id(), at: instant() })), route: objetBrut(), packing: objetBrut(), gm: objetBrut(), handover: objetBrut(), chronicler: objetBrut(),
