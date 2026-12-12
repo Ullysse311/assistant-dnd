@@ -1,6 +1,10 @@
 # -*- coding: utf-8 -*-
 """Apparence 4.0 (chantier socle-v4) : Réglages → Apparence.
-- Seules les apparences actives sont proposées (Topo) ; les « à venir » n'apparaissent pas.
+- Seules les apparences actives sont proposées (Topo, L'Enseigne, Carnet de rôdeur) ; les « à venir » n'apparaissent pas.
+- L'Enseigne (apparences-b) : cadre de bois aux couleurs de nuit même de jour, ardoises des listes de jeu (quêtes) écrites à
+  la craie, plaque de laiton du nom, affiche en bois pour les titres ; écritures sobres ; aperçus chargés dans les réglages.
+- Carnet de rôdeur (apparences-b) : titres à la main (Shantell Sans), fiches de spécimen au trait d'encre, lavis derrière
+  le portrait, marque-pages ; écritures sobres (Ysabeau Office).
 - Jour, nuit, appareil : data-mode sur <html> suit le choix, et le mode de l'appareil en « Comme l'appareil ».
 - Couleur des actions, matière, densité, contraste : attributs de <html>, couleur d'action effectivement changée.
 - Aperçu vivant : un extrait de fiche et de carte de jour et de nuit, avec les choix.
@@ -34,8 +38,8 @@ def t_apparence_choix(b):
         p.errors.clear()  # le 401 attendu de /api/me avant la connexion
         ouvrir(p)
         noms = p.eval_on_selector_all('.ap-carte-choix input', 'els => els.map((e) => e.value)')
-        assert set(noms) == {'topo'}, noms
-        for x in ('enseigne', 'carnet', 'taille-douce', 'codex'):
+        assert set(noms) == {'topo', 'enseigne', 'carnet'}, noms
+        for x in ('taille-douce', 'codex'):
             assert not p.query_selector(f'.ap-carte-choix input[value="{x}"]'), x
         modes = p.eval_on_selector_all('.ap-apercu', 'els => els.map((e) => e.dataset.mode)')
         assert modes == ['jour', 'nuit'], modes
@@ -121,3 +125,104 @@ def t_apparence_anciens(b):
         p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
         p.wait_for_timeout(800)
         ctx.close()
+
+
+def couleur(p, sel, prop='backgroundColor', pseudo=None):
+    return p.evaluate("([s, k, ps]) => { const e = document.querySelector(s); return e ? getComputedStyle(e, ps)[k] : null; }", [sel, prop, pseudo])
+
+
+# une police est servie et chargée (Shantell Sans est déclarée par les deux apparences : une de ses faces suffit)
+CHARGEES = "(fams) => fams.every((f) => [...document.fonts].some((x) => x.family.replace(/[\"']/g, '') === f && x.status === 'loaded'))"
+
+
+def lum(c):
+    v = [float(x) for x in c[c.index('(') + 1:c.index(')')].replace('/', ',').split(',')[:3]]
+    return sum(v)
+
+
+@test('apparence : L’Enseigne, cadre de bois et ardoises (jour et nuit), plaques, craie et écritures sobres', real=True)
+def t_apparence_enseigne(b):
+    for w in (390, 1366):
+        ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+        login(p, 'remy')
+        p.errors.clear()  # le 401 attendu de /api/me avant la connexion
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            cid = ouvrir(p)
+            # aperçus : les jetons de chaque apparence sont chargés (vignettes colorées, pas transparentes)
+            p.wait_for_function("() => getComputedStyle(document.querySelector('.ap-vignette[data-apparence=\"enseigne\"]')).backgroundColor !== 'rgba(0, 0, 0, 0)'", timeout=8000)
+            p.click('.ap-carte-choix[data-key="ap-jour-enseigne"]'); settle(p, 300)
+            p.click('.ap-carte-choix[data-key="ap-nuit-enseigne"]'); settle(p, 300)
+            p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
+            p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
+            a = attrs(p)
+            assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'laiton' and a['matiere'] == '2', a
+            assert len(p.query_selector_all('.ap-accent input')) == 6
+            # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
+            assert lum(couleur(p, 'body', 'color')) < 200, 'texte de jour foncé'
+            assert lum(couleur(p, '.top', 'color')) > 500, 'texte du cadre clair (couleurs de nuit)'
+            assert lum(couleur(p, '.top')) < 200, 'cadre en bois sombre'
+            assert 'Bitter' in couleur(p, 'body', 'fontFamily')
+            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000)
+            # quêtes : chaque colonne est une ardoise encadrée de bois, titre à la craie
+            go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 400)
+            assert lum(couleur(p, '.wk-col')) < 200, 'ardoise sombre de jour'
+            assert couleur(p, '.wk-col', 'borderTopWidth') == '8px', 'cadre de l’ardoise'
+            assert 'Shantell Sans' in couleur(p, '.wk-colh', 'fontFamily'), 'titre à la craie'
+            assert 'Holtwood One SC' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page en affiche'
+            assert 'Holtwood' not in couleur(p, '.btn', 'fontFamily'), 'jamais sur les boutons'
+            no_overflow(p, f'enseigne quêtes {w}')
+            shot(p, f'apparence_enseigne_quetes_{w}')
+            # fiche : le nom sur une plaque de laiton
+            go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 300)
+            assert couleur(p, '.perso-h h1') != 'rgba(0, 0, 0, 0)', 'plaque du nom'
+            # écritures sobres : la craie passe en Bitter ; la nuit, la page entière prend le bois sombre
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit'}); settle(p, 500)
+            go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 300)
+            assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
+            assert 'Shantell' not in couleur(p, '.wk-colh', 'fontFamily'), 'écritures sobres'
+            assert lum(couleur(p, 'body', 'color')) > 500, 'texte de nuit clair'
+            no_overflow(p, f'enseigne nuit {w}')
+            shot(p, f'apparence_enseigne_nuit_{w}')
+            assert_clean(p, f'enseigne {w}')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(800)
+            ctx.close()
+
+
+@test('apparence : Carnet de rôdeur, titres à la main, fiches de spécimen, lavis du portrait, écritures sobres', real=True)
+def t_apparence_carnet(b):
+    for w in (390, 1366):
+        ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+        login(p, 'remy')
+        p.errors.clear()  # le 401 attendu de /api/me avant la connexion
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            cid = ouvrir(p)
+            p.click('.ap-carte-choix[data-key="ap-jour-carnet"]'); settle(p, 300)
+            p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
+            p.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+            a = attrs(p)
+            assert a['apparence'] == 'carnet' and a['mode'] == 'jour' and a['accent'] == 'mousse', a
+            p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
+            go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
+            assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'
+            assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
+            # fiche de spécimen : le trait d'encre repassé ; lavis derrière le portrait
+            assert couleur(p, '.card.esp-vitals', 'content', '::after') not in (None, 'none', 'normal'), 'trait d’encre'
+            assert couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
+            assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'papier clair de jour'
+            no_overflow(p, f'carnet fiche {w}')
+            shot(p, f'apparence_carnet_fiche_{w}')
+            # écritures sobres : titres en Ysabeau Office ; sous-bois la nuit
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit', 'nuit': 'carnet'}); settle(p, 500)
+            assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
+            assert 'Shantell' not in couleur(p, '.view-h h1', 'fontFamily'), 'écritures sobres'
+            no_overflow(p, f'carnet nuit {w}')
+            shot(p, f'apparence_carnet_nuit_{w}')
+            assert_clean(p, f'carnet {w}')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(800)
+            ctx.close()

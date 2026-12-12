@@ -28,7 +28,7 @@
   --ruban-bord: oklch(.7 .04 95 / .35);
   --quadrillage: oklch(.6 .05 215 / .16);
   --trait: oklch(.3 .03 135 / .5);
-  --lavis: oklch(.84 .07 145 / .55);
+  --lavis: oklch(.78 .1 145 / .75);
   --lavis-bord: oklch(.66 .09 145 / .5);
   --tache: oklch(.8 .1 75 / .6);
   --bave: oklch(.3 .03 135 / .45);
@@ -41,7 +41,7 @@
   --ruban-bord: oklch(.85 .04 95 / .2);
   --quadrillage: oklch(.82 .04 160 / .07);
   --trait: oklch(.9 .03 135 / .35);
-  --lavis: oklch(.45 .07 150 / .55);
+  --lavis: oklch(.48 .09 150 / .75);
   --lavis-bord: oklch(.6 .09 150 / .45);
   --tache: oklch(.62 .11 75 / .55);
   --bave: oklch(.9 .03 135 / .4);

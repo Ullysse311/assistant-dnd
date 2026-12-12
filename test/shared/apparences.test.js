@@ -58,8 +58,9 @@ test('échelles : 12 marches, la graine à la 9e, de la plus claire à la plus f
 
 test('registre : Topo active par défaut ; les apparences « à venir » existent mais ne sont jamais proposées', () => {
   assert.equal(APPARENCE_DEFAUT, 'topo');
-  assert.deepEqual(apparencesActives().map((a) => a.id), ['topo']);
-  for (const id of ['enseigne', 'carnet', 'taille-douce', 'codex']) {
+  // 4.0 (apparences-b) : L'Enseigne et le Carnet de rôdeur sont actives
+  assert.deepEqual(apparencesActives().map((a) => a.id), ['topo', 'enseigne', 'carnet']);
+  for (const id of ['taille-douce', 'codex']) {
     const a = APPARENCES.find((x) => x.id === id);
     assert.ok(a, id);
     assert.equal(a.etat, 'a-venir');
