@@ -265,12 +265,24 @@ export function analyser(metafile, { dist, root = process.cwd(), lazyFiles = [],
   };
 }
 
-/** index.html assemblé : préchargement des morceaux du socle (la page les demande en même temps que app.js). */
-export function indexHtml(html, preload = [], prefix = 'dist/') {
+/**
+ * index.html assemblé : préchargement des morceaux du socle (la page les demande en même temps que app.js) ; 4.0 (poids) :
+ * feuilles du socle posées juste après app.css (feuilles : [{ f, rang }], la fin d'app.css : composants, correspondance),
+ * marquées data-paquet et data-rang comme celles que core/paquets.js pose, pour que les feuilles tôt des zones se
+ * glissent avant elles.
+ */
+export function indexHtml(html, preload = [], prefix = 'dist/', feuilles = []) {
   const tag = /<script type="module" src="dist\/app\.js"><\/script>/;
   if (!tag.test(html)) throw new Error('web/index.html : balise <script type="module" src="dist/app.js"> introuvable.');
   const links = preload.map((f) => `<link rel="modulepreload" href="${prefix}${f}">`).join('\n');
-  return html.replace(tag, (m) => (links ? `${m}\n${links}` : m));
+  let out = html.replace(tag, (m) => (links ? `${m}\n${links}` : m));
+  const css = feuilles.filter((x) => x?.f);
+  if (css.length) {
+    const app = /<link rel="stylesheet" href="dist\/app\.css">/;
+    if (!app.test(out)) throw new Error('web/index.html : balise <link rel="stylesheet" href="dist/app.css"> introuvable.');
+    out = out.replace(app, (m) => [m, ...css.map((x) => `<link rel="stylesheet" href="${prefix}${x.f}" data-paquet="${x.f}" data-rang="${x.rang}">`)].join('\n'));
+  }
+  return out;
 }
 
 /** Précompression Brotli (qualité 11) et gzip (9) des fichiers donnés, en parallèle : f.br et f.gz à côté de f. */

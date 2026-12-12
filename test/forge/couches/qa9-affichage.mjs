@@ -49,7 +49,9 @@ export function poids(dist, lang = 'fr') {
   const textes = (z) => m?.textes?.[lang]?.[z];
   // la feuille du thème actif part avec le socle : on compte la plus lourde (un fichier par thème ou par famille)
   const theme = Math.max(0, ...Object.values(m?.themes || {}).map((l) => [...new Set(l)].reduce((s, f) => s + taille(f), 0)));
-  const socle = somme([b.entry, ...(b.preload || []), 'app.css', amorce, textes('socle')]) + theme;
+  // 4.0 (poids) : toutes les feuilles que index.html pose d'emblée (app.css et sa fin : composants, correspondance)
+  const feuillesSocle = [...html.matchAll(/<link rel="stylesheet" href="dist\/([^"]+\.css)"/g)].map((x) => x[1]);
+  const socle = somme([b.entry, ...(b.preload || []), 'app.css', ...feuillesSocle, amorce, textes('socle')]) + theme;
   const noyau = somme([...(m?.noyau?.js || []), ...(m?.noyau?.css || []), textes('noyau')]);
   const vues = {};
   const ecrans = {};

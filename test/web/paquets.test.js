@@ -102,6 +102,11 @@ test('indexHtml : préchargement des morceaux du socle juste après app.js ; bal
   assert.match(out, /<script type="module" src="dist\/app\.js"><\/script>\n<link rel="modulepreload" href="dist\/chunks\/chunk-ABC\.js">/);
   assert.equal(indexHtml(html, []), html);
   assert.throws(() => indexHtml('<head></head>', ['x']), /introuvable/);
+  // 4.0 (poids) : la fin d'app.css posée juste après elle, marquée comme les feuilles que core/paquets.js pose
+  const avecCss = '<head>\n<link rel="stylesheet" href="dist/app.css">\n<script type="module" src="dist/app.js"></script>\n</head>';
+  const fin = indexHtml(avecCss, [], 'dist/', [{ f: 'chunks/app-fin-AB.css', rang: 0.5 }]);
+  assert.match(fin, /<link rel="stylesheet" href="dist\/app\.css">\n<link rel="stylesheet" href="dist\/chunks\/app-fin-AB\.css" data-paquet="chunks\/app-fin-AB\.css" data-rang="0\.5">/);
+  assert.throws(() => indexHtml(html, [], 'dist/', [{ f: 'chunks/app-fin-AB.css', rang: 0.5 }]), /app\.css/);
 });
 
 test('analyser : socle (entrée + imports statiques), vues à la demande, vue retombée dans le socle', () => {
@@ -217,6 +222,13 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
     // personnalité (matière, gestes) en un morceau chargé à la demande
     assert.equal(m.apparences.topo.length, 1);
     assert.ok(m.apparences.topo[0].startsWith('chunks/apparence-topo-perso-'), m.apparences.topo[0]);
+    // 4.0 (poids) : la fin d'app.css (composants, correspondance) suit app.css dans la page, mise en cache hors ligne ;
+    // les feuilles tôt des zones (règles sorties des feuilles communes) ont un rang plus petit : elles se glissent avant
+    const fin = /<link rel="stylesheet" href="dist\/app\.css">\n<link rel="stylesheet" href="dist\/(chunks\/app-fin-[A-Z0-9]{8}\.css)" data-paquet="\1" data-rang="0\.5">/.exec(html);
+    assert.ok(fin, 'fin d’app.css juste après elle');
+    assert.ok(b.files.includes(fin[1]));
+    assert.equal(m.rangs[fin[1]], 0.5);
+    for (const f of [...m.noyau.css, ...Object.values(m.vues).flatMap((v) => v.css)]) assert.ok(/-tot-/.test(f) ? m.rangs[f] < 0.5 : m.rangs[f] >= 1, `rang de ${f}`);
     // amorce : en tête de page, mise en cache hors ligne, elle connaît les textes du socle et le noyau
     const am = /<script src="dist\/(chunks\/amorce-[A-Z0-9]{8}\.js)" async><\/script>/.exec(html);
     assert.ok(am && html.indexOf(am[0]) < html.indexOf('rel="stylesheet"'), 'amorce avant les feuilles');

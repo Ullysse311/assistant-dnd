@@ -20,7 +20,7 @@ import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
 import { ecrire as ecrireVuesMcp } from './mcp-apps.mjs';
 import { APPARENCE_DEFAUT } from '../shared/apparences.js';
-import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, classeur, decouperFeuilles, cooccurrence, classesExigees, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -138,8 +138,10 @@ function sourcesDe(metafile) {
 }
 
 /** 3.0 (UX13) : textes d'interface par zone (socle, noyau, vue à la demande), un fichier à empreinte par langue et zone. */
+const TEXTES_PARTAGES = 4;
 function decouperTextes(dicts, sources, zones) {
-  const { parZone } = rangerTextes(Object.keys(dicts.fr), sources, zones);
+  // 4.0 (poids) : une clé lue par quelques vues seulement (au plus TEXTES_PARTAGES) part avec chacune d'elles
+  const { parZone } = rangerTextes(Object.keys(dicts.fr), sources, zones, { partage: TEXTES_PARTAGES });
   const textes = { fr: {}, en: {} };
   const compte = {};
   for (const [zone, cles] of parZone) {
@@ -190,24 +192,43 @@ async function buildCss({ sources, zones, vues }) {
   // 4.0 (apparences-a) : mécanismes communs des apparences (traitements de bloc, héros, portrait généré, gestes) après eux ;
   // 4.0 premium (premium-socle) : la couche de correspondance (anciens noms → rôles du contrat) tout à la fin
   const finApp = ['composants.css', 'ecrans.css', 'traitements.css', 'correspondance.css'].filter((f) => afichiers.includes(f));
-  const parts = [
-    `/* base.css */\n${base}`,
-    ...dansApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),
-    ...styles.filter((f) => zoneStyle.get(f) === SOCLE).map((f) => `/* styles/${f} */\n` + lire(sdir, f)),
-    ...files.filter(commun).map((f) => `/* ${f} */\n` + lire(dir, f)),
-    ...finApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),
+  // 4.0 (poids) : les feuilles communes perdent leurs règles propres au noyau ou à une vue (decouperFeuilles : feuille
+  // « tôt » de la zone, posée juste après app.css, avec des copies des règles qui pourraient lui disputer une propriété ;
+  // une règle dont les copies coûteraient plus qu'elle ne pèse reste dans app.css)
+  const ordre = [
+    { nom: 'base.css', css: base },
+    ...dansApp.map((f) => ({ nom: `styles/apparences/${f}`, css: lire(adir, f) })),
+    ...styles.filter((f) => zoneStyle.get(f) === SOCLE).map((f) => ({ nom: `styles/${f}`, css: lire(sdir, f), decoupable: true })),
+    ...files.filter(commun).map((f) => ({ nom: f, css: lire(dir, f) })),
+    ...finApp.map((f) => ({ nom: `styles/apparences/${f}`, css: lire(adir, f), fin: true })),
   ];
-  const out = await mini(parts.join('\n'));
+  // web/index.html compte comme du code du socle (squelette de la coquille, affiché avant tout module)
+  const sourcesSocle = new Map([...sources, ['web/index.html', fs.readFileSync(path.join(WEB, 'index.html'), 'utf8')]]);
+  // composants : classes stylées par base.css et les feuilles communes des apparences (toujours supposées présentes ensemble)
+  const generiques = new Set([base, ...[...dansApp, ...finApp].map((f) => lire(adir, f))].flatMap((css) => [...classesExigees(css)]));
+  const dec = decouperFeuilles(ordre, classeur(base, sourcesSocle, zones, vues, { baseExigee: true }), cooccurrence(sourcesSocle, generiques));
+  const parts = (fin) => ordre.filter((x) => !!x.fin === fin).map((x) => `/* ${x.nom} */\n${dec.reste.get(x.nom) ?? x.css}`).join('\n');
+  const out = await mini(parts(false));
   fs.mkdirSync(DIST, { recursive: true });
   writeIfChanged(path.join(DIST, 'app.css'), out);
+  // 4.0 (poids) : feuilles de fin (composants, écrans, traitements, correspondance) : un second fichier du socle, posé
+  // par index.html juste après app.css (rang 0.5) ; les feuilles tôt des zones se glissent entre les deux
+  const fin = ecrireMorceau('app-fin', 'css', await mini(parts(true)));
   // feuilles par zone (noyau, vue) : réunies dans l'ordre d'origine ; rang = celui de leur première feuille
   const zonesCss = {};
-  const rangs = {};
+  const rangs = { [fin]: 0.5 };
   const parZone = new Map();
   for (const f of styles) { const z = zoneStyle.get(f); if (z !== SOCLE) { if (!parZone.has(z)) parZone.set(z, []); parZone.get(z).push(f); } }
+  // 4.0 (poids) : feuille « tôt » d'une zone (règles sorties des feuilles communes) : rang < 1, juste après app.css et
+  // avant toute autre feuille de zone (noyau d'abord, puis la vue : l'ordre que decouperFeuilles a vérifié)
+  for (const [z, css] of dec.tot) {
+    const rel = ecrireMorceau(z === Z_NOYAU ? 'noyau-tot' : `vue-${z}-tot`, 'css', await mini(css));
+    (zonesCss[z] ??= []).push(rel);
+    rangs[rel] = z === Z_NOYAU ? 0.1 : 0.2;
+  }
   for (const [z, liste] of parZone) {
     const rel = ecrireMorceau(z === Z_NOYAU ? 'noyau' : `vue-${z}`, 'css', await mini(liste.map((f) => `/* styles/${f} */\n` + lire(sdir, f)).join('\n')));
-    zonesCss[z] = rel;
+    (zonesCss[z] ??= []).push(rel);
     rangs[rel] = rang.get(`styles/${liste[0]}`);
   }
   // thèmes : un fichier par fichier de src/themes (thème ou famille), sauf celui du premier affichage (dans app.css)
@@ -227,11 +248,12 @@ async function buildCss({ sources, zones, vues }) {
     rangs[rel] = f.endsWith('-perso.css') ? ra + 1000 : ra; ra++;
     (apparences[id] ??= []).push(rel);
   }
-  const autres = [...Object.values(zonesCss), ...new Set(Object.values(themes).flat()), ...Object.values(apparences).flat()];
+  const autres = [fin, ...Object.values(zonesCss).flat(), ...new Set(Object.values(themes).flat()), ...Object.values(apparences).flat()];
   let octetsAutres = 0;
-  for (const f of autres) octetsAutres += fs.statSync(path.join(DIST, f)).size;
+  for (const f of autres) if (f !== fin) octetsAutres += fs.statSync(path.join(DIST, f)).size;
   return {
-    themes: files.filter((f) => !commun(f)).length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, apparences, fichiers: autres,
+    themes: files.filter((f) => !commun(f)).length, bytes: out.length + fs.statSync(path.join(DIST, fin)).size, fin, zones: zonesCss, rangs, themesCss: themes, apparences, fichiers: autres,
+    regles: { sorties: dec.sorties, copiees: dec.copiees, sortis: dec.octets.sortis, copies: dec.octets.copies },
     feuilles: { socle: styles.filter((f) => zoneStyle.get(f) === SOCLE).length, ailleurs: styles.length - styles.filter((f) => zoneStyle.get(f) === SOCLE).length },
     octetsAutres,
   };
@@ -309,23 +331,23 @@ async function buildAll() {
   const textFiles = [...Object.values(tx.textes.fr), ...Object.values(tx.textes.en)];
   // amorce : GET /api/me et les textes du socle lancés avant que le socle n'arrive (decoupage.mjs, amorceCode)
   const amorce = ecrireMorceau('amorce', 'js', amorceCode({ fr: tx.textes.fr[SOCLE], en: tx.textes.en[SOCLE] }, {
-    js: pk.noyau?.files || [], css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [],
+    js: pk.noyau?.files || [], css: css.zones[Z_NOYAU] || [],
     textes: { fr: tx.textes.fr[Z_NOYAU], en: tx.textes.en[Z_NOYAU] }, publics: PUBLIC_IDS,
   }, { fichiers: css.themesCss, rangs: css.rangs, auto: autoThemes() }));
   const gone = staleChunks(path.join(DIST, 'chunks'), [amorce, ...pk.files, ...css.fichiers, ...textFiles].filter((f) => f.startsWith('chunks/')).map((f) => f.slice('chunks/'.length)));
   if (gone.length) log(`dist/chunks : ${gone.length} fichier(s) d'un assemblage précédent retiré(s)`);
   // manifeste des paquets (dans index.html : aucune requête de plus) : ce que chaque zone demande, à précharger d'un coup
-  const lazyCss = (id) => (css.zones[id] ? [css.zones[id]] : []);
+  const lazyCss = (id) => css.zones[id] || [];
   const manifeste = {
     v: 1,
-    noyau: pk.noyau ? { js: pk.noyau.files, css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [] } : null,
+    noyau: pk.noyau ? { js: pk.noyau.files, css: css.zones[Z_NOYAU] || [] } : null,
     vues: Object.fromEntries(pk.lazy.map((l) => [l.id, { js: [l.file, ...l.files.filter((f) => f !== l.file)], css: lazyCss(l.id) }])),
     themes: css.themesCss,
     apparences: css.apparences,
     rangs: css.rangs,
     textes: tx.textes,
   };
-  writeIfChanged(path.join(DIST, 'index.html'), manifesteHtml(amorceHtml(indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload), amorce), manifeste));
+  writeIfChanged(path.join(DIST, 'index.html'), manifesteHtml(amorceHtml(indexHtml(fs.readFileSync(path.join(WEB, 'index.html'), 'utf8'), pk.preload, 'dist/', [{ f: css.fin, rang: css.rangs[css.fin] }]), amorce), manifeste));
   // fichiers mis en cache hors ligne par le service worker à son installation : le code, les feuilles et les thèmes ; les
   // textes de la langue utilisée sont préchargés par la page au calme (web/src/core/paquets.js), pas ceux de l'autre
   const files = [...new Set(['app.css', amorce, ...pk.files, ...css.fichiers])].sort();
@@ -344,7 +366,7 @@ async function buildAll() {
   else z = await precompress(compressible);
   const lazyKo = pk.lazy.reduce((s, l) => s + l.octets, 0);
   const texteSocle = fs.statSync(path.join(DIST, tx.textes.fr.socle || tx.textes.fr[SOCLE] || 'i18n-fr.json')).size;
-  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes, ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s), ${vuesMcp.vues} vue(s) MCP Apps (${(vuesMcp.octets / 1024).toFixed(0)} Ko)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
+  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css et sa fin ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes dont ${css.regles.sorties} règles sorties vers leur zone, ${(css.regles.sortis / 1024).toFixed(0)} Ko, ${css.regles.copiees} recopiées pour la cascade, ${(css.regles.copies / 1024).toFixed(0)} Ko ; ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s), ${vuesMcp.vues} vue(s) MCP Apps (${(vuesMcp.octets / 1024).toFixed(0)} Ko)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
 }
 
 try {
