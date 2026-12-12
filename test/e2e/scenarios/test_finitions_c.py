@@ -234,3 +234,154 @@ def t_creature_decouverte(b):
         p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto', motion: s.motion || 'normal' })", savedR)
         p.wait_for_timeout(800)
         cN.close(); cR.close()
+
+
+# ------------------------------------------------------------ passage : murs fins et portes arrêtent le jeton d'un joueur
+PC, PR, PS = 12, 8, 40            # carte 12 × 8 cases de 40
+PW, PH = PC * PS, PR * PS
+PORTE = 'v%d' % (3 * (PC + 1) + 6)  # bord gauche de la case (6, 3) : mur est de la pièce
+BARRE = 'Un mur ou une porte fermée barre le passage.'
+
+
+def _rle(s):
+    out, i = [], 0
+    while i < len(s):
+        j = i
+        while j < len(s) and s[j] == s[i]:
+            j += 1
+        out.append(s[i] + (str(j - i) if j - i > 1 else ''))
+        i = j
+    return ''.join(out)
+
+
+def _plan_piece():
+    """Une pièce de (1, 1) à (5, 6) : murs fins sur son pourtour, une porte fermée sur le mur est (ligne 3)."""
+    ev, eh = ['_'] * (PR * (PC + 1)), ['_'] * ((PR + 1) * PC)
+    for r in range(1, 7):
+        ev[r * (PC + 1) + 1] = 'w'
+        ev[r * (PC + 1) + 6] = 'd' if r == 3 else 'w'
+    for c in range(1, 6):
+        eh[1 * PC + c] = 'w'
+        eh[7 * PC + c] = 'w'
+    return {'v': 1, 'eh': _rle(''.join(eh)), 'ev': _rle(''.join(ev))}
+
+
+def _case(c, r):
+    return [c * PS + PS / 2, r * PS + PS / 2]
+
+
+def _ecran(p, c, r):
+    """Point de l'écran du centre de la case (c, r), zoom et déplacement de la carte compris."""
+    box = p.locator('.ct-pz .mj-pz-layer').bounding_box()
+    return box['x'] + box['width'] * (c + .5) / PC, box['y'] + box['height'] * (r + .5) / PR
+
+
+def _glisse(p, cases, steps=8, pause=0):
+    """Glisse à la souris le long des cases données (la première : le jeton saisi)."""
+    p.locator('.ct-pz').scroll_into_view_if_needed(); settle(p, 150)
+    p.mouse.move(*_ecran(p, *cases[0]))
+    p.mouse.down()
+    for c in cases[1:]:
+        p.mouse.move(*_ecran(p, *c), steps=steps)
+        if pause:
+            p.wait_for_timeout(pause)
+    p.mouse.up()
+    settle(p, 700)
+
+
+def _cellule(p, B, mid):
+    t = next(t for t in api(p, 'GET', f'{B}/entries/{mid}/board')['body']['board']['tokens'] if t['id'] == 'tobin')
+    return [int(t['x'] // PS), int(t['y'] // PS)]
+
+
+def _barre_vu(p):
+    p.wait_for_function('(m) => [...document.querySelectorAll(".toast")].some((t) => t.textContent.includes(m))', arg=BARRE, timeout=5000)
+    p.evaluate('() => document.querySelectorAll(".toast").forEach((t) => t.remove())')
+
+
+@test('finitions-c : un joueur ne fait pas franchir à son jeton une porte fermée ni un mur fin (glisser, flèches, serveur) ; la porte ouverte, il passe ; le MJ passe outre', real=True)
+def t_passage(b):
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    pn.errors.clear()
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    m = api(pn, 'POST', f'{B}/entries', {'type': 'map', 'title': 'Corps de garde', 'visibility': 'group', 'data': {
+        'grid': {'kind': 'square', 'cols': PC, 'rows': PR, 'cell': PS, 'ox': 0, 'oy': 0, 'cells': _rle('.' * (PC * PR))},
+        'width': PW, 'height': PH, 'plan': _plan_piece()}})
+    assert m['status'] == 201, m
+    mid = m['body']['id']
+    cj = None
+    try:
+        tob = next(c for c in api(pn, 'GET', f'{B}/characters')['body']['items'] if c['name'].startswith('Tobin') and c.get('ownerName') == 'Julien')
+        tok = {'id': 'tobin', 'k': 'pc', 'name': 'Tobin', 'size': 'M', 'ctrl': tob['ownerId'], 'charId': tob['id'], 'x': _case(5, 3)[0], 'y': _case(5, 3)[1]}
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'add', 'tokens': [tok]})['status'] == 200
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'settings', 'playersMove': True})['status'] == 200
+
+        cj, pj = new_page(b, w=1366, h=900, real=True)
+        login(pj, 'julien'); settle(pj, 400)
+        pj.errors.clear()   # la page de connexion demande la session avant de se connecter (401 attendu)
+        go(pj, f'#/c/{cid}/carte/{mid}')
+        pj.wait_for_selector('.ct-tok.k-pc[data-grab]', timeout=10000); settle(pj, 600)
+        assert pj.locator('.pl-door').count() == 1
+        # ---- porte fermée : le glisser à travers la porte ramène le jeton, avec le message ; rien n'est enregistré
+        _glisse(pj, [(5, 3), (8, 3)])
+        _barre_vu(pj)
+        assert _cellule(pj, B, mid) == [5, 3]
+        shot(pj, 'finitions-c-passage-barre-1366')
+        # au clavier : flèche droite vers la porte fermée, même refus (le jeton revenu reste choisi : sa carte est ouverte)
+        if pj.locator('.ct-tokcard').count() == 0:
+            pj.locator('.ct-tok.k-pc').click(); settle(pj, 300)
+        pj.wait_for_selector('.ct-tokcard', timeout=4000)
+        pj.locator('.ct-tok.k-pc').focus()
+        pj.keyboard.press('ArrowRight'); settle(pj, 600)
+        _barre_vu(pj)
+        assert _cellule(pj, B, mid) == [5, 3]
+        # le serveur refuse de lui-même (un client qui ne contrôlerait rien) : 409 « blocked »
+        r = api(pj, 'POST', f'{B}/entries/{mid}/board', {'op': 'move', 'id': 'tobin', 'x': _case(8, 3)[0], 'y': _case(8, 3)[1]})
+        assert r['status'] == 409 and r['body']['error']['code'] == 'blocked', r
+        assert r['body']['error']['message'] == BARRE, r
+        settle(pj, 200)
+        pj.errors[:] = [e for e in pj.errors if 'status of 409' not in e]   # refus voulu ci-dessus
+        # dans la pièce : libre (flèche bas)
+        pj.locator('.ct-tok.k-pc').focus()
+        pj.keyboard.press('ArrowDown'); settle(pj, 800)
+        assert _cellule(pj, B, mid) == [5, 4]
+        pj.keyboard.press('ArrowUp'); settle(pj, 800)
+        assert _cellule(pj, B, mid) == [5, 3]
+
+        # ---- le MJ ouvre la porte en direct : le joueur la franchit
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'door', 'edges': [PORTE], 'state': 'o'})['status'] == 200
+        pj.wait_for_selector('.pl-leaf', state='attached', timeout=8000); settle(pj, 300)
+        _glisse(pj, [(5, 3), (8, 3)])
+        assert _cellule(pj, B, mid) == [8, 3], 'par la porte ouverte'
+        # tout droit à travers le mur (pas par la porte) : refusé
+        _glisse(pj, [(8, 3), (3, 5)])
+        _barre_vu(pj)
+        assert _cellule(pj, B, mid) == [8, 3]
+        # le même but en passant par la porte : les cases du glisser sont envoyées, le serveur les vérifie une à une
+        _glisse(pj, [(8, 3), (7, 3), (6, 3), (4, 3), (3, 5)])
+        assert _cellule(pj, B, mid) == [3, 5], 'contourné par la porte ouverte'
+
+        # ---- vision activée, porte refermée : le glisser envoie la case visée toutes les 250 ms ; il s'arrête devant la porte
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'vision', 'on': True, 'ambient': 'bright'})['status'] == 200
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'door', 'edges': [PORTE], 'state': None})['status'] == 200
+        pj.wait_for_selector('.pl-leaf', state='detached', timeout=8000); settle(pj, 400)
+        _glisse(pj, [(3, 5), (4, 4), (5, 3), (7, 3), (9, 3)], steps=6, pause=320)
+        _barre_vu(pj)
+        c, r = _cellule(pj, B, mid)
+        assert 1 <= c <= 5 and 1 <= r <= 6, f'le jeton reste dans la pièce : {(c, r)}'
+        shot(pj, 'finitions-c-passage-vision-1366')
+
+        # ---- le MJ passe outre : il pose le jeton de l'autre côté de la porte fermée
+        r = api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'move', 'id': 'tobin', 'x': _case(8, 3)[0], 'y': _case(8, 3)[1]})
+        assert r['status'] == 200, r
+        assert _cellule(pj, B, mid) == [8, 3]
+        assert_clean(pj, 'passage joueur')
+        assert_clean(pn, 'passage MJ')
+    finally:
+        api(pn, 'DELETE', f'{B}/entries/{mid}')
+        if cj:
+            cj.close()
+        cn.close()
