@@ -16,8 +16,8 @@
 /* 2 et plus : courbes de niveau en filigrane dans les blocs héroïques */
 [data-apparence="topo"]:is([data-matiere="2"], [data-matiere="3"]) :is(.heros, .card.heros) { position: relative; isolation: isolate; overflow: hidden; }
 [data-apparence="topo"]:is([data-matiere="2"], [data-matiere="3"]) :is(.heros, .card.heros)::after {
-  content: ""; position: absolute; z-index: -1; right: -40px; top: -20px; width: 520px; height: 260px; pointer-events: none;
-  background: var(--action-bord); opacity: .55; mask: var(--courbes) right top / contain no-repeat; -webkit-mask: var(--courbes) right top / contain no-repeat;
+  content: ""; position: absolute; z-index: -1; right: -40px; top: -20px; width: min(520px, 70%); height: 260px; pointer-events: none;
+  background: var(--action-bord); opacity: .4; mask: var(--courbes) right top / contain no-repeat; -webkit-mask: var(--courbes) right top / contain no-repeat;
 }
 /* 3 : aussi dans l'en-tête de chaque écran */
 [data-apparence="topo"][data-matiere="3"] .view-h { position: relative; isolation: isolate; }

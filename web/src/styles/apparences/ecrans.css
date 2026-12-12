@@ -144,3 +144,67 @@
 :root .ccard:hover { border-color: var(--action); box-shadow: var(--elev-2); }
 :root .ccard.cv-off::before { filter: grayscale(1); }
 :root .wide-auth > .row { justify-content: flex-start; }
+
+/* ------------------------------------------------------------ Réglages → Apparence (views/_apparence-reglages.js) */
+:root .ap-apercus { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--esp-3); }
+:root .ap-apercu {
+  margin: 0; display: grid; gap: var(--esp-2); padding: var(--esp-3); border-radius: var(--r-3); background: var(--fond);
+  color: var(--texte); border: 1px solid var(--bord); font-family: var(--police-texte);
+}
+:root .ap-apercu figcaption { font-size: var(--t-xs); font-weight: 600; color: var(--texte-2); }
+:root .ap-fiche { display: grid; gap: var(--esp-2); padding: var(--esp-3); margin: 0; }
+:root .ap-tete { display: flex; flex-direction: column; }
+:root .ap-nom { font-family: var(--police-titre); font-size: var(--t-l); line-height: var(--ht-titre, 1.15); }
+:root .ap-classe { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-pv { display: flex; align-items: baseline; gap: var(--esp-1); }
+:root .ap-pv-n { font-family: var(--police-chiffres); font-size: var(--t-3xl); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+:root .ap-pv-m { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-barre { height: 8px; border-radius: var(--r-1); background: var(--pv-piste); overflow: hidden; }
+:root .ap-barre i { display: block; height: 100%; width: 79%; background: var(--pv); }
+:root .ap-cars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-1); }
+:root .ap-cars span { display: flex; flex-direction: column; align-items: center; padding: var(--esp-1); border: 1px solid var(--bord); border-radius: var(--r-2); background: var(--surface); }
+:root .ap-cars small { font-size: var(--t-xs); color: var(--texte-2); font-weight: 600; }
+:root .ap-cars b { font-size: var(--t-l); font-variant-numeric: tabular-nums; }
+:root .ap-actes { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; }
+:root .ap-actes .btn { pointer-events: none; }
+:root .ap-carte {
+  position: relative; height: 96px; border-radius: var(--r-2); overflow: hidden; border: 1px solid var(--bord);
+  background: color-mix(in oklch, var(--action) 10%, var(--surface));
+}
+:root .ap-carte::before {
+  content: ""; position: absolute; inset: 0; background: var(--action-bord);
+  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) 40% 50% / 560px auto no-repeat;
+  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) 40% 50% / 560px auto no-repeat;
+}
+:root .ap-piste { position: absolute; left: 12%; right: 30%; top: 58%; height: 0; border-top: 3px dashed var(--marque); transform: rotate(-8deg); }
+:root .ap-jeton {
+  position: absolute; right: 26%; top: 38%; width: 22px; height: 22px; border-radius: var(--r-plein);
+  background: var(--joueur-1); box-shadow: 0 0 0 2px var(--surface), var(--elev-1);
+}
+:root .ap-choix { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--esp-2); }
+:root .ap-carte-choix {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--esp-3); align-items: center;
+  padding: var(--esp-3); border-radius: var(--r-3); border: 1px solid var(--bord-2); background: var(--surface); cursor: pointer;
+}
+:root .ap-carte-choix input { position: absolute; opacity: 0; pointer-events: none; }
+:root .ap-carte-choix:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); background: var(--action-doux); }
+:root .ap-carte-choix:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+:root .ap-carte-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:root .ap-carte-t b { font-family: var(--police-titre); font-size: var(--t-m); }
+:root .ap-carte-t small { font-size: var(--t-s); color: var(--texte-2); }
+:root .ap-vignette {
+  display: grid; grid-template-rows: 10px 1fr; gap: 4px; width: 64px; height: 48px; padding: 6px; border-radius: var(--r-2);
+  background: var(--fond); border: 1px solid var(--bord-2);
+}
+:root .ap-vignette i { display: block; border-radius: var(--r-1); background: var(--surface); box-shadow: inset 0 0 0 1px var(--bord); }
+:root .ap-vignette i:first-child { background: var(--balise, var(--marque)); box-shadow: none; width: 24px; height: 6px; }
+:root .ap-vignette i:last-child { background: var(--action); width: 50%; height: 8px; box-shadow: none; }
+:root .ap-accents { display: flex; flex-wrap: wrap; gap: var(--esp-2); }
+:root .ap-accent {
+  position: relative; display: inline-flex; align-items: center; gap: var(--esp-2); min-height: 44px; padding: 0 var(--esp-3) 0 var(--esp-2);
+  border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); cursor: pointer; font-size: var(--t-s); font-weight: 600;
+}
+:root .ap-accent input { position: absolute; opacity: 0; pointer-events: none; }
+:root .ap-pastille { width: 24px; height: 24px; border-radius: var(--r-plein); background: var(--action); box-shadow: inset 0 0 0 1px var(--bord-fort); }
+:root .ap-accent:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+:root .ap-accent:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }

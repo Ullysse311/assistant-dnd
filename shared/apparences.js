@@ -223,6 +223,17 @@ export function nettoyerLook(v) {
 }
 
 /**
+ * Préférence d'apparence du joueur, nettoyée : `prefs.look`, ou à défaut l'ancien `prefs.theme` traduit (et l'ancienne
+ * densité). Sert aux réglages (valeurs cochées) et à resoudre().
+ * @param {{ look?: any, theme?: string, density?: string }} [prefs]
+ */
+export function lookDesPrefs(prefs = {}) {
+  if (prefs.look) return nettoyerLook(prefs.look);
+  const ancien = depuisAncienTheme(prefs.theme) || depuisAncienTheme('auto');
+  return nettoyerLook({ jour: ancien.apparence, mode: ancien.mode, accent: ancien.accent, densite: prefs.density === 'compact' ? 'compacte' : 'normale' });
+}
+
+/**
  * Apparence effective : préférences du joueur (look, ou à défaut l'ancien `theme` traduit), personnage actif dont le
  * joueur suit le thème, mode de l'appareil et heure. Rend ce que core/theme.js pose sur <html>.
  * @param {{ look?: any, theme?: string, themeFollowsCharacter?: boolean, density?: string }} prefs
@@ -231,7 +242,7 @@ export function nettoyerLook(v) {
  */
 export function resoudre(prefs = {}, personnage = null, env = {}) {
   const ancien = depuisAncienTheme(prefs.theme) || depuisAncienTheme('auto');
-  const look = nettoyerLook(prefs.look || { jour: ancien.apparence, mode: ancien.mode, accent: ancien.accent, densite: prefs.density === 'compact' ? 'compacte' : 'normale' });
+  const look = lookDesPrefs(prefs);
   let { mode, accent } = look;
   let embleme = prefs.look ? 'sceau' : ancien.embleme;
   const perso = prefs.themeFollowsCharacter && personnage?.theme ? depuisAncienTheme(personnage.theme) : null;

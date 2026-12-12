@@ -189,4 +189,4 @@ mq?.addEventListener?.('change', () => {
   if (lastWanted.prefs) { currentLook = null; apply(lastWanted.prefs, lastWanted.character); }
 });
 // mode « horaire » : revu toutes les dix minutes
-if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(() => { if (lastWanted.prefs?.look?.mode === 'horaire') { currentLook = null; apply(lastWanted.prefs, lastWanted.character); } }, 600000);
+if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(() => { if (lastWanted.prefs?.look?.mode === 'horaire') { currentLook = null; apply(lastWanted.prefs, lastWanted.character); } }, 600000)?.unref?.();

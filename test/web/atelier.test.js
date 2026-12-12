@@ -27,50 +27,51 @@ const themesDir = new URL('../../web/src/themes/', import.meta.url);
 const css = (f) => fs.readFileSync(new URL(f, themesDir), 'utf8');
 const base = css('base.css');
 
-test('familles : huit fichiers, chaque thème déclaré dans le fichier de sa famille et nulle part ailleurs', () => {
-  const files = fs.readdirSync(themesDir).filter((f) => f.endsWith('.css') && f !== 'base.css').map((f) => f.slice(0, -4)).sort();
-  assert.deepEqual(files, [...FAMILLES].sort());
+// 4.0 (socle-v4) : les familles de thèmes cèdent la place aux apparences (shared/apparences.js) ; chaque ancien thème se
+// traduit en (apparence, mode, accent, emblème), et chaque apparence active a son fichier de jetons et sa feuille de personnalité.
+const appDir = new URL('../../web/src/styles/apparences/', import.meta.url);
+const acss = (f) => fs.readFileSync(new URL(f, appDir), 'utf8');
+const { apparencesActives, depuisAncienTheme, estActive } = await import('../../shared/apparences.js');
+
+test('apparences : un fichier de jetons et une feuille de personnalité par apparence active ; chaque ancien thème traduit', () => {
+  assert.deepEqual(fs.readdirSync(themesDir).filter((f) => f.endsWith('.css')), ['base.css'], 'plus de feuille par famille');
+  const fichiers = fs.readdirSync(appDir);
+  for (const a of apparencesActives()) {
+    assert.ok(fichiers.includes(`${a.id}.css`), `${a.id}.css`);
+    assert.ok(fichiers.includes(`${a.id}-perso.css`), `${a.id}-perso.css`);
+  }
   for (const t of THEMES) {
     assert.ok(FAMILLES.includes(t.famille), `${t.id} : famille ${t.famille}`);
     assert.equal(familleOf(t.id), t.famille);
-    const where = files.filter((f) => new RegExp(`\\.theme-${t.id}\\b(?!-)`).test(css(f + '.css')));
-    assert.deepEqual(where, [t.famille], `${t.id} déclaré dans ${where}`);
-  }
-  // le chef de file porte le nom de sa famille
-  for (const f of FAMILLES) assert.equal(familleOf(f), f);
-});
-
-test('jetons Atelier : profondeur, grille de 4 px, ornements, typographie ; chaque famille fixe ses encres et ses polices', () => {
-  for (const v of ['--prof-0', '--prof-1', '--prof-2', '--prof-3', '--prof-4', '--esp-1', '--esp-4', '--esp-12', '--matiere', '--matiere-carte', '--or', '--cire', '--font-sc', '--grave-clair', '--teinte', '--chroma']) assert.match(base, new RegExp(`${v}:`), v);
-  assert.match(base, /@supports not \(color: oklch\(0 0 0\)\)/, 'repli sRGB pour les navigateurs sans OKLCH');
-  for (const f of FAMILLES) {
-    const c = css(f + '.css');
-    for (const v of ['--bg:', '--surface:', '--ink:', '--muted:', '--brand:', '--brand-ink:', '--font-title:', '--font-body:', 'color-scheme:']) assert.ok(c.includes(v), `${f} : ${v}`);
+    const l = depuisAncienTheme(t.id);
+    assert.ok(l && estActive(l.apparence), `${t.id} traduit vers une apparence active`);
+    assert.equal(l.mode, t.dark ? 'nuit' : 'jour', `${t.id} : mode`);
   }
 });
 
-test('grains (VP2) : sur une surface claire au plus 6 % d’opacité ; sur une surface sombre, encre sombre et 45 % au plus', () => {
-  const grains = Object.fromEntries([...base.matchAll(/--(grain-[a-z]+): url\("([^"]+)"\)/g)].map((m) => [m[1], m[2]]));
-  assert.ok(Object.keys(grains).length >= 6, Object.keys(grains).join(' '));
-  const maxAlpha = (svg) => Math.max(...[...svg.matchAll(/feColorMatrix values='([^']+)'/g)].map((m) => { const v = m[1].trim().split(/\s+/).map(Number); return v[15] + v[19]; }));
-  const ink = (svg) => Math.max(...[...svg.matchAll(/feColorMatrix values='([^']+)'/g)].flatMap((m) => { const v = m[1].trim().split(/\s+/).map(Number); return [v[4], v[9], v[14]]; }));
-  for (const f of FAMILLES) {
-    const c = css(f + '.css');
-    const light = /color-scheme: light/.test(c);
-    const g = /--matiere-carte: var\(--(grain-[a-z]+)\)/.exec(c)?.[1];
-    if (!g) continue;
-    assert.ok(grains[g], `${f} : ${g} défini`);
-    if (light) assert.ok(maxAlpha(grains[g]) <= 0.06 + 1e-9, `${f} : ${g} trop visible (${maxAlpha(grains[g])})`);
-    else assert.ok(maxAlpha(grains[g]) <= 0.45 && ink(grains[g]) <= 0.3, `${f} : ${g} (opacité ${maxAlpha(grains[g])}, encre ${ink(grains[g])})`);
+test('jetons du contrat : échelles communes au socle ; chaque apparence fixe ses rôles, ses rayons, ses polices, son mouvement', () => {
+  const socle = acss('socle.css');
+  for (const v of ['--esp-1', '--esp-4', '--esp-8', '--t-xs', '--t-m', '--t-4xl', '--dur-1', '--dur-3', '--h-ctrl', '--mesure']) assert.match(socle, new RegExp(`${v}:`), v);
+  for (const v of ['--prof-0', '--prof-4', '--matiere', '--teinte', '--chroma']) assert.match(base, new RegExp(`${v}:`), `base.css : ${v}`);
+  for (const a of apparencesActives()) {
+    const c = acss(a.id + '.css');
+    for (const v of ['--fond:', '--surface:', '--texte:', '--texte-2:', '--texte-3:', '--action:', '--sur-action:', '--marque:', '--danger:', '--pv:', '--joueur-8:', '--r-1:', '--r-2:', '--r-3:', '--elev-0:', '--elev-3:', '--police-titre:', '--police-texte:', '--courbe:', '--courbe-sortie:']) assert.ok(c.includes(v), `${a.id} : ${v}`);
   }
 });
 
-test('polices (VP16) : seulement celles que nomment les familles, chacune servie', () => {
-  const faces = fs.readFileSync(new URL('../../web/fonts/fonts.css', import.meta.url), 'utf8');
+test('matière (4.0) : les grains restent au socle, aucune apparence ne pose de grain sous le texte', () => {
+  const grains = [...base.matchAll(/--(grain-[a-z]+): url\("([^"]+)"\)/g)].map((m) => m[1]);
+  assert.ok(grains.length >= 6, grains.join(' '));
+  for (const a of apparencesActives()) for (const f of [`${a.id}.css`, `${a.id}-perso.css`]) assert.doesNotMatch(acss(f), /var\(--grain-/, f);
+});
+
+test('polices (VP16, 4.0) : seulement celles que nomment les apparences, chacune servie', () => {
+  const faces = fs.readdirSync(new URL('../../web/fonts/', import.meta.url)).filter((f) => /^fonts(-[a-z-]+)?\.css$/.test(f))
+    .map((f) => fs.readFileSync(new URL('../../web/fonts/' + f, import.meta.url), 'utf8')).join('\n');
   const served = new Set([...faces.matchAll(/font-family:'([^']+)'/g)].map((m) => m[1]));
-  const named = new Set(FAMILLES.flatMap((f) => [...css(f + '.css').matchAll(/--font-[a-z-]+: "([^"]+)"/g)].map((m) => m[1])));
+  const named = new Set(apparencesActives().flatMap((a) => [...acss(a.id + '.css').matchAll(/--police-[a-z-]+: "([^"]+)"/g)].map((m) => m[1])));
   for (const n of named) assert.ok(served.has(n), `police nommée mais absente : ${n}`);
-  for (const s of served) assert.ok(named.has(s), `police servie mais nommée par aucune famille : ${s}`);
+  for (const s of served) assert.ok(named.has(s), `police servie mais nommée par aucune apparence : ${s}`);
   assert.ok(served.size <= 13, `${served.size} polices`);
 });
 
