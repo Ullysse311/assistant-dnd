@@ -79,14 +79,15 @@ export function portraitHtml(ctx, c, cls = '') {
   return corePortrait(c, { taille: /\besp-plg\b/.test(cls) ? 'l' : 'm', cid: ctx.cid, cls });
 }
 /**
- * En-tête « parchemin vivant » (3.1, VP9) : grand portrait encadré selon le niveau, ruban du niveau (le métal du cadre
+ * En-tête « parchemin vivant » (3.1, VP9) : grand portrait encadré selon le niveau, pastille du niveau (le métal du cadre
  * dit en toutes lettres pour les lecteurs d'écran), emblème de la classe principale devant la ligne de classe.
  */
 function enteteHtml(ctx, c, d) {
   const { esc } = ctx;
   const n = niveauDe(c) || d.level || 0;
   const metal = cadreDuNiveau(n);
-  const ruban = n ? `<span class="fss-ruban" data-cadre="${metal}" title="${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}"><span aria-hidden="true">${esc(ctx.t('fss.h.lvl', { n }))}</span><span class="sr">${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}</span></span>` : '';
+  // 4.0 premium : une pastille au chiffre du niveau (le niveau et le métal du cadre restent dits en toutes lettres)
+  const ruban = n ? `<span class="fss-ruban" data-cadre="${metal}" title="${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}"><span aria-hidden="true">${n}</span><span class="sr">${esc(ctx.t('fss.pt.frame', { metal: ctx.t('fss.pt.metal.' + metal), n }))}</span></span>` : '';
   return `<span class="fss-h-pt">${portraitHtml(ctx, c, 'esp-plg')}${ruban}</span>`;
 }
 /**

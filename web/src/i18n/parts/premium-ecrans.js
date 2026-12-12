@@ -14,6 +14,7 @@ const fr = {
   'pe.ech.jours': '{j} jours de marche',
   'pe.ech.jour': '{j} jour de marche',
   'pe.ech.case1': '1 case (soit {m} m)',
+  'pe.encart.voir': 'Voir sur la carte',
 };
 const en = {
   'pe.heros.label': 'The company’s map',
@@ -28,5 +29,6 @@ const en = {
   'pe.ech.jours': '{j} days of travel',
   'pe.ech.jour': '{j} day of travel',
   'pe.ech.case1': '1 square ({ft} ft)',
+  'pe.encart.voir': 'See on the map',
 };
 export default { fr, en };

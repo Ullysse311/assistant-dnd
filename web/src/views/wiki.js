@@ -21,6 +21,7 @@ import { listEntryHtml } from './_listes.js';
 import { srdRef, peekAttr } from './_peek.js';
 import { pollCardHtml } from './_sondage.js'; // sondage éclair (2.8) : sa fiche montre le sondage, pas une page vide
 import { typingHtml } from './_presence.js'; // 2.13 (BK1) : « … écrit » sous les commentaires
+import { encartCarte } from './_soir-heros.js'; // 4.0 premium : encart de carte (lieu, PNJ)
 import { lettrineHtml, inkFresh } from '../core/motion-encre.js'; // 3.0 (VP20) : lettrine enluminée, encre qui sèche
 import { feedback } from '../core/motion.js';
 import { tier, wikiSplit } from '../core/mise-en-page.js'; // 3.0 (UX3, UX4) : maître-détail à partir de la tablette
@@ -442,7 +443,10 @@ function pageView(ctx, id) {
     : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}${voiceEntryHtml(ctx, e)}
       <div class="prose wk-body">${e.body ? lettrineHtml(mdEntry(ctx, e), e.id) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
-  const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
+  // 4.0 premium (premium-ecrans) : la carte situe le lieu, ou le lieu d'un PNJ (nom visible de la table sur une carte publiée)
+  const ouEst = e.type === 'place' ? e.title : e.type === 'npc' && typeof d.place === 'string' && !(ID_RE.test(d.place) && d.place.length === 12) ? d.place : '';
+  const encart = !ed && ouEst ? encartCarte(ctx, ouEst) : '';
+  const aside = `<aside class="wk-aside" aria-label="${th('wiki.aside')}">${encart}${W.privatePanel(ctx, e)}${linksHtml(ctx, e)}${dangerHtml(ctx, e)}</aside>`;
   const social = `<div class="wk-social">${testimoniesHtml(ctx, e)}${commentsHtml(ctx, e)}</div>`;
   return `<div class="wk-page" data-key="page-${esc(e.id)}">${head}<div class="wk-content">${content}</div>${aside}${social}</div>`;
 }

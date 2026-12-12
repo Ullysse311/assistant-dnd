@@ -24,3 +24,144 @@
 .fd-col .esp-skills { grid-template-columns: minmax(0, 1fr); }
 .view-fiche .fd-col .esp-vitals .esp-hp-n { font-size: var(--fs-3, 1.5rem); }
 @media print { .esp-grid.fd-cols { display: block; } .fd-col { display: block; } }
+
+/* ============================================================ 4.0 premium (chantier premium-ecrans)
+   La fiche comme le prototype (design/premium/prototype, planche 02-fiche-atlas-jour) : une seule lecture, vitaux,
+   caractéristiques, actions, puis le détail. Le nom en serif, tout le reste dans la sans de l'outil ; les chiffres en
+   chiffres alignés. Le bloc des PV et les caractéristiques sont des tuiles posées (surface, ombre --e-1) ; les autres
+   sections sont des listes à plat sous un titre (plus de carte dans la carte). Mêmes sections, mêmes boutons, mêmes
+   data-a : seule la matière change. Remplace aussi fiche-parchemin.css (ruban de métal, gemmes, reflets retirés). */
+:root .view-fiche { --fp-tuile: var(--surface); }
+
+/* ── en-tête : portrait en tuile arrondie, pastille du niveau, nom en serif ── */
+.view-fiche .fd-fiche-h { align-items: center; gap: var(--s-5); margin: var(--s-4) 0 var(--s-6); }
+.view-fiche .fd-fiche-h .perso-h { display: flex; align-items: center; gap: var(--s-5); min-width: 0; flex: 1 1 auto; }
+.fss-h-pt { position: relative; flex: none; display: inline-grid; }
+.fd-fiche-h .fss-h-pt .pt.esp-plg { width: 72px; height: 72px; --pt-e: 0px; border-radius: var(--r-4); overflow: hidden; box-shadow: var(--e-1); }
+@media (min-width: 900px) { .fd-fiche-h .fss-h-pt .pt.esp-plg { width: 88px; height: 88px; } }
+.fss-ruban { position: absolute; right: -6px; bottom: -6px; z-index: 1; min-width: 24px; height: 24px; padding: 0 7px; display: inline-grid; place-items: center;
+  border-radius: var(--r-plein); background: var(--surface); color: var(--text); box-shadow: var(--e-2); font: 600 var(--t-12)/1 var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root .view-fiche .fd-fiche-h h1 { margin: 0; font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: var(--t-40);
+  line-height: 1.08; letter-spacing: -0.018em; color: var(--text); text-wrap: balance; }
+:root .view-fiche .fd-fiche-h h1::before, :root .view-fiche .fd-fiche-h h1::after { content: none; display: none; }
+.view-fiche .fd-classline { margin: var(--s-1) 0 0; font-size: var(--t-15); color: var(--text-2); }
+.fss-emb { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-inline-end: .3em; color: var(--text-3); }
+.view-fiche .esp-epitaph { font-family: var(--serif); font-style: italic; color: var(--text-2); }
+
+/* ── sections : un titre (sans, 17 px), puis le contenu à plat ── */
+:root .view-fiche .esp-card:not(.esp-vitals):not(.fd-secs-note) { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root .view-fiche .esp-card:not(.esp-vitals)::before, :root .view-fiche .esp-card:not(.esp-vitals)::after { content: none; }
+:root .view-fiche .esp-card > .card-h { margin: 0 0 var(--s-3); padding: 0 0 var(--s-2); border-bottom: 1px solid var(--line); min-height: 36px; }
+:root .view-fiche .esp-card > .card-h h2 { display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; font-family: var(--sans); font-size: var(--t-17); font-weight: 600; letter-spacing: -0.005em; color: var(--text); text-transform: none; }
+:root .view-fiche .esp-card > .card-h h2 .ic { width: 18px; height: 18px; color: var(--text-3); }
+.view-fiche .fd-col { gap: var(--s-8); }
+.view-fiche .esp-grid.fd-cols { column-gap: var(--s-8); row-gap: var(--s-6); }
+.view-fiche .fd-folded h2 { margin: 0; }
+.view-fiche .fd-fold { width: 100%; min-height: 44px; display: flex; align-items: center; gap: var(--s-2); padding: 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text-2); font: 600 var(--t-15) var(--sans); text-align: left; cursor: pointer; }
+.view-fiche .fd-fold .fd-fold-chev { margin-left: auto; color: var(--text-3); }
+
+/* ── vitaux : la tuile des PV, le chiffre en héros ── */
+:root .view-fiche .esp-vitals.esp-vitals { padding: var(--s-5) var(--s-6) var(--s-6); background: var(--fp-tuile); border: 0; border-radius: var(--r-4); box-shadow: var(--e-1); }
+:root .view-fiche .esp-vitals.esp-vitals::before, :root .view-fiche .esp-vitals.esp-vitals::after { content: none; }
+:root .view-fiche .esp-vitals > .card-h { margin: 0 0 var(--s-2); padding: 0; border: 0; min-height: 0; }
+:root .view-fiche .esp-vitals > .card-h h2 { font-size: var(--t-13); font-weight: 500; color: var(--text-3); }
+:root .view-fiche .esp-vitals > .card-h h2 .ic { width: 16px; height: 16px; }
+:root .view-fiche .esp-vitals .g1-acpill { min-height: 32px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-plein); background: var(--surface-2); color: var(--text); font: 600 var(--t-13) var(--sans); font-variant-numeric: tabular-nums; box-shadow: none; }
+:root .view-fiche .esp-hpblock { gap: var(--s-3); }
+:root .view-fiche .esp-hpblock .hp { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+:root .view-fiche .esp-hpblock .esp-hp-n, :root .view-fiche .fd-col .esp-vitals .esp-hp-n { font-family: var(--sans); font-size: var(--t-56); font-weight: 600; line-height: .95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+:root .view-fiche .esp-hpblock .hp-m { font-size: var(--t-17); color: var(--text-3); }
+:root .view-fiche .esp-hpblock .esp-temp { color: var(--accent-text); }
+:root .view-fiche .esp-hpblock .hp-etat { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-plein); background: var(--surface-3); color: var(--text-2); font-size: var(--t-12); font-weight: 600; }
+:root .view-fiche .esp-hpblock .bar { height: 8px; border: 0; border-radius: var(--r-plein); background: var(--surface-3); overflow: hidden; }
+:root .view-fiche .esp-hpblock .bar > i { border-radius: var(--r-plein); background: var(--ok); }
+:root .view-fiche .esp-hpblock .bar.warn > i { background: var(--mid); }
+:root .view-fiche .esp-hpblock .bar.bad > i { background: var(--low); }
+/* trois gestes de même poids (un seul plein par écran : celui de la barre de commande) ; la couleur dit ce qu'ils font */
+:root .view-fiche .esp-hpform .btn { min-height: 40px; border: 0; border-radius: var(--r-3); background: var(--surface); color: var(--text); box-shadow: 0 0 0 1px var(--line-strong); font-weight: 600; }
+:root .view-fiche .esp-hpform .btn:hover { background: var(--surface-2); }
+:root .view-fiche .esp-hpform .btn.esp-dmg { color: var(--low); }
+:root .view-fiche .esp-hpform .btn.esp-dmg .ic { color: var(--low); }
+:root .view-fiche .esp-hpform .btn.esp-heal .ic { color: var(--ok); }
+:root .view-fiche .esp-hpform .btn.esp-tmp .ic { color: var(--accent-text); }
+:root .view-fiche .esp-hpform input { border-radius: var(--r-3); }
+:root .view-fiche .hp-compact .hp-k { border: 0; border-radius: var(--r-2); background: var(--surface-2); color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; box-shadow: none; }
+:root .view-fiche .hp-compact .hp-k:hover { background: var(--surface-3); }
+:root .view-fiche .esp-toggles .chip, :root .view-fiche .esp-condrow .chip { border-radius: var(--r-plein); }
+/* CA, initiative, vitesse, maîtrise, perception passive, dés de vie : des tuiles (étiquette, puis le chiffre) */
+:root .view-fiche .esp-vitals .esp-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-2); }
+/* (#view : passe devant « :root #view .kv > div » des accessoires d'avant la charte, apparences/traitements.css) */
+:root #view .view-fiche .esp-vitals .esp-kv > div, :root #view .view-fiche .esp-vitals .esp-kv > .g1-kv { display: flex; flex-direction: column; gap: 2px; min-height: 64px; margin: 0; padding: var(--s-3) var(--s-3); border: 0; border-radius: var(--r-3); background: var(--surface-2); box-shadow: none; text-align: left; }
+:root #view .view-fiche .esp-vitals .esp-kv > .g1-kv:hover { background: var(--surface-3); }
+:root .view-fiche .esp-vitals .esp-kv span:not(.sr) { display: block; font-size: var(--t-12); font-weight: 500; color: var(--text-3); }
+:root .view-fiche .esp-vitals .esp-kv b { font-size: var(--t-20); font-weight: 600; line-height: 1.15; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* ── caractéristiques : une bande de six, séparées d'un filet ── */
+:root .view-fiche .esp-abils { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: var(--s-3) 0; border-radius: var(--r-4); background: var(--fp-tuile); box-shadow: var(--e-1); }
+:root .view-fiche .esp-abil { gap: var(--s-1); padding: 0 var(--s-1); }
+:root .view-fiche .esp-abil + .esp-abil { border-left: 1px solid var(--line); }
+:root .view-fiche .esp-abil-b { min-height: 0; align-items: flex-start; padding: var(--s-1) var(--s-2); border: 0; border-radius: var(--r-2); background: none; box-shadow: none; color: var(--text); }
+:root .view-fiche .esp-abil-b:hover { background: var(--surface-2); }
+:root .view-fiche .esp-abil-b small { font-size: var(--t-12); font-weight: 500; letter-spacing: 0; color: var(--text-3); }
+:root .view-fiche .esp-abil-b b { font-family: var(--sans); font-size: var(--t-24); font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+:root .view-fiche .esp-abil-b span:not(.sr) { font-size: var(--t-12); color: var(--text-3); font-variant-numeric: tabular-nums; }
+:root .view-fiche .esp-save { justify-content: flex-start; min-height: 32px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-2); background: none; color: var(--text-2); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
+:root .view-fiche .esp-save:hover { background: var(--surface-2); }
+:root .view-fiche :is(.esp-save, .esp-skill) i { width: 7px; height: 7px; border: 1.5px solid var(--line-strong); }
+:root .view-fiche :is(.esp-save, .esp-skill).prof i { background: var(--accent); border-color: var(--accent); }
+:root .view-fiche .esp-skill.exp i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent); }
+
+/* ── compétences : une liste serrée, la maîtrise en point d'accent ── */
+:root .view-fiche .esp-skill { min-height: 36px; gap: var(--s-3); padding: 0 var(--s-2); border: 0; border-radius: var(--r-2); background: none; color: var(--text); font-size: var(--t-15); }
+:root .view-fiche .esp-skill:hover { background: var(--surface-2); }
+:root .view-fiche .esp-skill.prof span { font-weight: 600; }
+:root .view-fiche .esp-skill b { font-weight: 500; color: var(--text-2); }
+:root .view-fiche .esp-skill.prof b { font-weight: 600; color: var(--accent-text); }
+:root .view-fiche .fd-skill-more > summary { min-height: 40px; display: flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--t-14); font-weight: 500; cursor: pointer; }
+
+/* ── attaques : des rangées, toucher et dégâts en puces à chiffres ── */
+:root .view-fiche [data-key="atks"] .list > li.esp-atk { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border: 0; background: none; }
+:root .view-fiche [data-key="atks"] .list > li.esp-atk + li.esp-atk { border-top: 1px solid var(--line); }
+:root .view-fiche .esp-atk-n b { font-size: var(--t-15); font-weight: 600; }
+:root .view-fiche .esp-atk-n small { font-size: var(--t-13); color: var(--text-3); }
+:root .view-fiche .esp-atk .btn.sm { min-height: 32px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong); color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+:root .view-fiche .esp-atk .btn.sm.primary { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); color: var(--accent-text); }
+:root .view-fiche .esp-atk .btn.sm:hover { background: var(--surface-2); }
+:root .view-fiche .esp-atk .btn .ic { color: var(--text-3); }
+
+/* ── ressources et emplacements : de petits points (la cible reste grande) ── */
+:root .view-fiche :is(.esp-res, .esp-slotrow) { padding: var(--s-2) 0; }
+:root .view-fiche :is(.esp-res, .esp-slotrow) + :is(.esp-res, .esp-slotrow) { border-top: 1px solid var(--line); }
+:root .view-fiche :is(.esp-res, .esp-slotrow) b { font-weight: 600; }
+:root .view-fiche .esp-pip-b { width: 28px; height: 32px; }
+:root .view-fiche .esp-pip-b::before { width: 12px; height: 12px; border: 1.5px solid var(--accent-line); }
+:root .view-fiche .esp-pip-b.on::before { background: var(--accent); border-color: var(--accent); }
+
+/* ── rareté des objets (fiche et sac) : un liseré de la couleur de la rareté, le texte garde l'encre ── */
+.view-fiche li[data-rarity], .view-sac li[data-rarity] { --fss-rar: transparent; box-shadow: inset 3px 0 0 var(--fss-rar); }
+.view-fiche li[data-rarity="common"], .view-sac li[data-rarity="common"] { --fss-rar: var(--line-strong); }
+.view-fiche li[data-rarity="uncommon"], .view-sac li[data-rarity="uncommon"] { --fss-rar: var(--ok); }
+.view-fiche li[data-rarity="rare"], .view-sac li[data-rarity="rare"] { --fss-rar: oklch(.55 .14 255); }
+.view-fiche li[data-rarity="very-rare"], .view-sac li[data-rarity="very-rare"] { --fss-rar: oklch(.5 .16 305); }
+.view-fiche li[data-rarity="legendary"], .view-sac li[data-rarity="legendary"] { --fss-rar: oklch(.62 .15 60); }
+.view-fiche li[data-rarity="artifact"], .view-sac li[data-rarity="artifact"] { --fss-rar: var(--low); }
+.view-fiche li[data-rarity="varies"], .view-sac li[data-rarity="varies"] { --fss-rar: var(--accent); }
+@media (forced-colors: active) { .view-fiche li[data-rarity], .view-sac li[data-rarity] { box-shadow: inset 3px 0 0 CanvasText; } }
+/* harmonisation : un point par place (allumé si un objet y est harmonisé) */
+.fss-harmo { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; margin-inline-end: var(--s-2); }
+.fss-harmo i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent-line); background: transparent; }
+.fss-harmo i.on { background: var(--accent); border-color: var(--accent); }
+
+@media (max-width: 719.98px) {
+  .view-fiche .fd-fiche-h { margin: var(--s-2) 0 var(--s-4); gap: var(--s-4); }
+  .view-fiche .fd-fiche-h .perso-h { gap: var(--s-4); }
+  :root .view-fiche .fd-fiche-h h1 { font-size: var(--t-32); }
+  :root .view-fiche .esp-vitals.esp-vitals { padding: var(--s-4) var(--s-5) var(--s-5); }
+  :root .view-fiche .esp-hpblock .esp-hp-n { font-size: var(--t-40); }
+  :root .view-fiche .esp-hpform .btn { min-height: 44px; }
+  :root .view-fiche .esp-abils { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-2); }
+  :root .view-fiche .esp-abil:nth-child(4) { border-left: 0; }
+  :root .view-fiche .esp-abil:nth-child(n+4) { border-top: 1px solid var(--line); padding-top: var(--s-2); }
+  :root .view-fiche .esp-skill, :root .view-fiche .esp-save { min-height: 44px; }
+  :root .view-fiche .esp-pip-b { width: 44px; height: 44px; }
+}

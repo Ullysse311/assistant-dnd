@@ -22,9 +22,14 @@
 .wk-mitem-s { font-size: var(--t-s); color: var(--muted); }
 .wk-mempty, .wk-mmore { margin: var(--esp-1) var(--esp-1); }
 .wk-detail { min-width: 0; }
-/* l'entrée garde sa colonne d'à-côté seulement quand il reste la place (sinon une seule colonne sous l'en-tête) */
-@media (min-width: 1100px) and (max-width: 1439px) {
+/* l'entrée garde sa colonne d'à-côté seulement quand il reste la place (sinon une seule colonne sous l'en-tête).
+   4.0 premium (premium-ecrans) : au PC (≥ 1180 px), l'index, l'article à sa mesure de lecture et la colonne d'à-côté
+   (liens, « Cité dans », privé) tiennent ensemble, comme le prototype ; entre 1100 et 1179 px, une seule colonne. */
+@media (min-width: 1100px) and (max-width: 1179.98px) {
   .wk-md .wk-page { display: flex; flex-direction: column; align-items: stretch; }
   .wk-md .wk-aside { position: static; }
+}
+@media (min-width: 1180px) {
+  .wk-md .wk-page { grid-template-columns: minmax(0, 1fr) minmax(240px, 280px); column-gap: var(--s-8); }
 }
 @media print { .wk-md { display: block; } .wk-master { display: none; } }

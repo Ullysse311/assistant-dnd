@@ -113,3 +113,30 @@ export function carteHeros(ctx, b) {
     compagnie: c.compagnie, titre: carte.title, id: carte.id, image: false, attente: !svg,
   };
 }
+
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/**
+ * Encart de carte d'une page du wiki (4.0 premium : la carte situe le lieu ou le PNJ, prototype planche 03). nom : le
+ * titre d'un lieu, ou le lieu d'un PNJ. Cherché parmi les noms posés sur une carte publiée à toute la table, en vue des
+ * joueurs (projectMapData : ni nom du MJ, ni nom sous le brouillard) : rien si personne ne peut le voir sur une carte.
+ * Même dessin et même cadrage en CSS que la carte héroïque (styles/couverture.css .couv-fond, centré sur le nom).
+ */
+export function encartCarte(ctx, nom) {
+  const n = norm(nom);
+  if (n.length < 2) return '';
+  const q = ctx.use(listeKey(ctx), { ttl: 60000 });
+  const cartes = (Array.isArray(q.data?.items) ? q.data.items : []).filter((e) => e?.visibility === 'group' && hasGrid(e.data) && !e.data.image);
+  for (const carte of cartes) {
+    const m = modeleJoueurs(carte);
+    const l = (m?.labels || []).find((x) => norm(x.text) === n);
+    if (!l) continue;
+    const e = encreActive();
+    const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, () => mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'couv-svg' }));
+    const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
+    const borne = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+    const style = `--ar:${ar};--n:${m.cols || 1};--px:${borne(l.x / (m.width || 1))};--py:${borne(l.y / (m.height || 1))}`;
+    const lien = `<a class="wk-encart-lien" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'carte', id: carte.id }))}">${ctx.icon('map')}<span>${ctx.th('pe.encart.voir')}</span><span class="sr"> · ${ctx.esc(carte.title || '')}</span></a>`;
+    return `<figure class="wk-encart${svg ? '' : ' wk-encart-attente'}" data-key="wk-encart" style="${style}"><div class="couv-fond couv-m" aria-hidden="true">${svg || ''}<span class="wk-encart-pied"></span></div><figcaption>${lien}</figcaption></figure>`;
+  }
+  return '';
+}

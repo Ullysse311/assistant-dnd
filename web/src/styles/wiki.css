@@ -438,3 +438,78 @@ a.wk-act:hover { background: var(--surface2); }
 .ns-form .row.end { gap: var(--esp-2); flex-wrap: wrap; }
 .ns-edited { font-style: italic; }
 .wk-sess > [data-a="ns-sum-edit"] { align-self: flex-start; }
+
+/* ============================================================ 4.0 premium (chantier premium-ecrans)
+   Page d'une fiche comme le prototype (planche 03-pnj-atlas-nuit) : la prose en serif (17 px, interligne 1,7, à la
+   mesure de lecture --lecture), l'outil en sans. En-tête posé sur la page (portrait en tuile, puces, nom en serif,
+   signature) ; clés et valeurs en lignes sans boîtes ; liens et « Cité dans » en liste à droite ; la boîte du privé
+   teintée d'accent. Mêmes éléments, mêmes data-a : seule la matière change. */
+:root .wk-page .wk-head.wk-head { gap: var(--s-4); padding: 0 0 var(--s-6); margin: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; color: var(--text); }
+:root .wk-page .wk-head.wk-head::before, :root .wk-page .wk-head.wk-head::after { content: none; display: none; }
+:root .wk-page .wk-head .wk-back { color: var(--text-2); }
+:root .wk-page .wk-head-row { gap: var(--s-6); align-items: center; }
+:root .wk-page .wk-fig .wk-portrait.lg { width: 104px; height: 104px; border-radius: var(--r-5); overflow: hidden; box-shadow: var(--e-2); border: 0; background: var(--surface-3); }
+:root .wk-page .wk-fig .wk-portrait.lg img { width: 100%; height: 100%; object-fit: cover; }
+:root .wk-page .wk-head-t { gap: var(--s-2); }
+:root .wk-page .wk-head h1 { margin: 0; font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: var(--t-40);
+  line-height: 1.08; letter-spacing: -0.02em; color: var(--text); text-wrap: balance; }
+:root .wk-page .wk-head h1::before, :root .wk-page .wk-head h1::after { content: none; display: none; }
+:root .wk-page .wk-pills .pill { min-height: 26px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-plein); background: var(--surface-2); color: var(--text-2); font-size: var(--t-12); font-weight: 500; box-shadow: none; }
+:root .wk-page .wk-summary { font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-size: var(--t-17); color: var(--text-2); }
+:root .wk-page .wk-by { font-size: var(--t-13); color: var(--text-3); }
+:root .wk-page :is(.wk-file, .wk-ptools .iconbtn) { color: var(--text-2); }
+
+/* l'article : à plat, la prose en serif */
+:root .wk-page .wk-article.card { gap: var(--s-6); padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root .wk-page .wk-article.card::before, :root .wk-page .wk-article.card::after { content: none; }
+:root .wk-page .prose.wk-body { max-width: var(--lecture); font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-size: var(--t-17); line-height: 1.7; color: var(--text); text-wrap: pretty; hyphens: auto; }
+:root .wk-page .prose.wk-body p { margin: 0 0 1em; }
+:root .wk-page .prose.wk-body a { color: var(--accent-text); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: var(--accent-line); }
+:root .wk-page .prose.wk-body a:hover { text-decoration-color: currentColor; }
+:root .wk-page .prose.wk-body blockquote { margin: 1.3em 0; padding: var(--s-1) 0 var(--s-1) var(--s-5); border: 0; border-left: 2px solid var(--accent-line); background: none; font-style: italic; font-size: var(--t-20); line-height: 1.5; color: var(--text-2); }
+:root .wk-page .prose.wk-body :is(h2, h3, h4) { margin: 1.6em 0 .5em; font-family: var(--sans); font-size: var(--t-17); font-weight: 600; letter-spacing: -0.005em; line-height: 1.3; color: var(--text); }
+:root .wk-page .prose.wk-body :is(ul, ol) { padding-left: 1.3em; }
+:root .wk-page .prose.wk-body li + li { margin-top: .35em; }
+/* clés et valeurs : des lignes, l'étiquette à gauche, sans boîtes (#view : devant les accessoires d'avant la charte) */
+:root #view .wk-page .kv.wk-kv { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; max-width: var(--lecture); }
+:root #view .wk-page .kv.wk-kv > div { display: grid; grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr); align-items: baseline; gap: var(--s-4); margin: 0; padding: var(--s-3) 0;
+  border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+:root #view .wk-page .kv.wk-kv > div > span { font-size: var(--t-14); color: var(--text-3); }
+:root #view .wk-page .kv.wk-kv > div > b { font-size: var(--t-15); font-weight: 500; color: var(--text); }
+
+/* à côté : le privé teinté d'accent, les liens et « Cité dans » en liste */
+:root .wk-page .wk-aside { gap: var(--s-6); }
+:root .wk-page .wk-privbox > * { padding: var(--s-5); border: 0; border-radius: var(--r-4); background: color-mix(in oklch, var(--accent-soft) 70%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent-soft); }
+:root .wk-page .wk-aside .card.wk-links { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+:root .wk-page .wk-links > .card-h { margin: 0 0 var(--s-1); padding: 0; border: 0; min-height: 36px; }
+:root .wk-page .wk-links > .card-h h2, :root .wk-page .wk-links .wk-h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-family: var(--sans); font-size: var(--t-13); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .wk-page .wk-links .wk-h3 { margin-top: var(--s-5); }
+:root .wk-page .wk-links :is(h2, .wk-h3) .ic { width: 16px; height: 16px; }
+:root .wk-page .wk-links .list > li { padding: 0; border: 0; background: none; }
+:root .wk-page .wk-links .list a.li-link { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 48px; padding: var(--s-2) var(--s-2); margin: 0 calc(-1 * var(--s-2)); border-radius: var(--r-3); color: var(--text); text-decoration: none; }
+:root .wk-page .wk-links .list a.li-link:hover { background: var(--surface-2); }
+:root .wk-page .wk-links .list a.li-link .t { font-size: var(--t-15); font-weight: 500; }
+:root .wk-page .wk-links .list a.li-link .t .ic { width: 16px; height: 16px; color: var(--text-3); vertical-align: -3px; }
+:root .wk-page .wk-links .list a.li-link .s { font-size: var(--t-13); color: var(--text-3); }
+:root .wk-page .wk-links .small.muted { font-size: var(--t-14); color: var(--text-3); }
+
+@media (max-width: 719.98px) {
+  :root .wk-page .wk-head-row { gap: var(--s-4); }
+  :root .wk-page .wk-fig .wk-portrait.lg { width: 72px; height: 72px; border-radius: var(--r-4); }
+  :root .wk-page .wk-head h1 { font-size: var(--t-32); }
+  :root #view .wk-page .kv.wk-kv > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* encart de carte (lieu, lieu d'un PNJ ; _soir-heros.js encartCarte) : la carte du monde cadrée sur le nom, un repère au
+   centre, « Voir sur la carte » en verre ; même cadrage CSS que la carte héroïque (couverture.css .couv-fond) */
+.wk-encart { position: relative; height: 168px; margin: 0; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--surface-3); box-shadow: var(--e-1); }
+.wk-encart > .couv-fond { --fx: .5; --fy: .5; }
+.wk-encart-attente > .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
+.wk-encart-pied { position: absolute; z-index: 1; left: calc(var(--l) + var(--px, .5) * var(--lw)); top: calc(var(--h) + var(--py, .5) * var(--lh)); width: 34px; height: 34px; margin: -17px 0 0 -17px;
+  border-radius: 50%; box-shadow: 0 0 0 2px var(--marque), 0 0 0 6px color-mix(in oklch, var(--marque) 22%, transparent); }
+.wk-encart figcaption { position: absolute; z-index: 2; right: var(--s-2); bottom: var(--s-2); }
+.wk-encart-lien { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px; border-radius: var(--r-plein);
+  background: var(--verre); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: var(--e-1); font-size: var(--t-12); font-weight: 600; color: var(--text); text-decoration: none; }
+.wk-encart-lien::after { content: ""; position: absolute; inset: -7px -4px; }
+.wk-encart-lien .ic { width: 14px; height: 14px; }
+@media (forced-colors: active) { .wk-encart-lien { border: 1px solid CanvasText; background: Canvas; } }
+@media print { .wk-encart { display: none; } }

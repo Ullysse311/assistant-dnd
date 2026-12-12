@@ -129,8 +129,9 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '', live 
     ? `<section class="couv-heros${carte.image ? ' couv-heros-img' : ''}${carte.attente ? ' couv-heros-attente' : ''}" data-key="couv-heros" aria-label="${th('pe.heros.label')}"${carte.style ? ` style="${carte.style}"` : ''}>
         <div class="couv-fond couv-m" aria-hidden="true">${carte.html}${carte.compagnie && !carte.attente ? repereHtml(ctx) : ''}</div>${lien}${panneau}</section>`
     : `<section class="couv-heros couv-heros-vide" data-key="couv-heros" aria-label="${th('pe.heros.label')}">${panneau}</section>`;
-  return `<div class="couv${b.fond || carte ? ' couv-a-fond' : ''}" data-key="couv">
-    <header class="view-h couv-tete" data-key="head" data-vt="camp-${esc(ctx.cid)}" aria-label="${th('couv.label')}">
+  // data-vt sur tout l'accueil : la carte de la campagne du hall s'y transforme (transition de voyage, core/app.js)
+  return `<div class="couv${b.fond || carte ? ' couv-a-fond' : ''}" data-key="couv" data-vt="camp-${esc(ctx.cid)}">
+    <header class="view-h couv-tete" data-key="head" aria-label="${th('couv.label')}">
       <div class="couv-titre"><p class="couv-k">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${tj ? `<p class="greet couv-tenue" data-key="couv-tenue">${esc(tj)}</p>` : ''}${cit}</div>
       ${boutons ? `<div class="row couv-btns">${boutons}</div>` : ''}</header>
     ${heros}
