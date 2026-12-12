@@ -23,9 +23,12 @@
      width, height  dimensions en unités de carte (pixels de l'image, ou grille générée × cell)
      plan    (4.0, chantier plans-lieux) murs fins, portes et fenêtres sur les arêtes, mobilier, sols, lumières et étage
              d'un plan de bâtiment (cases carrées) : format, validation et projection dans shared/plan.js
+     ville   (4.0, chantier lieux-ville) dessin vectoriel d'un village ou d'une ville générée (rues, bâtiments, enceinte,
+             ponts, champs…) : format, validation et projection dans shared/ville-donnees.js
    RLE : suite de « lettre[nombre] » (nombre omis s'il vaut 1) ; les alphabets ne contiennent aucun chiffre. */
 
 import { decodePlan, encodePlan, projectPlan, validatePlan } from './plan.js';
+import { validerVille, projeterVille } from './ville-donnees.js';
 
 export const MAP_V = 1;
 export const LIMITS = { maxCells: 20000, maxSide: 200, labels: 400, symbols: 1500, rooms: 300, notes: 1500, labelLen: 120, noteLen: 2000, idLen: 24, roomName: 80, roomText: 2000, roomLoot: 600 };
@@ -60,7 +63,7 @@ export const isWalk = (ch) => WALKABLE.includes(ch);
 
 /** Clés réservées au MJ (jamais projetées) et clés de carte qu'un non-propriétaire ne peut pas modifier. */
 export const GM_KEYS = ['gen', 'notes', 'rooms'];
-export const PROTECTED_KEYS = ['grid', 'fog', 'labels', 'symbols', 'rooms', 'notes', 'gen', 'image', 'playerImage', 'width', 'height', 'plan'];
+export const PROTECTED_KEYS = ['grid', 'fog', 'labels', 'symbols', 'rooms', 'notes', 'gen', 'image', 'playerImage', 'width', 'height', 'plan', 'ville'];
 
 // ------------------------------------------------------------ RLE
 /** « ####.. » → « #4.2 ». */
@@ -356,6 +359,8 @@ export function decodeMap(d) {
     image: d.image || null, gen: d.gen || null,
     // 4.0 (plans-lieux) : plan du bâtiment en clair (vide sans data.plan ; jamais lu sur des hexagones)
     plan: decodePlan(d.plan, g), planWas: !!d.plan,
+    // 4.0 (lieux-ville) : dessin d'un village ou d'une ville (tel quel ; null sans)
+    ville: d.ville && typeof d.ville === 'object' && !Array.isArray(d.ville) ? d.ville : null, villeWas: !!d.ville,
   };
 }
 /** Modèle → champs de data (RLE), à fusionner dans la data existante. */
@@ -373,6 +378,8 @@ export function encodeMap(m) {
   const fits = m.plan && m.plan.eh?.length === (m.rows + 1) * m.cols && m.plan.ev?.length === m.rows * (m.cols + 1) && m.plan.sol?.length === m.n;
   const plan = m.kind === 'square' && fits ? encodePlan(m.plan) : undefined;
   if (plan) out.plan = plan; else if (m.planWas) out.plan = null;
+  // 4.0 (lieux-ville) : dessin d'une ville gardé tel quel ; une carte qui n'en a plus (générée autrement) l'efface
+  if (m.ville) out.ville = m.ville; else if (m.villeWas) out.ville = null;
   return out;
 }
 
@@ -385,7 +392,7 @@ export function encodeMap(m) {
  */
 export function projectMapData(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
-  const v2 = ['grid', 'fog', 'labels', 'symbols', 'notes', 'gen', 'rooms', 'playerImage', 'plan'].some((k) => data[k] !== undefined);
+  const v2 = ['grid', 'fog', 'labels', 'symbols', 'notes', 'gen', 'rooms', 'playerImage', 'plan', 'ville'].some((k) => data[k] !== undefined);
   if (!v2) return data;
   const out = { ...data };
   for (const k of GM_KEYS) delete out[k];
@@ -426,9 +433,12 @@ export function projectMapData(data) {
     out.labels = labels.filter((l) => shownAt(cellAt(g, num(l.x, -1e9), num(l.y, -1e9))));
     out.symbols = symbols.filter((s) => Number.isInteger(s.i) && shownAt(s.i));
     if (data.plan !== undefined) { const pl = projectPlan(data.plan, data.grid, rev); if (pl) out.plan = pl; else delete out.plan; }
+    // 4.0 (lieux-ville) : seulement les rues, bâtiments… posés sur des cases révélées
+    if (data.ville !== undefined && data.ville !== null) { const vl = projeterVille(data.ville, (x, y) => shownAt(cellAt(g, x, y))); if (vl) out.ville = vl; else delete out.ville; }
   } catch {
     delete out.grid;
     delete out.plan;
+    delete out.ville;
     out.fog = { on: true };
     out.labels = [];
     out.symbols = [];
@@ -492,4 +502,6 @@ export function validateMapData(d) {
   if (d.gen !== undefined && d.gen !== null && (typeof d.gen !== 'object' || String(d.gen.seed ?? '').length > 64)) throw new Error('générateur invalide');
   // 4.0 (plans-lieux) : plan d'un bâtiment (cases carrées), bornes de shared/plan.js
   if (d.plan !== undefined && d.plan !== null) validatePlan(d.plan, d.grid);
+  // 4.0 (lieux-ville) : dessin d'un village ou d'une ville, bornes de shared/ville-donnees.js
+  if (d.ville !== undefined && d.ville !== null) validerVille(d.ville);
 }
