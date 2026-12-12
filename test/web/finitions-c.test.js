@@ -5,6 +5,9 @@ import fs from 'node:fs';
 import { POLICES, titulaire, droitsWoff2 } from '../../scripts/fonts.mjs';
 import { suiviDecouvertes } from '../../web/src/views/_wikilib.js';
 import { APPARENCES } from '../../shared/apparences.js';
+import { integrerRessources } from '../../web/src/views/_carte-edit.js';
+import { mapSvg } from '../../web/src/views/_carte-render.js';
+import { decodeMap, rleEncode } from '../../shared/mapdata.js';
 
 const lire = (rel) => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
 
@@ -97,4 +100,34 @@ test('hors ligne : l\'accueil d\'un espace est gardé (sa dernière copie sert q
   assert.ok(!re.test('/api/campaigns/abc123/entries'), 'les autres lectures restent exactes');
   assert.match(sw, /matchAll\(req, \{ ignoreVary: true, ignoreSearch: true \}\)/);
   assert.match(lire('web/src/core/prelecture.js'), /navigator\.onLine === false\) return true/);
+});
+
+test('export PNG : le mobilier du plan est dessiné dans l’image même (aucune ressource citée par adresse)', () => {
+  const m = decodeMap({ grid: { kind: 'square', cols: 8, rows: 6, cell: 40, ox: 0, oy: 0, cells: rleEncode('.'.repeat(48)) }, width: 320, height: 240,
+    plan: { v: 1, items: [{ id: 'o1', t: 'table', c: 1, r: 1 }, { id: 'o2', t: 'tonneau', c: 5, r: 3 }, { id: 'o3', t: 'cheminee', c: 3, r: 0 }] } });
+  const svg = mapSvg(m, { key: 'png', view: 'full', showGm: true, attrs: 'xmlns="http://www.w3.org/2000/svg" width="640" height="480"' });
+  for (const id of ['o1', 'o2', 'o3']) assert.match(svg, new RegExp(`data-pl-item="${id}"[^>]*>\\s*<path class="pl-mc"[^>]* d="M`), `meuble ${id} dessiné au trait`);
+  assert.doesNotMatch(svg, /\shref="(?!#|data:)/, 'aucune ressource externe dans le SVG exporté');
+});
+
+test('export PNG : portraits et symboles cités par adresse intégrés à l’image (data:, symbole recopié) ; illisible retiré', async () => {
+  const lus = [];
+  const lire = async (u) => {
+    lus.push(u);
+    if (u === '/api/campaigns/c1/assets/a1?v=2&w=1') return { url: 'data:image/png;base64,AAAA' };
+    if (u === '/icones/table.svg') return { text: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g id="i"><path d="M1 1h2"/></g></svg>' };
+    return null;
+  };
+  const src = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><image href="/api/campaigns/c1/assets/a1?v=2&amp;w=1" width="5"/>'
+    + '<use href="/icones/table.svg#i"/><use href="/icones/table.svg#i" x="3"/><image href="/api/absent.png"/><use href="#local"/><image href="data:image/png;base64,BBBB"/></svg>';
+  const out = await integrerRessources(src, lire);
+  assert.deepEqual(lus.sort(), ['/api/absent.png', '/api/campaigns/c1/assets/a1?v=2&w=1', '/icones/table.svg'], 'chaque adresse lue une fois, entités décodées');
+  assert.match(out, /<image href="data:image\/png;base64,AAAA" width="5"\/>/);
+  assert.match(out, /^<svg[^>]*><defs><g id="gdg-ext-1"><path d="M1 1h2"\/><\/g><\/defs>/);
+  assert.equal(out.match(/<use href="#gdg-ext-1"/g).length, 2);
+  assert.match(out, /<image\/>/, 'ressource illisible retirée');
+  assert.match(out, /<use href="#local"\/>/);
+  assert.match(out, /href="data:image\/png;base64,BBBB"/);
+  assert.doesNotMatch(out, /href="\/(api|icones)\//);
+  assert.equal(await integrerRessources('<svg><path d="M0 0"/></svg>', lire), '<svg><path d="M0 0"/></svg>');
 });

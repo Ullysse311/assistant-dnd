@@ -493,3 +493,89 @@ def t_bord_clavier(b):
         if ct:
             ct.close()
         cn.close()
+
+
+# ------------------------------------------------------------ export PNG : mobilier et portraits dans l'image
+def _png_uni(w, h, rgb):
+    """Petite image PNG d'une seule couleur, écrite à la main."""
+    import struct
+    import zlib
+    rows = b''.join(b'\x00' + bytes(rgb) * w for _ in range(h))
+
+    def chunk(tag, data):
+        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', zlib.crc32(tag + data) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b'')
+
+
+ENVOI = """async ([url, name, b64]) => { const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const fd = new FormData(); fd.append('name', name); fd.append('visibility', 'group'); fd.append('file', new Blob([bin], { type: 'image/png' }), name);
+  const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Grimoire': '1' }, body: fd }); return { status: r.status, body: await r.json().catch(() => null) }; }"""
+CAPTURE = """() => { window.__svgs = []; const orig = URL.createObjectURL.bind(URL);
+  URL.createObjectURL = (b) => { if (b && b.type === 'image/svg+xml') b.text().then((t) => window.__svgs.push(t)); return orig(b); }; }"""
+
+
+@test('finitions-c : export PNG de la carte : le mobilier du plan et le portrait d\'un jeton sont dans l\'image (aucune ressource laissée à une adresse)', real=True)
+def t_export_png(b):
+    import base64
+    import io
+    import os
+    from PIL import Image
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    pn.errors.clear()
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    plan = _plan_piece()
+    plan['items'] = [{'id': 'o1', 't': 'table', 'c': 2, 'r': 2}, {'id': 'o2', 't': 'tonneau', 'c': 2, 'r': 5}]
+    m = api(pn, 'POST', f'{B}/entries', {'type': 'map', 'title': 'Corps de garde meublé', 'visibility': 'group', 'data': {
+        'grid': {'kind': 'square', 'cols': PC, 'rows': PR, 'cell': PS, 'ox': 0, 'oy': 0, 'cells': _rle('.' * (PC * PR))},
+        'width': PW, 'height': PH, 'plan': plan}})
+    assert m['status'] == 201, m
+    mid = m['body']['id']
+    cj, tob = None, None
+    try:
+        tob = next(c for c in api(pn, 'GET', f'{B}/characters')['body']['items'] if c['name'].startswith('Tobin') and c.get('ownerName') == 'Julien')
+        tok = {'id': 'tobin', 'k': 'pc', 'name': 'Tobin', 'size': 'M', 'ctrl': tob['ownerId'], 'charId': tob['id'], 'x': _case(8, 3)[0], 'y': _case(8, 3)[1]}
+        assert api(pn, 'POST', f'{B}/entries/{mid}/board', {'op': 'add', 'tokens': [tok]})['status'] == 200
+        # le joueur donne un portrait (magenta uni) à son personnage
+        cj, pj = new_page(b, w=1366, h=900, real=True)
+        login(pj, 'julien'); settle(pj, 300)
+        r = pj.evaluate(ENVOI, [f'{B}/assets', 'portrait.png', base64.b64encode(_png_uni(64, 64, (255, 0, 255))).decode()])
+        assert r['status'] in (200, 201), r
+        aid = (r['body'].get('asset') or r['body'])['id']
+        r = api(pj, 'PATCH', f"{B}/characters/{tob['id']}", {'portrait': aid})
+        assert r['status'] == 200, r
+        # le MJ ouvre la carte : le portrait est dans le jeton à l'écran ; il exporte en PNG
+        go(pn, f'#/c/{cid}/carte/{mid}')
+        pn.wait_for_selector('.view-carte .ct-tok', timeout=10000)
+        pn.wait_for_selector('.ct-tok image', state='attached', timeout=8000); settle(pn, 500)
+        pn.evaluate(CAPTURE)
+        with pn.expect_download() as dl:
+            pn.click('[data-a="ct-png"]:not([data-for])')
+        pn.wait_for_function('() => window.__svgs.length >= 1', timeout=8000)
+        settle(pn, 300)
+        svg = pn.evaluate('window.__svgs[window.__svgs.length - 1]')
+        assert svg.count('data-pl-item=') == 2, 'les deux meubles sont dessinés dans l\'image'
+        import re
+        ext = re.findall(r'\shref="(?!#|data:)([^"]+)"', svg)
+        assert not ext, f'ressources laissées à une adresse : {ext[:3]}'
+        assert 'href="data:image/png;base64,' in svg, 'portrait intégré'
+        # dans le PNG : le centre du jeton est magenta (le portrait), les meubles sont tracés à l'encre sur le sol
+        im = Image.open(io.BytesIO(open(dl.value.path(), 'rb').read())).convert('RGB')
+        k = im.width / PW
+        px = im.getpixel((int(_case(8, 3)[0] * k), int(_case(8, 3)[1] * k)))
+        assert px[0] > 200 and px[1] < 80 and px[2] > 200, f'portrait absent du PNG : {px}'
+        table = [im.getpixel((int((2 * PS + x) * k), int((2 * PS + PS / 2) * k))) for x in range(2, PS - 2)]
+        assert min(sum(p) for p in table) < 200, 'le contour de la table est tracé'
+        os.makedirs(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots'), exist_ok=True)
+        im.thumbnail((1200, 1200))
+        im.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shots', 'finitions-c-export-png.png'))
+        assert_clean(pn, 'export PNG')
+    finally:
+        if cj and tob:
+            api(pj, 'PATCH', f"{B}/characters/{tob['id']}", {'portrait': None})
+        api(pn, 'DELETE', f'{B}/entries/{mid}')
+        if cj:
+            cj.close()
+        cn.close()

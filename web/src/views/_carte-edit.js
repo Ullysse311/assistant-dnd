@@ -712,6 +712,59 @@ export function resolvedStyle(scope = document.body) {
   return `svg{${vars.join(';')};--font-title:${font.trim() || 'Georgia, serif'}}${SVG_RULES}`;
 }
 
+// ------------------------------------------------------------ ressources intégrées à l'image exportée (finitions-c)
+/* Une image SVG dessinée dans un canevas ne charge aucune ressource externe : un portrait de jeton (<image href>), le
+   visuel d'un monstre ou un symbole d'un fichier (<use href="/icones/x.svg#i">) y restaient vides. Chacun est intégré à
+   l'image avant le dessin : une image devient une adresse data:, un symbole est recopié dans l'image. */
+const HREF_RE = /\s(?:xlink:)?href="([^"]+)"/g;
+const deEntites = (u) => u.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+/** Élément d'identifiant id d'un document SVG (texte), sérialisé ; '' s'il n'y est pas. */
+function elementParId(text, id) {
+  if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const el = doc.querySelector(`[id="${id.replace(/["\\]/g, '')}"]`);
+    return el ? new XMLSerializer().serializeToString(el) : '';
+  }
+  const re = new RegExp(`<(\\w+)\\b[^>]*\\sid="${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>[\\s\\S]*?<\\/\\1>`);
+  return re.exec(text)?.[0] || '';
+}
+/** Ressource de la même origine que la page : { text (SVG), url (adresse data:) }, ou null (autre origine, illisible). */
+async function lireRessource(u) {
+  try {
+    const abs = new URL(u, location.href);
+    if (abs.origin !== location.origin) return null;
+    const r = await fetch(abs.href, { credentials: 'same-origin' });
+    if (!r.ok) return null;
+    const b = await r.blob();
+    const text = /svg/.test(b.type) ? await b.text() : null;
+    const url = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = () => ok(null); fr.readAsDataURL(b); });
+    return { text, url: /^data:image\//.test(url || '') ? url : null };
+  } catch { return null; }
+}
+/**
+ * Intègre à un SVG les ressources externes qu'il cite (href) : image → adresse data:, « fichier.svg#id » → élément
+ * recopié dans les <defs> de l'image. Une ressource illisible est retirée (elle ne se dessinait pas). lire : lecteur
+ * (u) → { text?, url? } | null (remplacé dans les tests).
+ */
+export async function integrerRessources(svg, lire = lireRessource) {
+  const refs = [...new Set([...String(svg).matchAll(HREF_RE)].map((x) => x[1]).filter((u) => !u.startsWith('#') && !u.startsWith('data:')))];
+  if (!refs.length) return svg;
+  const defs = [], vers = new Map();
+  for (const [k, u] of refs.entries()) {
+    const [fichier, frag] = deEntites(u).split('#');
+    let r = null;
+    try { r = await lire(fichier); } catch { r = null; }
+    if (frag) {
+      const el = r?.text ? elementParId(r.text, frag) : '';
+      const id = `gdg-ext-${k}`;
+      if (el) { defs.push(el.replace(/\sid="[^"]*"/, ` id="${id}"`)); vers.set(u, `#${id}`); } else vers.set(u, null);
+    } else vers.set(u, r?.url || null);
+  }
+  let out = String(svg).replace(HREF_RE, (all, u) => (!vers.has(u) ? all : vers.get(u) ? ` href="${vers.get(u)}"` : ''));
+  if (defs.length) out = out.replace(/(<svg\b[^>]*>)/, `$1<defs>${defs.join('')}</defs>`);
+  return out;
+}
+
 /**
  * Export PNG de ce que la personne voit (le MJ : sa vue ; un joueur : sa projection), repères visibles compris.
  * o : { title, imageUrl, pins: [{ x, y, title }], view, layer (SVG en unités de carte : jetons et gabarits du plateau) }.
@@ -735,12 +788,14 @@ export async function exportPng(m, o = {}) {
   }).join('');
   // le bandeau d'abord (sous la carte) ; la carte en dernier
   if (bande) {
-    const sb = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${HB}" viewBox="0 0 ${W} ${HB}" style="${varsEncre(e)}"><style>${style}</style>${bande.svg}</svg>`;
+    const sb = await integrerRessources(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${HB}" viewBox="0 0 ${W} ${HB}" style="${varsEncre(e)}"><style>${style}</style>${bande.svg}</svg>`);
     const u2 = URL.createObjectURL(new Blob([sb], { type: 'image/svg+xml' }));
     try { c2.drawImage(await loadImage(u2), 0, H, W, HB); } catch { /* bandeau illisible : la carte seule */ } finally { URL.revokeObjectURL(u2); }
   }
   let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, encre: e, t: o.t, lang: o.lang, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
   svg = svg.replace(/<\/svg>\s*$/, `${o.layer || ''}${pinMarks}</svg>`);
+  // portraits des jetons, visuels, symboles cités par adresse : intégrés, sinon l'image les laisse vides (finitions-c)
+  svg = await integrerRessources(svg);
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try { c2.drawImage(await loadImage(url), 0, 0, W, H); } finally { URL.revokeObjectURL(url); }
   return toBlob(cv, 'image/png');
