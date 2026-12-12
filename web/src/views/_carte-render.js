@@ -17,6 +17,7 @@ import { echelleSvg, HABILLAGE_RULES } from './_carte-habillage.js';
 import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessin.js';
 // 4.0 (cartes-v4-2) : matière du papier et cadre de la feuille, propres à chaque encre
 import { papierDefs, papierDessous, papierDessus, bordureSvg, PAPIER_RULES } from './_carte-papier.js';
+import { brouillardDefs, bordDoux, styleBrouillard, BROUILLARD_RULES } from './_carte-brouillard.js'; // 4.0 (cartes-v4-2) : brouillard de chaque encre
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -78,7 +79,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}`;
+${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -582,7 +583,7 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4-2) : sans sol choisi, le sol de l'encre (papier, ardoise, planche ou vélin qui transparaît), puis lavis et quadrillage
   const solMj = o.sol && SOLS.includes(o.sol);
   const apresSol = (solSalles ? `<path class="c4-salle" ${solMj ? `style="fill:url(#${key}-sol)"` : U.solOp < 1 ? `fill-opacity="${U.solOp}"` : ''} d="${solSalles}"/>` : '') + (U && carto === 'donjon' ? U.lavis + U.grille : '');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, papierDessous(key, e, m));
   if (U) parts.push(U.dessous);
   if (RG) parts.push(RG.fond);
@@ -642,7 +643,10 @@ export function mapSvg(m, o = {}) {
       // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
       const edge = cellsBorder(m, shown);
       // 3.1 (VP8) : volutes le long du bord (du brouillard en plus, jamais en moins : rien ne se voit dessous)
-      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>${edge ? `<path class="ct-fog-edge" fill="none" stroke-width="${f(S * 0.34)}" d="${edge}"/><path class="cv-volute" stroke-width="${f(S * 0.46)}" stroke-dasharray="0 ${f(S * 0.62)}" style="--cv-vol:${f(S * 0.62 * 4)}px" d="${edge}"/>` : ''}`);
+      // 4.0 (cartes-v4-2) : matière du brouillard propre à l'encre (feuille non levée, ardoise effacée, papier crayonné,
+      // vélin pâli ; hachures gravées sinon) et bord doux (trois passes de plus en plus larges et légères)
+      const motifFog = styleBrouillard(e) === 'hachures' ? pat : `${key}-c42-fog`;
+      parts.push(`<path class="ct-fog" fill-rule="evenodd" stroke="none" d="${d}"/><path fill="url(#${motifFog})" fill-rule="evenodd" d="${d}"/>${edge ? `${bordDoux(edge, S)}<path class="cv-volute" stroke-width="${f(S * 0.46)}" stroke-dasharray="0 ${f(S * 0.62)}" style="--cv-vol:${f(S * 0.62 * 4)}px" d="${edge}"/>` : ''}`);
     } else {
       const d = cellsPath(m, (i) => m.rev[i] !== 'r');
       if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);

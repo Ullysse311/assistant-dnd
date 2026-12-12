@@ -16,6 +16,7 @@ const fr = {
   'c42.outils.replier': 'Replier les outils',
   'c42.panneau.montrer': 'Panneau',
   'c42.panneau.replier': 'Replier le panneau',
+  'c42.fog.nonleve': 'non levé',
 };
 const en = {
   'c42.note.esc': 'stairs going down',
@@ -33,5 +34,6 @@ const en = {
   'c42.outils.replier': 'Hide tools',
   'c42.panneau.montrer': 'Panel',
   'c42.panneau.replier': 'Hide panel',
+  'c42.fog.nonleve': 'unsurveyed',
 };
 export default { fr, en };

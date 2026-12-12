@@ -436,8 +436,13 @@ function bassins(m, S, sd) {
     ? (x, y) => { const c = Math.floor((x - m.ox) / m.cell), r = Math.floor((y - m.oy) / m.cell); return c < 0 || r < 0 || c >= m.cols || r >= m.rows ? 0 : oui[r * m.cols + c]; }
     : (x, y) => { const c = cellAt(m, x, y); return c >= 0 ? oui[c] : 0; };
   const OFF = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4], [0.28, 0.28], [-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28]];
+  // échantillonnage limité au rectangle des cases d'eau (plus une case) : le reste vaut 0
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let c = 0; c < m.n; c++) if (oui[c]) { const [x, y] = cellCenter(m, c); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const i0 = Math.max(0, Math.floor((x0 - 2 * S) / h)), i1 = Math.min(nx - 1, Math.ceil((x1 + 2 * S) / h));
+  const j0 = Math.max(0, Math.floor((y0 - 2 * S) / h)), j1 = Math.min(ny - 1, Math.ceil((y1 + 2 * S) / h));
   const v = new Float32Array(nx * ny);
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0; for (const [dx, dy] of OFF) s += ou(i * h + dx * S, j * h + dy * S); v[j * nx + i] = s / OFF.length; }
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let s = 0; for (const [dx, dy] of OFF) s += ou(i * h + dx * S, j * h + dy * S); v[j * nx + i] = s / OFF.length; }
   const anneaux = isolignes(v, nx, ny, 0.45, { pas: h, bord: 0 }).filter((c) => c.ferme && c.pts.length > 4).map((c) => chaikin(bruiter(c.pts, S * 0.035, sd + 41, S * 0.6, true), 3, true));
   if (!anneaux.length) return '';
   const d = anneaux.map((p) => cheminD(p, true)).join('');

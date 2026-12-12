@@ -28,6 +28,12 @@ export function portraitJeton(p, { cid = '' } = {}) {
 
 /** Pictogramme des jetons qui ne sont pas des créatures (trésor, piège ; marqueur sans nom). */
 const GLYPH = { treasure: 'chest', trap: 'trap' };
+/** 4.0 (cartes-v4-2) : emblèmes des jetons sans portrait (viewBox 0 0 100 100, dessins originaux). */
+const EMBLEME = {
+  pc: 'M50 17l25 9v19c0 17-10 28-25 36-15-8-25-19-25-36V26z',
+  monster: 'M33 27l12 44M47 23l10 48M61 26l9 41',
+  npc: 'M50 15l31 35-31 35-31-35z',
+};
 const TONE = { ok: '#2e9e4f', warn: '#e0a100', hurt: '#e0a100', bad: '#d0342c' };
 /** Part de PV restante et teinte : chiffres connus (MJ, personnage partagé), sinon l'état en mots (sain, blessé…). */
 export function hpRing(c) {
@@ -67,7 +73,7 @@ export function tokenFace(t, o = {}) {
   if (o.turn) out.push('<circle class="ct-tok-turn" cx="50" cy="50" r="58" fill="none" stroke="#f5b400" stroke-width="9"/><circle class="cv-tour" cx="50" cy="50" r="64" fill="none" stroke="#f5b400" stroke-width="3" stroke-dasharray="10 9" stroke-linecap="round"/>');
   if (o.sel) out.push('<circle cx="50" cy="50" r="58" fill="none" stroke="#1a73e8" stroke-width="7" stroke-dasharray="14 7"/>');
   out.push(`<circle class="cv-souffle" cx="50" cy="50" r="48" fill="#111" opacity="${o.hidden ? 0.25 : 0.55}"/>`);
-  out.push(`<circle cx="50" cy="50" r="44" fill="${col}" stroke="#fff" stroke-width="5"${o.hidden ? ' stroke-dasharray="9 6" fill-opacity=".55"' : ''}/>`);
+  out.push(`<circle class="ct-tokr" cx="50" cy="50" r="44" fill="${col}" stroke="#fff" stroke-width="5"${o.hidden ? ' stroke-dasharray="9 6" fill-opacity=".55"' : ''}/>`);
   const glyph = GLYPH[t.k] || (!t.name && t.k === 'marker' ? 'star' : '');
   // 3.1 (VP8) : portrait du personnage dans son jeton (image envoyée ou portrait dessiné), découpé en cercle
   const pid = o.portrait && o.uid ? `cv-pc-${String(o.uid).replace(/[^\w-]/g, '')}` : '';
@@ -79,7 +85,10 @@ export function tokenFace(t, o = {}) {
   } else if (glyph && SYM_PATHS[glyph]) out.push(`<path d="${SYM_PATHS[glyph]}" transform="translate(22 22) scale(2.33)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
   else {
     const ini = initials(t.name);
-    out.push(`<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="${ini.length > 2 ? 30 : 38}" fill="#fff">${escX(ini)}</text>`);
+    // 4.0 (cartes-v4-2) : emblème du genre (écu d'un personnage, griffes d'un monstre, losange d'un PNJ) sous l'initiale,
+    // lettre dans la police de titre de l'encre (variables de l'encre posées sur la carte)
+    if (EMBLEME[t.k]) out.push(`<path class="ct-toke" d="${EMBLEME[t.k]}" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+    out.push(`<text class="ct-toki" x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="${ini.length > 2 ? 30 : 38}" fill="#fff">${escX(ini)}</text>`);
   }
   const hp = o.hp;
   if (hp && !hp.down) {
