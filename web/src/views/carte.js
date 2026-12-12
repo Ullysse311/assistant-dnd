@@ -1095,8 +1095,8 @@ function renderView(ctx) {
   return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
-    ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
-    <div class="mj-map${editing ? ' ct-ed' : ''}${PL.classesCarte(ctx, plein, editing)}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${PL.flotHtml(ctx, plein, editing)}${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
+    ${offline || editing || plein ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
+    <div class="mj-map${editing ? ' ct-ed' : ''}${PL.classesCarte(ctx, plein, editing)}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${PL.flotHtml(ctx, plein, editing)}${plein && !offline && !editing ? PL.filHtml(AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })) : ''}${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
       <div class="mj-map-col" id="c42-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
 
@@ -1210,7 +1210,13 @@ export default {
       const ok = await pinForm(ctx, map, 'path', { x: draft[0][0], y: draft[0][1], path: draft });
       if (ok) ctx.set({ mode: '', draft: [] });
     },
-    'map-pin': (el, ctx) => { if (!stJustHandled()) ctx.set({ sel: ctx.ui.sel === el.dataset.id ? null : el.dataset.id, cell: null }); },
+    'map-pin': (el, ctx) => {
+      if (stJustHandled()) return;
+      const sel = ctx.ui.sel === el.dataset.id ? null : el.dataset.id;
+      // 4.0 (cartes-v4-2) : en plein cadre, le détail d'un repère s'ouvre dans le panneau (hors de la carte), jamais par-dessus
+      ctx.set({ sel, cell: null, ...(sel && PL.pleinActif() ? { c42pan: true } : {}) });
+      if (sel && PL.pleinActif()) PL.montrerDetail();
+    },
     'map-focus': (el, ctx) => {
       const p = findPin(ctx, el.dataset.id);
       const map = curMap(ctx);

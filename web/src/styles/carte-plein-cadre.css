@@ -87,3 +87,16 @@ html:has(.mj-map.ct-plein) #view { view-transition-name: none; }
 @media (min-width: 900px) {
   .tv.tv-hasboard.tv-fight:not(.tv-paused) .tv-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); padding-right: 1vw; }
 }
+
+/* fil de l'atlas en plein cadre (views/_carte-plein.js, filHtml) : plaque flottante en bas, au centre */
+.mj-map.ct-plein .c42-fil { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; max-width: min(94vw, 960px);
+  padding: 0 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 2px 10px rgb(0 0 0 / .28); }
+.mj-map.ct-plein .c42-fil .at-bar { margin: 0; }
+.mj-map.ct-plein .c42-fil .hint { display: none; }
+@media (max-width: 699.98px) { .mj-map.ct-plein .c42-fil { bottom: 6px; max-width: calc(100vw - 12px); } }
+@media (min-width: 700px) {
+  .mj-map.ct-plein .c42-fil { left: calc(var(--esp-2) + 12px); transform: none; max-width: calc(100vw - 2 * var(--esp-2) - 24px); }
+  .mj-map.ct-plein:not(.c42-sans-panneau) .c42-fil { max-width: calc(100vw - 380px - 4 * var(--esp-2) - 24px); }
+  /* la plaque de l'échelle (en bas à gauche de l'habillage) reste lisible : le fil se pose au-dessus d'elle */
+  .mj-map.ct-plein .c42-fil { bottom: 64px; }
+}

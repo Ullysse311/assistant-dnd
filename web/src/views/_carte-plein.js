@@ -66,6 +66,13 @@ export function flotHtml(ctx, plein, editing) {
     ${b('c42-plein', 'c42Sortir', 'c42.plein.sortir', 'aria-pressed="true"', ' c42-sortie')}</div>`;
 }
 
+/** Plein cadre : le fil de l'atlas (monde › région › ville › donjon, cartes plus près) flotte en bas de la carte. */
+export const filHtml = (bar) => (bar ? `<div class="c42-fil" data-key="c42-fil">${bar}</div>` : '');
+/** Plein cadre : le détail du repère choisi, dans le panneau, est amené à la vue (au téléphone, le tiroir s'ouvre dessus). */
+export function montrerDetail() {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('#c42-col .mj-pin-detail')?.scrollIntoView({ block: 'nearest' })));
+}
+
 // cadrage au passage en plein cadre : la carte entière (ordinateur) ; au téléphone, elle remplit l'écran (après le cadrage
 // sur les jetons ou la zone révélée, qui garde son centre)
 const CADRE = new Set();
