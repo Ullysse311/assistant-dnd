@@ -257,6 +257,8 @@ def t_signature(b):
         snap(pS, 'critique_givre_1366_autre')
         # la face posée est bien le 20 du serveur, et le grand moment est compté (un par minute)
         assert wait_landed(pJ, roll['id'])['lu'] == [20]
+        # 4.0 (apparences-a) : contrat des gestes signature, le résultat porte le geste du critique et son chiffre
+        pJ.wait_for_selector('.so-result[data-geste="critique"].geste-joue .geste-chiffre', state='attached', timeout=8000)
         assert pJ.evaluate("Number(localStorage.getItem('gdg.moment.at')) > 0")
         # une touche passe le grand moment
         pJ.click('.d3-moment')

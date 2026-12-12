@@ -26,6 +26,11 @@ test('horloges : 4, 6 ou 8 segments, remplissage borné, SVG accessible', () => 
   assert.equal((svg.match(/clk-on/g) || []).length, 2); assert.equal((svg.match(/clk-off/g) || []).length, 4);
   assert.match(svg, /role="img" aria-label="Rituel : 2 sur 6"/);
   assert.match(clockSvg(4, 0, { label: '<b>' }), /aria-label="&lt;b&gt;"/);
+  // 4.0 (apparences-a) : contrat des gestes, l'horloge expose ses paliers aux apparences (secteurs numérotés, plein)
+  assert.match(svg, /data-paliers="6" data-rempli="2"/);
+  assert.doesNotMatch(svg, /data-plein/);
+  assert.deepEqual([...svg.matchAll(/data-i="(\d+)"/g)].map((m) => Number(m[1])), [1, 2, 3, 4, 5, 6]);
+  assert.match(clockSvg(4, 4, { label: 'x' }), /data-paliers="4" data-rempli="4" data-plein=""/);
 });
 
 test('événements : à venir et passés, franchis en avançant, redevenus futurs en reculant', () => {
