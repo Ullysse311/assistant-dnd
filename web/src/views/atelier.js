@@ -49,7 +49,7 @@ function section(ctx, c, nuit) {
   const fams = apparencesActives().map((a) => {
     const name = esc(a.noms[ctx.lang === 'en' ? 'en' : 'fr']);
     // l'apparence posée sur le panneau, avec son premier accent et la matière par défaut (comme l'aperçu des Réglages)
-    return `<section class="at-fam" data-apparence="${esc(a.id)}" data-mode="${mode}" data-accent="${esc(a.accents[0].id)}" data-matiere="2" aria-label="${name}" data-key="f-${esc(a.id)}">
+    return `<section class="at-fam" data-apparence="${esc(a.id)}" data-mode="${mode}" data-accent="${esc(a.accents[0].id)}" data-matiere="0" aria-label="${name}" data-key="f-${esc(a.id)}">
       <div class="at-in"><p class="at-fam-h c-sc">${name}</p>${sample(ctx, c, `${c}-${a.id}`)}</div></section>`;
   }).join('');
   return `<section class="at-comp" aria-labelledby="at-h-${c}" data-key="c-${c}" id="at-${c}">

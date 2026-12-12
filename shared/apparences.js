@@ -1,230 +1,253 @@
-// Registre des apparences (4.0, chantier socle-v4 ; contrat design/systeme-v4.md § 3-4, docs/DIRECTION_ARTISTIQUE.md).
-// Logique pure, partagée par le client (core/theme.js, Réglages → Apparence), le serveur (nettoyage des préférences) et
-// le script des jetons (scripts/apparences.mjs). Une apparence = une fiche ici + un fichier de jetons
-// web/src/styles/apparences/<id>.css + une feuille de personnalité <id>-perso.css (chargée à la demande) + une encre de
-// carte (shared/encres.js). Ajouter une apparence : sa fiche (etat 'active'), ses graines de couleur, ses deux feuilles ;
-// `node scripts/apparences.mjs` écrit ses couleurs, test/shared/apparences.test.js vérifie ses contrastes.
-import { echelle, ajuster, aplatPour, mesurer, hexVersOklch, oklchVersHex, ratioWcag, apca } from './couleurs.js';
+// Registre des apparences (4.0 premium, chantier premium-socle ; contrat design/premium/contrat.md § 2-3, valeurs du
+// prototype design/premium/prototype/css/tokens.css). Logique pure, partagée par le client (core/theme.js, Réglages →
+// Apparence), le serveur (nettoyage des préférences) et le script des jetons (scripts/apparences.mjs).
+//
+// TOUTES les valeurs de la charte vivent ici, et seulement ici : échelles communes (JETONS), neutres, accents, marque,
+// états, ombres et serif de chaque apparence, jour et nuit. Un retour sur une couleur ou une police se corrige dans ce
+// fichier, puis `node scripts/apparences.mjs` réécrit les feuilles (web/src/styles/apparences/<id>.css, socle.css,
+// correspondance.css) ; test/shared/apparences.test.js vérifie les contrastes et que les feuilles sont à jour.
+// Une apparence = une fiche ici + son fichier de jetons généré + sa serif (scripts/fonts.mjs) + son encre de carte
+// (shared/encres.js). Les cinq identifiants restent ceux de la 4.0 (préférences enregistrées, encres, fond vivant).
+import { ajuster, aplatPour, aplatir, mesurer, oklchVersHex, hexVersOklch, ratioWcag, apca } from './couleurs.js';
 
 /**
- * @typedef {{ jour: string, nuit: string }} Paire
- * @typedef {{ id: string, noms: { fr: string, en: string }, graines: Paire }} Accent
- * @typedef {{ fond: string, surface: string, texte: string, texte2: string, neutre: string, marque: string,
- *   marqueTexte?: string, danger: string, succes: string, avert: string, info: string, magie: string, pv: string }} Graines
- * @typedef {[string, string, 'texte'|'courant'|'secondaire'|'graphique', ('jour'|'nuit')?]} Couple
+ * Une couleur s'écrit comme dans la feuille, sans « oklch() » : 'L C H', 'L C H / A' ; avec deux nombres seulement
+ * ('L C', 'L C / A'), la teinte est celle des neutres du mode (nh).
+ * @typedef {string} Couleur
+ * @typedef {{ accent: Couleur, 'accent-hover': Couleur, 'accent-text': Couleur, 'accent-soft': Couleur,
+ *   'accent-line': Couleur, 'on-accent': Couleur }} RolesAccent
+ * @typedef {{ id: string, noms: { fr: string, en: string }, jour: Couleur | RolesAccent, nuit: Couleur | RolesAccent }} Accent
+ * @typedef {{ nh: number, bg: Couleur, 'bg-sunk': Couleur, surface: Couleur, 'surface-2': Couleur, 'surface-3': Couleur,
+ *   line: Couleur, 'line-strong': Couleur, text: Couleur, 'text-2': Couleur, 'text-3': Couleur, marque: Couleur,
+ *   ombre: Couleur, ok?: Couleur, 'ok-soft'?: Couleur, mid?: Couleur, 'mid-soft'?: Couleur, low?: Couleur,
+ *   'low-soft'?: Couleur, lisere?: Couleur, anneaux?: number[], ombres?: number[], halo?: Couleur, verre?: Couleur }} Mode
  * @typedef {{ id: string, etat: 'active'|'a-venir', noms: { fr: string, en: string }, parle: { fr: string, en: string },
- *   polices: { titre: string, texte: string }, modeParDefaut: 'jour'|'nuit', modes: { jour: Graines, nuit: Graines },
- *   accents: Accent[], encre: string, propres?: { jour: Record<string, string>, nuit: Record<string, string> },
- *   couplesPropres?: Couple[], scopesNuit?: string[], reglages?: Reglages }} Apparence
- * @typedef {{ matiere?: { fr: string[], en: string[] }, aideMatiere?: { fr: string, en: string },
- *   aideAccent?: { fr: string, en: string }, aideEcritures?: { fr: string, en: string } }} Reglages
- * reglages : textes propres à l'apparence dans Réglages → Apparence (les quatre crans de matière et leur aide, l'aide de
- *   la couleur des actions, l'aide des repères décoratifs), quand ceux du socle (écrits pour Topo : balisage, courbes de niveau) ne lui vont pas.
- * propres : couleurs propres à l'apparence (matières qui portent du texte : cadre de bois, ardoise…), ajoutées aux rôles
- * et contrôlées par couplesPropres (un couple peut ne valoir que dans un mode) ; scopesNuit : sélecteurs qui gardent les
- * couleurs de nuit en mode jour (le cadre de bois de L'Enseigne, ses ardoises), écrits par scripts/apparences.mjs.
+ *   serif: string, chasse: number, encre: string, modes: { jour: Mode, nuit: Mode }, accents: Accent[] }} Apparence
+ * @typedef {[string, string, 'texte'|'courant'|'secondaire'|'graphique'|'lecture'|'trait']} Couple
  */
 
-/** Les six accents de Topo : couleurs de l'action (boutons pleins, liens, sélection), jamais celle du danger. */
-const ACCENTS_TOPO = [
-  { id: 'glace', noms: { fr: 'Glace', en: 'Ice' }, graines: { jour: '#2a6f90', nuit: '#7cc3e0' } },
-  { id: 'lac', noms: { fr: 'Lac d’altitude', en: 'Tarn' }, graines: { jour: '#1d6f66', nuit: '#6fcfc0' } },
-  { id: 'alpage', noms: { fr: 'Alpage', en: 'Meadow' }, graines: { jour: '#3b6e2c', nuit: '#94d27e' } },
-  { id: 'gentiane', noms: { fr: 'Gentiane', en: 'Gentian' }, graines: { jour: '#4a4fae', nuit: '#aeb2f6' } },
-  { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, graines: { jour: '#7a5a00', nuit: '#e8b740' } },
-  { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#9a4a1c', nuit: '#f0a070' } },
-];
+// ------------------------------------------------------------------ jetons communs (contrat § 2)
+/** Échelles communes à toutes les apparences : écrites dans socle.css par scripts/apparences.mjs. */
+export const JETONS = {
+  /** --s-1 … --s-10 (px) : pas de 4 */
+  espaces: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64],
+  /** --r-1 … --r-5 (px), puis --r-plein : rayons concentriques (un parent = enfant + marge) */
+  rayons: [6, 8, 12, 16, 22],
+  /** --t-<px> : tailles de texte, écrites en rem (suivent la taille choisie dans le navigateur) */
+  tailles: [12, 13, 14, 15, 17, 20, 24, 32, 40, 56],
+  /** --dur-1 … --dur-3 (ms) */
+  durees: [120, 200, 320],
+  courbes: { '--ease': 'cubic-bezier(0.2, 0.7, 0.2, 1)', '--ease-out': 'cubic-bezier(0.16, 1, 0.3, 1)' },
+  largeurs: { '--side': '256px', '--lecture': '66ch' },
+  /** la police de l'outil (une seule, toutes apparences) ; la serif de lecture est celle de l'apparence */
+  sans: 'Instrument Sans',
+  /** texte courant : 15 px à l'ordinateur, 16 px au téléphone (sous 600 px) */
+  corps: { ordinateur: 15, telephone: 16 },
+};
+export const POLICE_OUTIL = JETONS.sans;
+const PILE_SANS = `'${JETONS.sans}', ui-sans-serif, system-ui, sans-serif`;
+const pileSerif = (nom) => `'${nom}', Georgia, serif`;
 
-/** Taille-douce (4.0, chantier apparences-a) : l'action est d'encre (bouton plein d'encre, liens au trait), ou d'une
-    encre de couleur ; jamais le rouge, réservé à l'urgence et au critique (la marque). */
-const ACCENTS_TAILLE_DOUCE = [
-  { id: 'encre', noms: { fr: 'Encre', en: 'Ink' }, graines: { jour: '#1d1d1b', nuit: '#e6e1d6' } },
-  { id: 'prusse', noms: { fr: 'Bleu de Prusse', en: 'Prussian blue' }, graines: { jour: '#22408c', nuit: '#a9bef8' } },
-  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#1e5c53', nuit: '#8fd0c2' } },
-  { id: 'sepia', noms: { fr: 'Sépia', en: 'Sepia' }, graines: { jour: '#6e4a26', nuit: '#e0b58a' } },
-  { id: 'eveque', noms: { fr: 'Violet d’évêque', en: 'Bishop’s violet' }, graines: { jour: '#57306e', nuit: '#d1b0ec' } },
-  { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, graines: { jour: '#5c4a22', nuit: '#d6c48e' } },
+// ------------------------------------------------------------------ états (communs le jour, propres la nuit)
+/** États du jour, communs aux cinq apparences. Écarts au prototype (critique.md, seuils WCAG) : --ok 0,56 → 0,49 et --low
+ *  0,55 → 0,52 (ils servent aussi de texte : 4,5:1 sur tous les fonds et sur leur fond doux posé sur la page, une carte ou
+ *  une carte en retrait), --mid 0,68 → 0,62 (3:1 comme élément graphique). */
+const ETATS_JOUR = {
+  ok: '0.49 0.12 152', 'ok-soft': '0.56 0.12 152 / 0.12',
+  mid: '0.62 0.13 75', 'mid-soft': '0.68 0.13 75 / 0.14',
+  low: '0.52 0.18 27', 'low-soft': '0.55 0.18 27 / 0.1',
+  halo: '1 0 0 / 0.6', verre: '1 0 0 / 0.78',
+};
+/** Ombres portées : de jour un anneau et deux ombres de la couleur --ombre ; de nuit un liseré clair et une ombre. */
+const ELEVATION_JOUR = [
+  [[0.06], [1, 2, 0.05], [2, 6, 0.04]],
+  [[0.06], [2, 4, 0.05], [8, 20, 0.07]],
+  [[0.07], [4, 8, 0.06], [18, 44, 0.14]],
 ];
-/** Codex (4.0, chantier apparences-a) : pigments d'enlumineur pour l'action ; le vermillon des rubriques est la marque,
-    l'or est réservé à la lettrine (jamais un accent). */
-const ACCENTS_CODEX = [
-  { id: 'lapis', noms: { fr: 'Lapis', en: 'Lapis' }, graines: { jour: '#24479a', nuit: '#a9bcf6' } },
-  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#2c6f61', nuit: '#8fcfbd' } },
-  { id: 'pourpre', noms: { fr: 'Pourpre', en: 'Tyrian purple' }, graines: { jour: '#6b2d5c', nuit: '#e2a6d4' } },
-  { id: 'sinople', noms: { fr: 'Sinople', en: 'Vert' }, graines: { jour: '#3d6b2a', nuit: '#a8d38c' } },
-  { id: 'azurite', noms: { fr: 'Azurite', en: 'Azurite' }, graines: { jour: '#1f5f8b', nuit: '#8cc6ee' } },
-  { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, graines: { jour: '#6a4b25', nuit: '#e0b986' } },
-];
-/** L'Enseigne (apparences-b) : la couleur des actions est un métal de plaque (laiton par défaut) ; de jour, un métal foncé
- *  (bronze) pour que le texte clair passe dessus ; de nuit, le laiton clair et le texte de bois dessus. */
-const ACCENTS_ENSEIGNE = [
-  { id: 'laiton', noms: { fr: 'Laiton', en: 'Brass' }, graines: { jour: '#7a5a14', nuit: '#d9b055' } },
-  { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#8f4520', nuit: '#ecab86' } },
-  { id: 'etain', noms: { fr: 'Étain', en: 'Pewter' }, graines: { jour: '#4a5866', nuit: '#b9c4cf' } },
-  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#2b6b5c', nuit: '#7fc8b4' } },
-  { id: 'bouteille', noms: { fr: 'Verre de bouteille', en: 'Bottle glass' }, graines: { jour: '#2f6a3a', nuit: '#8fcf9a' } },
-  { id: 'prunelle', noms: { fr: 'Prunelle', en: 'Sloe' }, graines: { jour: '#5a4396', nuit: '#b9a8f0' } },
-];
-/** Carnet de rôdeur (apparences-b) : couleurs de la forêt pour l'action (mousse par défaut). */
-const ACCENTS_CARNET = [
-  { id: 'mousse', noms: { fr: 'Mousse', en: 'Moss' }, graines: { jour: '#3f6b2e', nuit: '#93c26f' } },
-  { id: 'riviere', noms: { fr: 'Rivière', en: 'River' }, graines: { jour: '#2f6585', nuit: '#8cc3e3' } },
-  { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, graines: { jour: '#2c6b63', nuit: '#7fcbbd' } },
-  { id: 'myrtille', noms: { fr: 'Myrtille', en: 'Bilberry' }, graines: { jour: '#4b4a9a', nuit: '#b0b0f0' } },
-  { id: 'ecorce', noms: { fr: 'Écorce', en: 'Bark' }, graines: { jour: '#6b4a2b', nuit: '#d9b28a' } },
-  { id: 'bruyere', noms: { fr: 'Bruyère', en: 'Heather' }, graines: { jour: '#73407f', nuit: '#d3a8e6' } },
-];
-/** Sélecteurs des ardoises de L'Enseigne (listes de jeu) : couleurs de nuit sur l'ardoise, de jour comme de nuit. */
-export const ARDOISES = ['.so-ordercard', '.wk-col', '.so-live', '.couv-next', '.tv-order', '.ardoise'];
+const ELEVATION_NUIT = [[1, 2], [4, 12], [18, 48]];
 
+/** Seconds états (anciens écrans : information, magie), graines jour et nuit ; leur texte est ajusté au contraste. */
+const ETATS_ANCIENS = { info: ['0.5 0.12 250', '0.78 0.09 245'], magie: ['0.5 0.14 300', '0.78 0.11 300'] };
+
+// ------------------------------------------------------------------ apparences
 /** @type {Apparence[]} */
 export const APPARENCES = [
   {
     id: 'topo', etat: 'active', encre: 'topo',
-    noms: { fr: 'Topo d’altitude', en: 'Alpine Survey' },
-    parle: { fr: 'Courbes de niveau, balisage rouge et blanc, précision de refuge. Neige le jour, bivouac la nuit.', en: 'Contour lines, red-and-white trail marks, mountain-hut precision. Snow by day, bivouac by night.' },
-    polices: { titre: 'Pathway Extreme', texte: 'Source Sans 3' },
-    modeParDefaut: 'jour',
+    noms: { fr: 'Atlas', en: 'Atlas' },
+    parle: { fr: 'Pierre claire et bleu de Prusse. L’apparence par défaut.', en: 'Pale stone and Prussian blue. The default look.' },
+    serif: 'Literata', chasse: 7.7,
     modes: {
-      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#4d5a66', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
-      nuit: { fond: '#0e1620', surface: '#16222e', texte: '#e4ecf1', texte2: '#abbac5', neutre: '#6b7f90', marque: '#d2233a', marqueTexte: '#ffa3a5', danger: '#ff8a8c', succes: '#8fd27a', avert: '#e8b740', info: '#8ab8f0', magie: '#c9a6f5', pv: '#5ccf8a' },
+      jour: {
+        nh: 75, bg: '0.982 0.0025', 'bg-sunk': '0.962 0.0035', surface: '1 0 0', 'surface-2': '0.973 0.003', 'surface-3': '0.948 0.004',
+        line: '0.3 0.01 / 0.1', 'line-strong': '0.3 0.01 / 0.18', text: '0.22 0.008', 'text-2': '0.43 0.008', 'text-3': '0.53 0.008',
+        marque: '0.55 0.17 27', ombre: '0.3 0.02',
+      },
+      nuit: {
+        nh: 255, bg: '0.172 0.006', 'bg-sunk': '0.152 0.006', surface: '0.212 0.007', 'surface-2': '0.243 0.008', 'surface-3': '0.278 0.009',
+        line: '1 0 0 / 0.075', 'line-strong': '1 0 0 / 0.14', text: '0.945 0.004', 'text-2': '0.77 0.008', 'text-3': '0.66 0.01',
+        marque: '0.7 0.16 27', ok: '0.74 0.13 152', 'ok-soft': '0.74 0.13 152 / 0.14', mid: '0.8 0.13 80', 'mid-soft': '0.8 0.13 80 / 0.14',
+        low: '0.7 0.17 27', 'low-soft': '0.7 0.17 27 / 0.14', ombre: '0.05 0.01',
+        lisere: '1 0 0', anneaux: [0.06, 0.07, 0.08], ombres: [0.4, 0.45, 0.6], halo: '1 0 0 / 0.05', verre: '0.22 0.008 / 0.72',
+      },
     },
-    accents: ACCENTS_TOPO,
+    accents: [
+      {
+        id: 'prusse', noms: { fr: 'Bleu de Prusse', en: 'Prussian blue' },
+        jour: { accent: '0.47 0.105 248', 'accent-hover': '0.42 0.105 248', 'accent-text': '0.45 0.11 248', 'accent-soft': '0.47 0.105 248 / 0.09', 'accent-line': '0.47 0.105 248 / 0.35', 'on-accent': '0.99 0.005 248' },
+        nuit: { accent: '0.75 0.1 240', 'accent-hover': '0.8 0.09 240', 'accent-text': '0.79 0.09 240', 'accent-soft': '0.75 0.1 240 / 0.13', 'accent-line': '0.75 0.1 240 / 0.4', 'on-accent': '0.2 0.03 250' },
+      },
+      { id: 'lac', noms: { fr: 'Lac d’altitude', en: 'Tarn' }, jour: '0.49 0.085 200', nuit: '0.79 0.09 195' },
+      { id: 'alpage', noms: { fr: 'Alpage', en: 'Meadow' }, jour: '0.49 0.11 148', nuit: '0.79 0.12 148' },
+      { id: 'gentiane', noms: { fr: 'Gentiane', en: 'Gentian' }, jour: '0.47 0.14 280', nuit: '0.77 0.11 280' },
+      { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, jour: '0.5 0.1 80', nuit: '0.82 0.11 85' },
+      { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, jour: '0.5 0.13 45', nuit: '0.78 0.11 50' },
+    ],
   },
-  // Vague 1, à venir (agent suivant) : fiches réservées, jamais proposées tant que leur état n'est pas « active ».
-  // 4.0 (chantier apparences-a) : Taille-douce et Codex, actives
   {
-    id: 'taille-douce', etat: 'active', encre: 'taille-douce',
-    noms: { fr: 'Taille-douce', en: 'Copperplate' },
-    parle: { fr: 'Gravure sur cuivre : l’encre et la hachure, un seul rouge pour l’urgence. Papier le jour, épreuve inversée la nuit.', en: 'Copperplate engraving: ink and hatching, one red for what is urgent. Paper by day, reversed proof by night.' },
-    polices: { titre: 'Commissioner', texte: 'Spectral' },
-    modeParDefaut: 'jour',
-    // 4.0 (finitions-c) : textes propres des réglages (ceux du socle parlent du balisage de Topo)
-    reglages: {
-      matiere: { fr: ['Aucune', 'Hachures', 'Ombres gravées', 'Partout'], en: ['None', 'Hatching', 'Engraved shadows', 'Everywhere'] },
-      aideMatiere: {
-        fr: 'Hachures : les pictogrammes remplis de hachures. Ombres gravées : aussi l’ombre hachurée décalée sous les blocs principaux et le médaillon hachuré des portraits. Partout : aussi une bande hachurée dans l’en-tête de chaque écran.',
-        en: 'Hatching: pictograms filled with hatching. Engraved shadows: also the offset hatched shadow under the main blocks and the hatched portrait medallion. Everywhere: also a hatched band in every screen header.',
-      },
-      aideAccent: {
-        fr: 'La couleur des boutons, des liens et des sélections : une encre d’imprimeur. Le rouge reste réservé à l’urgence et au coup critique.',
-        en: 'The colour of buttons, links and selections: a printer’s ink. Red stays reserved for urgency and critical hits.',
-      },
-      aideEcritures: {
-        fr: 'Les capitales gravées des titres, évasées et en relief. Décoché : des capitales droites, sobres.',
-        en: 'Engraved capitals for titles, flared and embossed. Unticked: plain upright capitals.',
-      },
-    },
+    id: 'enseigne', etat: 'active', encre: 'enseigne',
+    noms: { fr: 'Veillée', en: 'Vigil' },
+    parle: { fr: 'Charbon chaud et lueur de chandelle, pour les soirs de jeu.', en: 'Warm charcoal and candlelight, for game nights.' },
+    serif: 'Piazzolla', chasse: 7,
     modes: {
-      jour: { fond: '#f6f6f1', surface: '#fdfdfa', texte: '#151515', texte2: '#55554f', neutre: '#6b6b64', marque: '#a3161f', danger: '#a3161f', succes: '#2e5e34', avert: '#c99a2e', info: '#22408c', magie: '#5a3d8a', pv: '#2b2b27' },
-      nuit: { fond: '#161412', surface: '#201d1a', texte: '#eae6dd', texte2: '#bfb9ae', neutre: '#7a746a', marque: '#d8323c', marqueTexte: '#ffa3a3', danger: '#ffa3a3', succes: '#9fd39a', avert: '#e8c060', info: '#a9bef8', magie: '#cdb2f2', pv: '#e6e1d6' },
+      // écart au prototype : --text-3 0,53 → 0,52 (4,5:1 sur --surface-3)
+      jour: {
+        nh: 60, bg: '0.978 0.004', 'bg-sunk': '0.955 0.006', surface: '0.995 0.002', 'surface-2': '0.966 0.005', 'surface-3': '0.94 0.007',
+        line: '0.3 0.02 / 0.11', 'line-strong': '0.3 0.02 / 0.19', text: '0.23 0.015', 'text-2': '0.44 0.015', 'text-3': '0.52 0.014',
+        marque: '0.62 0.14 70', ombre: '0.3 0.03',
+      },
+      nuit: {
+        nh: 55, bg: '0.168 0.011', 'bg-sunk': '0.145 0.01', surface: '0.21 0.013', 'surface-2': '0.243 0.015', 'surface-3': '0.28 0.017',
+        line: '0.95 0.03 75 / 0.075', 'line-strong': '0.95 0.03 75 / 0.14', text: '0.94 0.012 80', 'text-2': '0.78 0.018 75', 'text-3': '0.67 0.02 70',
+        marque: '0.72 0.15 45', ok: '0.76 0.12 145', 'ok-soft': '0.76 0.12 145 / 0.14', mid: '0.82 0.13 80', 'mid-soft': '0.82 0.13 80 / 0.14',
+        low: '0.7 0.16 30', 'low-soft': '0.7 0.16 30 / 0.14', ombre: '0.06 0.02',
+        lisere: '1 0.02 75', anneaux: [0.06, 0.07, 0.08], ombres: [0.45, 0.5, 0.65], halo: '1 0.03 75 / 0.05', verre: '0.21 0.013 / 0.74',
+      },
     },
-    accents: ACCENTS_TAILLE_DOUCE,
+    accents: [
+      {
+        id: 'cuivre', noms: { fr: 'Cuivre et chandelle', en: 'Copper and candle' },
+        jour: { accent: '0.52 0.13 52', 'accent-hover': '0.47 0.13 52', 'accent-text': '0.49 0.13 52', 'accent-soft': '0.6 0.13 60 / 0.12', 'accent-line': '0.52 0.13 52 / 0.35', 'on-accent': '0.99 0.01 60' },
+        nuit: { accent: '0.8 0.125 72', 'accent-hover': '0.85 0.11 75', 'accent-text': '0.83 0.12 75', 'accent-soft': '0.8 0.125 72 / 0.13', 'accent-line': '0.8 0.125 72 / 0.4', 'on-accent': '0.22 0.04 55' },
+      },
+      { id: 'etain', noms: { fr: 'Étain', en: 'Pewter' }, jour: '0.47 0.035 240', nuit: '0.8 0.035 240' },
+      { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, jour: '0.48 0.075 185', nuit: '0.79 0.08 180' },
+      { id: 'bouteille', noms: { fr: 'Verre de bouteille', en: 'Bottle glass' }, jour: '0.47 0.09 150', nuit: '0.79 0.1 150' },
+      { id: 'olive', noms: { fr: 'Olive', en: 'Olive' }, jour: '0.49 0.09 110', nuit: '0.82 0.09 110' },
+      { id: 'prunelle', noms: { fr: 'Prunelle', en: 'Sloe' }, jour: '0.46 0.12 295', nuit: '0.78 0.1 295' },
+    ],
+  },
+  {
+    id: 'carnet', etat: 'active', encre: 'carnet',
+    noms: { fr: 'Sylve', en: 'Sylvan' },
+    parle: { fr: 'Sauge et mousse, l’encre d’un carnet de rôdeur.', en: 'Sage and moss, the ink of a ranger’s notebook.' },
+    serif: 'Alegreya', chasse: 6.5,
+    modes: {
+      jour: {
+        nh: 145, bg: '0.979 0.005', 'bg-sunk': '0.956 0.008', surface: '0.997 0.002', 'surface-2': '0.967 0.007', 'surface-3': '0.94 0.009',
+        line: '0.3 0.03 / 0.11', 'line-strong': '0.3 0.03 / 0.19', text: '0.23 0.018', 'text-2': '0.43 0.018', 'text-3': '0.52 0.016',
+        marque: '0.6 0.12 60', ombre: '0.3 0.03',
+      },
+      nuit: {
+        nh: 165, bg: '0.17 0.012', 'bg-sunk': '0.148 0.011', surface: '0.212 0.014', 'surface-2': '0.245 0.016', 'surface-3': '0.28 0.018',
+        line: '0.95 0.03 150 / 0.075', 'line-strong': '0.95 0.03 150 / 0.14', text: '0.94 0.012 140', 'text-2': '0.78 0.02 145', 'text-3': '0.67 0.022 150',
+        marque: '0.78 0.12 75', ok: '0.78 0.12 145', 'ok-soft': '0.78 0.12 145 / 0.14', mid: '0.82 0.13 85', 'mid-soft': '0.82 0.13 85 / 0.14',
+        low: '0.7 0.16 30', 'low-soft': '0.7 0.16 30 / 0.14', ombre: '0.06 0.02',
+        lisere: '1 0.02 150', anneaux: [0.06, 0.07, 0.08], ombres: [0.45, 0.5, 0.65], halo: '1 0.03 150 / 0.05', verre: '0.21 0.014 / 0.74',
+      },
+    },
+    accents: [
+      {
+        id: 'mousse', noms: { fr: 'Mousse', en: 'Moss' },
+        jour: { accent: '0.48 0.09 155', 'accent-hover': '0.43 0.09 155', 'accent-text': '0.46 0.09 155', 'accent-soft': '0.55 0.09 150 / 0.12', 'accent-line': '0.48 0.09 155 / 0.35', 'on-accent': '0.99 0.01 150' },
+        nuit: { accent: '0.79 0.1 145', 'accent-hover': '0.84 0.09 145', 'accent-text': '0.82 0.1 145', 'accent-soft': '0.79 0.1 145 / 0.13', 'accent-line': '0.79 0.1 145 / 0.4', 'on-accent': '0.2 0.04 155' },
+      },
+      { id: 'riviere', noms: { fr: 'Rivière', en: 'River' }, jour: '0.49 0.085 235', nuit: '0.79 0.08 230' },
+      { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, jour: '0.49 0.075 190', nuit: '0.8 0.08 185' },
+      { id: 'myrtille', noms: { fr: 'Myrtille', en: 'Bilberry' }, jour: '0.47 0.12 285', nuit: '0.78 0.1 285' },
+      { id: 'ecorce', noms: { fr: 'Écorce', en: 'Bark' }, jour: '0.5 0.08 60', nuit: '0.8 0.08 65' },
+      { id: 'bruyere', noms: { fr: 'Bruyère', en: 'Heather' }, jour: '0.48 0.12 330', nuit: '0.78 0.1 330' },
+    ],
   },
   {
     id: 'codex', etat: 'active', encre: 'codex',
-    noms: { fr: 'Codex', en: 'Illuminated Codex' },
-    parle: { fr: 'Manuscrit enluminé : vélin, rubriques au vermillon, signets de ruban, une lettrine d’or. Scriptorium à la chandelle la nuit.', en: 'Illuminated manuscript: vellum, vermilion rubrics, ribbon bookmarks, one gilded initial. A candlelit scriptorium by night.' },
-    polices: { titre: 'Texturina', texte: 'Alegreya' },
-    modeParDefaut: 'jour',
-    // 4.0 (finitions-c) : textes propres des réglages (ceux du socle parlent du balisage de Topo)
-    reglages: {
-      matiere: { fr: ['Aucune', 'Rubriques', 'Lettrines', 'Enluminé'], en: ['None', 'Rubrics', 'Initials', 'Illuminated'] },
-      aideMatiere: {
-        fr: 'Rubriques : le pied de mouche vermillon devant les titres de section et, la nuit, la lueur de la chandelle. Lettrines : aussi la lettrine d’or en tête des longues entrées. Enluminé : aussi la réglure du manuscrit dans l’en-tête de chaque écran.',
-        en: 'Rubrics: the vermilion pilcrow before section titles and, at night, the candlelight. Initials: also the gilded initial at the head of long entries. Illuminated: also the manuscript ruling in every screen header.',
-      },
-      aideAccent: {
-        fr: 'La couleur des boutons, des liens et des sélections : un pigment de manuscrit. Le vermillon des rubriques reste la marque, l’or reste à la lettrine.',
-        en: 'The colour of buttons, links and selections: a manuscript pigment. The vermilion of the rubrics stays the brand, gold stays with the initial.',
-      },
-      aideEcritures: {
-        fr: 'Le pied de mouche vermillon devant les titres de section. Décoché : des titres sobres, avec leur icône.',
-        en: 'The vermilion pilcrow before section titles. Unticked: plain titles with their icon.',
-      },
-    },
+    noms: { fr: 'Arcanes', en: 'Arcana' },
+    parle: { fr: 'Ardoise lavande le jour, nuit d’indigo et d’or.', en: 'Lavender slate by day, indigo and gold by night.' },
+    serif: 'Brygada 1918', chasse: 7.4,
     modes: {
-      jour: { fond: '#eceae2', surface: '#f6f5f0', texte: '#231c17', texte2: '#544940', neutre: '#6e6458', marque: '#b0261c', danger: '#9e1b12', succes: '#2c6f61', avert: '#c08a1e', info: '#24479a', magie: '#6a3d8f', pv: '#2c6f61' },
-      nuit: { fond: '#1b1510', surface: '#251e17', texte: '#f0e6d2', texte2: '#c8b9a0', neutre: '#7c6e5c', marque: '#c23b28', marqueTexte: '#ffb2a3', danger: '#ff8f80', succes: '#8fcfbd', avert: '#e4bd62', info: '#a9bcf6', magie: '#d0b0ee', pv: '#8fcfbd' },
-    },
-    accents: ACCENTS_CODEX,
-  },
-  // 4.0 (apparences-b) : la taverne. Nuit d'auberge par défaut, jour de marché ; bois au cadre seulement, ardoises pour
-  // les listes de jeu, plaques de laiton (fiche : design/recherche/apparences-candidates.md § 1).
-  {
-    id: 'enseigne', etat: 'active', encre: 'enseigne',
-    noms: { fr: 'L’Enseigne', en: 'The Signboard' },
-    parle: { fr: 'Taverne : cadre de bois ciré, ardoises à la craie, plaques de laiton. Nuit d’auberge, jour de marché.', en: 'Tavern: waxed-wood frame, chalk slates, brass plates. Inn by night, market day by day.' },
-    polices: { titre: 'Holtwood One SC', texte: 'Bitter' },
-    modeParDefaut: 'nuit',
-    reglages: {
-      matiere: { fr: ['Aucune', 'Cadre', 'Clous et chandelles', 'Bois veiné'], en: ['None', 'Frame', 'Nails and candles', 'Grained wood'] },
-      aideMatiere: {
-        fr: 'Cadre : le bois autour de l’écran, les ardoises et les plaques. Clous et chandelles : les clous de laiton des ardoises et la lueur venue d’en haut. Bois veiné : aussi le veinage du cadre des ardoises.',
-        en: 'Frame: the wood around the screen, the slates and the plates. Nails and candles: brass nails on the slates and light from above. Grained wood: wood grain on the slate frames too.',
+      // écarts au prototype : --text-3 0,53 → 0,52 (4,5:1 sur --surface-3) ; --marque 0,66 → 0,64 (3:1 comme repère)
+      jour: {
+        nh: 290, bg: '0.978 0.005', 'bg-sunk': '0.955 0.008', surface: '0.998 0.002', 'surface-2': '0.966 0.007', 'surface-3': '0.94 0.01',
+        line: '0.3 0.04 / 0.11', 'line-strong': '0.3 0.04 / 0.19', text: '0.22 0.02', 'text-2': '0.43 0.02', 'text-3': '0.52 0.018',
+        marque: '0.64 0.12 80', ombre: '0.3 0.04',
       },
-      aideAccent: {
-        fr: 'La couleur des boutons, des liens et des sélections : un métal ou un verre d’auberge. Le laiton des plaques reste la marque.',
-        en: 'The colour of buttons, links and selections: a tavern metal or glass. The brass of the plates stays the brand.',
-      },
-      aideEcritures: {
-        fr: 'La craie des ardoises et les lettres d’affiche des médaillons. Décoché : des lettres sobres.',
-        en: 'Chalk on the slates and poster lettering in the medallions. Unticked: plain lettering.',
+      nuit: {
+        nh: 282, bg: '0.165 0.02', 'bg-sunk': '0.143 0.019', surface: '0.207 0.024', 'surface-2': '0.24 0.027', 'surface-3': '0.275 0.03',
+        line: '0.95 0.03 290 / 0.08', 'line-strong': '0.95 0.03 290 / 0.15', text: '0.945 0.012 290', 'text-2': '0.79 0.025 290', 'text-3': '0.68 0.03 290',
+        marque: '0.72 0.13 300', ok: '0.77 0.12 155', 'ok-soft': '0.77 0.12 155 / 0.14', mid: '0.82 0.13 85', 'mid-soft': '0.82 0.13 85 / 0.14',
+        low: '0.7 0.16 20', 'low-soft': '0.7 0.16 20 / 0.14', ombre: '0.06 0.04',
+        lisere: '1 0.03 290', anneaux: [0.07, 0.08, 0.09], ombres: [0.45, 0.5, 0.65], halo: '1 0.03 290 / 0.06', verre: '0.207 0.024 / 0.74',
       },
     },
-    modes: {
-      jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#514336', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
-      nuit: { fond: '#241a13', surface: '#33251b', texte: '#f1e7d3', texte2: '#cdbda2', neutre: '#8a735c', marque: '#d9b055', danger: '#f27d6b', succes: '#a9c478', avert: '#eba245', info: '#93b9d6', magie: '#c4a5f0', pv: '#9ccc6a' },
-    },
-    accents: ACCENTS_ENSEIGNE,
-    // le cadre (poutres de chêne) et les ardoises gardent les couleurs de nuit en plein jour : leurs textes sont ceux de la nuit
-    propres: {
-      jour: { '--cadre': '#3a2a1f', '--cadre-2': '#4a3628', '--ardoise': '#222b31', '--ardoise-2': '#273137', '--craie': '#eeece6', '--craie-2': '#c4ccd1', '--laiton': '#9a7424', '--laiton-clair': '#d9b055', '--sur-laiton': '#1a120c' },
-      nuit: { '--cadre': '#1c130d', '--cadre-2': '#2a1c13', '--ardoise': '#222b31', '--ardoise-2': '#273137', '--craie': '#eeece6', '--craie-2': '#c4ccd1', '--laiton': '#d9b055', '--laiton-clair': '#e8c878', '--sur-laiton': '#1a120c' },
-    },
-    couplesPropres: [
-      ['--craie', '--ardoise', 'texte'], ['--craie-2', '--ardoise', 'secondaire'], ['--craie', '--ardoise-2', 'texte'],
-      ['--laiton-clair', '--ardoise', 'graphique'], ['--laiton-clair', '--cadre', 'graphique'], ['--sur-laiton', '--laiton-clair', 'secondaire'],
-      ['--laiton', '--surface', 'graphique'], ['--laiton', '--fond', 'graphique'],
-      // en plein jour, les textes de nuit sur le bois du cadre et sur l'ardoise (scopesNuit)
-      ...['--texte', '--texte-2', '--texte-3', '--action-texte', '--danger', '--succes', '--avert', '--info', '--magie', '--marque-texte'].flatMap((t) => /** @type {Couple[]} */ ([
-        [t, '--cadre', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--cadre-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
-        [t, '--ardoise', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--ardoise-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
-      ])),
-      ['--marque', '--cadre', 'graphique', 'nuit'], ['--action', '--cadre', 'graphique', 'nuit'], ['--pv', '--ardoise', 'graphique', 'nuit'],
+    accents: [
+      {
+        id: 'amethyste', noms: { fr: 'Améthyste et or', en: 'Amethyst and gold' },
+        jour: { accent: '0.46 0.15 288', 'accent-hover': '0.41 0.15 288', 'accent-text': '0.45 0.15 288', 'accent-soft': '0.5 0.15 288 / 0.1', 'accent-line': '0.46 0.15 288 / 0.35', 'on-accent': '0.99 0.01 290' },
+        nuit: { accent: '0.82 0.11 85', 'accent-hover': '0.86 0.1 88', 'accent-text': '0.85 0.11 85', 'accent-soft': '0.82 0.11 85 / 0.13', 'accent-line': '0.82 0.11 85 / 0.4', 'on-accent': '0.2 0.04 285' },
+      },
+      { id: 'azurite', noms: { fr: 'Azurite', en: 'Azurite' }, jour: '0.48 0.12 255', nuit: '0.79 0.09 250' },
+      { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, jour: '0.49 0.075 185', nuit: '0.8 0.08 180' },
+      { id: 'pourpre', noms: { fr: 'Pourpre', en: 'Tyrian purple' }, jour: '0.47 0.13 345', nuit: '0.78 0.1 345' },
+      { id: 'sinople', noms: { fr: 'Sinople', en: 'Vert' }, jour: '0.49 0.1 150', nuit: '0.8 0.1 150' },
+      { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, jour: '0.5 0.08 65', nuit: '0.82 0.09 75' },
     ],
-    scopesNuit: ['.top', '.tabs', '.rail', ...ARDOISES],
   },
-  // 4.0 (apparences-b) : la forêt. Papier aquarelle gris-vert le jour, sous-bois la nuit ; fiches de spécimen, lavis derrière
-  // les images seulement, ruban adhésif (fiche : design/recherche/apparences-candidates.md § 2).
   {
-    id: 'carnet', etat: 'active', encre: 'carnet',
-    noms: { fr: 'Carnet de rôdeur', en: 'Ranger’s Field Notes' },
-    parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen scotchées, lavis. Grand air le jour, sous-bois la nuit.', en: 'Forest: watercolour paper, taped specimen cards, washes. Open air by day, undergrowth by night.' },
-    polices: { titre: 'Shantell Sans', texte: 'Ysabeau Office' },
-    modeParDefaut: 'jour',
-    reglages: {
-      matiere: { fr: ['Aucune', 'Encre', 'Lavis et ruban', 'Quadrillé partout'], en: ['None', 'Ink', 'Wash and tape', 'Grid everywhere'] },
-      aideMatiere: {
-        fr: 'Encre : les traits repassés, les marque-pages, le papier quadrillé du carnet. Lavis et ruban : le lavis derrière les portraits et les pictogrammes, le ruban adhésif, le grain du papier, les fougères de l’accueil. Quadrillé partout : aussi sous les blocs principaux.',
-        en: 'Ink: retraced lines, bookmarks, grid paper in the notebook. Wash and tape: the wash behind portraits and pictograms, the tape, the paper grain, the ferns on the home screen. Grid everywhere: under the main blocks too.',
-      },
-      aideAccent: {
-        fr: 'La couleur des boutons, des liens et des sélections, prise à la forêt. L’ocre reste la marque.',
-        en: 'The colour of buttons, links and selections, taken from the forest. Ochre stays the brand.',
-      },
-      aideEcritures: {
-        fr: 'Les titres écrits à la main. Décoché : des titres sobres.',
-        en: 'Handwritten titles. Unticked: plain titles.',
-      },
-    },
+    id: 'taille-douce', etat: 'active', encre: 'taille-douce',
+    noms: { fr: 'Estampe', en: 'Print' },
+    parle: { fr: 'Papier blanc, encre noire, sceau carmin. La plus contrastée.', en: 'White paper, black ink, a crimson seal. The highest contrast.' },
+    serif: 'Libre Caslon Text', chasse: 7.3,
     modes: {
-      jour: { fond: '#eef1e8', surface: '#fbfcf8', texte: '#26301f', texte2: '#4f5a46', neutre: '#6b7562', marque: '#94620f', danger: '#9c2f57', succes: '#2f6e34', avert: '#a85a12', info: '#3d6f8e', magie: '#6a4c93', pv: '#3f7f3a' },
-      nuit: { fond: '#172019', surface: '#1f2a22', texte: '#e2e8da', texte2: '#b8c3ad', neutre: '#6f7d68', marque: '#e0b25a', danger: '#f0a0c0', succes: '#9fd18a', avert: '#eba066', info: '#8ec1e0', magie: '#c7a9ee', pv: '#8fd27a' },
+      jour: {
+        nh: 90, bg: '0.985 0.001', 'bg-sunk': '0.96 0.001', surface: '1 0 0', 'surface-2': '0.972 0.001', 'surface-3': '0.945 0.001',
+        line: '0.2 0 0 / 0.12', 'line-strong': '0.2 0 0 / 0.22', text: '0.17 0 0', 'text-2': '0.4 0 0', 'text-3': '0.51 0 0',
+        marque: '0.5 0.19 25', ombre: '0.2 0 0',
+      },
+      nuit: {
+        nh: 90, bg: '0.155 0 0', 'bg-sunk': '0.13 0 0', surface: '0.2 0 0', 'surface-2': '0.235 0 0', 'surface-3': '0.27 0 0',
+        line: '1 0 0 / 0.08', 'line-strong': '1 0 0 / 0.15', text: '0.95 0 0', 'text-2': '0.77 0 0', 'text-3': '0.66 0 0',
+        marque: '0.66 0.17 25', ok: '0.76 0.12 152', 'ok-soft': '0.76 0.12 152 / 0.14', mid: '0.82 0.13 80', 'mid-soft': '0.82 0.13 80 / 0.14',
+        low: '0.7 0.16 25', 'low-soft': '0.7 0.16 25 / 0.14', ombre: '0 0 0',
+        lisere: '1 0 0', anneaux: [0.07, 0.08, 0.09], ombres: [0.45, 0.5, 0.65], halo: '1 0 0 / 0.05', verre: '0.2 0 0 / 0.75',
+      },
     },
-    accents: ACCENTS_CARNET,
+    accents: [
+      {
+        id: 'encre', noms: { fr: 'Encre', en: 'Ink' },
+        jour: { accent: '0.24 0.008 265', 'accent-hover': '0.33 0.008 265', 'accent-text': '0.24 0.008 265', 'accent-soft': '0.24 0.008 265 / 0.07', 'accent-line': '0.24 0.008 265 / 0.3', 'on-accent': '0.99 0 0' },
+        nuit: { accent: '0.94 0 0', 'accent-hover': '1 0 0', 'accent-text': '0.95 0 0', 'accent-soft': '1 0 0 / 0.1', 'accent-line': '1 0 0 / 0.35', 'on-accent': '0.16 0 0' },
+      },
+      { id: 'prusse', noms: { fr: 'Bleu de Prusse', en: 'Prussian blue' }, jour: '0.42 0.12 262', nuit: '0.8 0.08 260' },
+      { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, jour: '0.44 0.075 185', nuit: '0.8 0.07 180' },
+      { id: 'sepia', noms: { fr: 'Sépia', en: 'Sepia' }, jour: '0.45 0.07 60', nuit: '0.82 0.06 65' },
+      { id: 'eveque', noms: { fr: 'Violet d’évêque', en: 'Bishop’s violet' }, jour: '0.42 0.12 310', nuit: '0.8 0.09 310' },
+      { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, jour: '0.44 0.06 85', nuit: '0.82 0.07 88' },
+    ],
   },
 ];
+
+/**
+ * Report des accents de la 4.0 (avant la charte premium) : l'ancien accent par défaut d'une apparence devient le nouveau
+ * (préférences enregistrées, thèmes de personnage). Les autres identifiants sont gardés tels quels.
+ */
+export const REPORT_ACCENTS = {
+  topo: { glace: 'prusse' },
+  enseigne: { laiton: 'cuivre' },
+  codex: { lapis: 'amethyste' },
+  carnet: {},
+  'taille-douce': {},
+};
+
 const PAR_ID = new Map(APPARENCES.map((a) => [a.id, a]));
 export const APPARENCE_DEFAUT = 'topo';
 /** Apparences proposées au joueur (les « à venir » ne le sont pas). */
@@ -232,104 +255,272 @@ export const apparencesActives = () => APPARENCES.filter((a) => a.etat === 'acti
 export const apparence = (id) => { const a = PAR_ID.get(id); return a && a.etat === 'active' ? a : PAR_ID.get(APPARENCE_DEFAUT); };
 export const estActive = (id) => PAR_ID.get(id)?.etat === 'active';
 export const accentsDe = (id) => apparence(id).accents;
-export const accentDe = (id, accent) => accentsDe(id).find((x) => x.id === accent) || accentsDe(id)[0];
-
-// ------------------------------------------------------------------ couleurs par rôles
-const TEINTES_JOUEURS = [28, 62, 100, 148, 192, 236, 282, 328];
-const choisirSur = (plein, clair, sombre) => {
-  const a = mesurer(clair, plein, 'secondaire'), b = mesurer(sombre, plein, 'secondaire');
-  return (a.ok && (!b.ok || a.lc >= b.lc - 8)) ? clair : b.ok ? sombre : (a.lc >= b.lc ? clair : sombre);
+/** Accent d'une apparence : l'identifiant (ou son report, REPORT_ACCENTS), sinon l'accent par défaut (le premier). */
+export const accentDe = (id, accent) => {
+  const a = apparence(id);
+  const x = REPORT_ACCENTS[a.id]?.[accent] ?? accent;
+  return a.accents.find((y) => y.id === x) || a.accents[0];
 };
 
-/** Encre (claire ou sombre) lisible sur chacun des fonds donnés : celle qui passe partout, sinon la plus lisible au pire. */
-const choisirSurTous = (fonds, clair, sombre) => {
-  const pire = (enc) => Math.min(...fonds.map((f) => mesurer(enc, f, 'secondaire').lc));
-  const passe = (enc) => fonds.every((f) => mesurer(enc, f, 'secondaire').ok);
-  const a = passe(clair), b = passe(sombre);
-  return (a && (!b || pire(clair) >= pire(sombre) - 8)) ? clair : b ? sombre : (pire(clair) >= pire(sombre) ? clair : sombre);
-};
+// ------------------------------------------------------------------ lecture des couleurs
+/** 'L C H / A' (ou 'L C / A', teinte nh) → { l, c, h, a }. */
+export function lire(s, nh = 0) {
+  const [col, al] = String(s).split('/');
+  const n = col.trim().split(/\s+/).map(Number);
+  return { l: n[0], c: n[1], h: n.length > 2 ? n[2] : nh, a: al === undefined ? 1 : Number(al) };
+}
+const nb = (x) => String(+(+x).toFixed(4));
+/** { l, c, h, a } → 'oklch(L C H)' ou 'oklch(L C H / A)'. */
+export const oklch = (o) => `oklch(${nb(o.l)} ${nb(o.c)} ${nb(o.h)}${o.a < 1 ? ` / ${nb(o.a)}` : ''})`;
+const ecrire = (o) => `${nb(o.l)} ${nb(o.c)} ${nb(o.h)}${o.a < 1 ? ` / ${nb(o.a)}` : ''}`;
 
-/**
- * Rôles de couleur d'une apparence, dans un mode et avec un accent : { '--fond': '#…', … } (couleurs sRGB écrites en hex,
- * calculées en OKLCH). Les rôles sont les mêmes dans toutes les apparences (contrat § 2).
- * @param {string} id @param {'jour'|'nuit'} mode @param {string} [accent]
- */
-export function rolesDe(id, mode, accent) {
+/** Les six rôles de l'accent dans un mode : ceux du prototype pour l'accent par défaut, dérivés de la graine sinon. */
+function rolesAccent(ac, mode) {
+  const v = ac[mode];
+  if (typeof v !== 'string') return v;
+  const { l, c, h } = lire(v);
+  const nuit = mode === 'nuit';
+  const f = (L, C) => ecrire({ l: Math.min(1, L), c: Math.max(0, C), h, a: 1 });
+  return {
+    accent: v,
+    'accent-hover': nuit ? f(l + 0.05, c - 0.01) : f(l - 0.05, c),
+    'accent-text': nuit ? f(l + 0.04, c - 0.01) : f(l - 0.02, c),
+    'accent-soft': `${v} / ${nuit ? 0.13 : 0.1}`,
+    'accent-line': `${v} / ${nuit ? 0.4 : 0.35}`,
+    'on-accent': nuit ? `0.21 0.035 ${h}` : `0.99 0.01 ${h}`,
+  };
+}
+
+/** Rôles de couleur du contrat (§ 3) qui sont des couleurs, dans l'ordre d'écriture. */
+export const ROLES = ['bg', 'bg-sunk', 'surface', 'surface-2', 'surface-3', 'line', 'line-strong', 'text', 'text-2', 'text-3',
+  'accent', 'accent-hover', 'accent-text', 'accent-soft', 'accent-line', 'on-accent', 'marque',
+  'ok', 'ok-soft', 'mid', 'mid-soft', 'low', 'low-soft', 'verre'];
+
+/** Couleurs du contrat d'une apparence, dans un mode, avec un accent : { role: { l, c, h, a } }. */
+function couleursDe(id, mode, accent) {
   const app = apparence(id);
   const m = mode === 'nuit' ? 'nuit' : 'jour';
-  const g = app.modes[m];
-  const sombre = m === 'nuit';
-  const n = echelle({ graine: g.neutre, mode: m, ancres: { 1: g.fond, 11: g.texte2, 12: g.texte }, chroma: hexVersOklch(sombre ? g.surface : g.neutre).c * (sombre ? 1 : 0.35), plat: true });
-  const surface = g.surface;
-  const fonds = [g.fond, surface, n[1], n[2], n[3]];
+  const d = app.modes[m];
+  const src = { ...(m === 'jour' ? ETATS_JOUR : {}), ...d, ...rolesAccent(accentDe(app.id, accent), m) };
+  /** @type {Record<string, {l:number,c:number,h:number,a:number}>} */
+  const out = {};
+  for (const r of ROLES) out[r] = lire(src[r], d.nh);
+  return out;
+}
+
+const hexDe = (o) => oklchVersHex(o);
+
+// ------------------------------------------------------------------ couleurs des anciens écrans (calculées)
+const TEINTES_JOUEURS = [28, 62, 100, 148, 192, 236, 282, 328];
+const choisirSur = (plein, clair, sombre) => {
+  const a = mesurer(clair, plein, 'lecture'), b = mesurer(sombre, plein, 'lecture');
+  return (a.ok && (!b.ok || a.wcag >= b.wcag - 2)) ? clair : b.ok ? sombre : (a.wcag >= b.wcag ? clair : sombre);
+};
+/** Encre (claire ou sombre) lisible sur chacun des fonds donnés : celle qui passe partout, sinon la plus lisible au pire. */
+const choisirSurTous = (fonds, clair, sombre) => {
+  const pire = (enc) => Math.min(...fonds.map((f) => ratioWcag(enc, f)));
+  const passe = (enc) => fonds.every((f) => mesurer(enc, f, 'lecture').ok);
+  const a = passe(clair), b = passe(sombre);
+  return (a && (!b || pire(clair) >= pire(sombre) - 2)) ? clair : b ? sombre : (pire(clair) >= pire(sombre) ? clair : sombre);
+};
+
+const memo = new Map();
+/**
+ * Couleurs que les écrans de la 3.x et de la 4.0 lisent encore sous leur ancien nom et qui ne sont pas un rôle du contrat
+ * (états en texte, aplats et leur encre, marque en texte, bordure de commande, couleurs des joueurs) : calculées depuis
+ * les rôles, en hex, une fois par apparence et par mode (elles ne dépendent pas de l'accent).
+ */
+function calculees(id, mode) {
+  const cle = `${id}|${mode}`;
+  if (memo.has(cle)) return memo.get(cle);
+  const m = mode === 'nuit' ? 'nuit' : 'jour', sombre = m === 'nuit';
+  const c = couleursDe(id, m);
+  const surface = hexDe(c.surface), bg = hexDe(c.bg);
+  const fonds = ['bg', 'bg-sunk', 'surface', 'surface-2', 'surface-3'].map((k) => hexDe(c[k]));
+  const texte = hexDe(c.text);
+  const encreSombre = sombre ? bg : texte;
+  // un fond doux (translucide) se pose sur n'importe quel fond : le texte d'état doit passer sur chacun de ces mélanges
+  const doux = (o) => fonds.map((f) => aplatir(hexDe({ ...o, a: 1 }), f, o.a));
   /** @type {Record<string, string>} */
   const r = {};
-  r['--fond'] = g.fond; r['--fond-2'] = n[1];
-  r['--surface'] = surface; r['--surface-2'] = n[2]; r['--surface-3'] = n[3]; r['--surface-4'] = n[4];
-  r['--bord'] = n[5]; r['--bord-2'] = n[6];
-  r['--bord-fort'] = ajuster(n[7], [surface, g.fond, n[2]], 'graphique');
-  r['--texte'] = ajuster(g.texte, fonds, 'texte');
-  // la nuit, le texte secondaire de 16 px (états vides, sommaires, unités) passe aussi Lc 75 : APCA y est plus sévère que WCAG
-  r['--texte-2'] = ajuster(g.texte2, fonds, sombre ? 'courant' : 'secondaire');
-  r['--texte-3'] = ajuster(oklchVersHex({ ...hexVersOklch(g.texte2), l: sombre ? 0.74 : 0.56 }), fonds, 'secondaire');
-  // action (accent choisi)
-  const ac = accentDe(app.id, accent);
-  const a = echelle({ graine: ac.graines[m], mode: m });
-  r['--action'] = ac.graines[m];
-  r['--action-survol'] = sombre ? oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: Math.min(0.95, hexVersOklch(ac.graines[m]).l + 0.06) }) : oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: hexVersOklch(ac.graines[m]).l - 0.06 });
-  r['--action-doux'] = a[2]; r['--action-doux-2'] = a[3]; r['--action-bord'] = a[6];
-  // liens et boutons en contour : de nuit, Lc 75 aussi (texte de 16 px)
-  r['--action-texte'] = ajuster(ac.graines[m], [...fonds, a[2]], sombre ? 'courant' : 'secondaire');
-  r['--sur-action'] = choisirSur(ac.graines[m], '#ffffff', sombre ? g.fond : g.texte);
-  // marque (balise) : filets, repères, onglet actif ; jamais les boutons
-  r['--marque'] = ajuster(g.marque, [surface, g.fond, n[1], n[2]], 'graphique');
-  r['--marque-plein'] = g.marque;
-  r['--marque-texte'] = ajuster(g.marqueTexte || g.marque, fonds, 'secondaire');
-  r['--sur-marque'] = choisirSur(g.marque, '#ffffff', sombre ? g.fond : g.texte);
-  // états : texte (toujours avec icône et mot), fond doux, aplat
-  for (const [nom, graine] of [['danger', g.danger], ['succes', g.succes], ['avert', g.avert], ['info', g.info], ['magie', g.magie]]) {
-    const e = echelle({ graine, mode: m });
-    r[`--${nom}-doux`] = e[2];
-    r[`--${nom}`] = ajuster(graine, [...fonds, e[2]], 'secondaire');
-    const sur = choisirSur(graine, '#ffffff', sombre ? g.fond : g.texte);
-    r[`--${nom}-plein`] = aplatPour(graine, sur);
+  const graines = { danger: c.low, succes: c.ok, avert: c.mid, info: lire(ETATS_ANCIENS.info[sombre ? 1 : 0]), magie: lire(ETATS_ANCIENS.magie[sombre ? 1 : 0]) };
+  const douxDe = { danger: c['low-soft'], succes: c['ok-soft'], avert: c['mid-soft'], info: { ...graines.info, a: 0.12 }, magie: { ...graines.magie, a: 0.12 } };
+  for (const [nom, g] of Object.entries(graines)) {
+    const plein = hexDe({ ...g, a: 1 });
+    r[`--${nom}`] = ajuster(plein, [...fonds, ...doux(douxDe[nom])], 'lecture');
+    const sur = choisirSur(plein, '#ffffff', encreSombre);
+    r[`--${nom}-plein`] = aplatPour(plein, sur, 'lecture');
     r[`--sur-${nom}`] = sur;
   }
-  // 4.0 (finitions-c) : encre posée sur les états pleins des écrans 3.x (pastilles, toasts, bouton « danger » : fond --bad,
-  // --ok ou --warn du pont de socle.css, c'est-à-dire --danger, --succes, --avert, les couleurs de texte des états et non
-  // leurs aplats --*-plein) : l'encre se choisit pour ces trois fonds-là (le pont la pose sur --on-solid)
-  r['--sur-etat'] = choisirSurTous([r['--danger'], r['--succes'], r['--avert']], '#ffffff', sombre ? g.fond : g.texte);
-  // jauge de vie : aplat lisible sur la piste (surface-2), sans texte dessus
-  r['--pv'] = ajuster(g.pv, [surface, n[2]], 'graphique');
-  r['--pv-piste'] = n[3];
+  r['--info-doux'] = oklch({ ...graines.info, a: 0.12 });
+  r['--magie-doux'] = oklch({ ...graines.magie, a: 0.12 });
+  // encre posée sur les états pleins des écrans 3.x (--bad, --ok, --warn du pont : les couleurs de texte des états)
+  r['--sur-etat'] = choisirSurTous([r['--danger'], r['--succes'], r['--avert']], '#ffffff', encreSombre);
+  const marque = hexDe({ ...c.marque, a: 1 });
+  r['--marque-texte'] = ajuster(marque, fonds, 'lecture');
+  r['--sur-marque'] = choisirSur(marque, '#ffffff', encreSombre);
+  r['--marque-plein'] = aplatPour(marque, r['--sur-marque'], 'lecture');
+  // bordure des commandes (champs, cases) : la plus discrète qui garde 3:1 (WCAG 1.4.11)
+  r['--bord-fort'] = ajuster(oklchVersHex({ l: sombre ? 0.42 : 0.72, c: 0.01, h: c.text.h }), [surface, bg, hexDe(c['surface-2'])], 'trait');
   // huit couleurs de joueurs, toujours distinctes (teintes réparties), lisibles comme icônes sur les fonds
-  TEINTES_JOUEURS.forEach((h, i) => { r[`--joueur-${i + 1}`] = ajuster(oklchVersHex({ l: sombre ? 0.74 : 0.55, c: 0.13, h }), [surface, g.fond], 'graphique'); });
-  r['--focus'] = sombre ? ajuster(ac.graines[m], [g.fond, surface], 'graphique') : ajuster(ac.graines[m], [g.fond, surface], 'graphique');
-  // couleurs propres à l'apparence (matières qui portent du texte), contrôlées par ses couplesPropres
-  Object.assign(r, app.propres?.[m] || {});
+  TEINTES_JOUEURS.forEach((h, i) => { r[`--joueur-${i + 1}`] = ajuster(oklchVersHex({ l: sombre ? 0.74 : 0.55, c: 0.13, h }), [surface, bg], 'trait'); });
+  memo.set(cle, r);
   return r;
 }
 
+// ------------------------------------------------------------------ couche de correspondance (anciens noms → rôles)
 /**
- * Couples à contrôler dans chaque apparence (contrat § 2) : [texte, fond, niveau]. Le test échoue si l'un ne passe pas.
- * texte courant ≥ 7:1 et Lc 75 ; texte secondaire ≥ 4,5:1 et Lc 60 ; icônes, jauges et bordures utiles ≥ 3:1 et Lc 45.
+ * Chaque variable que lisent encore les feuilles des écrans (noms de la 3.x et de la 4.0) pointe vers un rôle du contrat.
+ * Écrite dans web/src/styles/apparences/correspondance.css (à la fin d'app.css) par scripts/apparences.mjs. Les noms
+ * communs à la 3.x et au contrat (--bg, --surface, --line, --accent, --ok, --ease, --r-1 … --r-3, --dur-*) prennent
+ * directement la valeur du contrat.
+ */
+export const CORRESPONDANCE = {
+  // fonds et surfaces
+  '--fond': 'var(--bg)', '--fond-2': 'var(--bg-sunk)', '--surface-4': 'var(--surface-3)', '--texture': 'var(--bg)',
+  '--surface2': 'var(--surface-2)', '--chip': 'var(--surface-2)', '--chrome': 'var(--bg)',
+  '--header-bg': 'var(--bg)', '--nav-bg': 'var(--bg-sunk)', '--tab-bg': 'var(--surface)', '--hud-bg': 'var(--surface)',
+  '--focus-halo': 'var(--surface)', '--pv-piste': 'var(--surface-3)', '--priv-bg': 'var(--surface-2)',
+  // filets
+  '--bord': 'var(--line)', '--bord-2': 'var(--line-strong)', '--control-line': 'var(--bord-fort)', '--hud-line': 'var(--line)',
+  '--ornament': 'var(--line-strong)', '--priv-border': '1px dashed var(--line-strong)',
+  // textes
+  '--texte': 'var(--text)', '--texte-2': 'var(--text-2)', '--texte-3': 'var(--text-3)',
+  '--ink': 'var(--text)', '--bg-ink': 'var(--text)', '--on-ink': 'var(--text)', '--chip-ink': 'var(--text)', '--header-ink': 'var(--text)',
+  '--hud-ink': 'var(--text)', '--nav-ink': 'var(--text)',
+  '--muted': 'var(--text-2)', '--bg-muted': 'var(--text-2)', '--on-muted': 'var(--text-2)', '--tab-ink': 'var(--text-2)', '--hud-muted': 'var(--text-2)',
+  // action (l'accent)
+  '--action': 'var(--accent)', '--action-survol': 'var(--accent-hover)', '--action-texte': 'var(--accent-text)',
+  '--action-doux': 'var(--accent-soft)', '--action-doux-2': 'color-mix(in oklch, var(--accent) 18%, transparent)',
+  '--action-bord': 'var(--accent-line)', '--sur-action': 'var(--on-accent)', '--focus': 'var(--accent)',
+  '--brand': 'var(--accent)', '--brand-ink': 'var(--on-accent)', '--brand-soft': 'var(--accent-soft)',
+  '--bg-brand': 'var(--accent-text)', '--on-brand': 'var(--accent-text)', '--tab-on': 'var(--accent)', '--hud-temp': 'var(--accent)',
+  // marque (repères, emblème, sceau : jamais un bouton)
+  '--emblem-bg': 'var(--marque-plein)', '--seal': 'var(--marque-plein)', '--cire': 'var(--marque-plein)', '--motif-color': 'var(--sur-marque)',
+  // états
+  '--danger-doux': 'var(--low-soft)', '--succes-doux': 'var(--ok-soft)', '--avert-doux': 'var(--mid-soft)',
+  '--bad': 'var(--danger)', '--on-solid': 'var(--sur-etat)', '--bg-bad': 'var(--danger)', '--on-bad': 'var(--danger)',
+  '--good': 'var(--ok)', '--warn': 'var(--avert)', '--warn-soft': 'var(--mid-soft)', '--bad-soft': 'var(--low-soft)',
+  '--pv': 'var(--ok)', '--hud-hp': 'var(--ok)', '--or': 'var(--mid)',
+  // matières de L'Enseigne et costumes retirés : leurs noms restent lus par les feuilles de personnalité (--balise « initial » :
+  // la vignette de choix d'apparence retombe sur la marque de chaque apparence)
+  '--cadre': 'var(--bg-sunk)', '--cadre-2': 'var(--surface-3)', '--ardoise': 'var(--surface)', '--ardoise-2': 'var(--surface-2)',
+  '--craie': 'var(--text)', '--craie-2': 'var(--text-2)', '--laiton': 'var(--accent)', '--laiton-clair': 'var(--accent-text)', '--sur-laiton': 'var(--on-accent)',
+  '--matiere': 'none', '--matiere-carte': 'none', '--balise': 'initial', '--reflet': '0 0 #0000',
+  // élévation
+  '--elev-0': '0 0 #0000', '--elev-1': 'var(--e-1)', '--elev-2': 'var(--e-2)', '--elev-3': 'var(--e-3)',
+  '--shadow': 'var(--e-1)', '--prof-0': '0 0 #0000', '--prof-1': 'var(--e-1)', '--prof-2': 'var(--e-1)', '--prof-3': 'var(--e-2)', '--prof-4': 'var(--e-3)',
+  '--border': '1px solid transparent', '--header-edge': 'none', '--edge-h': '0px',
+  // formes et mouvement
+  '--radius': 'var(--r-3)', '--pill': 'var(--r-plein)', '--r-pilule': 'var(--r-plein)', '--r-feuille': 'var(--r-5)', '--sheet-radius': 'var(--r-5)',
+  '--portrait-radius': 'var(--r-plein)', '--courbe': 'var(--ease)', '--courbe-sortie': 'var(--ease-out)',
+  // polices : la sans de l'outil partout, la serif de l'apparence pour le monde (titres de page, citations)
+  '--police-titre': 'var(--sans)', '--police-texte': 'var(--sans)', '--police-chiffres': 'var(--sans)', '--police-craie': 'var(--sans)',
+  '--police-sobre': 'var(--serif)', '--police-affiche': 'var(--serif)', '--titre-graisse': '600', '--titre-approche': '-0.015em',
+  '--font-title': 'var(--sans)', '--title-weight': '600', '--font-body': 'var(--sans)', '--font-num': 'var(--sans)', '--font-sc': 'var(--sans)', '--sc-case': 'none',
+  '--font-titre-petit': 'var(--sans)', '--titre-petit-graisse': '600', '--body-size': '16px',
+  // espacements (px de la 4.0, sur l'échelle du contrat) et tailles de texte
+  '--esp-1': 'var(--s-1)', '--esp-2': 'var(--s-2)', '--esp-3': 'var(--s-3)', '--esp-4': 'var(--s-4)', '--esp-5': 'var(--s-6)',
+  '--esp-6': 'var(--s-7)', '--esp-7': 'var(--s-9)', '--esp-8': 'var(--s-10)',
+  '--t-xs': 'var(--t-12)', '--t-s': 'var(--t-14)', '--t-l': 'var(--t-17)', '--t-xl': 'var(--t-20)', '--t-2xl': 'var(--t-24)',
+  '--t-3xl': 'var(--t-32)', '--t-4xl': 'var(--t-40)',
+};
+
+// ------------------------------------------------------------------ jetons d'une apparence (pour la feuille et les tests)
+const ombreCss = (o, a) => oklch({ ...o, a });
+/** Élévations --e-1 … --e-3 d'un mode, en CSS. */
+function elevations(d) {
+  const ombre = lire(d.ombre, d.nh);
+  if (!d.lisere) return ELEVATION_JOUR.map(([[anneau], ...couches]) => [`0 0 0 1px ${ombreCss(ombre, anneau)}`, ...couches.map(([y, flou, a]) => `0 ${y}px ${flou}px ${ombreCss(ombre, a)}`)].join(', '));
+  const lis = lire(d.lisere, d.nh);
+  return ELEVATION_NUIT.map(([y, flou], i) => `0 0 0 1px ${ombreCss(lis, d.anneaux[i])}, 0 ${y}px ${flou}px ${ombreCss(ombre, d.ombres[i])}`);
+}
+
+/**
+ * Jetons CSS d'une apparence dans un mode, avec un accent : { '--bg': 'oklch(…)', …, '--e-1': '…', '--serif': '…' }, puis
+ * les couleurs calculées des anciens écrans (hex). Écrits par scripts/apparences.mjs.
+ * @param {string} id @param {'jour'|'nuit'} mode @param {string} [accent]
+ */
+export function jetonsCss(id, mode, accent) {
+  const app = apparence(id);
+  const m = mode === 'nuit' ? 'nuit' : 'jour';
+  const d = app.modes[m];
+  const c = couleursDe(id, m, accent);
+  const src = { ...ETATS_JOUR, ...d };
+  /** @type {Record<string, string>} */
+  const r = { '--nh': String(d.nh) };
+  for (const k of ROLES) r[`--${k}`] = oklch(c[k]);
+  r['--ombre'] = oklch({ ...lire(d.ombre, d.nh), a: 1 });
+  elevations(d).forEach((e, i) => { r[`--e-${i + 1}`] = e; });
+  r['--halo'] = `inset 0 1px 0 ${oklch(lire(src.halo, d.nh))}`;
+  r['--serif'] = pileSerif(app.serif);
+  // coupes « wght » seules (scripts/fonts.mjs) : pas d'axe de taille optique à régler
+  r['--serif-reglage'] = 'normal';
+  // largeur en em d'un mot de douze lettres dans la serif (graisse 500, mesurée) : taille fluide du titre de page au
+  // téléphone sans couper un mot (styles/apparences/traitements.css, --t-titre-page)
+  r['--titre-chasse'] = String(app.chasse);
+  Object.assign(r, calculees(app.id, m));
+  return r;
+}
+/** Les six rôles de l'accent, en CSS (blocs [data-accent] de la feuille). */
+export function accentCss(id, mode, accent) {
+  const c = couleursDe(id, mode, accent);
+  return Object.fromEntries(['accent', 'accent-hover', 'accent-text', 'accent-soft', 'accent-line', 'on-accent'].map((k) => [`--${k}`, oklch(c[k])]));
+}
+
+/**
+ * Couleurs d'une apparence, dans un mode et avec un accent, en hex (sRGB) : rôles du contrat, couleurs calculées et
+ * anciens noms de la couche de correspondance. Les couleurs translucides sont aplaties sur --surface. Sert aux contrôles
+ * de contraste (tests, Forge).
+ * @param {string} id @param {'jour'|'nuit'} mode @param {string} [accent]
+ */
+export function rolesDe(id, mode, accent) {
+  const m = mode === 'nuit' ? 'nuit' : 'jour';
+  const c = couleursDe(id, m, accent);
+  const surface = hexDe(c.surface);
+  /** @type {Record<string, string>} */
+  const r = {};
+  for (const k of ROLES) { const o = c[k]; r[`--${k}`] = o.a < 1 ? aplatir(hexDe({ ...o, a: 1 }), surface, o.a) : hexDe(o); }
+  Object.assign(r, calculees(apparence(id).id, m));
+  r['--action-doux-2'] = aplatir(r['--accent'], surface, 0.18);
+  for (let tour = 0; tour < 3; tour++) {
+    for (const [k, v] of Object.entries(CORRESPONDANCE)) {
+      const x = /^var\((--[\w-]+)\)$/.exec(v);
+      if (x && r[x[1]] && !r[k]) r[k] = r[x[1]];
+    }
+  }
+  return r;
+}
+
+// ------------------------------------------------------------------ contrôle des contrastes (critique.md, WCAG 2)
+const FONDS = ['--bg', '--bg-sunk', '--surface', '--surface-2', '--surface-3'];
+/** Fonds sur lesquels se pose un fond doux (pastille, bandeau) : la page, la carte, la carte en retrait. */
+const FONDS_DOUX = ['--bg', '--surface', '--surface-2'];
+/**
+ * Couples contrôlés dans chaque apparence, chaque mode et chaque accent : [texte, fond, niveau]. Seuils du contrat premium
+ * (design/premium/critique.md) : texte ≥ 4,5:1 sur tous les fonds (--text-3 compris), texte principal ≥ 7:1, éléments
+ * graphiques ≥ 3:1, texte sur bouton plein ≥ 4,5:1.
+ * @type {Couple[]}
  */
 export const COUPLES = [
-  ...['--fond', '--surface', '--surface-2', '--fond-2'].flatMap((f) => [
-    ['--texte', f, 'texte'], ['--texte-2', f, 'secondaire'], ['--texte-3', f, 'secondaire'], ['--action-texte', f, 'secondaire'],
-    ['--marque-texte', f, 'secondaire'], ['--danger', f, 'secondaire'], ['--succes', f, 'secondaire'], ['--avert', f, 'secondaire'],
-    ['--info', f, 'secondaire'], ['--magie', f, 'secondaire'],
-  ]),
-  ['--texte', '--surface-3', 'texte'], ['--texte-2', '--surface-3', 'secondaire'],
-  ['--action-texte', '--action-doux', 'secondaire'], ['--texte', '--action-doux', 'texte'],
-  ['--sur-action', '--action', 'secondaire'], ['--sur-marque', '--marque-plein', 'secondaire'],
-  // 4.0 (finitions-c) : --on-solid (= --sur-etat) sur les états pleins des écrans 3.x (--bad, --ok, --warn du pont)
-  ['--sur-etat', '--danger', 'secondaire'], ['--sur-etat', '--succes', 'secondaire'], ['--sur-etat', '--avert', 'secondaire'],
-  ...['danger', 'succes', 'avert', 'info', 'magie'].flatMap((e) => [[`--${e}`, `--${e}-doux`, 'secondaire'], [`--sur-${e}`, `--${e}-plein`, 'secondaire'], ['--texte', `--${e}-doux`, 'texte']]),
-  ['--bord-fort', '--surface', 'graphique'], ['--bord-fort', '--fond', 'graphique'],
-  ['--pv', '--surface', 'graphique'], ['--pv', '--surface-2', 'graphique'], ['--focus', '--fond', 'graphique'], ['--focus', '--surface', 'graphique'],
-  ['--marque', '--surface', 'graphique'], ['--marque', '--fond', 'graphique'], ['--action', '--surface', 'graphique'],
-  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [[`--joueur-${i}`, '--surface', 'graphique'], [`--joueur-${i}`, '--fond', 'graphique']]),
+  ...FONDS.flatMap((f) => /** @type {Couple[]} */ ([
+    ['--text', f, 'texte'], ['--text-2', f, 'lecture'], ['--text-3', f, 'lecture'], ['--accent-text', f, 'lecture'],
+    ['--ok', f, 'lecture'], ['--low', f, 'lecture'],
+    ['--accent', f, 'trait'], ['--mid', f, 'trait'],
+    // couleurs calculées des anciens écrans
+    ['--danger', f, 'lecture'], ['--succes', f, 'lecture'], ['--avert', f, 'lecture'], ['--info', f, 'lecture'], ['--magie', f, 'lecture'],
+    ['--marque-texte', f, 'lecture'],
+  ])),
+  ['--marque', '--bg', 'trait'], ['--marque', '--surface', 'trait'],
+  ['--on-accent', '--accent', 'lecture'], ['--on-accent', '--accent-hover', 'lecture'],
+  ['--accent-text', '--accent-soft', 'lecture'], ['--text', '--accent-soft', 'texte'],
+  ['--ok', '--ok-soft', 'lecture'], ['--low', '--low-soft', 'lecture'],
+  ['--text', '--ok-soft', 'texte'], ['--text', '--low-soft', 'texte'], ['--text', '--mid-soft', 'texte'],
+  ['--sur-etat', '--danger', 'lecture'], ['--sur-etat', '--succes', 'lecture'], ['--sur-etat', '--avert', 'lecture'],
+  ...['danger', 'succes', 'avert', 'info', 'magie'].flatMap((e) => /** @type {Couple[]} */ ([[`--sur-${e}`, `--${e}-plein`, 'lecture']])),
+  ['--sur-marque', '--marque-plein', 'lecture'],
+  ['--bord-fort', '--surface', 'trait'], ['--bord-fort', '--bg', 'trait'], ['--bord-fort', '--surface-2', 'trait'],
+  ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => /** @type {Couple[]} */ ([[`--joueur-${i}`, '--surface', 'trait'], [`--joueur-${i}`, '--bg', 'trait']])),
 ];
 
 /** Contrôle complet d'une apparence : liste des couples qui échouent (vide = conforme), pour chaque mode et accent. */
@@ -339,10 +530,16 @@ export function controler(id) {
   for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
     for (const ac of app.accents) {
       const r = rolesDe(id, mode, ac.id);
-      for (const [t, f, niveau, seul] of [...COUPLES, ...(app.couplesPropres || [])]) {
-        if (seul && seul !== mode) continue;
-        const x = mesurer(r[t], r[f], niveau);
-        if (!x.ok) echecs.push({ apparence: id, mode, accent: ac.id, texte: t, fond: f, niveau, wcag: x.wcag, lc: x.lc });
+      const c = couleursDe(id, mode, ac.id);
+      for (const [t, f, niveau] of COUPLES) {
+        // un fond doux (translucide) se pose sur la page, une carte ou une carte en retrait : mesuré sur chacun (rolesDe le
+        // compose sur --surface seulement)
+        const doux = /-soft$/.test(f) ? c[f.slice(2)] : null;
+        const fonds = doux && doux.a < 1 ? FONDS_DOUX.map((x) => aplatir(hexDe({ ...doux, a: 1 }), r[x], doux.a)) : [r[f]];
+        for (const fond of fonds) {
+          const x = mesurer(r[t], fond, niveau);
+          if (!x.ok) { echecs.push({ apparence: id, mode, accent: ac.id, texte: t, fond: f, niveau, wcag: x.wcag, lc: x.lc }); break; }
+        }
       }
     }
   }
@@ -354,6 +551,21 @@ export function joueursDistincts(r) {
   return hs.every((h, i) => { const d = Math.abs(h - hs[(i + 1) % 8]); return Math.min(d, 360 - d) >= 30; });
 }
 export { ratioWcag, apca };
+
+/** Feuille des échelles communes (socle.css, bloc généré). */
+export function echellesCss() {
+  /** @type {Record<string, string>} */
+  const r = {};
+  JETONS.espaces.forEach((v, i) => { r[`--s-${i + 1}`] = `${v}px`; });
+  JETONS.rayons.forEach((v, i) => { r[`--r-${i + 1}`] = `${v}px`; });
+  r['--r-plein'] = '999px';
+  for (const t of JETONS.tailles) r[`--t-${t}`] = `${+(t / 16).toFixed(4)}rem`;
+  r['--t-m'] = `var(--t-${JETONS.corps.ordinateur})`;
+  JETONS.durees.forEach((v, i) => { r[`--dur-${i + 1}`] = `${v}ms`; });
+  Object.assign(r, JETONS.courbes, JETONS.largeurs);
+  r['--sans'] = PILE_SANS;
+  return r;
+}
 
 // ------------------------------------------------------------------ anciens thèmes (3.x) → (apparence, mode, accent, emblème)
 /** Les 21 thèmes de la 3.x, avec ce qu'il faut pour les traduire sans perte : sombre ou clair, teinte de l'accent, emblème. */
@@ -370,14 +582,14 @@ export const ANCIENS_THEMES = {
   buttercup: { sombre: false, teinte: 5, embleme: 'fleur' }, john: { sombre: false, teinte: 157, embleme: 'feuille' },
   ren: { sombre: true, teinte: 36, embleme: 'epi' },
 };
-/** Accent de Topo le plus proche d'une teinte (les rouges deviennent cuivre : l'action n'est jamais la couleur du danger). */
+/** Accent d'Atlas le plus proche d'une teinte (les rouges deviennent cuivre : l'action n'est jamais la couleur du danger). */
 export function accentPourTeinte(h) {
   const x = ((h % 360) + 360) % 360;
   if (x < 60 || x >= 330) return 'cuivre';
   if (x < 120) return 'lichen';
   if (x < 150) return 'alpage';
   if (x < 215) return 'lac';
-  if (x < 280) return 'glace';
+  if (x < 280) return 'prusse';
   return 'gentiane';
 }
 /**
@@ -386,7 +598,7 @@ export function accentPourTeinte(h) {
  * @returns {{ apparence: string, mode: 'jour'|'nuit'|'systeme', accent: string, embleme: string } | null}
  */
 export function depuisAncienTheme(id) {
-  if (!id || id === 'auto') return { apparence: APPARENCE_DEFAUT, mode: 'systeme', accent: 'glace', embleme: 'sceau' };
+  if (!id || id === 'auto') return { apparence: APPARENCE_DEFAUT, mode: 'systeme', accent: accentsDe(APPARENCE_DEFAUT)[0].id, embleme: 'sceau' };
   if (PAR_ID.has(id)) return { apparence: apparence(id).id, mode: 'systeme', accent: accentsDe(id)[0].id, embleme: 'sceau' };
   const t = Object.prototype.hasOwnProperty.call(ANCIENS_THEMES, id) ? ANCIENS_THEMES[id] : null;
   if (!t) return null;
@@ -397,10 +609,13 @@ export function depuisAncienTheme(id) {
 export const MODES = ['systeme', 'jour', 'nuit', 'horaire'];
 export const DENSITES = ['compacte', 'normale', 'aeree'];
 export const CONTRASTES = ['normal', 'fort'];
-export const MATIERE_DEFAUT = 2;
+/** La matière (0 à 3) et les écritures décoratives de la 4.0 ne sont plus proposées (charte premium : plus de costume) ;
+ *  les valeurs enregistrées restent lues et nettoyées, puis ignorées (resoudre rend toujours 0 et « sobres »). */
+export const MATIERE_DEFAUT = 0;
 /**
  * Nettoie la préférence d'apparence (écrite par le client, relue par le serveur) : forme fixe, valeurs connues.
  * { jour, nuit, mode, accent, matiere, densite, contraste, ecritures, heures: [début nuit, fin nuit] }
+ * L'accent passe par le report (REPORT_ACCENTS) : l'ancien accent par défaut devient le nouveau.
  */
 export function nettoyerLook(v) {
   const o = v && typeof v === 'object' ? v : {};
@@ -408,10 +623,11 @@ export function nettoyerLook(v) {
   const jour = id(o.jour);
   const heure = (x, d) => (Number.isInteger(x) && x >= 0 && x <= 23 ? x : d);
   const h = Array.isArray(o.heures) ? o.heures : [];
+  const accent = typeof o.accent === 'string' ? (REPORT_ACCENTS[jour]?.[o.accent] ?? o.accent) : '';
   return {
     jour, nuit: id(o.nuit ?? o.jour),
     mode: MODES.includes(o.mode) ? o.mode : 'systeme',
-    accent: accentsDe(jour).some((a) => a.id === o.accent) ? o.accent : accentsDe(jour)[0].id,
+    accent: accentsDe(jour).some((a) => a.id === accent) ? accent : accentsDe(jour)[0].id,
     matiere: Number.isInteger(o.matiere) && o.matiere >= 0 && o.matiere <= 3 ? o.matiere : MATIERE_DEFAUT,
     densite: DENSITES.includes(o.densite) ? o.densite : 'normale',
     contraste: CONTRASTES.includes(o.contraste) ? o.contraste : 'normal',
@@ -433,7 +649,8 @@ export function lookDesPrefs(prefs = {}) {
 
 /**
  * Apparence effective : préférences du joueur (look, ou à défaut l'ancien `theme` traduit), personnage actif dont le
- * joueur suit le thème, mode de l'appareil et heure. Rend ce que core/theme.js pose sur <html>.
+ * joueur suit le thème, mode de l'appareil et heure. Rend ce que core/theme.js pose sur <html>. La matière est toujours
+ * 0 et les écritures toujours sobres (charte premium), quelle que soit la valeur enregistrée.
  * @param {{ look?: any, theme?: string, themeFollowsCharacter?: boolean, density?: string }} prefs
  * @param {{ theme?: string } | null} [personnage]
  * @param {{ sombre?: boolean, heure?: number }} [env]
@@ -452,6 +669,6 @@ export function resoudre(prefs = {}, personnage = null, env = {}) {
   const id = effectif === 'nuit' ? look.nuit : look.jour;
   return {
     apparence: id, mode: /** @type {'jour'|'nuit'} */ (effectif), accent: accentDe(id, accent).id, embleme,
-    matiere: look.matiere, densite: look.densite, contraste: look.contraste, ecritures: look.ecritures, choix: mode,
+    matiere: 0, densite: look.densite, contraste: look.contraste, ecritures: false, choix: mode,
   };
 }

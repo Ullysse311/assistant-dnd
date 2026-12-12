@@ -1,0 +1,159 @@
+/* Couche de correspondance (4.0 premium, chantier premium-socle). Assemblée à la toute fin d'app.css (scripts/build.mjs),
+   après composants.css, ecrans.css et traitements.css : chaque variable que lisent encore les feuilles des écrans (noms de
+   la 3.x et de la 4.0) pointe vers un rôle du contrat (design/premium/contrat.md § 3). Le bloc généré vient de
+   shared/apparences.js (CORRESPONDANCE), écrit par scripts/apparences.mjs ; la suite est écrite à la main.
+   Les feuilles de personnalité (<id>-perso.css, chargées plus tard) peuvent encore remplacer ces valeurs sur leur
+   apparence : le chantier « composants » les réduit à la serif et à l'encre. */
+/* <correspondance générée> */
+:root, [data-apparence] {
+  --fond: var(--bg);
+  --fond-2: var(--bg-sunk);
+  --surface-4: var(--surface-3);
+  --texture: var(--bg);
+  --surface2: var(--surface-2);
+  --chip: var(--surface-2);
+  --chrome: var(--bg);
+  --header-bg: var(--bg);
+  --nav-bg: var(--bg-sunk);
+  --tab-bg: var(--surface);
+  --hud-bg: var(--surface);
+  --focus-halo: var(--surface);
+  --pv-piste: var(--surface-3);
+  --priv-bg: var(--surface-2);
+  --bord: var(--line);
+  --bord-2: var(--line-strong);
+  --control-line: var(--bord-fort);
+  --hud-line: var(--line);
+  --ornament: var(--line-strong);
+  --priv-border: 1px dashed var(--line-strong);
+  --texte: var(--text);
+  --texte-2: var(--text-2);
+  --texte-3: var(--text-3);
+  --ink: var(--text);
+  --bg-ink: var(--text);
+  --on-ink: var(--text);
+  --chip-ink: var(--text);
+  --header-ink: var(--text);
+  --hud-ink: var(--text);
+  --nav-ink: var(--text);
+  --muted: var(--text-2);
+  --bg-muted: var(--text-2);
+  --on-muted: var(--text-2);
+  --tab-ink: var(--text-2);
+  --hud-muted: var(--text-2);
+  --action: var(--accent);
+  --action-survol: var(--accent-hover);
+  --action-texte: var(--accent-text);
+  --action-doux: var(--accent-soft);
+  --action-doux-2: color-mix(in oklch, var(--accent) 18%, transparent);
+  --action-bord: var(--accent-line);
+  --sur-action: var(--on-accent);
+  --focus: var(--accent);
+  --brand: var(--accent);
+  --brand-ink: var(--on-accent);
+  --brand-soft: var(--accent-soft);
+  --bg-brand: var(--accent-text);
+  --on-brand: var(--accent-text);
+  --tab-on: var(--accent);
+  --hud-temp: var(--accent);
+  --emblem-bg: var(--marque-plein);
+  --seal: var(--marque-plein);
+  --cire: var(--marque-plein);
+  --motif-color: var(--sur-marque);
+  --danger-doux: var(--low-soft);
+  --succes-doux: var(--ok-soft);
+  --avert-doux: var(--mid-soft);
+  --bad: var(--danger);
+  --on-solid: var(--sur-etat);
+  --bg-bad: var(--danger);
+  --on-bad: var(--danger);
+  --good: var(--ok);
+  --warn: var(--avert);
+  --warn-soft: var(--mid-soft);
+  --bad-soft: var(--low-soft);
+  --pv: var(--ok);
+  --hud-hp: var(--ok);
+  --or: var(--mid);
+  --cadre: var(--bg-sunk);
+  --cadre-2: var(--surface-3);
+  --ardoise: var(--surface);
+  --ardoise-2: var(--surface-2);
+  --craie: var(--text);
+  --craie-2: var(--text-2);
+  --laiton: var(--accent);
+  --laiton-clair: var(--accent-text);
+  --sur-laiton: var(--on-accent);
+  --matiere: none;
+  --matiere-carte: none;
+  --balise: initial;
+  --reflet: 0 0 #0000;
+  --elev-0: 0 0 #0000;
+  --elev-1: var(--e-1);
+  --elev-2: var(--e-2);
+  --elev-3: var(--e-3);
+  --shadow: var(--e-1);
+  --prof-0: 0 0 #0000;
+  --prof-1: var(--e-1);
+  --prof-2: var(--e-1);
+  --prof-3: var(--e-2);
+  --prof-4: var(--e-3);
+  --border: 1px solid transparent;
+  --header-edge: none;
+  --edge-h: 0px;
+  --radius: var(--r-3);
+  --pill: var(--r-plein);
+  --r-pilule: var(--r-plein);
+  --r-feuille: var(--r-5);
+  --sheet-radius: var(--r-5);
+  --portrait-radius: var(--r-plein);
+  --courbe: var(--ease);
+  --courbe-sortie: var(--ease-out);
+  --police-titre: var(--sans);
+  --police-texte: var(--sans);
+  --police-chiffres: var(--sans);
+  --police-craie: var(--sans);
+  --police-sobre: var(--serif);
+  --police-affiche: var(--serif);
+  --titre-graisse: 600;
+  --titre-approche: -0.015em;
+  --font-title: var(--sans);
+  --title-weight: 600;
+  --font-body: var(--sans);
+  --font-num: var(--sans);
+  --font-sc: var(--sans);
+  --sc-case: none;
+  --font-titre-petit: var(--sans);
+  --titre-petit-graisse: 600;
+  --body-size: 16px;
+  --esp-1: var(--s-1);
+  --esp-2: var(--s-2);
+  --esp-3: var(--s-3);
+  --esp-4: var(--s-4);
+  --esp-5: var(--s-6);
+  --esp-6: var(--s-7);
+  --esp-7: var(--s-9);
+  --esp-8: var(--s-10);
+  --t-xs: var(--t-12);
+  --t-s: var(--t-14);
+  --t-l: var(--t-17);
+  --t-xl: var(--t-20);
+  --t-2xl: var(--t-24);
+  --t-3xl: var(--t-32);
+  --t-4xl: var(--t-40);
+}
+/* </correspondance générée> */
+
+/* contraste renforcé : textes secondaires au niveau du texte courant, filets utiles partout (sélecteur doublé : il passe
+   devant les blocs de nuit et d'accent des feuilles d'apparence, chargées après app.css) */
+[data-apparence][data-apparence][data-contraste="fort"] {
+  --text-2: var(--text); --text-3: var(--text); --line: var(--bord-fort); --line-strong: var(--bord-fort);
+}
+
+/* typographie de la charte : la sans de l'outil (15 px, 16 au téléphone : --t-m, socle.css), la serif de l'apparence
+   pour les titres de page et les titres des héros ; les chiffres, les sections et les portraits restent dans la sans
+   (--police-titre, traitements.css) */
+body { font-size: var(--t-m); letter-spacing: 0.002em; font-feature-settings: 'ss01'; }
+:root, [data-apparence] { --heros-titre-police: var(--serif); }
+:root h1, :root .view-h h1, :root .wk-head h1, :root .couv h1 {
+  font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; letter-spacing: -0.02em;
+}

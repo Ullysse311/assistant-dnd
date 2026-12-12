@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
-"""Apparence 4.0 (chantier socle-v4) : Réglages → Apparence.
-- Seules les apparences actives sont proposées (Topo, et depuis apparences-a Taille-douce et Codex) ; les « à venir »
-  n'apparaissent pas ; chaque vignette de choix montre déjà les couleurs de son apparence.
-- Choisir Taille-douce puis Codex : attributs, polices, motifs de hachure, accents propres ; gardé après rechargement.
-- L'Enseigne (apparences-b) : cadre de bois aux couleurs de nuit même de jour, ardoises des listes de jeu (quêtes) écrites à
-  la craie, plaque de laiton du nom, affiche en bois pour les titres ; écritures sobres ; aperçus chargés dans les réglages.
-- Carnet de rôdeur (apparences-b) : titres à la main (Shantell Sans), fiches de spécimen au trait d'encre, lavis derrière
-  le portrait, marque-pages ; écritures sobres (Ysabeau Office).
+"""Apparence 4.0 (chantier socle-v4, puis premium-socle) : Réglages → Apparence.
+- Seules les apparences actives sont proposées (Atlas, Veillée, Sylve, Arcanes, Estampe ; identifiants topo, enseigne,
+  carnet, codex, taille-douce) ; chaque vignette de choix montre déjà les couleurs de son apparence.
+- premium-socle (étape 0 de la charte haut de gamme) : une seule police d'outil (Instrument Sans) et une serif par apparence
+  pour les titres de page ; plus de réglage de matière ni d'écritures (la valeur enregistrée est lue et ignorée :
+  data-matiere="0", data-ecritures="sobres") ; accents du prototype, un accent disparu reprend son voisin (glace → prusse,
+  laiton → cuivre, lapis → améthyste). Les tests des costumes (cadre de bois, ardoises à la craie, titres à la main) sont
+  adaptés : ils vérifient maintenant que ces costumes, liés à la matière et aux écritures, ne s'affichent plus, et que les
+  gestes (horloges, dés, créature découverte), eux, restent.
 - Jour, nuit, appareil : data-mode sur <html> suit le choix, et le mode de l'appareil en « Comme l'appareil ».
-- Couleur des actions, matière, densité, contraste : attributs de <html>, couleur d'action effectivement changée.
+- Couleur des actions, densité, contraste : attributs de <html>, couleur d'action effectivement changée.
 - Aperçu vivant : un extrait de fiche et de carte de jour et de nuit, avec les choix.
 - Persistance : la préférence (prefs.look) est relue après rechargement, nettoyée par le serveur.
 - Anciens thèmes : un thème 3.x enregistré est traduit (mode, accent) sans rien perdre."""
@@ -50,8 +51,8 @@ def t_apparence_choix(b):
         assert modes == ['jour', 'nuit'], modes
         # l'aperçu de nuit a bien les couleurs de nuit (fond foncé), celui de jour les couleurs de jour
         fonds = p.eval_on_selector_all('.ap-apercu', "els => els.map((e) => getComputedStyle(e).backgroundColor)")
-        lum = [sum(int(v) for v in f[f.index('(') + 1:f.index(')')].split(',')[:3]) for f in fonds]
-        assert lum[0] > lum[1] + 300, fonds
+        clartes = [lum(f) for f in fonds]
+        assert clartes[0] > clartes[1] + 300, fonds
         assert len(p.query_selector_all('.ap-accent input')) == 6
         assert not p.query_selector('.thpick, [data-a="set-theme"]'), 'plus de choix parmi les anciens thèmes'
         no_overflow(p, f'apparence {w}')
@@ -60,7 +61,7 @@ def t_apparence_choix(b):
         ctx.close()
 
 
-@test('apparence : jour, nuit, appareil, couleur des actions, matière, densité, contraste ; gardés après rechargement', real=True)
+@test('apparence : jour, nuit, appareil, couleur des actions, densité, contraste ; plus de matière ni d’écritures ; gardés après rechargement', real=True)
 def t_apparence_reglages(b):
     ctx, p = new_page(b, w=1366, h=900, real=True, scheme='dark')
     login(p, 'remy')
@@ -76,24 +77,24 @@ def t_apparence_reglages(b):
         p.click('.ap-accent:has(input[value="gentiane"])'); settle(p, 400)
         assert attrs(p)['accent'] == 'gentiane'
         assert action(p) != avant, 'la couleur des actions a changé'
-        p.click('.seg label:has(> input[name="look-matiere"][value="3"])'); settle(p, 300)
-        assert attrs(p)['matiere'] == '3'
-        assert p.evaluate("getComputedStyle(document.querySelector('.view-h'), '::after').content") != 'none', 'filigrane des en-têtes en matière 3'
+        # premium-socle : la matière et les écritures ne se règlent plus ; toujours aucune matière, écritures sobres
+        assert not p.query_selector('input[name="look-matiere"], input[data-k="ecritures"]'), 'plus de réglage de matière ni d’écritures'
+        assert attrs(p)['matiere'] == '0' and attrs(p)['ecritures'] == 'sobres', attrs(p)
         p.click('.seg label:has(> input[name="look-densite"][value="compacte"])'); settle(p, 300)
         assert attrs(p)['densite'] == 'compacte'
         p.click('label.check:has(input[data-k="contraste"])'); settle(p, 300)
         assert attrs(p)['contraste'] == 'fort'
-        p.click('label.check:has(input[data-k="ecritures"])'); settle(p, 300)
-        assert attrs(p)['ecritures'] == 'sobres'
         p.click('.seg label:has(> input[name="look-mode"][value="nuit"])'); settle(p, 400)
         assert attrs(p)['mode'] == 'nuit'
         p.wait_for_timeout(1200)  # enregistrement sur le compte (PATCH /api/me)
         look = p.evaluate("() => fetch('/api/me', { credentials: 'same-origin' }).then((r) => r.json()).then((j) => (j.user || j).prefs.look)")
-        assert look['mode'] == 'nuit' and look['accent'] == 'gentiane' and look['matiere'] == 3 and look['densite'] == 'compacte', look
-        assert look['contraste'] == 'fort' and look['ecritures'] is False, look
+        assert look['mode'] == 'nuit' and look['accent'] == 'gentiane' and look['densite'] == 'compacte' and look['contraste'] == 'fort', look
+        # une matière enregistrée (avant la charte haut de gamme) est lue et ignorée
+        set_prefs(p, look={**look, 'matiere': 3, 'ecritures': False}); settle(p, 300)
+        assert attrs(p)['matiere'] == '0' and attrs(p)['ecritures'] == 'sobres', attrs(p)
         p.reload(); p.wait_for_selector('body.ready'); settle(p, 800)
         a = attrs(p)
-        assert a['mode'] == 'nuit' and a['accent'] == 'gentiane' and a['matiere'] == '3' and a['densite'] == 'compacte' and a['contraste'] == 'fort', a
+        assert a['mode'] == 'nuit' and a['accent'] == 'gentiane' and a['matiere'] == '0' and a['densite'] == 'compacte' and a['contraste'] == 'fort', a
         # comme l'appareil : l'appareil est sombre, puis clair
         ouvrir(p)
         p.click('.seg label:has(> input[name="look-mode"][value="systeme"])'); settle(p, 400)
@@ -120,40 +121,51 @@ def t_apparence_anciens(b):
         assert 'theme-forge' in p.evaluate('document.documentElement.className'), 'la classe de l’ancien thème reste posée'
         set_prefs(p, theme='atlas'); settle(p, 400)
         a = attrs(p)
-        assert a['mode'] == 'jour' and a['accent'] == 'glace', a
+        assert a['mode'] == 'jour' and a['accent'] == 'prusse', a
         # le serveur écarte les valeurs inconnues et les apparences à venir
         r = p.evaluate("""() => fetch('/api/me', { method: 'PATCH', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-grimoire': '1' },
             body: JSON.stringify({ prefs: { look: { jour: 'vaporwave', mode: 'midi', accent: 'fuchsia', matiere: 7, pirate: 1 } } }) }).then((r) => r.json())""")
         look = (r.get('user') or r)['prefs']['look']
-        assert look['jour'] == 'topo' and look['mode'] == 'systeme' and look['accent'] == 'glace' and look['matiere'] == 2 and 'pirate' not in look, look
+        assert look['jour'] == 'topo' and look['mode'] == 'systeme' and look['accent'] == 'prusse' and look['matiere'] == 0 and 'pirate' not in look, look
         # une apparence active est gardée, avec ses propres accents (un accent d'une autre apparence retombe sur le premier)
         r = p.evaluate("""() => fetch('/api/me', { method: 'PATCH', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-grimoire': '1' },
             body: JSON.stringify({ prefs: { look: { jour: 'codex', nuit: 'taille-douce', accent: 'glace' } } }) }).then((r) => r.json())""")
         look = (r.get('user') or r)['prefs']['look']
-        assert look['jour'] == 'codex' and look['nuit'] == 'taille-douce' and look['accent'] == 'lapis', look
+        assert look['jour'] == 'codex' and look['nuit'] == 'taille-douce' and look['accent'] == 'amethyste', look
+        # premium-socle : un accent qui a disparu prend son voisin (table de report), un accent gardé reste
+        for app, ancien, nouveau in (('topo', 'glace', 'prusse'), ('enseigne', 'laiton', 'cuivre'), ('codex', 'lapis', 'amethyste'), ('carnet', 'riviere', 'riviere')):
+            r = p.evaluate("""([a, x]) => fetch('/api/me', { method: 'PATCH', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-grimoire': '1' },
+                body: JSON.stringify({ prefs: { look: { jour: a, nuit: a, accent: x, matiere: 3 } } }) }).then((r) => r.json())""", [app, ancien])
+            look = (r.get('user') or r)['prefs']['look']
+            assert look['accent'] == nouveau, (app, ancien, look)
     finally:
         p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
         p.wait_for_timeout(800)
         ctx.close()
 
 
-@test('apparence : choisir Taille-douce puis Codex (polices, hachures, accents propres) ; gardé après rechargement', real=True)
+@test('apparence : choisir Estampe puis Arcanes (serif des titres, Instrument Sans, accents propres) ; gardé après rechargement', real=True)
 def t_apparence_nouvelles(b):
     ctx, p = new_page(b, w=1366, h=900, real=True)
     login(p, 'remy')
     p.errors.clear()  # le 401 attendu de /api/me avant la connexion
     saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
-    police = "getComputedStyle(document.documentElement).getPropertyValue('--police-titre')"
+    police = "getComputedStyle(document.documentElement).getPropertyValue('--serif')"
     try:
         set_prefs(p, look={'jour': 'topo', 'nuit': 'topo', 'mode': 'jour'})
         ouvrir(p)
-        for app, accent, fonte, accents in (('taille-douce', 'prusse', 'Commissioner', ('encre', 'prusse')), ('codex', 'pourpre', 'Texturina', ('lapis', 'pourpre'))):
+        # l'accent d'Atlas (Bleu de Prusse) existe aussi dans Estampe : il est gardé ; Arcanes n'a pas « encre » : son premier
+        for app, accent, fonte, accents in (('taille-douce', 'encre', 'Libre Caslon Text', ('prusse', 'encre')), ('codex', 'pourpre', 'Brygada 1918', ('amethyste', 'pourpre'))):
             p.click(f'.ap-carte-choix:has(> input[name="look-jour"][value="{app}"])')
             p.wait_for_function(f"document.documentElement.dataset.apparence === '{app}'", timeout=8000)
             settle(p, 400)
             assert fonte in p.evaluate(police), (app, p.evaluate(police))
-            p.wait_for_function(f"document.fonts.check('600 20px \"{fonte}\"')", timeout=10000)
-            # six accents propres à l'apparence ; le premier est choisi d'office
+            # le titre de la page est dans la serif de l'apparence, le texte et les boutons en Instrument Sans
+            assert fonte in couleur(p, '.view-h h1', 'fontFamily'), (app, couleur(p, '.view-h h1', 'fontFamily'))
+            assert couleur(p, 'body', 'fontFamily').startswith('"Instrument Sans"'), couleur(p, 'body', 'fontFamily')
+            assert fonte not in couleur(p, '.btn', 'fontFamily'), 'jamais la serif sur un bouton'
+            p.wait_for_function(CHARGEES, arg=[fonte, 'Instrument Sans'], timeout=10000)
+            # six accents propres à l'apparence ; l'accent gardé s'il existe, sinon le premier
             vals = p.eval_on_selector_all('.ap-accent input', 'els => els.map((e) => e.value)')
             assert len(vals) == 6 and all(x in vals for x in accents), vals
             assert attrs(p)['accent'] == accents[0], attrs(p)
@@ -168,7 +180,7 @@ def t_apparence_nouvelles(b):
         p.reload(); p.wait_for_selector('body.ready'); settle(p, 800)
         a = attrs(p)
         assert a['apparence'] == 'codex' and a['accent'] == 'pourpre', a
-        assert 'Texturina' in p.evaluate(police)
+        assert 'Brygada 1918' in p.evaluate(police)
         # la fiche : portrait généré (initiales) au cadre de l'apparence, rubriques de section
         cid = p.evaluate("location.hash.split('/')[2]")
         go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('#view .esp-vitals', timeout=10000); settle(p, 400)
@@ -186,19 +198,33 @@ def couleur(p, sel, prop='backgroundColor', pseudo=None):
     return p.evaluate("([s, k, ps]) => { const e = document.querySelector(s); return e ? getComputedStyle(e, ps)[k] : null; }", [sel, prop, pseudo])
 
 
-# une police est servie et chargée (Shantell Sans est déclarée par les deux apparences : une de ses faces suffit)
+# une police est servie et chargée (une de ses faces suffit)
 CHARGEES = "(fams) => fams.every((f) => [...document.fonts].some((x) => x.family.replace(/[\"']/g, '') === f && x.status === 'loaded'))"
 
 
+def _oklch_srgb(l, c, h):
+    """OKLCH → sRGB (0 à 255), bornée."""
+    import math
+    a, b = c * math.cos(math.radians(h)), c * math.sin(math.radians(h))
+    l_, m_, s_ = (l + 0.3963377774 * a + 0.2158037573 * b) ** 3, (l - 0.1055613458 * a - 0.0638541728 * b) ** 3, (l - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    lin = (4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_, -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_,
+           -0.0041960863 * l_ - 0.7034186147 * m_ + 1.7076147010 * s_)
+    return [255 * min(1, max(0, 12.92 * x if x <= 0.0031308 else 1.055 * x ** (1 / 2.4) - 0.055)) for x in lin]
+
+
 def lum(c):
-    """Somme des trois composantes (0 à 765) d'une couleur calculée : rgb(r, g, b) ou color(srgb r g b) (0 à 1)."""
+    """Somme des trois composantes (0 à 765) d'une couleur calculée : rgb(r, g, b), color(srgb r g b) (0 à 1) ou, depuis
+    premium-socle (rôles en OKLCH), oklch(l c h)."""
+    if c.startswith('oklch('):
+        v = c[len('oklch('):c.index(')')].split('/')[0].split()
+        return sum(_oklch_srgb(float(v[0].rstrip('%')) / (100 if v[0].endswith('%') else 1), float(v[1]), float(v[2]) if v[2] != 'none' else 0))
     if c.startswith('color(srgb'):
         return sum(float(x) * 255 for x in c[len('color(srgb'):c.index(')')].replace('/', ' ').split()[:3])
     v = [float(x) for x in c[c.index('(') + 1:c.index(')')].replace('/', ',').split(',')[:3]]
     return sum(v)
 
 
-@test('apparence : L’Enseigne, cadre de bois et ardoises (jour et nuit), plaques, craie et écritures sobres', real=True)
+@test('apparence : Veillée (ex-L’Enseigne), jour et nuit : serif Piazzolla des titres, accent Cuivre et chandelle, plus de bois ni de craie (matière et écritures retirées)', real=True)
 def t_apparence_enseigne(b):
     for w in (390, 1366):
         ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
@@ -209,59 +235,53 @@ def t_apparence_enseigne(b):
             cid = ouvrir(p)
             # aperçus : les jetons de chaque apparence sont chargés (vignettes colorées, pas transparentes)
             p.wait_for_function("() => getComputedStyle(document.querySelector('.ap-vignette[data-apparence=\"enseigne\"]')).backgroundColor !== 'rgba(0, 0, 0, 0)'", timeout=8000)
-            # la balise rouge de Topo ne déteint pas sur les vignettes des autres apparences
+            # la marque d'Atlas ne déteint pas sur les vignettes des autres apparences
             bal = p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", 'topo')
             for a in ('enseigne', 'carnet'):
                 assert p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", a) != bal, a
+            noms = p.evaluate("() => [...document.querySelectorAll('.ap-carte-choix')].map((c) => c.textContent).join(' ')")
+            assert all(n in noms for n in ('Atlas', 'Veillée', 'Sylve', 'Arcanes', 'Estampe')), noms
             p.click('.ap-carte-choix[data-key="ap-jour-enseigne"]'); settle(p, 300)
             p.click('.ap-carte-choix[data-key="ap-nuit-enseigne"]'); settle(p, 300)
             p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
             p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
             a = attrs(p)
-            assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'laiton' and a['matiere'] == '2', a
-            assert len(p.query_selector_all('.ap-accent input')) == 6
-            # les crans de matière et les aides sont ceux de l'apparence (pas le balisage de Topo)
-            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="1"])').strip() == 'Cadre'
-            aides = p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')")
-            assert 'Clous et chandelles' in aides, aides
-            assert 'balisage' not in p.evaluate("() => [...document.querySelectorAll('.hint, label.check small')].map((h) => h.textContent).join(' ')").lower()
-            assert 'La craie des ardoises' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
-            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000); settle(p, 300)
+            assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'cuivre' and a['matiere'] == '0', a
+            vals = p.eval_on_selector_all('.ap-accent input', 'els => els.map((e) => e.value)')
+            assert vals == ['cuivre', 'etain', 'vert-de-gris', 'bouteille', 'olive', 'prunelle'], vals
+            assert 'Cuivre et chandelle' in p.inner_text('.ap-accent:has(input[value="cuivre"])')
+            assert not p.query_selector('input[name="look-matiere"], input[data-k="ecritures"]'), 'plus de matière ni d’écritures'
+            p.wait_for_function(CHARGEES, arg=['Instrument Sans', 'Piazzolla'], timeout=8000); settle(p, 300)
             shot(p, f'apparence_enseigne_reglages_{w}')
-            # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
+            # de jour, page claire et en-tête clair (le cadre de bois tenait à la matière)
             assert lum(couleur(p, 'body', 'color')) < 200, 'texte de jour foncé'
-            assert lum(couleur(p, '.top', 'color')) > 500, 'texte du cadre clair (couleurs de nuit)'
-            assert lum(couleur(p, '.top')) < 200, 'cadre en bois sombre'
-            assert 'Bitter' in couleur(p, 'body', 'fontFamily')
-            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000)
-            # quêtes : chaque colonne est une ardoise encadrée de bois, titre à la craie
+            assert lum(couleur(p, '.top')) > 500, 'en-tête clair de jour (plus de cadre de bois)'
+            assert couleur(p, 'body', 'fontFamily').startswith('"Instrument Sans"')
+            # quêtes : les colonnes sont des surfaces de la charte (plus d'ardoise sombre encadrée de bois, plus de craie)
             go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 400)
-            assert lum(couleur(p, '.wk-col')) < 200, 'ardoise sombre de jour'
-            assert couleur(p, '.wk-col', 'borderTopWidth') == '8px', 'cadre de l’ardoise'
-            assert 'Shantell Sans' in couleur(p, '.wk-colh', 'fontFamily'), 'titre à la craie'
-            assert 'Holtwood One SC' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page en affiche'
-            assert 'Holtwood' not in couleur(p, '.btn', 'fontFamily'), 'jamais sur les boutons'
-            no_overflow(p, f'enseigne quêtes {w}')
+            assert lum(couleur(p, '.wk-col')) > 500, 'colonne claire de jour'
+            assert couleur(p, '.wk-col', 'borderTopWidth') in ('0px', '1px'), 'plus de cadre de bois'
+            assert 'Piazzolla' not in couleur(p, '.wk-colh', 'fontFamily') and 'Shantell' not in couleur(p, '.wk-colh', 'fontFamily'), 'titre de colonne sobre'
+            assert 'Piazzolla' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page dans la serif de Veillée'
+            assert 'Piazzolla' not in couleur(p, '.btn', 'fontFamily'), 'jamais sur les boutons'
+            no_overflow(p, f'veillée quêtes {w}')
             shot(p, f'apparence_enseigne_quetes_{w}')
-            # fiche : le nom sur une plaque de laiton
-            go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 300)
-            assert couleur(p, '.perso-h h1') != 'rgba(0, 0, 0, 0)', 'plaque du nom'
-            # écritures sobres : la craie passe en Bitter ; la nuit, la page entière prend le bois sombre
-            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit'}); settle(p, 500)
+            # la nuit : charbon chaud, texte clair
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'mode': 'nuit'}); settle(p, 500)
             go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 300)
             assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
-            assert 'Shantell' not in couleur(p, '.wk-colh', 'fontFamily'), 'écritures sobres'
             assert lum(couleur(p, 'body', 'color')) > 500, 'texte de nuit clair'
-            no_overflow(p, f'enseigne nuit {w}')
+            assert lum(couleur(p, '.wk-col')) < 200, 'colonne sombre la nuit'
+            no_overflow(p, f'veillée nuit {w}')
             shot(p, f'apparence_enseigne_nuit_{w}')
-            assert_clean(p, f'enseigne {w}')
+            assert_clean(p, f'veillée {w}')
         finally:
             p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
             p.wait_for_timeout(800)
             ctx.close()
 
 
-@test('apparence : Carnet de rôdeur, titres à la main, fiches de spécimen, lavis du portrait, écritures sobres', real=True)
+@test('apparence : Sylve (ex-Carnet de rôdeur), jour et nuit : serif Alegreya des titres, Instrument Sans, plus de titres à la main ; fiche sans débordement', real=True)
 def t_apparence_carnet(b):
     for w in (390, 1366):
         ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
@@ -275,36 +295,30 @@ def t_apparence_carnet(b):
             p.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
             a = attrs(p)
             assert a['apparence'] == 'carnet' and a['mode'] == 'jour' and a['accent'] == 'mousse', a
-            p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
+            p.wait_for_function(CHARGEES, arg=['Instrument Sans', 'Alegreya'], timeout=8000)
             assert len(p.query_selector_all('.ap-accent input')) == 6
-            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="2"])').strip() == 'Lavis et ruban'
-            assert 'titres écrits à la main' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
+            assert not p.query_selector('input[name="look-matiere"], input[data-k="ecritures"]'), 'plus de matière ni d’écritures'
             settle(p, 300); shot(p, f'apparence_carnet_reglages_{w}')
             go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
-            assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'
-            assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
-            # fiche de spécimen : le trait d'encre repassé ; lavis derrière le portrait
-            assert couleur(p, '.esp-vitals', 'content', '::before') not in (None, 'none', 'normal'), 'trait d’encre'
-            # (un portrait généré, mécanisme commun des apparences, porte son propre lavis : l'ornement du portrait)
-            gen = p.query_selector('.fss-h-pt .pt-gen') is not None
-            assert (float(couleur(p, '.fss-h-pt .pt-gen', 'opacity', '::before')) > 0) if gen else couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
-            assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'papier clair de jour'
-            no_overflow(p, f'carnet fiche {w}')
+            assert 'Alegreya' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page dans la serif de Sylve'
+            assert 'Shantell' not in couleur(p, '.view-h h1', 'fontFamily'), 'plus de titre à la main'
+            assert couleur(p, 'body', 'fontFamily').startswith('"Instrument Sans"')
+            assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'sauge claire de jour'
+            no_overflow(p, f'sylve fiche {w}')
             shot(p, f'apparence_carnet_fiche_{w}')
-            # écritures sobres : titres en Ysabeau Office ; sous-bois la nuit
-            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit', 'nuit': 'carnet'}); settle(p, 500)
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'mode': 'nuit', 'nuit': 'carnet'}); settle(p, 500)
             assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
-            assert 'Shantell' not in couleur(p, '.view-h h1', 'fontFamily'), 'écritures sobres'
-            no_overflow(p, f'carnet nuit {w}')
+            assert lum(couleur(p, 'body', 'color')) > 500, 'texte de nuit clair'
+            no_overflow(p, f'sylve nuit {w}')
             shot(p, f'apparence_carnet_nuit_{w}')
-            assert_clean(p, f'carnet {w}')
+            assert_clean(p, f'sylve {w}')
         finally:
             p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
             p.wait_for_timeout(800)
             ctx.close()
 
 
-@test('apparence : Carnet de rôdeur, la fiche d’une créature découverte s’épingle d’un ruban (Règles, bestiaire) ; cachée, pas de ruban', real=True)
+@test('apparence : Sylve (ex-Carnet de rôdeur), la fiche d’une créature découverte porte le crochet du geste, plus de ruban (matière retirée) ; cachée, rien', real=True)
 def t_apparence_carnet_creature(b):
     cN, pN = new_page(b, w=1366, h=900, real=True)
     login(pN, 'noah')
@@ -320,12 +334,13 @@ def t_apparence_carnet_creature(b):
     savedR = pR.evaluate("() => window.__GDG.prefs.userPrefs()")
     look = {'jour': 'carnet', 'nuit': 'carnet', 'mode': 'jour', 'matiere': 2}
     try:
-        # le MJ voit les statistiques : la fiche de la créature est épinglée d'un bout de ruban
+        # le MJ voit les statistiques : la fiche porte le crochet du geste ; premium-socle : le bout de ruban tenait à la
+        # matière (2 et 3, retirée avec la charte haut de gamme), il n'est plus posé même avec une matière enregistrée
         set_prefs(pN, look=look)
         pN.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
         go(pN, f'#/c/{cid}/regles/monstre/goblin-warrior'); pN.wait_for_selector('.ou-entry .ou-statblock', timeout=10000); settle(pN, 900)
-        assert 'svg' in couleur(pN, '.card.ou-entry', 'maskImage', '::after') or 'svg' in couleur(pN, '.card.ou-entry', 'webkitMaskImage', '::after'), 'ruban de la fiche'
-        assert couleur(pN, '.card.ou-entry', 'content', '::after') not in (None, 'none', 'normal'), 'ruban posé'
+        assert pN.evaluate("document.querySelector('.card.ou-entry').dataset.geste") == 'decouverte', 'crochet du geste posé'
+        assert couleur(pN, '.card.ou-entry', 'content', '::after') in (None, 'none', 'normal'), 'plus de ruban (matière retirée)'
         no_overflow(pN, 'créature épinglée 1366')
         pN.evaluate('scrollTo(0, 0)'); shot(pN, 'apparence_carnet_creature_1366')
         # le joueur : statistiques cachées (après révélation) : pas de ruban
@@ -347,7 +362,7 @@ def api(p, method, path, body=None):
       let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
 
 
-@test('apparence : L’Enseigne, l’initiative sur l’ardoise (tour souligné à la craie), la nuit et le jour ; écran de table encadré de bois', real=True)
+@test('apparence : Veillée (ex-L’Enseigne), l’initiative (tour souligné), la nuit et le jour, lisible ; écran de table sans cadre de bois', real=True)
 def t_apparence_enseigne_initiative(b):
     cN, pN = new_page(b, w=1366, h=900, real=True)
     login(pN, 'noah')
@@ -377,9 +392,10 @@ def t_apparence_enseigne_initiative(b):
                     set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': mode}); settle(p, 600)
                     p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
                     go(p, f'#/c/{cid}/combat'); p.wait_for_selector('.so-ordercard .so-cb', timeout=10000); settle(p, 600)
-                    assert lum(couleur(p, '.so-ordercard')) < 200, f'ardoise sombre ({mode})'
-                    assert lum(couleur(p, '.so-ordercard', 'color')) > 500, f'craie claire ({mode})'
-                    assert 'Shantell Sans' in couleur(p, '.so-ordercard .card-h h2', 'fontFamily'), 'titre à la craie'
+                    # premium-socle : plus d'ardoise sombre (matière) ; la carte suit le mode et reste lisible
+                    fond, encre = lum(couleur(p, '.so-ordercard')), lum(couleur(p, '.so-ordercard', 'color'))
+                    assert (fond > 500 and encre < 200) if mode == 'jour' else (fond < 200 and encre > 500), (mode, fond, encre)
+                    assert 'Shantell' not in couleur(p, '.so-ordercard .card-h h2', 'fontFamily'), 'plus de craie'
                     assert couleur(p, '.so-cur .so-cb-n b', 'content', '::after') not in (None, 'none', 'normal'), 'tour souligné à la craie'
                     no_overflow(p, f'initiative {mode} {w}')
                     shot(p, f'apparence_enseigne_initiative_{mode}_{w}')
@@ -398,8 +414,8 @@ def t_apparence_enseigne_initiative(b):
             set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': 'nuit'}); settle(p, 600)
             go(p, f"#/tv/{tok['token']}"); p.wait_for_selector('.tv .tv-order .tv-row', timeout=12000); settle(p, 800)
             assert attrs(p)['apparence'] == 'enseigne', attrs(p)
-            assert couleur(p, '.tv', 'borderTopWidth', '::before') == '8px', 'bord de bois de l’écran de table'
-            assert lum(couleur(p, '.tv-order')) < 200 and 'Shantell Sans' in couleur(p, '.tv-order > h2', 'fontFamily'), 'ardoise de l’écran de table'
+            assert couleur(p, '.tv', 'borderTopWidth', '::before') != '8px', 'plus de bord de bois (matière retirée)'
+            assert lum(couleur(p, '.tv-order')) < 200 and 'Shantell' not in couleur(p, '.tv-order > h2', 'fontFamily'), 'ordre de l’écran de table, sobre, de nuit'
             shot(p, 'apparence_enseigne_ecran_table_1280')
             assert_clean(p, 'écran de table')
         finally:
@@ -413,7 +429,7 @@ def t_apparence_enseigne_initiative(b):
         cN.close()
 
 
-@test('apparence : horloge montrée à la table, son dernier palier vacille comme une chandelle (L’Enseigne) ou se déroule comme une fougère (Carnet) ; rien avec les animations réduites', real=True)
+@test('apparence : horloge montrée à la table, son dernier palier vacille comme une chandelle (Veillée) ou se déroule comme une fougère (Sylve) ; rien avec les animations réduites', real=True)
 def t_apparence_horloge(b):
     cN, pN = new_page(b, w=1366, h=900, real=True)
     login(pN, 'noah')
@@ -467,7 +483,7 @@ def geste(p, nom, animation, reduit):
     assert (anim == 'none') if reduit else (animation in anim), f'geste {nom} : {anim}'
 
 
-@test('apparence : jet de dés dans L’Enseigne et le Carnet de rôdeur (critique marqué, échec critique, rien ne déborde)', real=True)
+@test('apparence : jet de dés dans Veillée et Sylve (critique marqué, échec critique, rien ne déborde)', real=True)
 def t_apparence_des(b):
     for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
         for w in (390, 1366):

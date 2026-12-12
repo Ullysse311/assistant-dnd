@@ -1,65 +1,65 @@
-/* Système de design 4.0 : jetons communs à toutes les apparences (contrat design/systeme-v4.md § 2 ;
-   docs/DIRECTION_ARTISTIQUE.md). Assemblé dans app.css juste après themes/base.css, avant les feuilles des écrans.
-   <html data-apparence="<id>" data-mode="jour|nuit" data-accent="<id>" data-matiere="0..3" data-densite="compacte|normale|aeree"
+/* Système de design 4.0 premium : jetons communs à toutes les apparences (contrat design/premium/contrat.md § 2 ;
+   valeurs : shared/apparences.js, JETONS). Assemblé dans app.css juste après themes/base.css, avant les feuilles des écrans.
+   <html data-apparence="<id>" data-mode="jour|nuit" data-accent="<id>" data-matiere="0" data-densite="compacte|normale|aeree"
          data-contraste="normal|fort"> : posés par core/theme.js (et par l'amorce avant le premier affichage).
-   Trois couches : 1. échelles communes (ici) ; 2. rôles de couleur, polices, formes, élévation, mouvement de l'apparence
-   (styles/apparences/<id>.css, couleurs écrites par scripts/apparences.mjs) ; 3. pont vers les noms de la 3.x (ici, plus
-   bas) : les feuilles des écrans qui lisent encore --ink, --brand, --line… prennent ainsi les rôles de l'apparence. */
+   Trois couches : 1. échelles communes (ici) ; 2. rôles de couleur, ombres et serif de l'apparence
+   (styles/apparences/<id>.css, écrits par scripts/apparences.mjs) ; 3. couche de correspondance (correspondance.css, à la
+   fin d'app.css) : les feuilles des écrans qui lisent encore --ink, --brand, --fond, --elev-1… prennent les rôles. */
+/* <échelles générées> */
 :root {
-  /* espacement : pas de 4, rien d'autre */
-  --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 16px; --esp-5: 24px; --esp-6: 32px; --esp-7: 48px; --esp-8: 64px;
-  --esp-10: var(--esp-7); --esp-12: var(--esp-7);
-  /* texte : 8 tailles (rapport ≈ 1,2), en rem (suivent la taille choisie dans le navigateur et dans l'appli) */
-  --t-xs: .75rem; --t-s: .875rem; --t-m: 1rem; --t-l: 1.1875rem; --t-xl: 1.4375rem; --t-2xl: 1.75rem; --t-3xl: 2.125rem; --t-4xl: 2.5625rem;
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-7: 32px;
+  --s-8: 40px;
+  --s-9: 48px;
+  --s-10: 64px;
+  --r-1: 6px;
+  --r-2: 8px;
+  --r-3: 12px;
+  --r-4: 16px;
+  --r-5: 22px;
+  --r-plein: 999px;
+  --t-12: 0.75rem;
+  --t-13: 0.8125rem;
+  --t-14: 0.875rem;
+  --t-15: 0.9375rem;
+  --t-17: 1.0625rem;
+  --t-20: 1.25rem;
+  --t-24: 1.5rem;
+  --t-32: 2rem;
+  --t-40: 2.5rem;
+  --t-56: 3.5rem;
+  --t-m: var(--t-15);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 320ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --side: 256px;
+  --lecture: 66ch;
+  --sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+}
+/* </échelles générées> */
+:root {
+  /* espacements hors échelle de la 4.0 (anciens noms) */
+  --esp-10: var(--s-9); --esp-12: var(--s-9);
+  /* texte : hauteurs de ligne, mesure de lecture */
   --ht-texte: 1.5; --ht-titre: 1.2; --ht-chiffre: 1;
-  --mesure: 72ch;
-  /* hauteurs de commande : 36 (ordinateur), 44 (téléphone, et grand bouton) */
-  --h-ctrl: 36px; --h-ctrl-l: 44px;
-  /* mouvement : trois durées ; les courbes sont celles de l'apparence */
-  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 320ms;
+  --mesure: var(--lecture);
+  /* hauteurs de commande : 38 (ordinateur), 44 (téléphone, et grand bouton) */
+  --h-ctrl: 38px; --h-ctrl-l: 44px;
   /* anciens noms (3.x) des tailles de texte */
   --fs-0: var(--t-xs); --fs-1: var(--t-s); --fs-2: var(--t-m); --fs-3: var(--t-l); --fs-4: var(--t-xl); --fs-5: var(--t-2xl); --fs-6: var(--t-3xl);
 }
-@media (max-width: 899px) { :root { --h-ctrl: 44px; } }
+/* téléphone : commandes de 44 px, texte courant à 16 px */
+@media (max-width: 899px) { :root { --h-ctrl: 44px; --t-m: 1rem; } }
 :root[data-motion="reduced"], :root[data-motion="none"] { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; }
 @media (prefers-reduced-motion: reduce) { :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; } }
-/* densité : les espacements verticaux des cartes et des listes (jamais les cibles tactiles) */
-:root[data-densite="compacte"] { --gap: var(--esp-2); --pad: var(--esp-3); }
-:root[data-densite="normale"], :root:not([data-densite]) { --gap: var(--esp-4); --pad: var(--esp-4); }
-:root[data-densite="aeree"] { --gap: var(--esp-5); --pad: var(--esp-5); }
-/* contraste fort : textes secondaires au niveau du texte courant, bordures utiles partout */
-:root[data-contraste="fort"] { --texte-2: var(--texte); --texte-3: var(--texte); --bord: var(--bord-fort); --bord-2: var(--bord-fort); }
-
-/* ------------------------------------------------------------ pont vers les noms de la 3.x
-   Posé sur tout porteur d'apparence (la page, un aperçu des Réglages) : chaque ancien primitif lit un rôle. */
-:root, [data-apparence] {
-  --bg: var(--fond); --texture: var(--fond);
-  --surface2: var(--surface-2);
-  --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
-  --bg-ink: var(--texte); --bg-muted: var(--texte-2); --bg-brand: var(--action-texte); --bg-bad: var(--danger);
-  --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque);
-  --good: var(--pv); --ok: var(--succes); --warn: var(--avert); --bad: var(--danger); --on-solid: var(--sur-etat);
-  --brand-soft: var(--action-doux); --ok-soft: var(--succes-doux); --warn-soft: var(--avert-doux); --bad-soft: var(--danger-doux);
-  --control-line: var(--bord-fort); --focus-halo: var(--surface);
-  --on-ink: var(--texte); --on-muted: var(--texte-2); --on-brand: var(--action-texte); --on-bad: var(--danger);
-  --chip: var(--surface-2); --chip-ink: var(--texte);
-  --font-title: var(--police-titre); --title-weight: var(--titre-graisse, 700);
-  --font-body: var(--police-texte); --font-num: var(--police-chiffres); --font-sc: var(--police-titre); --sc-case: none;
-  --font-titre-petit: var(--police-texte); --titre-petit-graisse: 600; --body-size: 16px;
-  --radius: var(--r-3); --pill: var(--r-pilule, var(--r-plein)); --sheet-radius: var(--r-feuille, var(--r-3));
-  --shadow: var(--elev-1); --border: 1px solid var(--bord); --reflet: 0 0 #0000;
-  --prof-0: var(--elev-0); --prof-1: var(--elev-1); --prof-2: var(--elev-2); --prof-3: var(--elev-2); --prof-4: var(--elev-3);
-  --header-bg: var(--surface); --header-ink: var(--texte); --header-edge: none; --edge-h: 0px;
-  --emblem-bg: var(--marque-plein); --motif-color: var(--sur-marque);
-  --tab-bg: var(--surface); --tab-ink: var(--texte-2); --tab-on: var(--marque);
-  --nav-bg: var(--surface); --nav-ink: var(--texte);
-  --priv-border: 2px dashed var(--avert-plein); --priv-bg: var(--avert-doux);
-  --portrait-radius: var(--r-plein);
-  --chrome: var(--surface);
-  --seal: var(--marque-plein); --ornament: var(--bord-2); --or: var(--avert-plein); --cire: var(--marque-plein);
-  --matiere: none; --matiere-carte: none;
-  --hud-bg: var(--surface); --hud-ink: var(--texte); --hud-muted: var(--texte-2); --hud-line: var(--bord); --hud-hp: var(--pv); --hud-temp: var(--info);
-  --ease: var(--courbe-sortie); --titre-approche: var(--titre-approche-app, -.01em);
-  color-scheme: light;
-}
-:root[data-mode="nuit"], [data-apparence][data-mode="nuit"] { color-scheme: dark; }
+/* densité : les espacements verticaux des cartes et des listes (jamais les cibles tactiles) ; normale : marge de 20 px */
+:root[data-densite="compacte"] { --gap: var(--s-2); --pad: var(--s-3); }
+:root[data-densite="normale"], :root:not([data-densite]) { --gap: var(--s-4); --pad: var(--s-5); }
+:root[data-densite="aeree"] { --gap: var(--s-6); --pad: var(--s-6); }

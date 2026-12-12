@@ -1,80 +1,65 @@
-/* Apparence « Topo d'altitude » (Alpine Survey) : jetons. Apparence par défaut de la 4.0 (contrat § 4) : jour « neige »,
-   nuit « bivouac ». Fiche : design/recherche/apparences-candidates.md § 3 ; charte : docs/DIRECTION_ARTISTIQUE.md.
-   Ici : polices, formes, élévation, mouvement, puis les couleurs par rôles (bloc écrit par scripts/apparences.mjs depuis
-   shared/apparences.js : ne pas le modifier à la main, test/shared/apparences.test.js le vérifie).
-   Personnalité (matière, balisage, gestes) : topo-perso.css, chargée à la demande. */
-:where(:root), [data-apparence="topo"] {
-  --police-titre: "Pathway Extreme", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
-  --police-texte: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --police-chiffres: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
-  --titre-graisse: 700; --titre-approche-app: -.012em;
-  /* formes : rayon de 4 px partout (plaquettes de refuge), pastilles rondes pour les personnes */
-  --r-1: 3px; --r-2: 4px; --r-3: 4px; --r-plein: 999px; --r-pilule: 4px; --r-feuille: 8px;
-  /* élévation : contact net + ombre portée froide, courte (la lumière vient du nord-ouest) */
-  --elev-0: 0 0 #0000;
-  --elev-1: 0 1px 2px oklch(.25 .03 245 / .08);
-  --elev-2: 0 1px 2px oklch(.25 .03 245 / .1), 0 8px 20px -6px oklch(.25 .03 245 / .22);
-  --elev-3: 0 2px 4px oklch(.25 .03 245 / .12), 0 24px 48px -12px oklch(.25 .03 245 / .36);
-  /* mouvement : précis, sans rebond */
-  --courbe: cubic-bezier(.2, 0, 0, 1); --courbe-sortie: cubic-bezier(.05, .7, .1, 1);
-  /* balisage rouge-blanc-rouge (séparateur signature) */
-  --balise: linear-gradient(180deg, var(--marque-plein) 0 33.4%, var(--surface) 33.4% 66.6%, var(--marque-plein) 66.6%);
-}
-/* nuit : l'élévation se fait par la lumière, un liseré clair en haut à gauche (courbes de Tanaka) */
-[data-apparence="topo"][data-mode="nuit"] {
-  --elev-1: inset 1px 1px 0 oklch(1 0 0 / .07), 0 1px 2px oklch(0 0 0 / .4);
-  --elev-2: inset 1px 1px 0 oklch(1 0 0 / .09), 0 10px 24px -8px oklch(0 0 0 / .6);
-  --elev-3: inset 1px 1px 0 oklch(1 0 0 / .11), 0 28px 56px -12px oklch(0 0 0 / .7);
-}
+/* Apparence « Atlas » (Atlas, identifiant topo) : jetons (4.0 premium, chantier premium-socle ; contrat
+   design/premium/contrat.md § 3). Toutes les valeurs viennent de shared/apparences.js : le bloc ci-dessous est écrit par
+   scripts/apparences.mjs (ne pas le modifier à la main ; test/shared/apparences.test.js vérifie qu'il est à jour).
+   Polices, rayons, ombres et mouvement sont communs (socle.css, correspondance.css) : plus rien de propre ici. */
 
 /* <couleurs générées> */
 :where(:root), [data-apparence="topo"] {
-  --fond: #f3f6f8;
-  --fond-2: #eff5fb;
-  --surface: #ffffff;
-  --surface-2: #e7edf3;
-  --surface-3: #dee5ea;
-  --surface-4: #d5dbe0;
-  --bord: #c8cfd4;
-  --bord-2: #b5bbc0;
-  --bord-fort: #82888d;
-  --texte: #1c2731;
-  --texte-2: #4d5a66;
-  --texte-3: #596673;
-  --action: #2a6f90;
-  --action-survol: #145e7e;
-  --action-doux: #e2eff6;
-  --action-doux-2: #d5e7f2;
-  --action-bord: #9ac1d7;
-  --action-texte: #276c8d;
-  --sur-action: #ffffff;
-  --marque: #c8102e;
-  --marque-plein: #c8102e;
-  --marque-texte: #c8102e;
-  --sur-marque: #ffffff;
-  --danger-doux: #ffe6e3;
-  --danger: #a4161a;
-  --danger-plein: #a4161a;
+  --nh: 75;
+  --bg: oklch(0.982 0.0025 75);
+  --bg-sunk: oklch(0.962 0.0035 75);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.973 0.003 75);
+  --surface-3: oklch(0.948 0.004 75);
+  --line: oklch(0.3 0.01 75 / 0.1);
+  --line-strong: oklch(0.3 0.01 75 / 0.18);
+  --text: oklch(0.22 0.008 75);
+  --text-2: oklch(0.43 0.008 75);
+  --text-3: oklch(0.53 0.008 75);
+  --accent: oklch(0.47 0.105 248);
+  --accent-hover: oklch(0.42 0.105 248);
+  --accent-text: oklch(0.45 0.11 248);
+  --accent-soft: oklch(0.47 0.105 248 / 0.09);
+  --accent-line: oklch(0.47 0.105 248 / 0.35);
+  --on-accent: oklch(0.99 0.005 248);
+  --marque: oklch(0.55 0.17 27);
+  --ok: oklch(0.49 0.12 152);
+  --ok-soft: oklch(0.56 0.12 152 / 0.12);
+  --mid: oklch(0.62 0.13 75);
+  --mid-soft: oklch(0.68 0.13 75 / 0.14);
+  --low: oklch(0.52 0.18 27);
+  --low-soft: oklch(0.55 0.18 27 / 0.1);
+  --verre: oklch(1 0 0 / 0.78);
+  --ombre: oklch(0.3 0.02 75);
+  --e-1: 0 0 0 1px oklch(0.3 0.02 75 / 0.06), 0 1px 2px oklch(0.3 0.02 75 / 0.05), 0 2px 6px oklch(0.3 0.02 75 / 0.04);
+  --e-2: 0 0 0 1px oklch(0.3 0.02 75 / 0.06), 0 2px 4px oklch(0.3 0.02 75 / 0.05), 0 8px 20px oklch(0.3 0.02 75 / 0.07);
+  --e-3: 0 0 0 1px oklch(0.3 0.02 75 / 0.07), 0 4px 8px oklch(0.3 0.02 75 / 0.06), 0 18px 44px oklch(0.3 0.02 75 / 0.14);
+  --halo: inset 0 1px 0 oklch(1 0 0 / 0.6);
+  --serif: 'Literata', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 7.7;
+  --danger: #ba2b28;
+  --danger-plein: #ba2b28;
   --sur-danger: #ffffff;
-  --succes-doux: #e4f1e1;
-  --succes: #387329;
-  --succes-plein: #3f7a31;
+  --succes: #107039;
+  --succes-plein: #15733c;
   --sur-succes: #ffffff;
-  --avert-doux: #f5ecd7;
-  --avert: #826100;
-  --avert-plein: #e8b740;
-  --sur-avert: #1c2731;
-  --info-doux: #e1eefd;
-  --info: #2668ab;
-  --info-plein: #2b6cb0;
+  --avert: #885a00;
+  --avert-plein: #b37903;
+  --sur-avert: #1d1a17;
+  --info: #1e63a1;
+  --info-plein: #2266a4;
   --sur-info: #ffffff;
-  --magie-doux: #f0e8fe;
-  --magie: #6b3fa0;
-  --magie-plein: #6b3fa0;
+  --magie: #714ca6;
+  --magie-plein: #714ca6;
   --sur-magie: #ffffff;
+  --info-doux: oklch(0.5 0.12 250 / 0.12);
+  --magie-doux: oklch(0.5 0.14 300 / 0.12);
   --sur-etat: #ffffff;
-  --pv: #2f7d4f;
-  --pv-piste: #dee5ea;
+  --marque-texte: #c13c36;
+  --sur-marque: #ffffff;
+  --marque-plein: #c13c36;
+  --bord-fort: #918d87;
   --joueur-1: #b14f45;
   --joueur-2: #a55d00;
   --joueur-3: #817200;
@@ -83,100 +68,104 @@
   --joueur-6: #007bad;
   --joueur-7: #6765bb;
   --joueur-8: #995398;
-  --focus: #2a6f90;
+  color-scheme: light;
 }
 [data-apparence="topo"]:not([data-mode="nuit"])[data-accent="lac"] {
-  --action: #1d6f66;
-  --action-survol: #005e55;
-  --action-doux: #e2f0ee;
-  --action-doux-2: #d5e9e5;
-  --action-bord: #9ac5be;
-  --action-texte: #1d6f66;
-  --focus: #1d6f66;
+  --accent: oklch(0.49 0.085 200);
+  --accent-hover: oklch(0.44 0.085 200);
+  --accent-text: oklch(0.47 0.085 200);
+  --accent-soft: oklch(0.49 0.085 200 / 0.1);
+  --accent-line: oklch(0.49 0.085 200 / 0.35);
+  --on-accent: oklch(0.99 0.01 200);
 }
 [data-apparence="topo"]:not([data-mode="nuit"])[data-accent="alpage"] {
-  --action: #3b6e2c;
-  --action-survol: #2a5d1a;
-  --action-doux: #e5f0e2;
-  --action-doux-2: #dae9d6;
-  --action-bord: #a5c69c;
-  --action-texte: #3b6e2c;
-  --focus: #3b6e2c;
+  --accent: oklch(0.49 0.11 148);
+  --accent-hover: oklch(0.44 0.11 148);
+  --accent-text: oklch(0.47 0.11 148);
+  --accent-soft: oklch(0.49 0.11 148 / 0.1);
+  --accent-line: oklch(0.49 0.11 148 / 0.35);
+  --on-accent: oklch(0.99 0.01 148);
 }
 [data-apparence="topo"]:not([data-mode="nuit"])[data-accent="gentiane"] {
-  --action: #4a4fae;
-  --action-survol: #3b3d9a;
-  --action-doux: #e7ebff;
-  --action-doux-2: #dde2ff;
-  --action-bord: #abb6f4;
-  --action-texte: #4a4fae;
-  --focus: #4a4fae;
+  --accent: oklch(0.47 0.14 280);
+  --accent-hover: oklch(0.42 0.14 280);
+  --accent-text: oklch(0.45 0.14 280);
+  --accent-soft: oklch(0.47 0.14 280 / 0.1);
+  --accent-line: oklch(0.47 0.14 280 / 0.35);
+  --on-accent: oklch(0.99 0.01 280);
 }
 [data-apparence="topo"]:not([data-mode="nuit"])[data-accent="lichen"] {
-  --action: #7a5a00;
-  --action-survol: #654a00;
-  --action-doux: #f3ecde;
-  --action-doux-2: #ede3cf;
-  --action-bord: #cdb88f;
-  --action-texte: #7a5a00;
-  --focus: #7a5a00;
+  --accent: oklch(0.5 0.1 80);
+  --accent-hover: oklch(0.45 0.1 80);
+  --accent-text: oklch(0.48 0.1 80);
+  --accent-soft: oklch(0.5 0.1 80 / 0.1);
+  --accent-line: oklch(0.5 0.1 80 / 0.35);
+  --on-accent: oklch(0.99 0.01 80);
 }
 [data-apparence="topo"]:not([data-mode="nuit"])[data-accent="cuivre"] {
-  --action: #9a4a1c;
-  --action-survol: #873802;
-  --action-doux: #fbe8df;
-  --action-doux-2: #f8ded1;
-  --action-bord: #e3ad93;
-  --action-texte: #9a4a1c;
-  --focus: #9a4a1c;
+  --accent: oklch(0.5 0.13 45);
+  --accent-hover: oklch(0.45 0.13 45);
+  --accent-text: oklch(0.48 0.13 45);
+  --accent-soft: oklch(0.5 0.13 45 / 0.1);
+  --accent-line: oklch(0.5 0.13 45 / 0.35);
+  --on-accent: oklch(0.99 0.01 45);
 }
 [data-apparence="topo"][data-mode="nuit"] {
-  --fond: #0e1620;
-  --fond-2: #0d1b26;
-  --surface: #16222e;
-  --surface-2: #1a2833;
-  --surface-3: #23313d;
-  --surface-4: #2b3a46;
-  --bord: #374652;
-  --bord-2: #485764;
-  --bord-fort: #8d9eac;
-  --texte: #e4ecf1;
-  --texte-2: #c8d7e2;
-  --texte-3: #aebdc8;
-  --action: #7cc3e0;
-  --action-survol: #8fd6f4;
-  --action-doux: #1e282d;
-  --action-doux-2: #233238;
-  --action-bord: #365b6a;
-  --action-texte: #97dffc;
-  --sur-action: #0e1620;
-  --marque: #ff696d;
-  --marque-plein: #d2233a;
-  --marque-texte: #ffa3a5;
-  --sur-marque: #ffffff;
-  --danger-doux: #332121;
-  --danger: #ffa0a0;
-  --danger-plein: #ff9091;
-  --sur-danger: #0e1620;
-  --succes-doux: #202a1d;
-  --succes: #8fd27a;
-  --succes-plein: #8fd27a;
-  --sur-succes: #0e1620;
-  --avert-doux: #2d2516;
-  --avert: #e8b740;
-  --avert-plein: #e8b740;
-  --sur-avert: #0e1620;
-  --info-doux: #202730;
-  --info: #90bef7;
-  --info-plein: #8ab8f0;
-  --sur-info: #0e1620;
-  --magie-doux: #292430;
-  --magie: #ceabfa;
-  --magie-plein: #c9a6f5;
-  --sur-magie: #0e1620;
-  --sur-etat: #0e1620;
-  --pv: #5ccf8a;
-  --pv-piste: #23313d;
+  --nh: 255;
+  --bg: oklch(0.172 0.006 255);
+  --bg-sunk: oklch(0.152 0.006 255);
+  --surface: oklch(0.212 0.007 255);
+  --surface-2: oklch(0.243 0.008 255);
+  --surface-3: oklch(0.278 0.009 255);
+  --line: oklch(1 0 0 / 0.075);
+  --line-strong: oklch(1 0 0 / 0.14);
+  --text: oklch(0.945 0.004 255);
+  --text-2: oklch(0.77 0.008 255);
+  --text-3: oklch(0.66 0.01 255);
+  --accent: oklch(0.75 0.1 240);
+  --accent-hover: oklch(0.8 0.09 240);
+  --accent-text: oklch(0.79 0.09 240);
+  --accent-soft: oklch(0.75 0.1 240 / 0.13);
+  --accent-line: oklch(0.75 0.1 240 / 0.4);
+  --on-accent: oklch(0.2 0.03 250);
+  --marque: oklch(0.7 0.16 27);
+  --ok: oklch(0.74 0.13 152);
+  --ok-soft: oklch(0.74 0.13 152 / 0.14);
+  --mid: oklch(0.8 0.13 80);
+  --mid-soft: oklch(0.8 0.13 80 / 0.14);
+  --low: oklch(0.7 0.17 27);
+  --low-soft: oklch(0.7 0.17 27 / 0.14);
+  --verre: oklch(0.22 0.008 255 / 0.72);
+  --ombre: oklch(0.05 0.01 255);
+  --e-1: 0 0 0 1px oklch(1 0 0 / 0.06), 0 1px 2px oklch(0.05 0.01 255 / 0.4);
+  --e-2: 0 0 0 1px oklch(1 0 0 / 0.07), 0 4px 12px oklch(0.05 0.01 255 / 0.45);
+  --e-3: 0 0 0 1px oklch(1 0 0 / 0.08), 0 18px 48px oklch(0.05 0.01 255 / 0.6);
+  --halo: inset 0 1px 0 oklch(1 0 0 / 0.05);
+  --serif: 'Literata', Georgia, serif;
+  --serif-reglage: normal;
+  --titre-chasse: 7.7;
+  --danger: #ff7569;
+  --danger-plein: #f66d62;
+  --sur-danger: #0e1012;
+  --succes: #65c281;
+  --succes-plein: #65c281;
+  --sur-succes: #0e1012;
+  --avert: #e9b452;
+  --avert-plein: #e9b452;
+  --sur-avert: #0e1012;
+  --info: #86beee;
+  --info-plein: #86beee;
+  --sur-info: #0e1012;
+  --magie: #c2a7f4;
+  --magie-plein: #c2a7f4;
+  --sur-magie: #0e1012;
+  --info-doux: oklch(0.78 0.09 245 / 0.12);
+  --magie-doux: oklch(0.78 0.11 300 / 0.12);
+  --sur-etat: #0e1012;
+  --marque-texte: #f27166;
+  --sur-marque: #0e1012;
+  --marque-plein: #f27166;
+  --bord-fort: #666a71;
   --joueur-1: #f2897c;
   --joueur-2: #e5974c;
   --joueur-3: #beac3d;
@@ -185,51 +174,46 @@
   --joueur-6: #49b7f1;
   --joueur-7: #9ea0fa;
   --joueur-8: #d78cd4;
-  --focus: #7cc3e0;
+  color-scheme: dark;
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="lac"] {
-  --action: #6fcfc0;
-  --action-survol: #83e3d3;
-  --action-doux: #1c2a27;
-  --action-doux-2: #203430;
-  --action-bord: #2d6058;
-  --action-texte: #85e4d5;
-  --focus: #6fcfc0;
+  --accent: oklch(0.79 0.09 195);
+  --accent-hover: oklch(0.84 0.08 195);
+  --accent-text: oklch(0.83 0.08 195);
+  --accent-soft: oklch(0.79 0.09 195 / 0.13);
+  --accent-line: oklch(0.79 0.09 195 / 0.4);
+  --on-accent: oklch(0.21 0.035 195);
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="alpage"] {
-  --action: #94d27e;
-  --action-survol: #a7e691;
-  --action-doux: #202a1d;
-  --action-doux-2: #263421;
-  --action-bord: #3f5f34;
-  --action-texte: #a5e48f;
-  --focus: #94d27e;
+  --accent: oklch(0.79 0.12 148);
+  --accent-hover: oklch(0.84 0.11 148);
+  --accent-text: oklch(0.83 0.11 148);
+  --accent-soft: oklch(0.79 0.12 148 / 0.13);
+  --accent-line: oklch(0.79 0.12 148 / 0.4);
+  --on-accent: oklch(0.21 0.035 148);
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="gentiane"] {
-  --action: #aeb2f6;
-  --action-survol: #c3c7ff;
-  --action-doux: #252530;
-  --action-doux-2: #2c2e3d;
-  --action-bord: #505175;
-  --action-texte: #ced2ff;
-  --focus: #aeb2f6;
+  --accent: oklch(0.77 0.11 280);
+  --accent-hover: oklch(0.82 0.1 280);
+  --accent-text: oklch(0.81 0.1 280);
+  --accent-soft: oklch(0.77 0.11 280 / 0.13);
+  --accent-line: oklch(0.77 0.11 280 / 0.4);
+  --on-accent: oklch(0.21 0.035 280);
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="lichen"] {
-  --action: #e8b740;
-  --action-survol: #fcca57;
-  --action-doux: #2d2516;
-  --action-doux-2: #382e16;
-  --action-bord: #6b510f;
-  --action-texte: #ffce5c;
-  --focus: #e8b740;
+  --accent: oklch(0.82 0.11 85);
+  --accent-hover: oklch(0.87 0.1 85);
+  --accent-text: oklch(0.86 0.1 85);
+  --accent-soft: oklch(0.82 0.11 85 / 0.13);
+  --accent-line: oklch(0.82 0.11 85 / 0.4);
+  --on-accent: oklch(0.21 0.035 85);
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="cuivre"] {
-  --action: #f0a070;
-  --action-survol: #ffb68b;
-  --action-doux: #30231c;
-  --action-doux-2: #3c2b20;
-  --action-bord: #744a31;
-  --action-texte: #ffc8a9;
-  --focus: #f0a070;
+  --accent: oklch(0.78 0.11 50);
+  --accent-hover: oklch(0.83 0.1 50);
+  --accent-text: oklch(0.82 0.1 50);
+  --accent-soft: oklch(0.78 0.11 50 / 0.13);
+  --accent-line: oklch(0.78 0.11 50 / 0.4);
+  --on-accent: oklch(0.21 0.035 50);
 }
 /* </couleurs générées> */

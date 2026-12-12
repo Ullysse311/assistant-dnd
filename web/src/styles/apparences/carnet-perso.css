@@ -5,7 +5,7 @@
    sont des marque-pages de carton.
    Matière (data-matiere) : 0 aucune ; 1 trait d'encre, onglets, quadrillé du carnet ; 2 (par défaut) + lavis, ruban, grain du papier, fougères ;
    3 + papier quadrillé aussi sous les blocs héroïques.
-   Écritures sobres (data-ecritures="sobres") : les titres manuscrits passent en Ysabeau Office.
+   Écritures : premium-socle, plus de titres manuscrits (la serif Alegreya pour le titre de page, Instrument Sans ailleurs).
    Gestes : critique = une tache de couleur fleurit ; échec = l'encre bave ; horloge = le dernier palier se déroule en crosse de fougère ;
    mouvement « se pose » (le résultat des dés se pose de travers, à peine).
    Couleurs : jetons seulement (carnet.css) ; les formes (tache, trait) sont des masques. */
@@ -20,12 +20,9 @@
   --forme-trait: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 3.6C18 2.4 33 4.2 52 3S88 2.2 119 3.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/></svg>");
 }
 
-/* ------------------------------------------------------------ typographie : titres à la main */
-[data-apparence="carnet"] :is(h1, h2, .card-h h2, .view-h h1, .couv h1, .top-t b) { font-variation-settings: var(--main-axes); letter-spacing: 0; }
-[data-apparence="carnet"] .top-t b { font-family: var(--police-titre); font-weight: 600; }
-[data-apparence="carnet"] :is(.view-h h1, .couv h1) { font-weight: 600; }
-[data-apparence="carnet"][data-ecritures="sobres"] { --police-titre: var(--police-sobre); --titre-graisse: 700; }
-[data-apparence="carnet"][data-ecritures="sobres"] :is(h1, h2, .card-h h2, .view-h h1, .couv h1, .top-t b) { font-variation-settings: normal; font-weight: 700; }
+/* ------------------------------------------------------------ typographie
+   premium-socle : plus de titres à la main ; les titres suivent le socle (Instrument Sans pour l'outil, la serif de
+   l'apparence, Alegreya, en 500 pour le titre de page : correspondance.css) */
 /* icônes d'interface au trait fin, comme à la plume */
 [data-apparence="carnet"] .ic { stroke-width: 1.6; }
 /* noms savants, citations : l'italique d'Ysabeau */
@@ -159,10 +156,8 @@
   content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
   mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat;
 }
-/* titres de page : la main est plus large qu'une capitale d'imprimerie (un mot de douze lettres fait 7,4 em) : la taille
-   fluide du téléphone en tient compte (traitements.css, --t-titre-page) ; un cran plus petit à l'ordinateur */
-[data-apparence="carnet"] { --titre-chasse: 7.4; }
-@media (min-width: 900px) { [data-apparence="carnet"] { --t-titre-page: var(--t-3xl); } }
+/* titres de page : la chasse de la serif (--titre-chasse) est posée par les jetons générés (premium-socle) ; la taille est
+   celle des autres apparences (le cran plus petit de l'écriture à la main est retiré) */
 
 /* ------------------------------------------------------------ gestes signature */
 /* « se pose » : le résultat des dés se pose, et reste à peine de travers */
