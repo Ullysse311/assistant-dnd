@@ -62,7 +62,10 @@ test('portrait généré : ses variables (qui lisent --pt-teinte) se posent sur 
       for (const s of sel.split(/,(?![^(]*\))/)) assert.match(s.trim(), /\.pt-genere$/, `${f} : « ${s.trim()} » pose des variables du portrait hors du portrait`);
     }
   }
-  assert.ok(vus >= 6, 'valeurs par défaut et cinq apparences');
+  // premium-composants (charte 4.0) : le portrait n'est plus costumé par apparence (plaque de bois, cachet, médaillon…) ;
+  // seules restent les valeurs par défaut et la plaque de nuit, communes aux cinq apparences
+  // (test adapté : il demandait une règle de portrait par apparence, soit au moins 6)
+  assert.ok(vus >= 1, 'valeurs par défaut du portrait');
   // et --pt-teinte n'est posée que sur le portrait
   for (const f of feuilles) for (const [sel, corps] of regles(css(f))) if (/--pt-teinte\s*:/.test(corps)) assert.match(sel, /\.pt-genere/, `${f} ${sel}`);
 });

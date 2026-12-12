@@ -9,7 +9,7 @@ import { apparencesActives } from '../../../shared/apparences.js';
 import { videHtml, erreurHtml } from './_vide.js';
 
 /** Composants montrés, dans l'ordre de la charte (§ Composants). */
-export const COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide'];
+export const COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'champ', 'liste', 'bandeau', 'vide'];
 
 /** Échantillon d'un composant pour une famille (f sert aux identifiants uniques). */
 function sample(ctx, c, f) {
@@ -30,13 +30,10 @@ function sample(ctx, c, f) {
       <p class="chips"><span class="pill">${th('atelier.s.etat')}</span><span class="pill brand">${th('atelier.s.nouveau')}</span><span class="pill ok">${th('atelier.s.ok')}</span><span class="pill bad">${th('atelier.s.blesse')}</span></p>`;
     case 'onglet': return `<div class="ptabs" role="tablist" aria-label="${th('atelier.comp.onglet')}"><button type="button" class="ptab" role="tab" aria-selected="true">${th('atelier.s.fiche')}</button><button type="button" class="ptab" role="tab" aria-selected="false">${th('atelier.s.sorts')}</button></div>
       <div class="seg sm" role="radiogroup" aria-label="${th('atelier.s.mode')}"><label><input type="radio" name="at-seg-${f}" checked><span>${th('atelier.jour')}</span></label><label><input type="radio" name="at-seg-${f}"><span>${th('atelier.nuit')}</span></label></div>`;
-    case 'ruban': return `<p class="row wrap"><span class="c-ruban">${th('atelier.s.nouveau')}</span><span class="c-ruban or">${th('atelier.s.aToi')}</span><span class="c-ruban fin">${th('atelier.s.brouillon')}</span></p>`;
     case 'champ': return `<div class="field"><label for="at-nom-${f}">${th('atelier.s.nom')}</label><input id="at-nom-${f}" type="text" value="${th('atelier.s.nomVal')}"></div>
       <label class="check"><input type="checkbox" checked><span>${th('atelier.s.cocher')}</span></label>`;
     case 'liste': return `<div class="kv"><div><span>${th('atelier.s.ca')}</span><b class="num">17</b></div><div><span>${th('atelier.s.dd')}</span><b class="num">14</b></div><div><span>${th('atelier.s.vit')}</span><b class="num">9 m</b></div></div>`;
     case 'bandeau': return `<div class="banner warn">${icon('clock')}<div>${th('atelier.s.bandeauWarn')}</div></div><div class="banner ok">${icon('check')}<div>${th('atelier.s.bandeauOk')}</div></div>`;
-    case 'ornement': return `<div class="row wrap at-orn"><span class="c-cachet" aria-hidden="true">G</span><span class="c-sc">${th('app.name')}</span><span class="c-grave at-grave">31</span></div>
-      <div class="card inner c-dore c-use"><p>${th('atelier.s.dore')}</p></div>`;
     case 'vide': return `${videHtml({ texte: ctx.t('wiki.empty'), exemple: ctx.t('wiki.empty.ex'), action: `<button type="button" class="btn primary">${icon('plus')}<span>${th('wiki.new')}</span></button>`, sujet: 'wiki', key: '' })}
       ${erreurHtml({ status: 0, code: 'offline' }, { retry: { a: 'at-noop' }, key: '' })}`;
     default: return '';
@@ -50,7 +47,7 @@ function section(ctx, c, nuit) {
     const name = esc(a.noms[ctx.lang === 'en' ? 'en' : 'fr']);
     // l'apparence posée sur le panneau, avec son premier accent et la matière par défaut (comme l'aperçu des Réglages)
     return `<section class="at-fam" data-apparence="${esc(a.id)}" data-mode="${mode}" data-accent="${esc(a.accents[0].id)}" data-matiere="0" aria-label="${name}" data-key="f-${esc(a.id)}">
-      <div class="at-in"><p class="at-fam-h c-sc">${name}</p>${sample(ctx, c, `${c}-${a.id}`)}</div></section>`;
+      <div class="at-in"><p class="at-fam-h">${name}</p>${sample(ctx, c, `${c}-${a.id}`)}</div></section>`;
   }).join('');
   return `<section class="at-comp" aria-labelledby="at-h-${c}" data-key="c-${c}" id="at-${c}">
     <h2 id="at-h-${c}">${th(`atelier.comp.${c}`)}</h2><p class="at-desc">${th(`atelier.comp.${c}.desc`)}</p>

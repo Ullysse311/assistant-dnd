@@ -33,9 +33,9 @@ function carteHtml(ctx, c, i, { recit = false } = {}) {
   const { esc, th, icon } = ctx;
   const title = c.href ? `<a href="${esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: c.href }))}">${esc(c.title)}</a>` : esc(c.title);
   return `<article class="ss-carte card${c.me ? ' ss-moi' : ''}" data-key="ss-${esc(c.id)}" data-ss-id="${esc(c.id)}" data-i="${i}" aria-labelledby="ss-h-${esc(c.id)}${recit ? '-r' : ''}"${recit ? ' role="group" aria-roledescription="carte"' : ''}>
-    <p class="ss-k c-sc">${esc(c.kicker)}</p>
+    <p class="ss-k">${esc(c.kicker)}</p>
     <h2 class="ss-t" id="ss-h-${esc(c.id)}${recit ? '-r' : ''}">${title}</h2>
-    ${c.big !== '' && c.big != null ? `<p class="ss-big c-grave" aria-hidden="true">${esc(c.big)}</p>` : ''}
+    ${c.big !== '' && c.big != null ? `<p class="ss-big" aria-hidden="true">${esc(c.big)}</p>` : ''}
     ${c.sub ? `<p class="ss-sub">${esc(c.sub)}</p>` : ''}
     ${c.lines?.length ? `<ul class="ss-lines">${c.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${c.souvenir ? `<button type="button" class="btn sm ss-souv" data-a="ss-souvenir" data-ss="${esc(c.id)}">${icon('spark')}<span>${th('ss.card.make')}</span></button>` : ''}

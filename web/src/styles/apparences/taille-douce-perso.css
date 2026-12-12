@@ -1,158 +1,34 @@
-/* Apparence « Taille-douce » : feuille de personnalité, chargée à la demande avec l'apparence (core/theme.js).
-   4.0 (chantier apparences-a). Un traité gravé sur cuivre : noir d'encre sur papier, LA HACHURE EST LA SEULE MATIÈRE (et
-   l'audace : l'ombre hachurée décalée sous le bloc héroïque, les pictogrammes remplis de hachures), traits de 1,5 à 2 px,
-   jamais de filet fin seul ; un seul rouge, pour l'urgence et le critique. Titres en capitales lapidaires évasées
-   (Commissioner FLAR/VOLM), texte en Spectral.
-   Blocs : héroïque = cadre gravé gras-maigre et ombre hachurée ; section = titre gravé sur un filet gras-maigre, sans
-   boîte ; accessoire = petit cadre au trait. Portrait : médaillon gravé (double filet, fond hachuré). Gestes : critique =
-   le chiffre s'imprime en rouge avec un foulage ; échec = épreuve doublée ; horloge = cadran aux secteurs hachurés ;
-   initiative = manicule devant le combattant actif. Couleurs : jetons seulement. */
-
-/* ------------------------------------------------------------ traitements de bloc (traitements.css) */
+/* Apparence « Estampe » (identifiant taille-douce) : feuille de personnalité, chargée à la demande avec l'apparence (core/theme.js).
+   Charte haut de gamme (design/premium/contrat.md § 1 et § 6 ; chantier premium-composants) : plus aucun costume
+   d'interface (doubles filets, boutons cernés, hachures, capitales lapidaires, manicule, petites gravures sont retirés). L'apparence ne change que les neutres, l'accent et la serif (taille-douce.css, écrit par
+   scripts/apparences.mjs depuis shared/apparences.js) et l'encre des cartes (shared/encres.js) ; les composants, les
+   tailles et la mise en page sont communs (composants.css, traitements.css).
+   Restent ici : le pictogramme des états vides (masque, couleur des jetons) et les gestes signature, des moments de jeu
+   brefs (résultat des dés, horloge, créature découverte), dessinés avec les rôles du contrat et coupés en mouvement
+   réduit. */
 [data-apparence="taille-douce"] {
-  --heros-fond: var(--surface);
-  --heros-bord: var(--trait-fort) solid var(--texte);
-  --heros-rayon: 0;
-  /* filet gras-maigre : le trait de 2 px du bord, puis un filet de 1 px à 4 px à l'intérieur */
-  --heros-ombre: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--texte);
-  --heros-ombre-motif: var(--hachure);
-  --heros-ombre-decalage: 7px;
-  --heros-debord: visible;
-  --heros-isolation: auto;
-  --heros-chiffre-police: var(--police-titre);
-  --heros-titre-taille: var(--t-xl);
-
-  --section-filet: var(--trait-fort) solid var(--texte);
-  --section-filet-marque: linear-gradient(var(--texte), var(--texte)) 0 calc(100% - 3px) / 100% 1px no-repeat;
-  --section-filet-ecart: var(--esp-3);
-  --section-titre-taille: var(--t-l);
-  --section-titre-icone: var(--texte);
-  --section-ecart: var(--esp-6);
-
-  --accessoire-fond: transparent;
-  --accessoire-bord: 1px solid var(--texte-3);
-  --accessoire-rayon: 0;
-
-  --bande-sep: var(--trait) solid var(--texte);
-  --bande-chiffre-police: var(--police-texte);
-}
-/* médaillon gravé : double filet d'encre, fond hachuré pâle, initiales lapidaires (posé sur le portrait, où --pt-teinte
-   existe : traitements.css, « portrait généré ») */
-[data-apparence="taille-douce"] .pt-genere {
-  --portrait-forme: var(--r-plein);
-  --portrait-fond: var(--surface);
-  --portrait-encre: var(--texte);
-  --portrait-trait: inset 0 0 0 2px var(--texte), inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--texte);
-  --portrait-ornement: repeating-linear-gradient(-45deg, #000 0 1px, #0000 1px 4px);
-  --portrait-ornement-couleur: var(--pt-teinte);
-  --portrait-ornement-opacite: .55;
-  --portrait-emb-couleur: var(--texte);
-}
-/* matière (shared/apparences.js, reglages) : 1 hachures des pictogrammes ; 2 (défaut) + ombre hachurée décalée et médaillon
-   hachuré ; 3 + bande hachurée dans l'en-tête de chaque écran */
-[data-apparence="taille-douce"]:is([data-matiere="0"], [data-matiere="1"]) { --heros-ombre-motif: none; }
-[data-apparence="taille-douce"]:is([data-matiere="0"], [data-matiere="1"]) .pt-genere { --portrait-ornement-opacite: 0; }
-[data-apparence="taille-douce"][data-matiere="3"] .view-h { position: relative; isolation: isolate; }
-[data-apparence="taille-douce"][data-matiere="3"] .view-h::after {
-  content: ""; position: absolute; z-index: -1; right: 0; top: calc(-1 * var(--esp-4)); width: min(60%, 480px); height: var(--esp-8); pointer-events: none;
-  background: var(--hachure-pale); border-bottom: var(--trait) solid var(--bord-2);
-}
-/* écritures sobres : des capitales droites (ni évasement ni volume) */
-[data-apparence="taille-douce"][data-ecritures="sobres"] { --titre-variation: normal; }
-/* l'ombre hachurée passe sous le bloc : le bloc forme son propre empilement (z-index 0), son papier et son filet maigre
-   sont peints par ::after au-dessus de la hachure (::before) */
-:root[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head),
-[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros) { background: transparent; box-shadow: none; }
-/* (z-index sans force : un bloc qui a déjà le sien, comme la barre du tour collante, le garde ; il forme aussi un empilement) */
-:where([data-apparence="taille-douce"]) :where(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) { z-index: 0; }
-:root[data-apparence="taille-douce"][data-matiere] :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head)::after,
-[data-apparence="taille-douce"][data-matiere] :is(.bloc-heros, .card.heros)::after {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 1; border-radius: inherit;
-  background: var(--heros-fond); box-shadow: inset 0 0 0 4px var(--heros-fond), inset 0 0 0 5px var(--texte); -webkit-mask: none; mask: none;
-}
-
-/* ------------------------------------------------------------ typographie : capitales lapidaires évasées */
-[data-apparence="taille-douce"] :is(h1, h2, .card-h h2, .card-h h3, .pt-ini, .esp-hp-n, .so-total, .roll-n, .top-t b, .ccard .grow b, .ap-nom, .couv h1, .hp-etat) {
-  font-variation-settings: var(--titre-variation);
-}
-[data-apparence="taille-douce"] h3, [data-apparence="taille-douce"] h4 { font-family: var(--police-texte); font-weight: 700; }
-/* chiffres de la fiche : Spectral (chiffres égaux) ; seuls les grands chiffres héroïques passent en lapidaires */
-[data-apparence="taille-douce"] .esp-abil-b b { font-family: var(--police-texte); font-weight: 600; }
-[data-apparence="taille-douce"] .esp-abil-b small { font-family: var(--police-titre); font-variation-settings: var(--titre-variation); color: var(--texte); }
-
-/* ------------------------------------------------------------ composants au trait */
-/* boutons : au trait de 1,5 px ; le secondaire se hachure au survol ; le plein est d'encre (texte papier) */
-[data-apparence="taille-douce"] .btn:not(.ghost):not(.onbg):not(.chipbtn) { border-width: var(--trait); border-color: var(--texte); }
-[data-apparence="taille-douce"] .btn:not(.primary):not(:disabled):hover { background: var(--hachure-pale), var(--surface); }
-[data-apparence="taille-douce"] .btn.primary { border-color: var(--action); }
-[data-apparence="taille-douce"] .btn:active { transform: scale(.98); transition: transform 80ms var(--courbe); }
-/* champs : soulignés d'un filet d'encre */
-[data-apparence="taille-douce"] :is(input[type=text], input[type=search], input[type=number], input:not([type]), select, textarea) {
-  border-width: 0 0 var(--trait-fort); border-color: var(--texte); background-color: var(--surface);
-}
-[data-apparence="taille-douce"] :is(input, select, textarea):focus-visible { border-color: var(--focus); }
-/* onglets : la marque de l'onglet actif est d'encre (le rouge reste à l'urgence) */
-[data-apparence="taille-douce"] :is(.ptab[aria-selected="true"], .stab.on)::after { background: var(--texte); height: 3px; }
-[data-apparence="taille-douce"] .tab[aria-current="page"]::before { background: var(--texte); }
-[data-apparence="taille-douce"] .tab[aria-current="page"] .ic { color: var(--texte); }
-[data-apparence="taille-douce"] :is(.rail-i[aria-current="page"], .rail-i.on) { box-shadow: inset 3px 0 0 var(--texte); }
-[data-apparence="taille-douce"] .rail-i[aria-current="page"] .ic { color: var(--texte); }
-/* en-tête : un seul trait d'encre */
-[data-apparence="taille-douce"] .top { border-bottom: var(--trait-fort) solid var(--texte); }
-/* plaquettes d'état : cadre au trait, bande d'état gardée */
-[data-apparence="taille-douce"] .pill { box-shadow: inset 0 0 0 1px var(--texte-3); background: var(--surface); }
-[data-apparence="taille-douce"] :is(.pill.ok, .pill.warn, .pill.bad, .pill.info) { box-shadow: inset 4px 0 0 var(--etat), inset 0 0 0 1px var(--etat); background: var(--surface); }
-/* cartes non titrées (tuiles, listes) : un cadre d'encre de 1,5 px au lieu du filet gris */
-[data-apparence="taille-douce"] #view .card:not(:has(> .card-h)):not(.empty):not(.inner):not(.flat) { border: var(--trait) solid var(--texte); box-shadow: none; }
-[data-apparence="taille-douce"] .card.empty { border: var(--trait) dashed var(--texte-3); }
-/* jauges : la piste hachurée, le plein d'encre */
-[data-apparence="taille-douce"] .bar { background: var(--hachure-pale), var(--surface); box-shadow: inset 0 0 0 1px var(--texte); }
-[data-apparence="taille-douce"] .bar > i { box-shadow: none; }
-/* feuilles et dialogues : cadre gravé, ombre hachurée décalée */
-[data-apparence="taille-douce"] dialog.sheet { border: var(--trait-fort) solid var(--texte); box-shadow: 8px 8px 0 0 var(--bord-2); }
-
-/* ------------------------------------------------------------ pictogrammes de contenu : de petites gravures */
-[data-apparence="taille-douce"] .vis-thumb:not(.vis-img) { border-radius: 0; background: var(--surface); color: var(--texte); box-shadow: inset 0 0 0 var(--trait) var(--texte); }
-[data-apparence="taille-douce"]:not([data-matiere="0"]) .vis-thumb:not(.vis-img) svg :is(path, circle, rect, polygon, ellipse) {
-  fill: url(#gdg-hachure); stroke: var(--texte); stroke-width: 1.25px; vector-effect: non-scaling-stroke;
-}
-
-/* ------------------------------------------------------------ PV : l'état en mot, gravé */
-[data-apparence="taille-douce"] .esp-hpblock .hp-etat { font-family: var(--police-titre); text-decoration: underline var(--trait) var(--texte); text-underline-offset: 6px; }
-
-/* ------------------------------------------------------------ gestes signature (contrat : traitements.css § 4) */
-/* critique : le chiffre s'imprime en rouge, avec un foulage (le papier creusé autour de la lettre) et un coup de presse */
-[data-apparence="taille-douce"] [data-geste="critique"] .geste-chiffre {
-  text-shadow: 0 1px 0 var(--surface), 1px 2px 0 color-mix(in oklab, var(--texte) 22%, #0000), -1px -1px 0 color-mix(in oklab, var(--texte) 12%, #0000);
-}
-[data-apparence="taille-douce"] [data-geste="critique"]:is(.so-result, .esp-roll, .dz-card) { border-color: var(--marque); box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 5px var(--marque); }
-[data-apparence="taille-douce"] [data-geste="critique"].geste-joue .geste-chiffre { animation: td-presse 260ms var(--courbe) both; }
-@keyframes td-presse { 0% { transform: scale(1.08); opacity: .2; } 45% { transform: scale(.97); opacity: 1; } 100% { transform: scale(1); } }
-/* échec : épreuve ratée, le chiffre est doublé, décalé */
-[data-apparence="taille-douce"] [data-geste="echec"] .geste-chiffre { text-shadow: 3px 2px 0 color-mix(in oklab, var(--texte) 35%, #0000); }
-[data-apparence="taille-douce"] [data-geste="echec"].geste-joue .geste-chiffre { animation: td-epreuve 320ms var(--courbe) both; }
-@keyframes td-epreuve { 0% { transform: translateX(-3px); } 50% { transform: translateX(2px); } 100% { transform: translateX(0); } }
-/* créature découverte : la fiche sort de la presse, tirée de haut en bas comme une épreuve */
-[data-apparence="taille-douce"] [data-geste="decouverte"].geste-joue { animation: td-tirage 480ms var(--courbe) backwards; }
-@keyframes td-tirage { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-/* horloge : cadran gravé, secteurs remplis de hachures, cercle d'encre */
-[data-apparence="taille-douce"] .clk .clk-on { fill: url(#gdg-hachure); stroke: var(--texte); stroke-width: 2; }
-[data-apparence="taille-douce"] .clk .clk-off { fill: var(--surface); stroke: var(--texte); stroke-width: 1.5; }
-[data-apparence="taille-douce"] .clk .clk-line { stroke: var(--texte); stroke-width: 3; }
-[data-apparence="taille-douce"] .clk[data-plein] .clk-on { fill: url(#gdg-hachure-croisee); }
-/* initiative : la manicule montre le combattant actif */
-[data-apparence="taille-douce"] :is(.so-cb, .tv-row)[aria-current="true"] { position: relative; box-shadow: inset 0 0 0 var(--trait) var(--texte); }
-[data-apparence="taille-douce"] :is(.so-cb, .tv-row)[aria-current="true"]::before {
-  content: ""; position: absolute; left: -30px; top: 50%; width: 26px; height: 16px; margin-top: -8px; background: var(--texte);
-  -webkit-mask: var(--manicule) center / contain no-repeat; mask: var(--manicule) center / contain no-repeat;
-}
-@media (max-width: 899px) { [data-apparence="taille-douce"] :is(.so-cb, .tv-row)[aria-current="true"]::before { left: 2px; top: 4px; margin-top: 0; width: 20px; height: 12px; } }
-[data-apparence="taille-douce"] {
-  --manicule: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 16'><path d='M1 4.5h3.2l2.3-2.2c.5-.5 1.1-.7 1.8-.7h4.4l1 .9h9.6a1.6 1.6 0 0 1 0 3.2h-8.2v.9h1.9a1.3 1.3 0 0 1 0 2.6h-1.9v.7h1.5a1.3 1.3 0 0 1 0 2.6h-1.5v.4a1.3 1.3 0 0 1-1.3 1.3H7.4l-3-1.6H1z'/><path d='M4.6 5.4v7' stroke='%23000' stroke-width='.8' fill='none'/></svg>");
+  /* état vide : une presse */
   --picto-vide: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2'><path d='M6 40h36M10 40V16h28v24'/><path d='M10 16l14-9 14 9'/><path d='M14 22l8 8M14 28l8 8M20 22l8 8M26 22l8 8M26 28l6 6'/></svg>");
 }
 
-/* ------------------------------------------------------------ Réglages → Apparence : la vignette de choix, gravée */
-.ap-vignette[data-apparence="taille-douce"] { border: var(--trait-fort) solid var(--texte); border-radius: 0; background: var(--hachure-pale), var(--fond); }
-.ap-vignette[data-apparence="taille-douce"] i { border-radius: 0; box-shadow: inset 0 0 0 1px var(--texte); }
-.ap-vignette[data-apparence="taille-douce"] i:last-child { background: var(--texte); }
+/* ------------------------------------------------------------ gestes signature (contrat : traitements.css § 4) */
+/* critique : coup de presse (le chiffre s'imprime), le résultat cerné d'encre */
+[data-apparence="taille-douce"] .dz-card.dz-crit, [data-apparence="taille-douce"] [data-geste="critique"]:is(.so-result, .esp-roll, .dz-card) { box-shadow: 0 0 0 2px var(--accent), var(--e-2); }
+[data-apparence="taille-douce"] [data-geste="critique"].geste-joue .geste-chiffre { animation: td-presse 260ms var(--ease) both; }
+@keyframes td-presse { 0% { transform: scale(1.08); opacity: .2; } 45% { transform: scale(.97); opacity: 1; } 100% { transform: scale(1); } }
+/* échec : épreuve ratée, le chiffre tremble sur la presse */
+[data-apparence="taille-douce"] .dz-card.dz-fumble, [data-apparence="taille-douce"] [data-geste="echec"]:is(.so-result, .esp-roll, .dz-card) { box-shadow: 0 0 0 2px var(--low), var(--e-2); }
+[data-apparence="taille-douce"] [data-geste="echec"].geste-joue .geste-chiffre { animation: td-epreuve 320ms var(--ease) both; }
+@keyframes td-epreuve { 0% { transform: translateX(-3px); } 50% { transform: translateX(2px); } 100% { transform: translateX(0); } }
+/* créature découverte : la fiche sort de la presse, tirée de haut en bas comme une épreuve */
+[data-apparence="taille-douce"] [data-geste="decouverte"].geste-joue { animation: td-tirage 480ms var(--ease) backwards; }
+@keyframes td-tirage { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+/* horloge : secteurs d'encre pleine */
+[data-apparence="taille-douce"] .clk .clk-on { fill: var(--accent); stroke: var(--surface); }
+
+/* mouvement réduit : aucun geste (le résultat s'affiche posé) */
+@media (prefers-reduced-motion: reduce) {
+  [data-apparence="taille-douce"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats, .card.ou-entry), [data-apparence="taille-douce"] .geste-chiffre::after { animation: none !important; }
+}
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="taille-douce"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats, .card.ou-entry),
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="taille-douce"] .geste-chiffre::after { animation: none !important; }

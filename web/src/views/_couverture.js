@@ -58,15 +58,15 @@ function prochaineHtml(ctx, b) {
   const { th, esc, icon } = ctx;
   if (b.enCours) {
     const href = views.has('session') ? ctx.href({ cid: ctx.cid, view: 'session' }) : '';
-    return `<div class="couv-next couv-live" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.live')}</span>
+    return `<div class="couv-next couv-live" data-key="couv-next"><span class="couv-next-k">${th('couv.live')}</span>
       <b class="couv-next-v couv-m">${esc(b.enCours.title || '')}</b>${href && ctx.role !== 'guest' ? `<a class="btn sm" href="${esc(href)}">${icon('campfire')}<span>${th('couv.live.open')}</span></a>` : ''}</div>`;
   }
   const p = b.prochaine;
-  if (!p) return `<div class="couv-next couv-none" data-key="couv-next"><span class="couv-next-k c-sc">${th('couv.next')}</span><span class="couv-next-w">${th(ctx.role === 'gm' ? 'couv.next.noneGm' : ctx.campaign?.tenue?.joueurs ? 'tj2.couv.next.none' : 'couv.next.none')}</span></div>`;
+  if (!p) return `<div class="couv-next couv-none" data-key="couv-next"><span class="couv-next-k">${th('couv.next')}</span><span class="couv-next-w">${th(ctx.role === 'gm' ? 'couv.next.noneGm' : ctx.campaign?.tenue?.joueurs ? 'tj2.couv.next.none' : 'couv.next.none')}</span></div>`;
   const when = p.time ? ctx.t('couv.next.at', { date: ctx.fmtDate(p.date + 'T12:00:00', 'long'), time: p.time }) : ctx.fmtDate(p.date + 'T12:00:00', 'long');
   const txt = reboursTexte(ctx.t, p, { today: b.today });
-  return `<div class="couv-next" data-key="couv-next" role="group" aria-labelledby="couv-next-k"><span class="couv-next-k c-sc" id="couv-next-k">${th('couv.next')}</span>
-    <b class="couv-next-v c-grave" data-rebours="${esc(JSON.stringify({ at: p.at, date: p.date, time: p.time }))}">${esc(txt)}</b>
+  return `<div class="couv-next" data-key="couv-next" role="group" aria-labelledby="couv-next-k"><span class="couv-next-k" id="couv-next-k">${th('couv.next')}</span>
+    <b class="couv-next-v" data-rebours="${esc(JSON.stringify({ at: p.at, date: p.date, time: p.time }))}">${esc(txt)}</b>
     <span class="couv-next-w"><span class="couv-next-t couv-m">${esc(p.title)}</span> · <time datetime="${esc(p.at)}">${esc(when)}</time></span></div>`;
 }
 
@@ -74,7 +74,7 @@ function friseHtml(ctx, b) {
   const { th, esc, icon } = ctx;
   const items = b.frise || [];
   const book = views.has('livre') ? `<a class="btn ghost sm couv-book" href="${esc(ctx.href({ cid: ctx.cid, view: 'livre' }))}">${icon('scroll')}<span>${th('couv.book')}</span></a>` : '';
-  return `<section class="couv-frise-w" data-key="couv-frise" aria-labelledby="couv-frise-h"><div class="couv-frise-h"><h2 id="couv-frise-h" class="c-sc">${th('couv.frise')}</h2>${book}</div>
+  return `<section class="couv-frise-w" data-key="couv-frise" aria-labelledby="couv-frise-h"><div class="couv-frise-h"><h2 id="couv-frise-h">${th('couv.frise')}</h2>${book}</div>
     ${items.length ? `<ol class="couv-frise" tabindex="0" aria-labelledby="couv-frise-h">${items.map((x) => `<li data-key="couvf-${esc(x.id)}">${icon(EVENT_ICON[x.kind] || 'feather')}<span class="couv-frise-t couv-m">${esc(x.text)}</span><time datetime="${esc(x.at)}">${esc(ctx.fmtRel(x.at))}</time></li>`).join('')}</ol>`
       : `<p class="couv-frise-none">${th('couv.frise.none')}</p>`}</section>`;
 }
@@ -95,7 +95,7 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '' } = {}
   const body = q.loading && !q.data ? `<span class="skel" style="width:60%"></span>` : `${prochaineHtml(ctx, b)}${friseHtml(ctx, b)}`;
   return `<header class="view-h couv${b.fond ? ' couv-a-fond' : ''}" data-key="head" data-vt="camp-${esc(ctx.cid)}" aria-label="${th('couv.label')}">
     <div class="couv-fond" aria-hidden="true">${fond}</div>
-    <div class="couv-tete"><div class="couv-titre"><p class="couv-k c-sc">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${tj ? `<p class="greet couv-tenue" data-key="couv-tenue">${esc(tj)}</p>` : ''}${cit}</div>
+    <div class="couv-tete"><div class="couv-titre"><p class="couv-k">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${tj ? `<p class="greet couv-tenue" data-key="couv-tenue">${esc(tj)}</p>` : ''}${cit}</div>
       ${boutons ? `<div class="row couv-btns">${boutons}</div>` : ''}</div>
     <div class="couv-bas">${body}</div></header>`;
 }

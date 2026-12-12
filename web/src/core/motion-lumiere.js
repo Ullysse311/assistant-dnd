@@ -31,7 +31,7 @@ let gyro = false;
 /** Éléments qui prennent la lumière (styles/mouvement.css « VP17 »). La position n'est écrite que sur eux : une variable
  * posée sur <html> ferait recalculer les styles de toute la page à chaque image (mesuré : 30 i/s au lieu de 60 sur un
  * téléphone moyen simulé). */
-export const LIGHT_SEL = '#top, .c-dore, .c-cachet, .rail-brand .emblem, li[data-rarity], .mvt-lettrine';
+export const LIGHT_SEL = '#top, .rail-brand .emblem, li[data-rarity], .mvt-lettrine';
 const on = () => motionLevel() === 'normal' && document.visibilityState === 'visible';
 function paint(v) {
   for (const el of document.querySelectorAll(LIGHT_SEL)) {

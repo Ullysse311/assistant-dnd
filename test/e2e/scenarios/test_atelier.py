@@ -8,7 +8,7 @@ from lib import test, new_page, login, settle, go, shot, no_overflow, assert_cle
 
 # premium-socle : l'ordre du registre est celui du prototype (Atlas, Veillée, Sylve, Arcanes, Estampe)
 APPARENCES = ['topo', 'enseigne', 'carnet', 'codex', 'taille-douce']
-COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide']
+COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'champ', 'liste', 'bandeau', 'vide']
 
 
 def open_atelier(b, w=1366, h=900):
@@ -46,9 +46,10 @@ def atelier_familles(b):
     assert not bad, f'contraste insuffisant (de nuit) : {bad}'
     shot(p, 'atelier-nuit-1366')
     # un seul composant
-    p.select_option('select[data-bind="comp"]', 'ruban')
+    # (premium-composants : rubans et ornements retirés de la charte ; le filtre se vérifie sur les bandeaux)
+    p.select_option('select[data-bind="comp"]', 'bandeau')
     settle(p, 500)
-    assert p.eval_on_selector_all('#view .at-comp', '(els) => els.map((e) => e.id)') == ['at-ruban']
+    assert p.eval_on_selector_all('#view .at-comp', '(els) => els.map((e) => e.id)') == ['at-bandeau']
     assert_clean(p, 'atelier')
     ctx.close()
 

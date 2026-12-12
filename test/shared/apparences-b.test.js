@@ -64,17 +64,16 @@ test('feuilles des deux apparences : jetons seulement (aucune couleur écrite ho
     assert.match(perso, /--picto-vide:/, `${id} : pictogramme des états vides`);
     for (const g of ['dz-crit', 'dz-fumble', 'clk-on']) assert.ok(perso.includes(g), `${id} : geste ${g}`);
   }
-  // L'Enseigne : l'affiche en bois seulement pour les titres de page et les noms, la craie seulement sur les ardoises
-  const e = sansUrl(css('enseigne-perso.css'));
-  // (les initiales du portrait généré sont un nom : --portrait-police, posée sur l'apparence)
-  const affiche = [...e.matchAll(/([^{}]+)\{([^}]*)var\(--police-affiche\)/g)].map((m) => [m[1].trim(), m[2]]);
-  for (const [sel, avant] of affiche) {
-    if (/--portrait-police:\s*$/.test(avant)) continue;
-    assert.match(sel, /\.view-h h1|\.couv h1/, `affiche hors des titres et des noms : ${sel}`);
+  // premium-composants (charte 4.0) : plus de costume. Une apparence ne garde que ses neutres, son accent, sa serif de
+  // titre et son encre de carte (posés par le socle) ; ses gestes passent par les rôles. Aucune feuille de costume ne pose
+  // de police (l'affiche en bois et la craie de L'Enseigne sont retirées), ni de bordure, ni de grain.
+  // (test adapté : il demandait que la craie de L'Enseigne reste cantonnée aux ardoises ; les ardoises n'existent plus)
+  for (const id of ['topo', 'enseigne', 'carnet', 'codex', 'taille-douce']) {
+    const perso = sansUrl(css(`${id}-perso.css`));
+    assert.doesNotMatch(perso, /var\(--police-(affiche|craie)\)|font-family\s*:/, `${id}-perso.css : pas de police de costume`);
+    assert.doesNotMatch(perso, /(^|[;{\s])border(-(top|right|bottom|left))?\s*:\s*(?!0|none)[^;}]+/m, `${id}-perso.css : pas de bordure de costume`);
+    assert.doesNotMatch(perso, /var\(--grain-/, `${id}-perso.css : pas de grain`);
   }
-  const craie = [...e.matchAll(/([^{}]+)\{[^}]*var\(--police-craie\)/g)].map((m) => m[1].trim());
-  assert.ok(craie.length >= 1);
-  for (const sel of craie) assert.match(sel, /so-ordercard|so-live|wk-colh|couv-next|ardoise/, `craie hors des ardoises : ${sel}`);
 });
 
 test('polices : chaque apparence a son fichier, sa serif en coupe variable « wght », latin-ext servi', () => {
