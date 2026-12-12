@@ -67,6 +67,13 @@
 /* état de la plaque des PV : un mot, comme une plaquette */
 [data-apparence="topo"] .esp-hpblock .hp-etat { font-family: var(--police-titre); padding: 0 var(--esp-2); box-shadow: inset 3px 0 0 var(--pv); }
 
+/* matière 3 : les courbes aussi dans l'en-tête de chaque écran */
+[data-apparence="topo"][data-matiere="3"] .view-h { position: relative; isolation: isolate; }
+[data-apparence="topo"][data-matiere="3"] .view-h::after {
+  content: ""; position: absolute; z-index: -1; right: 0; top: -16px; width: min(60%, 480px); height: 120px; pointer-events: none;
+  background: var(--bord-2); opacity: .7; mask: var(--courbes) right center / cover no-repeat; -webkit-mask: var(--courbes) right center / cover no-repeat;
+}
+
 /* ------------------------------------------------------------ formes */
 /* pictogrammes de contenu (objets, lieux, sorts, monstres) : carrés de symbole cartographique ; les personnes restent rondes */
 [data-apparence="topo"] .vis-thumb:not(.vis-img), [data-apparence="topo"] .vis-frame:not(:has(img)) {

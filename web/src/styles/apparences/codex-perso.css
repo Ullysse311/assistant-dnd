@@ -147,3 +147,8 @@
   content: ""; position: absolute; left: 6px; top: 0; width: 8px; height: 22px; background: var(--marque-plein);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
 }
+
+/* ------------------------------------------------------------ Réglages → Apparence : la vignette de choix, un folio */
+.ap-vignette[data-apparence="codex"] { position: relative; border-radius: var(--r-1); border-color: var(--marque-plein); box-shadow: inset 0 0 0 2px var(--fond), inset 0 0 0 3px var(--texte); }
+.ap-vignette[data-apparence="codex"] i:first-child { width: 10px; height: 10px; border-radius: 1px; background: linear-gradient(135deg, var(--or-reflet), var(--or-enluminure)); }
+.ap-vignette[data-apparence="codex"]::after { content: ""; position: absolute; right: 8px; top: -1px; width: 6px; height: 14px; background: var(--marque-plein); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%); }

@@ -7,7 +7,7 @@
    characters.theme) ; chacun se traduit en (apparence, mode, accent, emblème) sans rien réécrire en base. La classe
    theme-<ancien id> reste posée sur <html> (repère des écrans qui la lisent encore : lumière, fond vivant). */
 import { chargerApparence, apparencePrete } from './paquets.js';
-import { resoudre, APPARENCE_DEFAUT, depuisAncienTheme } from '../../../shared/apparences.js';
+import { resoudre, APPARENCE_DEFAUT, depuisAncienTheme, apparencesActives } from '../../../shared/apparences.js';
 
 /** Les 21 anciens thèmes (identifiants gardés : préférences et personnages). motif : emblème (icons.js) ; dark : sombre. */
 export const THEMES = [
@@ -79,6 +79,12 @@ function chargerPolices(id) {
   const l = document.createElement('link');
   l.rel = 'stylesheet'; l.href = `/fonts/fonts-${id}.css`;
   document.head.appendChild(l);
+}
+/** Réglages → Apparence (4.0, apparences-a) : charge les feuilles et les polices de chaque apparence active, pour que les
+ *  vignettes de choix montrent leurs vraies couleurs et l'aperçu sa vraie typographie avant même qu'on choisisse. */
+export function prechargerApparences() {
+  if (typeof document === 'undefined') return;
+  for (const a of apparencesActives()) { if (!apparencePrete(a.id)) chargerApparence(a.id); chargerPolices(a.id); }
 }
 /** Pose une apparence sur un élément (la page, ou un aperçu) : attributs data-*. */
 export function poserLook(el, l) {
