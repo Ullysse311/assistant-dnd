@@ -81,7 +81,8 @@
 [data-apparence="taille-douce"] :is(input, select, textarea):focus-visible { border-color: var(--focus); }
 /* onglets : la marque de l'onglet actif est d'encre (le rouge reste à l'urgence) */
 [data-apparence="taille-douce"] :is(.ptab[aria-selected="true"], .stab.on)::after { background: var(--texte); height: 3px; }
-[data-apparence="taille-douce"] .tab[aria-current="page"]::before, [data-apparence="taille-douce"] .tab[aria-current="page"] .ic { background: var(--texte); color: var(--texte); }
+[data-apparence="taille-douce"] .tab[aria-current="page"]::before { background: var(--texte); }
+[data-apparence="taille-douce"] .tab[aria-current="page"] .ic { color: var(--texte); }
 [data-apparence="taille-douce"] :is(.rail-i[aria-current="page"], .rail-i.on) { box-shadow: inset 3px 0 0 var(--texte); }
 [data-apparence="taille-douce"] .rail-i[aria-current="page"] .ic { color: var(--texte); }
 /* en-tête : un seul trait d'encre */
