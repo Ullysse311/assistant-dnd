@@ -1,0 +1,253 @@
+/* Apparence « Carnet de rôdeur » (Ranger's Field Notes) : jetons. La forêt (contrat design/systeme-v4.md § 4 ; fiche
+   design/recherche/apparences-candidates.md § 2 ; charte docs/DIRECTION_ARTISTIQUE.md) : papier aquarelle gris-vert le
+   jour (pas crème), sous-bois la nuit. Fiches de spécimen, lavis derrière les images seulement, ruban adhésif.
+   Ici : polices, formes, élévation, mouvement, matières en couleurs, puis les couleurs par rôles (bloc écrit par
+   scripts/apparences.mjs depuis shared/apparences.js : ne pas le modifier à la main).
+   Personnalité (trait d'encre, lavis, ruban, quadrillage, gestes) : carnet-perso.css, chargée à la demande. */
+[data-apparence="carnet"] {
+  /* titres à la main (Shantell Sans, informalité et rebond réglés par axes) ; texte et chiffres en Ysabeau Office ;
+     « écritures sobres » : les titres passent en Ysabeau Office (carnet-perso.css) */
+  --police-titre: "Shantell Sans", "Ysabeau Office", "Segoe UI", sans-serif;
+  --police-texte: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
+  --police-chiffres: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
+  --police-sobre: "Ysabeau Office", "Segoe UI", system-ui, sans-serif;
+  --main-axes: "INFM" 60, "BNCE" 15;
+  --titre-graisse: 600; --titre-approche-app: 0;
+  /* formes : fiches de spécimen à peine arrondies ; onglets en marque-pages de carton */
+  --r-1: 2px; --r-2: 3px; --r-3: 2px; --r-plein: 999px; --r-pilule: 999px; --r-feuille: 8px; --r-onglet: 6px;
+  /* élévation : ombre douce teintée de vert, deux couches (contact, puis portée) */
+  --elev-0: 0 0 #0000;
+  --elev-1: 0 1px 1px oklch(.38 .05 140 / .12), 0 3px 8px -4px oklch(.38 .06 140 / .22);
+  --elev-2: 0 1px 2px oklch(.38 .05 140 / .14), 0 10px 20px -10px oklch(.36 .07 140 / .32);
+  --elev-3: 0 2px 4px oklch(.38 .05 140 / .16), 0 26px 44px -18px oklch(.34 .07 140 / .42);
+  /* mouvement « se pose » : sortie douce, la fiche finit légèrement de travers */
+  --courbe: cubic-bezier(.2, .7, .3, 1); --courbe-sortie: cubic-bezier(.16, 1, .3, 1);
+  --pose-angle: .8deg;
+  /* matières en couleurs (ornement seulement) */
+  --ruban: oklch(.94 .035 95 / .72);
+  --ruban-bord: oklch(.7 .04 95 / .35);
+  --quadrillage: oklch(.6 .05 215 / .16);
+  --trait: oklch(.3 .03 135 / .5);
+  --lavis: oklch(.84 .07 145 / .55);
+  --lavis-bord: oklch(.66 .09 145 / .5);
+  --tache: oklch(.8 .1 75 / .6);
+  --bave: oklch(.3 .03 135 / .45);
+}
+[data-apparence="carnet"][data-mode="nuit"] {
+  --elev-1: inset 0 1px 0 oklch(.9 .05 140 / .06), 0 2px 6px -2px oklch(.05 .02 150 / .6);
+  --elev-2: inset 0 1px 0 oklch(.9 .05 140 / .08), 0 12px 24px -12px oklch(.04 .02 150 / .75);
+  --elev-3: inset 0 1px 0 oklch(.9 .05 140 / .1), 0 28px 48px -16px oklch(.03 .02 150 / .85);
+  --ruban: oklch(.78 .035 95 / .3);
+  --ruban-bord: oklch(.85 .04 95 / .2);
+  --quadrillage: oklch(.82 .04 160 / .07);
+  --trait: oklch(.9 .03 135 / .35);
+  --lavis: oklch(.45 .07 150 / .55);
+  --lavis-bord: oklch(.6 .09 150 / .45);
+  --tache: oklch(.62 .11 75 / .55);
+  --bave: oklch(.9 .03 135 / .4);
+}
+
+/* <couleurs générées> */
+[data-apparence="carnet"] {
+  --fond: #eef1e8;
+  --fond-2: #f2f6ee;
+  --surface: #fbfcf8;
+  --surface-2: #eaeee6;
+  --surface-3: #e1e5de;
+  --surface-4: #d8dcd4;
+  --bord: #cbcfc8;
+  --bord-2: #b8bcb5;
+  --bord-fort: #858982;
+  --texte: #26301f;
+  --texte-2: #535e4a;
+  --texte-3: #5d6955;
+  --action: #3f6b2e;
+  --action-survol: #2e5a1c;
+  --action-doux: #e6f0e3;
+  --action-doux-2: #dbe9d6;
+  --action-bord: #a8c49e;
+  --action-texte: #3f6b2e;
+  --sur-action: #ffffff;
+  --marque: #94620f;
+  --marque-plein: #94620f;
+  --marque-texte: #8c5b00;
+  --sur-marque: #ffffff;
+  --danger-doux: #ffe5eb;
+  --danger: #9c2f57;
+  --danger-plein: #9c2f57;
+  --sur-danger: #ffffff;
+  --succes-doux: #e4f1e4;
+  --succes: #2f6e34;
+  --succes-plein: #2f6e34;
+  --sur-succes: #ffffff;
+  --avert-doux: #fbe9dd;
+  --avert: #9e5100;
+  --avert-plein: #a85a12;
+  --sur-avert: #ffffff;
+  --info-doux: #e4eef5;
+  --info: #396b89;
+  --info-plein: #3d6f8e;
+  --sur-info: #ffffff;
+  --magie-doux: #efe9fa;
+  --magie: #6a4c93;
+  --magie-plein: #6a4c93;
+  --sur-magie: #ffffff;
+  --pv: #3f7f3a;
+  --pv-piste: #e1e5de;
+  --joueur-1: #b14f45;
+  --joueur-2: #a55d00;
+  --joueur-3: #817200;
+  --joueur-4: #2f8543;
+  --joueur-5: #008380;
+  --joueur-6: #007bad;
+  --joueur-7: #6765bb;
+  --joueur-8: #995398;
+  --focus: #3f6b2e;
+}
+[data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="riviere"] {
+  --action: #2f6585;
+  --action-survol: #1c5473;
+  --action-doux: #e3eef6;
+  --action-doux-2: #d7e6f1;
+  --action-bord: #a0c0d5;
+  --action-texte: #2f6585;
+  --focus: #2f6585;
+}
+[data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="lichen"] {
+  --action: #2c6b63;
+  --action-survol: #185a52;
+  --action-doux: #e3f0ed;
+  --action-doux-2: #d7e8e5;
+  --action-bord: #9fc3bd;
+  --action-texte: #2c6b63;
+  --focus: #2c6b63;
+}
+[data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="myrtille"] {
+  --action: #4b4a9a;
+  --action-survol: #3c3987;
+  --action-doux: #e9ebfe;
+  --action-doux-2: #dfe2fc;
+  --action-bord: #b1b6eb;
+  --action-texte: #4b4a9a;
+  --focus: #4b4a9a;
+}
+[data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="ecorce"] {
+  --action: #6b4a2b;
+  --action-survol: #5a3a1b;
+  --action-doux: #f3ebe4;
+  --action-doux-2: #ede2d8;
+  --action-bord: #cdb6a2;
+  --action-texte: #6b4a2b;
+  --focus: #6b4a2b;
+}
+[data-apparence="carnet"]:not([data-mode="nuit"])[data-accent="bruyere"] {
+  --action: #73407f;
+  --action-survol: #612f6d;
+  --action-doux: #f4e8f6;
+  --action-doux-2: #eedef2;
+  --action-bord: #ceadd6;
+  --action-texte: #73407f;
+  --focus: #73407f;
+}
+[data-apparence="carnet"][data-mode="nuit"] {
+  --fond: #172019;
+  --fond-2: #151c12;
+  --surface: #1f2a22;
+  --surface-2: #22291e;
+  --surface-3: #2a3227;
+  --surface-4: #333b30;
+  --bord: #3f463b;
+  --bord-2: #50584c;
+  --bord-fort: #959f91;
+  --texte: #e2e8da;
+  --texte-2: #cdd8c2;
+  --texte-3: #b4bfa9;
+  --action: #93c26f;
+  --action-survol: #a6d682;
+  --action-doux: #22291d;
+  --action-doux-2: #283321;
+  --action-bord: #455e32;
+  --action-texte: #b2e38e;
+  --sur-action: #172019;
+  --marque: #e0b25a;
+  --marque-plein: #e0b25a;
+  --marque-texte: #e2b45c;
+  --sur-marque: #172019;
+  --danger-doux: #2f2227;
+  --danger: #f3a3c3;
+  --danger-plein: #f0a0c0;
+  --sur-danger: #172019;
+  --succes-doux: #21291e;
+  --succes: #9fd18a;
+  --succes-plein: #9fd18a;
+  --sur-succes: #172019;
+  --avert-doux: #2f241b;
+  --avert: #f5a96f;
+  --avert-plein: #eda268;
+  --sur-avert: #172019;
+  --info-doux: #20282c;
+  --info: #8ec1e0;
+  --info-plein: #8ec1e0;
+  --sur-info: #172019;
+  --magie-doux: #28242f;
+  --magie: #ccaef3;
+  --magie-plein: #c7a9ee;
+  --sur-magie: #172019;
+  --pv: #8fd27a;
+  --pv-piste: #2a3227;
+  --joueur-1: #f2897c;
+  --joueur-2: #e5974c;
+  --joueur-3: #beac3d;
+  --joueur-4: #6dc17b;
+  --joueur-5: #00c4bf;
+  --joueur-6: #49b7f1;
+  --joueur-7: #9ea0fa;
+  --joueur-8: #d78cd4;
+  --focus: #93c26f;
+}
+[data-apparence="carnet"][data-mode="nuit"][data-accent="riviere"] {
+  --action: #8cc3e3;
+  --action-survol: #9fd6f7;
+  --action-doux: #20282d;
+  --action-doux-2: #253138;
+  --action-bord: #3d5a6a;
+  --action-texte: #a4dbfc;
+  --focus: #8cc3e3;
+}
+[data-apparence="carnet"][data-mode="nuit"][data-accent="lichen"] {
+  --action: #7fcbbd;
+  --action-survol: #92dfd0;
+  --action-doux: #1e2927;
+  --action-doux-2: #233330;
+  --action-bord: #365e57;
+  --action-texte: #95e2d3;
+  --focus: #7fcbbd;
+}
+[data-apparence="carnet"][data-mode="nuit"][data-accent="myrtille"] {
+  --action: #b0b0f0;
+  --action-survol: #c4c4ff;
+  --action-doux: #25252f;
+  --action-doux-2: #2d2d3c;
+  --action-bord: #515173;
+  --action-texte: #d0d1ff;
+  --focus: #b0b0f0;
+}
+[data-apparence="carnet"][data-mode="nuit"][data-accent="ecorce"] {
+  --action: #d9b28a;
+  --action-survol: #edc59d;
+  --action-doux: #2b251f;
+  --action-doux-2: #362d25;
+  --action-bord: #65513c;
+  --action-texte: #f5cda4;
+  --focus: #d9b28a;
+}
+[data-apparence="carnet"][data-mode="nuit"][data-accent="bruyere"] {
+  --action: #d3a8e6;
+  --action-survol: #e7bbfa;
+  --action-doux: #2a242d;
+  --action-doux-2: #342b39;
+  --action-bord: #624b6c;
+  --action-texte: #eec7ff;
+  --focus: #d3a8e6;
+}
+/* </couleurs générées> */

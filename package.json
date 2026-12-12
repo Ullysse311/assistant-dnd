@@ -47,6 +47,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/shantell-sans": "^5.3.1",
     "@fontsource/alegreya-sans": "^5.3.0",
     "@fontsource/alegreya-sc": "^5.3.0",
     "@fontsource/almendra-sc": "^5.3.0",
@@ -59,6 +60,7 @@
     "@fontsource/eb-garamond": "^5.3.0",
     "@fontsource/fondamento": "^5.3.0",
     "@fontsource/fredericka-the-great": "^5.3.0",
+    "@fontsource/holtwood-one-sc": "^5.3.1",
     "@fontsource/ibm-plex-sans": "^5.3.0",
     "@fontsource/im-fell-english-sc": "^5.3.0",
     "@fontsource/lato": "^5.3.0",
@@ -79,6 +81,7 @@
     "@fontsource/spectral": "^5.3.0",
     "@fontsource/spectral-sc": "^5.3.0",
     "@fontsource/syne": "^5.3.0",
+    "@fontsource/ysabeau-office": "^5.3.1",
     "@types/node": "^22.20.7",
     "axe-core": "^4.14.1",
     "esbuild": "^0.28.2",

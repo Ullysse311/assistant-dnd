@@ -1,0 +1,395 @@
+/* Apparence « L'Enseigne » (The Signboard) : jetons. La taverne (contrat design/systeme-v4.md § 4 ; fiche
+   design/recherche/apparences-candidates.md § 1 ; charte docs/DIRECTION_ARTISTIQUE.md) : nuit d'auberge par défaut, jour
+   de marché. Bois au cadre seulement (barres de navigation, en-têtes), ardoises pour les listes de jeu, plaques de laiton.
+   Ici : polices, formes, élévation, mouvement, matières en couleurs, puis les couleurs par rôles (bloc écrit par
+   scripts/apparences.mjs depuis shared/apparences.js : ne pas le modifier à la main, test/shared/apparences.test.js le
+   vérifie ; le cadre et les ardoises y reçoivent les couleurs de nuit, même de jour).
+   Personnalité (veinage, ardoises, plaques, gestes) : enseigne-perso.css, chargée à la demande. */
+[data-apparence="enseigne"] {
+  /* Bitter partout (slab d'écran, robuste dans la pénombre) ; l'affiche en bois seulement pour les titres de page et les
+     noms (--police-affiche, posée par enseigne-perso.css) ; la craie seulement sur les ardoises */
+  --police-titre: "Bitter", Georgia, "Segoe UI", serif;
+  --police-texte: "Bitter", Georgia, "Segoe UI", serif;
+  --police-chiffres: "Bitter", Georgia, serif;
+  --police-affiche: "Holtwood One SC", "Bitter", Georgia, serif;
+  --police-craie: "Shantell Sans", "Bitter", Georgia, serif;
+  --craie-axes: "INFM" 100, "BNCE" 20;
+  --titre-graisse: 700; --titre-approche-app: 0;
+  /* formes : planches à peine adoucies ; les personnes restent rondes (médaillons) */
+  --r-1: 2px; --r-2: 3px; --r-3: 3px; --r-plein: 999px; --r-pilule: 3px; --r-feuille: 6px;
+  /* élévation sans ombre grise : liseré de lumière en haut (les chandelles sont au-dessus), chant de planche en bas */
+  --elev-0: 0 0 #0000;
+  --elev-1: inset 0 1px 0 oklch(1 0 0 / .65), 0 2px 0 oklch(.42 .05 60 / .16);
+  --elev-2: inset 0 1px 0 oklch(1 0 0 / .7), 0 3px 0 oklch(.42 .05 60 / .2), 0 10px 18px -10px oklch(.32 .06 55 / .35);
+  --elev-3: inset 0 1px 0 oklch(1 0 0 / .7), 0 4px 0 oklch(.42 .05 60 / .22), 0 24px 40px -16px oklch(.3 .06 55 / .45);
+  /* mouvement « choppe posée » : lourd et franc, un petit rebond amorti */
+  --courbe: cubic-bezier(.3, 1.2, .5, 1); --courbe-sortie: cubic-bezier(.34, 1.3, .64, 1);
+  --pose: 8px;
+  /* matières en couleurs (ornement seulement : aucun texte dessus ; ceux qui portent du texte sont dans le registre) */
+  --bois-cadre: #8a6a4a;        /* cadre des ardoises : chêne blond de jour */
+  --bois-veine: oklch(1 0 0 / .1);
+  --clou-ombre: oklch(.2 .03 60 / .55);
+  --lumiere: radial-gradient(120% 50% at 50% -12%, oklch(.98 .04 85 / .55), #0000 70%);
+  /* veinage du bois (bruit étiré, calculé une fois par le navigateur) : horizontal pour les barres, vertical pour le rail */
+  --veinage: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='120'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.0035 0.19' numOctaves='3' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  1.5 0 0 0 -.62'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
+  --veinage-v: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='640'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.19 0.0035' numOctaves='3' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  1.5 0 0 0 -.62'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
+  /* poussière de craie sur l'ardoise (traces d'effacement, très faibles) */
+  --poussiere-craie: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .95  0 0 0 0 1  0 0 0 .9 -.38'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+  --eclat: oklch(.9 .14 88 / .55);
+}
+[data-apparence="enseigne"][data-mode="nuit"] {
+  --elev-1: inset 0 1px 0 oklch(.95 .06 80 / .08), 0 2px 0 oklch(.12 .02 50 / .55);
+  --elev-2: inset 0 1px 0 oklch(.95 .06 80 / .1), 0 3px 0 oklch(.12 .02 50 / .6), 0 12px 24px -12px oklch(.08 .02 50 / .8);
+  --elev-3: inset 0 1px 0 oklch(.95 .06 80 / .12), 0 4px 0 oklch(.12 .02 50 / .6), 0 28px 48px -16px oklch(.06 .02 50 / .85);
+  --bois-cadre: #4a3424;        /* chêne sombre la nuit */
+  --bois-veine: oklch(.9 .05 70 / .07);
+  --clou-ombre: oklch(.08 .02 50 / .7);
+  /* chandelles : un halo chaud qui tombe du haut de l'écran */
+  --lumiere: radial-gradient(110% 55% at 50% -14%, oklch(.78 .13 72 / .2), #0000 72%);
+  --eclat: oklch(.92 .15 88 / .7);
+}
+/* le cadre et les ardoises gardent les couleurs de nuit : les anciens noms (3.x) y suivent les rôles de nuit */
+[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --bg: var(--fond); --surface2: var(--surface-2); --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
+  --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque); --bad: var(--danger); --ok: var(--succes);
+  --warn: var(--avert); --good: var(--pv); --brand-soft: var(--action-doux); --chip: var(--surface-2); --chip-ink: var(--texte);
+  --control-line: var(--bord-fort); --header-bg: var(--surface); --header-ink: var(--texte); --tab-bg: var(--surface);
+  --tab-ink: var(--texte-2); --tab-on: var(--marque); --nav-bg: var(--surface); --nav-ink: var(--texte);
+  --hud-bg: var(--surface); --hud-ink: var(--texte); --hud-muted: var(--texte-2); --hud-line: var(--bord); --hud-hp: var(--pv);
+  --hud-temp: var(--info); --on-ink: var(--texte); --on-muted: var(--texte-2); --bg-ink: var(--texte); --bg-muted: var(--texte-2);
+  --bg-brand: var(--action-texte); --bg-bad: var(--danger);
+  color-scheme: dark;
+}
+
+/* <couleurs générées> */
+[data-apparence="enseigne"] {
+  --fond: #e6e3dc;
+  --fond-2: #faf3ec;
+  --surface: #f4f2ee;
+  --surface-2: #f2ebe4;
+  --surface-3: #e9e3dc;
+  --surface-4: #dfd9d2;
+  --bord: #d3cdc6;
+  --bord-2: #c0b9b3;
+  --bord-fort: #86807b;
+  --texte: #1a120c;
+  --texte-2: #55473a;
+  --texte-3: #726355;
+  --action: #7a5a14;
+  --action-survol: #674a00;
+  --action-doux: #f3ecdf;
+  --action-doux-2: #ede3d1;
+  --action-bord: #cdb893;
+  --action-texte: #7a5a14;
+  --sur-action: #ffffff;
+  --marque: #8a6518;
+  --marque-plein: #8a6518;
+  --marque-texte: #845f0f;
+  --sur-marque: #ffffff;
+  --danger-doux: #ffe6e2;
+  --danger: #a3261b;
+  --danger-plein: #a3261b;
+  --sur-danger: #ffffff;
+  --succes-doux: #e8f0e0;
+  --succes: #4b6b1f;
+  --succes-plein: #4b6b1f;
+  --sur-succes: #ffffff;
+  --avert-doux: #f8eadb;
+  --avert: #8e5800;
+  --avert-plein: #a76900;
+  --sur-avert: #ffffff;
+  --info-doux: #e4eef7;
+  --info: #2f5f86;
+  --info-plein: #2f5f86;
+  --sur-info: #ffffff;
+  --magie-doux: #f0e8fd;
+  --magie: #6a3d9a;
+  --magie-plein: #6a3d9a;
+  --sur-magie: #ffffff;
+  --pv: #3f7a2a;
+  --pv-piste: #e9e3dc;
+  --joueur-1: #b14f45;
+  --joueur-2: #a55d00;
+  --joueur-3: #817200;
+  --joueur-4: #2f8543;
+  --joueur-5: #008380;
+  --joueur-6: #007bad;
+  --joueur-7: #6765bb;
+  --joueur-8: #995398;
+  --focus: #7a5a14;
+  --cadre: #3a2a1f;
+  --cadre-2: #4a3628;
+  --ardoise: #222b31;
+  --ardoise-2: #273137;
+  --craie: #eeece6;
+  --craie-2: #c4ccd1;
+  --laiton: #9a7424;
+  --laiton-clair: #d9b055;
+  --sur-laiton: #1a120c;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] {
+  --action: #8f4520;
+  --action-survol: #7c340b;
+  --action-doux: #fae8e0;
+  --action-doux-2: #f7ded3;
+  --action-bord: #e0ae97;
+  --action-texte: #8f4520;
+  --focus: #8f4520;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] {
+  --action: #4a5866;
+  --action-survol: #3a4855;
+  --action-doux: #eaedf0;
+  --action-doux-2: #e0e4e9;
+  --action-bord: #b2bcc5;
+  --action-texte: #4a5866;
+  --focus: #4a5866;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] {
+  --action: #2b6b5c;
+  --action-survol: #165a4c;
+  --action-doux: #e3f0ec;
+  --action-doux-2: #d7e8e3;
+  --action-bord: #9fc4b9;
+  --action-texte: #2b6b5c;
+  --focus: #2b6b5c;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] {
+  --action: #2f6a3a;
+  --action-survol: #1c592a;
+  --action-doux: #e4f0e5;
+  --action-doux-2: #d8e9da;
+  --action-bord: #a2c5a5;
+  --action-texte: #2f6a3a;
+  --focus: #2f6a3a;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] {
+  --action: #5a4396;
+  --action-survol: #4a3283;
+  --action-doux: #edeafd;
+  --action-doux-2: #e4e0fb;
+  --action-bord: #bcb2e9;
+  --action-texte: #5a4396;
+  --focus: #5a4396;
+}
+[data-apparence="enseigne"][data-mode="nuit"] {
+  --fond: #241a13;
+  --fond-2: #22170b;
+  --surface: #33251b;
+  --surface-2: #302418;
+  --surface-3: #392c20;
+  --surface-4: #423529;
+  --bord: #4e4134;
+  --bord-2: #605345;
+  --bord-fort: #a99a8b;
+  --texte: #f1e7d3;
+  --texte-2: #e2d2b6;
+  --texte-3: #c8b99d;
+  --action: #d9b055;
+  --action-survol: #edc369;
+  --action-doux: #2c2619;
+  --action-doux-2: #372e1b;
+  --action-bord: #675222;
+  --action-texte: #f9cf74;
+  --sur-action: #241a13;
+  --marque: #d9b055;
+  --marque-plein: #d9b055;
+  --marque-texte: #deb55a;
+  --sur-marque: #241a13;
+  --danger-doux: #33211e;
+  --danger: #ffa393;
+  --danger-plein: #c35343;
+  --sur-danger: #ffffff;
+  --succes-doux: #24281d;
+  --succes: #a9c478;
+  --succes-plein: #a9c478;
+  --sur-succes: #241a13;
+  --avert-doux: #2f2418;
+  --avert: #f5ac50;
+  --avert-plein: #eda447;
+  --sur-avert: #241a13;
+  --info-doux: #22272c;
+  --info: #99bfdd;
+  --info-plein: #93b9d6;
+  --sur-info: #241a13;
+  --magie-doux: #28242f;
+  --magie: #ccadf8;
+  --magie-plein: #c4a5f0;
+  --sur-magie: #241a13;
+  --pv: #9ccc6a;
+  --pv-piste: #392c20;
+  --joueur-1: #f2897c;
+  --joueur-2: #e5974c;
+  --joueur-3: #beac3d;
+  --joueur-4: #6dc17b;
+  --joueur-5: #00c4bf;
+  --joueur-6: #49b7f1;
+  --joueur-7: #9ea0fa;
+  --joueur-8: #d78cd4;
+  --focus: #d9b055;
+  --cadre: #1c130d;
+  --cadre-2: #2a1c13;
+  --ardoise: #222b31;
+  --ardoise-2: #273137;
+  --craie: #eeece6;
+  --craie-2: #c4ccd1;
+  --laiton: #d9b055;
+  --laiton-clair: #e8c878;
+  --sur-laiton: #1a120c;
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="cuivre"] {
+  --action: #ecab86;
+  --action-survol: #ffbf9a;
+  --action-doux: #2e241e;
+  --action-doux-2: #3a2b23;
+  --action-bord: #6e4c39;
+  --action-texte: #ffc8a9;
+  --focus: #ecab86;
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="etain"] {
+  --action: #b9c4cf;
+  --action-survol: #ccd7e3;
+  --action-doux: #252728;
+  --action-doux-2: #2d2f32;
+  --action-bord: #50565c;
+  --action-texte: #cbd6e1;
+  --focus: #b9c4cf;
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="vert-de-gris"] {
+  --action: #7fc8b4;
+  --action-survol: #92dcc7;
+  --action-doux: #1f2926;
+  --action-doux-2: #23332e;
+  --action-bord: #385e54;
+  --action-texte: #98e2ce;
+  --focus: #7fc8b4;
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="bouteille"] {
+  --action: #8fcf9a;
+  --action-survol: #a2e3ad;
+  --action-doux: #202921;
+  --action-doux-2: #253327;
+  --action-bord: #3d5f43;
+  --action-texte: #a2e3ad;
+  --focus: #8fcf9a;
+}
+[data-apparence="enseigne"][data-mode="nuit"][data-accent="prunelle"] {
+  --action: #b9a8f0;
+  --action-survol: #ccbcff;
+  --action-doux: #272530;
+  --action-doux-2: #302c3c;
+  --action-bord: #574e74;
+  --action-texte: #d7cdff;
+  --focus: #b9a8f0;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --fond: #241a13;
+  --fond-2: #22170b;
+  --surface: #33251b;
+  --surface-2: #302418;
+  --surface-3: #392c20;
+  --surface-4: #423529;
+  --bord: #4e4134;
+  --bord-2: #605345;
+  --bord-fort: #a99a8b;
+  --texte: #f1e7d3;
+  --texte-2: #e2d2b6;
+  --texte-3: #c8b99d;
+  --action: #d9b055;
+  --action-survol: #edc369;
+  --action-doux: #2c2619;
+  --action-doux-2: #372e1b;
+  --action-bord: #675222;
+  --action-texte: #f9cf74;
+  --sur-action: #241a13;
+  --marque: #d9b055;
+  --marque-plein: #d9b055;
+  --marque-texte: #deb55a;
+  --sur-marque: #241a13;
+  --danger-doux: #33211e;
+  --danger: #ffa393;
+  --danger-plein: #c35343;
+  --sur-danger: #ffffff;
+  --succes-doux: #24281d;
+  --succes: #a9c478;
+  --succes-plein: #a9c478;
+  --sur-succes: #241a13;
+  --avert-doux: #2f2418;
+  --avert: #f5ac50;
+  --avert-plein: #eda447;
+  --sur-avert: #241a13;
+  --info-doux: #22272c;
+  --info: #99bfdd;
+  --info-plein: #93b9d6;
+  --sur-info: #241a13;
+  --magie-doux: #28242f;
+  --magie: #ccadf8;
+  --magie-plein: #c4a5f0;
+  --sur-magie: #241a13;
+  --pv: #9ccc6a;
+  --pv-piste: #392c20;
+  --joueur-1: #f2897c;
+  --joueur-2: #e5974c;
+  --joueur-3: #beac3d;
+  --joueur-4: #6dc17b;
+  --joueur-5: #00c4bf;
+  --joueur-6: #49b7f1;
+  --joueur-7: #9ea0fa;
+  --joueur-8: #d78cd4;
+  --focus: #d9b055;
+  --cadre: #1c130d;
+  --cadre-2: #2a1c13;
+  --ardoise: #222b31;
+  --ardoise-2: #273137;
+  --craie: #eeece6;
+  --craie-2: #c4ccd1;
+  --laiton: #d9b055;
+  --laiton-clair: #e8c878;
+  --sur-laiton: #1a120c;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --action: #ecab86;
+  --action-survol: #ffbf9a;
+  --action-doux: #2e241e;
+  --action-doux-2: #3a2b23;
+  --action-bord: #6e4c39;
+  --action-texte: #ffc8a9;
+  --focus: #ecab86;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --action: #b9c4cf;
+  --action-survol: #ccd7e3;
+  --action-doux: #252728;
+  --action-doux-2: #2d2f32;
+  --action-bord: #50565c;
+  --action-texte: #cbd6e1;
+  --focus: #b9c4cf;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --action: #7fc8b4;
+  --action-survol: #92dcc7;
+  --action-doux: #1f2926;
+  --action-doux-2: #23332e;
+  --action-bord: #385e54;
+  --action-texte: #98e2ce;
+  --focus: #7fc8b4;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --action: #8fcf9a;
+  --action-survol: #a2e3ad;
+  --action-doux: #202921;
+  --action-doux-2: #253327;
+  --action-bord: #3d5f43;
+  --action-texte: #a2e3ad;
+  --focus: #8fcf9a;
+}
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+  --action: #b9a8f0;
+  --action-survol: #ccbcff;
+  --action-doux: #272530;
+  --action-doux-2: #302c3c;
+  --action-bord: #574e74;
+  --action-texte: #d7cdff;
+  --focus: #b9a8f0;
+}
+/* </couleurs générées> */

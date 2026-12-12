@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { apparencesActives, rolesDe } from '../shared/apparences.js';
+import { apparencesActives, rolesDe, APPARENCE_DEFAUT } from '../shared/apparences.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DOSSIER = path.join(ROOT, 'web', 'src', 'styles', 'apparences');
@@ -20,12 +20,24 @@ export function couleursCss(app) {
   const out = [];
   for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
     const base = rolesDe(app.id, mode, app.accents[0].id);
-    out.push(bloc(mode === 'jour' ? `:where(:root), ${sel}` : `${sel}[data-mode="nuit"]`, base));
+    // les couleurs de jour de l'apparence par défaut valent aussi sans attribut (:where(:root)) ; pas celles des autres
+    out.push(bloc(mode === 'jour' ? `${app.id === APPARENCE_DEFAUT ? ':where(:root), ' : ''}${sel}` : `${sel}[data-mode="nuit"]`, base));
     for (const ac of app.accents.slice(1)) {
       const r = rolesDe(app.id, mode, ac.id);
       const diff = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
       const m = mode === 'jour' ? `:not([data-mode="nuit"])` : `[data-mode="nuit"]`;
       out.push(bloc(`${sel}${m}[data-accent="${ac.id}"]`, diff));
+    }
+  }
+  // 4.0 (apparences-b) : sélecteurs qui gardent les couleurs de nuit en mode jour (cadre de bois, ardoises de L'Enseigne)
+  if (app.scopesNuit?.length) {
+    const sc = `:is(${app.scopesNuit.join(', ')})`;
+    const base = rolesDe(app.id, 'nuit', app.accents[0].id);
+    out.push(bloc(`${sel}:not([data-mode="nuit"]) ${sc}`, base));
+    for (const ac of app.accents.slice(1)) {
+      const r = rolesDe(app.id, 'nuit', ac.id);
+      const diff = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
+      out.push(bloc(`${sel}:not([data-mode="nuit"])[data-accent="${ac.id}"] ${sc}`, diff));
     }
   }
   return out.join('\n');

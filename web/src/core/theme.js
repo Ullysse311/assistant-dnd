@@ -68,7 +68,8 @@ export const preloadThemes = () => Promise.resolve();
 export function resolve(prefs = {}, character = null) {
   if (prefs.themeFollowsCharacter && character?.theme && isTheme(character.theme)) return character.theme;
   const t = prefs.theme || 'auto';
-  if (t === 'auto' || !isTheme(t)) return mq?.matches ? AUTO.dark : AUTO.light;
+  // 4.0 (apparences-b) : un identifiant d'apparence (« enseigne », « carnet-nuit »…) vaut aussi (banc visuel, aperçus)
+  if (t === 'auto' || (!isTheme(t) && !depuisAncienTheme(t))) return mq?.matches ? AUTO.dark : AUTO.light;
   return t;
 }
 const polices = new Set();
@@ -79,6 +80,11 @@ function chargerPolices(id) {
   const l = document.createElement('link');
   l.rel = 'stylesheet'; l.href = `/fonts/fonts-${id}.css`;
   document.head.appendChild(l);
+}
+/** Prépare une apparence sans la poser (aperçus des Réglages) : ses feuilles et ses polices, chargées à la demande. */
+export function preparerApparence(id) {
+  chargerPolices(id);
+  return apparencePrete(id) ? Promise.resolve(true) : chargerApparence(id);
 }
 /** Pose une apparence sur un élément (la page, ou un aperçu) : attributs data-*. */
 export function poserLook(el, l) {

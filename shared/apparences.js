@@ -11,9 +11,14 @@ import { echelle, ajuster, aplatPour, mesurer, hexVersOklch, oklchVersHex, ratio
  * @typedef {{ id: string, noms: { fr: string, en: string }, graines: Paire }} Accent
  * @typedef {{ fond: string, surface: string, texte: string, texte2: string, neutre: string, marque: string,
  *   marqueTexte?: string, danger: string, succes: string, avert: string, info: string, magie: string, pv: string }} Graines
+ * @typedef {[string, string, 'texte'|'courant'|'secondaire'|'graphique', ('jour'|'nuit')?]} Couple
  * @typedef {{ id: string, etat: 'active'|'a-venir', noms: { fr: string, en: string }, parle: { fr: string, en: string },
  *   polices: { titre: string, texte: string }, modeParDefaut: 'jour'|'nuit', modes: { jour: Graines, nuit: Graines },
- *   accents: Accent[], encre: string }} Apparence
+ *   accents: Accent[], encre: string, propres?: { jour: Record<string, string>, nuit: Record<string, string> },
+ *   couplesPropres?: Couple[], scopesNuit?: string[] }} Apparence
+ * propres : couleurs propres à l'apparence (matières qui portent du texte : cadre de bois, ardoise…), ajoutées aux rôles
+ * et contrôlées par couplesPropres (un couple peut ne valoir que dans un mode) ; scopesNuit : sélecteurs qui gardent les
+ * couleurs de nuit en mode jour (le cadre de bois de L'Enseigne, ses ardoises), écrits par scripts/apparences.mjs.
  */
 
 /** Les six accents de Topo : couleurs de l'action (boutons pleins, liens, sélection), jamais celle du danger. */
@@ -25,6 +30,28 @@ const ACCENTS_TOPO = [
   { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, graines: { jour: '#7a5a00', nuit: '#e8b740' } },
   { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#9a4a1c', nuit: '#f0a070' } },
 ];
+
+/** L'Enseigne (apparences-b) : la couleur des actions est un métal de plaque (laiton par défaut) ; de jour, un métal foncé
+ *  (bronze) pour que le texte clair passe dessus ; de nuit, le laiton clair et le texte de bois dessus. */
+const ACCENTS_ENSEIGNE = [
+  { id: 'laiton', noms: { fr: 'Laiton', en: 'Brass' }, graines: { jour: '#7a5a14', nuit: '#d9b055' } },
+  { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#8f4520', nuit: '#ecab86' } },
+  { id: 'etain', noms: { fr: 'Étain', en: 'Pewter' }, graines: { jour: '#4a5866', nuit: '#b9c4cf' } },
+  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#2b6b5c', nuit: '#7fc8b4' } },
+  { id: 'bouteille', noms: { fr: 'Verre de bouteille', en: 'Bottle glass' }, graines: { jour: '#2f6a3a', nuit: '#8fcf9a' } },
+  { id: 'prunelle', noms: { fr: 'Prunelle', en: 'Sloe' }, graines: { jour: '#5a4396', nuit: '#b9a8f0' } },
+];
+/** Carnet de rôdeur (apparences-b) : couleurs de la forêt pour l'action (mousse par défaut). */
+const ACCENTS_CARNET = [
+  { id: 'mousse', noms: { fr: 'Mousse', en: 'Moss' }, graines: { jour: '#3f6b2e', nuit: '#93c26f' } },
+  { id: 'riviere', noms: { fr: 'Rivière', en: 'River' }, graines: { jour: '#2f6585', nuit: '#8cc3e3' } },
+  { id: 'lichen', noms: { fr: 'Lichen', en: 'Lichen' }, graines: { jour: '#2c6b63', nuit: '#7fcbbd' } },
+  { id: 'myrtille', noms: { fr: 'Myrtille', en: 'Bilberry' }, graines: { jour: '#4b4a9a', nuit: '#b0b0f0' } },
+  { id: 'ecorce', noms: { fr: 'Écorce', en: 'Bark' }, graines: { jour: '#6b4a2b', nuit: '#d9b28a' } },
+  { id: 'bruyere', noms: { fr: 'Bruyère', en: 'Heather' }, graines: { jour: '#73407f', nuit: '#d3a8e6' } },
+];
+/** Sélecteurs des ardoises de L'Enseigne (listes de jeu) : couleurs de nuit sur l'ardoise, de jour comme de nuit. */
+export const ARDOISES = ['.so-ordercard', '.wk-col', '.ardoise'];
 
 /** @type {Apparence[]} */
 export const APPARENCES = [
@@ -41,8 +68,51 @@ export const APPARENCES = [
     accents: ACCENTS_TOPO,
   },
   // Vague 1, à venir (agent suivant) : fiches réservées, jamais proposées tant que leur état n'est pas « active ».
-  { id: 'enseigne', etat: 'a-venir', encre: 'enseigne', noms: { fr: 'L’Enseigne', en: 'The Signboard' }, parle: { fr: 'Taverne : bois ciré, ardoise, laiton.', en: 'Tavern: waxed wood, slate, brass.' }, polices: { titre: 'Holtwood One SC', texte: 'Source Sans 3' }, modeParDefaut: 'nuit', modes: null, accents: [] },
-  { id: 'carnet', etat: 'a-venir', encre: 'carnet', noms: { fr: 'Carnet de rôdeur', en: 'Ranger’s Field Notes' }, parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen.', en: 'Forest: watercolour paper, specimen cards.' }, polices: { titre: 'Ysabeau', texte: 'Source Sans 3' }, modeParDefaut: 'jour', modes: null, accents: [] },
+  // 4.0 (apparences-b) : la taverne. Nuit d'auberge par défaut, jour de marché ; bois au cadre seulement, ardoises pour
+  // les listes de jeu, plaques de laiton (fiche : design/recherche/apparences-candidates.md § 1).
+  {
+    id: 'enseigne', etat: 'active', encre: 'enseigne',
+    noms: { fr: 'L’Enseigne', en: 'The Signboard' },
+    parle: { fr: 'Taverne : cadre de bois ciré, ardoises à la craie, plaques de laiton. Nuit d’auberge, jour de marché.', en: 'Tavern: waxed-wood frame, chalk slates, brass plates. Inn by night, market day by day.' },
+    polices: { titre: 'Holtwood One SC', texte: 'Bitter' },
+    modeParDefaut: 'nuit',
+    modes: {
+      jour: { fond: '#e6e3dc', surface: '#f4f2ee', texte: '#1a120c', texte2: '#55473a', neutre: '#7a6a58', marque: '#8a6518', danger: '#a3261b', succes: '#4b6b1f', avert: '#b0700a', info: '#2f5f86', magie: '#6a3d9a', pv: '#3f7a2a' },
+      nuit: { fond: '#241a13', surface: '#33251b', texte: '#f1e7d3', texte2: '#cdbda2', neutre: '#8a735c', marque: '#d9b055', danger: '#f27d6b', succes: '#a9c478', avert: '#eba245', info: '#93b9d6', magie: '#c4a5f0', pv: '#9ccc6a' },
+    },
+    accents: ACCENTS_ENSEIGNE,
+    // le cadre (poutres de chêne) et les ardoises gardent les couleurs de nuit en plein jour : leurs textes sont ceux de la nuit
+    propres: {
+      jour: { '--cadre': '#3a2a1f', '--cadre-2': '#4a3628', '--ardoise': '#222b31', '--ardoise-2': '#273137', '--craie': '#eeece6', '--craie-2': '#c4ccd1', '--laiton': '#9a7424', '--laiton-clair': '#d9b055', '--sur-laiton': '#1a120c' },
+      nuit: { '--cadre': '#1c130d', '--cadre-2': '#2a1c13', '--ardoise': '#222b31', '--ardoise-2': '#273137', '--craie': '#eeece6', '--craie-2': '#c4ccd1', '--laiton': '#d9b055', '--laiton-clair': '#e8c878', '--sur-laiton': '#1a120c' },
+    },
+    couplesPropres: [
+      ['--craie', '--ardoise', 'texte'], ['--craie-2', '--ardoise', 'secondaire'], ['--craie', '--ardoise-2', 'texte'],
+      ['--laiton-clair', '--ardoise', 'graphique'], ['--laiton-clair', '--cadre', 'graphique'], ['--sur-laiton', '--laiton-clair', 'secondaire'],
+      ['--laiton', '--surface', 'graphique'], ['--laiton', '--fond', 'graphique'],
+      // en plein jour, les textes de nuit sur le bois du cadre et sur l'ardoise (scopesNuit)
+      ...['--texte', '--texte-2', '--texte-3', '--action-texte', '--danger', '--succes', '--avert', '--info', '--magie', '--marque-texte'].flatMap((t) => [
+        [t, '--cadre', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--cadre-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
+        [t, '--ardoise', t === '--texte' ? 'texte' : 'secondaire', 'nuit'], [t, '--ardoise-2', t === '--texte' ? 'texte' : 'secondaire', 'nuit'],
+      ]),
+      ['--marque', '--cadre', 'graphique', 'nuit'], ['--action', '--cadre', 'graphique', 'nuit'], ['--pv', '--ardoise', 'graphique', 'nuit'],
+    ],
+    scopesNuit: ['.top', '.tabs', '.rail', ...ARDOISES],
+  },
+  // 4.0 (apparences-b) : la forêt. Papier aquarelle gris-vert le jour, sous-bois la nuit ; fiches de spécimen, lavis derrière
+  // les images seulement, ruban adhésif (fiche : design/recherche/apparences-candidates.md § 2).
+  {
+    id: 'carnet', etat: 'active', encre: 'carnet',
+    noms: { fr: 'Carnet de rôdeur', en: 'Ranger’s Field Notes' },
+    parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen scotchées, lavis. Grand air le jour, sous-bois la nuit.', en: 'Forest: watercolour paper, taped specimen cards, washes. Open air by day, undergrowth by night.' },
+    polices: { titre: 'Shantell Sans', texte: 'Ysabeau Office' },
+    modeParDefaut: 'jour',
+    modes: {
+      jour: { fond: '#eef1e8', surface: '#fbfcf8', texte: '#26301f', texte2: '#535e4a', neutre: '#6b7562', marque: '#94620f', danger: '#9c2f57', succes: '#2f6e34', avert: '#a85a12', info: '#3d6f8e', magie: '#6a4c93', pv: '#3f7f3a' },
+      nuit: { fond: '#172019', surface: '#1f2a22', texte: '#e2e8da', texte2: '#b8c3ad', neutre: '#6f7d68', marque: '#e0b25a', danger: '#f0a0c0', succes: '#9fd18a', avert: '#eba066', info: '#8ec1e0', magie: '#c7a9ee', pv: '#8fd27a' },
+    },
+    accents: ACCENTS_CARNET,
+  },
   { id: 'taille-douce', etat: 'a-venir', encre: 'taille-douce', noms: { fr: 'Taille-douce', en: 'Copperplate' }, parle: { fr: 'Gravure : hachures seulement, cadres gravés.', en: 'Engraving: hatching only, engraved frames.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
   { id: 'codex', etat: 'a-venir', encre: 'codex', noms: { fr: 'Codex', en: 'Illuminated Codex' }, parle: { fr: 'Manuscrit enluminé : vélin, rubriques, signets.', en: 'Illuminated manuscript: vellum, rubrics, ribbons.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
 ];
@@ -98,7 +168,7 @@ export function rolesDe(id, mode, accent) {
   r['--marque'] = ajuster(g.marque, [surface, g.fond, n[1], n[2]], 'graphique');
   r['--marque-plein'] = g.marque;
   r['--marque-texte'] = ajuster(g.marqueTexte || g.marque, fonds, 'secondaire');
-  r['--sur-marque'] = choisirSur(g.marque, '#ffffff', g.texte);
+  r['--sur-marque'] = choisirSur(g.marque, '#ffffff', sombre ? g.fond : g.texte);
   // états : texte (toujours avec icône et mot), fond doux, aplat
   for (const [nom, graine] of [['danger', g.danger], ['succes', g.succes], ['avert', g.avert], ['info', g.info], ['magie', g.magie]]) {
     const e = echelle({ graine, mode: m });
@@ -114,6 +184,8 @@ export function rolesDe(id, mode, accent) {
   // huit couleurs de joueurs, toujours distinctes (teintes réparties), lisibles comme icônes sur les fonds
   TEINTES_JOUEURS.forEach((h, i) => { r[`--joueur-${i + 1}`] = ajuster(oklchVersHex({ l: sombre ? 0.74 : 0.55, c: 0.13, h }), [surface, g.fond], 'graphique'); });
   r['--focus'] = sombre ? ajuster(ac.graines[m], [g.fond, surface], 'graphique') : ajuster(ac.graines[m], [g.fond, surface], 'graphique');
+  // couleurs propres à l'apparence (matières qui portent du texte), contrôlées par ses couplesPropres
+  Object.assign(r, app.propres?.[m] || {});
   return r;
 }
 
@@ -144,7 +216,8 @@ export function controler(id) {
   for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
     for (const ac of app.accents) {
       const r = rolesDe(id, mode, ac.id);
-      for (const [t, f, niveau] of COUPLES) {
+      for (const [t, f, niveau, seul] of [...COUPLES, ...(app.couplesPropres || [])]) {
+        if (seul && seul !== mode) continue;
         const x = mesurer(r[t], r[f], niveau);
         if (!x.ok) echecs.push({ apparence: id, mode, accent: ac.id, texte: t, fond: f, niveau, wcag: x.wcag, lc: x.lc });
       }
@@ -192,6 +265,9 @@ export function accentPourTeinte(h) {
 export function depuisAncienTheme(id) {
   if (!id || id === 'auto') return { apparence: APPARENCE_DEFAUT, mode: 'systeme', accent: 'glace', embleme: 'sceau' };
   if (PAR_ID.has(id)) return { apparence: apparence(id).id, mode: 'systeme', accent: accentsDe(id)[0].id, embleme: 'sceau' };
+  // 4.0 (apparences-b) : « <apparence>-jour » et « <apparence>-nuit » (banc visuel, aperçus) : l'apparence dans un mode
+  const m = /^([a-z-]+)-(jour|nuit)$/.exec(String(id));
+  if (m && estActive(m[1])) return { apparence: m[1], mode: /** @type {'jour'|'nuit'} */ (m[2]), accent: accentsDe(m[1])[0].id, embleme: 'sceau' };
   const t = Object.prototype.hasOwnProperty.call(ANCIENS_THEMES, id) ? ANCIENS_THEMES[id] : null;
   if (!t) return null;
   return { apparence: APPARENCE_DEFAUT, mode: t.sombre ? 'nuit' : 'jour', accent: accentPourTeinte(t.teinte), embleme: t.embleme };

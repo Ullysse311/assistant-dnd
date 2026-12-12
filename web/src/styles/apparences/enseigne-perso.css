@@ -1,0 +1,130 @@
+/* Apparence « L'Enseigne » : feuille de personnalité, chargée à la demande avec l'apparence (core/theme.js).
+   La salle commune d'une auberge : le bois est au cadre seulement (en-tête, barre du bas, rail), les listes de jeu
+   (initiative, quêtes) sont des ardoises encadrées aux clous de laiton, écrites à la craie pour leurs titres, les noms et
+   le bouton principal sont des plaques de laiton, la lumière des chandelles tombe du haut. Le contenu reste sur des
+   aplats calmes (aucune matière sous le texte courant).
+   Matière (data-matiere) : 0 aucune (aplats seulement) ; 1 cadre de bois, ardoises encadrées, plaques ; 2 (par défaut)
+   + clous de laiton, lumière des chandelles ; 3 + veinage plus marqué et cheville sur les séparateurs des cartes.
+   Écritures sobres (data-ecritures="sobres") : la craie passe en Bitter.
+   Gestes : critique = éclat de laiton ; échec = coup d'éponge ; tour = ligne soulignée à la craie ; horloge = chandelle
+   qui se consume ; mouvement « choppe posée » (le résultat des dés tombe de 8 px et rebondit à peine).
+   Couleurs : jetons seulement (enseigne.css). */
+
+/* ------------------------------------------------------------ typographie : l'affiche en bois, la craie */
+/* titres de page et noms (le personnage, la campagne) : caractère d'affiche en bois ; jamais le texte ni les boutons */
+[data-apparence="enseigne"] :is(.view-h h1, .couv h1) {
+  font-family: var(--police-affiche); font-weight: 400; letter-spacing: .01em; line-height: 1.12;
+}
+[data-apparence="enseigne"] .view-h h1 { font-size: var(--t-xl); }
+@media (min-width: 900px) { [data-apparence="enseigne"] .view-h h1 { font-size: var(--t-2xl); } }
+[data-apparence="enseigne"] .couv h1 { font-size: var(--t-2xl); }
+@media (min-width: 900px) { [data-apparence="enseigne"] .couv h1 { font-size: var(--t-3xl); } }
+/* titres des ardoises : à la craie (Shantell Sans, informalité et rebond pleins) */
+[data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .wk-colh, .ardoise h2) {
+  font-family: var(--police-craie); font-variation-settings: var(--craie-axes); font-weight: 600; letter-spacing: .01em; color: var(--craie);
+}
+[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard .card-h h2, .wk-colh, .ardoise h2) { font-family: var(--police-texte); font-variation-settings: normal; font-weight: 700; }
+/* icônes d'interface au trait épais : lisibles à la chandelle */
+[data-apparence="enseigne"] .ic { stroke-width: 2.3; }
+
+/* ------------------------------------------------------------ cadre de bois (en-tête, barre du bas, rail) */
+[data-apparence="enseigne"] :is(.top, .tabs, .rail) { background-color: var(--cadre); color: var(--texte); border-color: var(--cadre-2); }
+[data-apparence="enseigne"]:not([data-matiere="0"]) :is(.top, .tabs) { background-image: var(--veinage); background-size: 640px 120px; }
+[data-apparence="enseigne"]:not([data-matiere="0"]) .rail { background-image: var(--veinage-v); background-size: 120px 640px; }
+/* le bord du cadre : une moulure (filet clair puis chant sombre), à la place du filet gris */
+[data-apparence="enseigne"] .top { border-bottom: 0; box-shadow: inset 0 -1px 0 oklch(1 0 0 / .08), 0 3px 0 var(--cadre-2); }
+[data-apparence="enseigne"] .tabs { border-top: 0; box-shadow: inset 0 1px 0 oklch(1 0 0 / .08), 0 -3px 0 var(--cadre-2); }
+[data-apparence="enseigne"] .rail { border-right: 0; box-shadow: inset -1px 0 0 oklch(1 0 0 / .08), 3px 0 0 var(--cadre-2); }
+/* dans le cadre : l'onglet ou l'espace courant marqué au laiton */
+[data-apparence="enseigne"] .tab[aria-current="page"] .ic, [data-apparence="enseigne"] .rail-i[aria-current="page"] .ic { color: var(--laiton-clair); }
+[data-apparence="enseigne"] .tab[aria-current="page"]::before { background: var(--laiton-clair); height: 3px; }
+[data-apparence="enseigne"] :is(.rail-i[aria-current="page"], .rail-i.on) { background: var(--cadre-2); box-shadow: inset 3px 0 0 var(--laiton-clair); }
+[data-apparence="enseigne"] .rail-i:hover, [data-apparence="enseigne"] .top .iconbtn:hover { background: var(--cadre-2); }
+/* le personnage dans l'en-tête : sa plaque (PV) en bois plus clair */
+[data-apparence="enseigne"] .top :is(.hud-hp, .hud-stat) { background: var(--cadre-2); box-shadow: inset 0 1px 0 oklch(1 0 0 / .06); }
+
+/* ------------------------------------------------------------ lumière des chandelles (matière 2 et plus) */
+[data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--lumiere), var(--fond); }
+
+/* ------------------------------------------------------------ ardoises : initiative, quêtes */
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .ardoise) { background: var(--ardoise); color: var(--texte); border-color: var(--ardoise-2); box-shadow: none; }
+[data-apparence="enseigne"]:not([data-matiere="0"]) :is(.so-ordercard, .wk-col, .ardoise) {
+  border: var(--esp-2) solid var(--bois-cadre); border-radius: var(--r-2);
+  background: var(--poussiere-craie) padding-box, var(--ardoise) padding-box;
+  box-shadow: inset 0 0 0 1px oklch(0 0 0 / .45), inset 0 2px 6px oklch(0 0 0 / .35), var(--elev-1);
+}
+/* quatre clous de laiton aux angles du cadre */
+[data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) :is(.so-ordercard, .wk-col, .ardoise) {
+  background:
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) left top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) right top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) left bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) right bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    var(--poussiere-craie) padding-box, var(--ardoise) padding-box;
+}
+/* sur l'ardoise : des lignes tirées à la craie, pas de cartes */
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard) { background: transparent; border: 0; border-bottom: 1px dashed var(--bord-2); border-radius: 0; box-shadow: none; }
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard):last-child { border-bottom: 0; }
+[data-apparence="enseigne"] .so-ordercard .card-h { border-bottom: 2px solid var(--craie-2); padding-bottom: var(--esp-2); }
+[data-apparence="enseigne"] .wk-colh { border-bottom: 2px solid var(--craie-2); padding-bottom: var(--esp-2); }
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col) .pill.line { color: var(--craie); border-color: var(--craie-2); }
+/* tour d'initiative : la ligne du combattant actif est soulignée à la craie (trait tremblé qui se trace) */
+[data-apparence="enseigne"] .so-cur .so-cb-n b { position: relative; }
+[data-apparence="enseigne"] .so-cur .so-cb-n b::after {
+  content: ""; position: absolute; left: -2px; right: -4px; bottom: -5px; height: 6px; pointer-events: none; background: var(--craie);
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 4.2C14 2.6 26 3.4 40 2.9S67 2.1 82 3.1 104 3.6 119 2.2' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-dasharray='9 1.5 14 1 20 2 30'/></svg>") center / 100% 100% no-repeat;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 4.2C14 2.6 26 3.4 40 2.9S67 2.1 82 3.1 104 3.6 119 2.2' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-dasharray='9 1.5 14 1 20 2 30'/></svg>") center / 100% 100% no-repeat;
+  animation: enseigne-craie 420ms var(--courbe) both;
+}
+@keyframes enseigne-craie { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+[data-apparence="enseigne"] .so-cb.so-cur { background: oklch(1 0 0 / .04); }
+[data-apparence="enseigne"] .so-cur .pill.brand { background: transparent; color: var(--laiton-clair); box-shadow: inset 0 0 0 1px var(--laiton-clair); }
+
+/* ------------------------------------------------------------ plaques de laiton : le bouton principal, le nom */
+/* bouton principal : une plaque (aplat, filet intérieur clair, chant sombre en bas), jamais de dégradé photo */
+:root[data-apparence="enseigne"] .btn.primary {
+  font-weight: 700; letter-spacing: .01em;
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / .28), inset 0 -2px 0 oklch(0 0 0 / .22);
+}
+/* le nom du personnage : une plaque de laiton gravée, deux vis */
+[data-apparence="enseigne"]:not([data-matiere="0"]) .perso-h h1 {
+  display: inline-block; padding: var(--esp-1) var(--esp-5); border-radius: var(--r-1); color: var(--sur-laiton); text-shadow: 0 1px 0 oklch(1 0 0 / .35);
+  background:
+    radial-gradient(circle at 50% 50%, var(--laiton) 0 1.6px, var(--clou-ombre) 2.4px, #0000 2.9px) var(--esp-2) 50% / 8px 8px no-repeat,
+    radial-gradient(circle at 50% 50%, var(--laiton) 0 1.6px, var(--clou-ombre) 2.4px, #0000 2.9px) calc(100% - var(--esp-2)) 50% / 8px 8px no-repeat,
+    var(--laiton-clair);
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / .35), inset 0 -2px 0 oklch(0 0 0 / .25), 0 2px 0 var(--clou-ombre);
+}
+/* pictogrammes de contenu (objets, lieux, sorts, monstres) : frappés dans un médaillon de laiton */
+[data-apparence="enseigne"] .vis-thumb:not(.vis-img), [data-apparence="enseigne"] .vis-frame:not(:has(img)) {
+  border-radius: var(--r-plein); background: var(--laiton-clair); color: var(--sur-laiton);
+  box-shadow: inset 0 0 0 2px var(--laiton), inset 0 0 0 3px oklch(1 0 0 / .3), 0 1px 0 var(--clou-ombre);
+}
+
+/* ------------------------------------------------------------ séparateur : une planche, une cheville au milieu */
+[data-apparence="enseigne"]:not([data-matiere="0"]) hr {
+  height: 10px; border: 0; margin: var(--esp-5) 0;
+  background: radial-gradient(circle, var(--laiton) 0 3px, var(--clou-ombre) 3.6px, #0000 4px) center / 10px 10px no-repeat,
+    linear-gradient(var(--bord-2), var(--bord-2)) center / 100% 2px no-repeat;
+}
+
+/* ------------------------------------------------------------ gestes signature */
+/* « choppe posée » : le résultat des dés tombe de 8 px et se pose avec un petit rebond */
+[data-apparence="enseigne"] .dz-card.dz-landed { animation: enseigne-pose var(--dur-2) var(--courbe-sortie) both; }
+@keyframes enseigne-pose { from { transform: translateY(calc(-1 * var(--pose))); } to { transform: none; } }
+/* critique : éclat de laiton sur le résultat */
+[data-apparence="enseigne"] .dz-card.dz-crit { border-color: var(--laiton-clair); box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 28px 4px var(--eclat), var(--elev-3); }
+[data-apparence="enseigne"] .dz-card.dz-crit :is(.dz-total, .dz-num) { color: var(--action-texte); }
+[data-apparence="enseigne"] .dz-card.dz-crit.dz-landed { animation: enseigne-pose var(--dur-2) var(--courbe-sortie) both, enseigne-eclat 400ms ease-out var(--dur-2) both; }
+@keyframes enseigne-eclat { 0% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 0 0 var(--eclat), var(--elev-3); } 50% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 48px 14px var(--eclat), var(--elev-3); } 100% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 28px 4px var(--eclat), var(--elev-3); } }
+/* échec : un coup d'éponge passe sur le chiffre (il se brouille, puis revient) */
+[data-apparence="enseigne"] .dz-card.dz-fumble { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), var(--elev-3); }
+[data-apparence="enseigne"] .dz-card.dz-fumble .dz-num { display: inline-block; animation: enseigne-eponge 700ms ease-in-out var(--dur-2) both; }
+@keyframes enseigne-eponge { 0% { filter: none; transform: none; } 35% { filter: blur(3px); transform: translateX(6px) scaleX(1.08); opacity: .45; } 70% { filter: blur(1px); transform: translateX(-2px); opacity: .8; } 100% { filter: none; transform: none; opacity: 1; } }
+/* horloge : une chandelle qui se consume par segments (cire claire, segments brûlés en braise) */
+[data-apparence="enseigne"] .clk .clk-on { fill: var(--avert-plein); stroke: var(--surface); }
+[data-apparence="enseigne"] .clk .clk-off { fill: var(--surface-3); stroke: var(--bord-2); }
+[data-apparence="enseigne"] .clk .clk-line { stroke: var(--texte); }
+/* mouvement réduit : fondus seulement */
+@media (prefers-reduced-motion: reduce) { [data-apparence="enseigne"] :is(.dz-card, .dz-num, .so-cur .so-cb-n b::after) { animation: none !important; } }
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="enseigne"] :is(.dz-card, .dz-num, .so-cur .so-cb-n b::after) { animation: none !important; }
