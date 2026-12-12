@@ -57,6 +57,15 @@
   --h: clamp(calc(min(0px, 100cqh - var(--lh)) + max(0px, 100cqh - var(--lh)) / 2), calc(var(--fy) * 100cqh - var(--py, .5) * var(--lh)), calc(max(0px, 100cqh - var(--lh)) / 2)); }
 .couv-heros:has(.couv-repere) > .couv-fond { --reserve: calc(min(440px, 100cqw - 48px) + var(--s-6) + 80px); }
 .couv-fond > .couv-svg { position: absolute; left: var(--l); top: var(--h); width: var(--lw); height: var(--lh); max-width: none; }
+/* bord de la carte à découvert (petite carte entière, ou grande carte arrêtée avant le bord du cadre pour que la compagnie
+   reste hors du panneau) : il se fond dans le papier de l'encre sur 32 px au plus, au lieu d'un rectangle découpé ; un bord
+   hors du cadre ne change rien (largeur de fondu nulle) */
+.couv-fond > .couv-svg {
+  --fg: clamp(0px, var(--l), 32px); --fd: clamp(0px, 100cqw - var(--l) - var(--lw), 32px);
+  --fh: clamp(0px, var(--h), 32px); --fb: clamp(0px, 100cqh - var(--h) - var(--lh), 32px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent), linear-gradient(180deg, transparent, #000 var(--fh), #000 calc(100% - var(--fb)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent), linear-gradient(180deg, transparent, #000 var(--fh), #000 calc(100% - var(--fb)), transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect; }
 .couv-fond > .couv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transform: scale(1.02); }
 /* la grille des hexagones s'efface (la carte reste lisible comme une image ; elle se lit en entier dans Cartes) */
 .couv-svg .c4-hexg { stroke-opacity: .45; }
