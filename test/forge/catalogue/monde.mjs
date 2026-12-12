@@ -380,6 +380,27 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.chateau-genere',
+    titre: { fr: 'Générer un château : manoir fortifié, château, citadelle, prêt à jouer ; « Entrer » depuis une ville (4.0)' },
+    acteur: 'mj',
+    etapes: [
+      'Carte → « Générer un lieu » → Château : variante, taille, souterrains, étage et sommet du donjon, douves ; aperçu de chaque niveau',
+      '« Préparer » ou « Ouvrir en jeu » : une carte par niveau reliée par les escaliers, fiche (seigneur, capitaine, intendant, garnison, salles notables, rumeurs), PNJ privés',
+      'Dans une ville : « Entrer » sur le château ouvre « Générer un lieu » réglé sur lui (même nom, même graine), puis le repère y mène',
+    ],
+    attendu: 'Plans reproductibles par graine, niveaux tous reliés et chaque case libre atteignable ; porte fermée et passage secret arrêtent la vue du joueur, le passage secret reste un mur pour lui ; rencontres et pièges suggérés du SRD 5.2.1 avec leur attribution ; tout reste privé au MJ tant qu’il ne publie pas',
+    elements: [
+      'ecran:carte',
+      'route:POST /campaigns/:cid/entries',
+      'route:POST /campaigns/:cid/entries/:id/board',
+    ],
+    verifie_par: [
+      'unit:test/web/lieux-chateau.test.js',
+      'e2e:test_lieux_chateau.py',
+      'e2e:test_lieux_ville.py',
+    ],
+  },
+  {
     id: 'monde.carte-vivante-sorts',
     titre: { fr: 'Carte vivante : effets de sorts sur le plateau (3.1, VP8, VP29, VP31)' },
     acteur: 'mj',
