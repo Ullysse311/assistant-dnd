@@ -112,8 +112,10 @@ def french_words():
 
 
 def french_left(p, scope='#view, #top'):
+    # 4.0 premium : .couv-m, texte écrit par les membres sur l'accueil (titre de la session dans le panneau givré), une
+    # donnée dans sa langue, comme .prose (convention de _couverture.js, déjà écartée par test_couverture_livre.py)
     txt = p.evaluate("""(scope) => { let out = ''; for (const r of document.querySelectorAll(scope)) { const b = r.cloneNode(true);
-      b.querySelectorAll('.prose, textarea, input, .so-fi, .list .s, .hud-name').forEach((e) => e.remove()); out += ' ' + (b.innerText || b.textContent); } return out; }""", scope)
+      b.querySelectorAll('.prose, textarea, input, .so-fi, .list .s, .hud-name, .couv-m').forEach((e) => e.remove()); out += ' ' + (b.innerText || b.textContent); } return out; }""", scope)
     return [w for w in french_words() if re.search(r'(?<![\wÀ-ÿ])' + re.escape(w) + r'(?![\wÀ-ÿ])', txt)]
 
 

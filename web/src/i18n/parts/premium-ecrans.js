@@ -15,6 +15,10 @@ const fr = {
   'pe.ech.jour': '{j} jour de marche',
   'pe.ech.case1': '1 case (soit {m} m)',
   'pe.encart.voir': 'Voir sur la carte',
+  // Réglages → Apparence (_apparence-reglages.js)
+  'pe.ap.intro': 'Elle suit ton compte sur tous tes appareils. Les autres joueurs gardent la leur.',
+  'pe.ap.modeHint': 'Comme l’appareil suit le réglage de ton téléphone ou de ton ordinateur.',
+  'pe.ap.densiteHint': 'Compacte pour préparer à l’ordinateur, aérée pour jouer au téléphone.',
 };
 const en = {
   'pe.heros.label': 'The company’s map',
@@ -30,5 +34,8 @@ const en = {
   'pe.ech.jour': '{j} day of travel',
   'pe.ech.case1': '1 square ({ft} ft)',
   'pe.encart.voir': 'See on the map',
+  'pe.ap.intro': 'It follows your account on all your devices. The other players keep their own.',
+  'pe.ap.modeHint': 'Like the device follows your phone or computer setting.',
+  'pe.ap.densiteHint': 'Compact to prepare at the computer, airy to play on the phone.',
 };
 export default { fr, en };
