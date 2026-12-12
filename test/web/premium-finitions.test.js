@@ -91,3 +91,7 @@ test('restes de bordures et règles mortes : retirés sans toucher aux commandes
     if (/(^|[^(])#view/.test(sel)) assert.doesNotMatch(corps, /background|border|box-shadow/, sel.trim());
   }
 });
+
+test('impression : la traduction d’un terme garde l’encre de la feuille (de nuit, --text-3 tombait à 2,9:1 sur le blanc)', () => {
+  assert.match(lire('web/src/styles/imprimer.css'), /\.pr-sheet \.term-fr \{ color: #444; \}/);
+});

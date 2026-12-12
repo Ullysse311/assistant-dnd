@@ -5,7 +5,7 @@ en Markdown et en CSV, partage « Achats prévus » avec la table et la lui ouvr
 « Partagées avec moi » et y ajoute le Sac sans fond ; Julien retire une fiche puis annule, ouvre la liste depuis sa page
 générique, la renomme et la supprime. Noah (MJ, anglais, téléphone) fait sa liste de monstres et l'exporte en CSV.
 Aucun débordement ; console propre ; captures « listes_* »."""
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, first_campaign_dashboard
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, first_campaign_dashboard, cocher
 
 TOP = 'dialog.sheet[open]:not(.out)'
 
@@ -68,7 +68,7 @@ def t_listes(b):
         entry(pj, cid, 'equipement', 'rope')
         pj.click('[data-a="ls-add"]')
         d = top(pj)
-        d.locator('label.check:has-text("Achats prévus") input').check()
+        cocher(d.locator('label.check:has-text("Achats prévus") input'))
         assert not d.locator('label.check:has-text("Sorts préparés") input').is_checked()
         ok(pj)
         pj.wait_for_selector('[data-a="ls-add"]:has-text("Dans 1 liste")', timeout=6000)
@@ -103,7 +103,7 @@ def t_listes(b):
         if pj.locator(TOP).count():
             ok(pj)  # confirmation « visible par le groupe », une seule fois par compte
         pj.wait_for_selector('[data-key="ls-collab"] input', timeout=6000)
-        pj.locator('[data-key="ls-collab"] input').check(); settle(pj, 900)
+        cocher(pj, '[data-key="ls-collab"] input'); settle(pj, 900)
         achats = next(l for l in my_lists(pj, cid) if l['title'] == 'Achats prévus')
         assert achats['visibility'] == 'group' and achats['collab'], achats
         # rémy (téléphone) : la liste partagée, il y ajoute le Sac sans fond
@@ -115,7 +115,7 @@ def t_listes(b):
         assert pr.locator('[data-a="ls-open"]', has_text='Sorts préparés').count() == 0, 'liste privée de Julien invisible'
         entry(pr, cid, 'objet', 'bag-of-holding')
         pr.click('[data-a="ls-add"]')
-        top(pr).locator('label.check:has-text("Achats prévus") input').check(); ok(pr)
+        cocher(top(pr).locator('label.check:has-text("Achats prévus") input')); ok(pr)
         lists_chip(pr, cid)
         pr.locator('[data-a="ls-open"]', has_text='Achats prévus').click(); settle(pr, 400)
         assert pr.locator('.ls-items .ls-item').count() == 2
@@ -168,7 +168,7 @@ def t_listes_en(b):
         for rid in ('ogre', 'goblin-warrior'):
             entry(pn, cid, 'monstre', rid)
             pn.click('[data-a="ls-add"]')
-            top(pn).locator('label.check:has-text("Tonight’s monsters") input').check(); ok(pn)
+            cocher(top(pn).locator('label.check:has-text("Tonight’s monsters") input')); ok(pn)
         lists_chip(pn, cid)
         pn.locator('[data-a="ls-open"]', has_text='Tonight’s monsters').click(); settle(pn, 400)
         assert 'Monster · CR 2 · giant' in pn.inner_text('[data-key="lsi-monstre-ogre"]')
