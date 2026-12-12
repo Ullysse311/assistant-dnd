@@ -29,11 +29,12 @@
 /* ── carte héroïque ── */
 .couv-heros { position: relative; height: 360px; border-radius: var(--r-5); overflow: hidden; isolation: isolate; background: var(--surface-3); box-shadow: var(--e-2); }
 /* cadrage sans mesure (unités de conteneur) : la carte couvre le cadre ; une colonne de cases (--n colonnes) prend
-   1/36 de sa largeur, entre 24 et 44 px (trois douzaines d’hexagones au PC, une quinzaine au téléphone) ; le point visé
+   1/--vis de sa largeur (les colonnes révélées, 36 au plus ; _soir-heros.js), entre 24 et 44 px (trois douzaines
+   d’hexagones au plus au PC, une quinzaine au téléphone) ; le point visé
    (--px, --py : fractions de la carte) est posé à (--fx, --fy) du cadre, à gauche du panneau ; jamais de bord vide */
 .couv-fond { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; container-type: size;
   --fx: .36; --fy: .5;
-  --lw: max(100cqw, calc(100cqh * var(--ar, 1.6)), calc(var(--n, 36) * clamp(24px, 100cqw / 36, 44px)));
+  --lw: max(100cqw, calc(100cqh * var(--ar, 1.6)), calc(var(--n, 36) * clamp(24px, 100cqw / var(--vis, 36), 44px)));
   --lh: calc(var(--lw) / var(--ar, 1.6));
   --l: clamp(calc(100cqw - var(--lw)), calc(var(--fx) * 100cqw - var(--px, .5) * var(--lw)), 0px);
   --h: clamp(calc(100cqh - var(--lh)), calc(var(--fy) * 100cqh - var(--py, .5) * var(--lh)), 0px); }

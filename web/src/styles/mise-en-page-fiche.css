@@ -63,6 +63,7 @@
 /* ── vitaux : la tuile des PV, le chiffre en héros ── */
 :root .view-fiche .esp-vitals.esp-vitals { padding: var(--s-5) var(--s-6) var(--s-6); background: var(--fp-tuile); border: 0; border-radius: var(--r-4); box-shadow: var(--e-1); }
 :root .view-fiche .esp-vitals.esp-vitals::before, :root .view-fiche .esp-vitals.esp-vitals::after { content: none; }
+/* CA, initiative et vitesse : en cartes juste sous la jauge des PV (fiche.js, hpBlock apresJauge), comme le prototype */
 :root .view-fiche .esp-vitals > .card-h { margin: 0 0 var(--s-2); padding: 0; border: 0; min-height: 0; }
 :root .view-fiche .esp-vitals > .card-h h2 { font-size: var(--t-13); font-weight: 500; color: var(--text-3); }
 :root .view-fiche .esp-vitals > .card-h h2 .ic { width: 16px; height: 16px; }
@@ -89,7 +90,7 @@
 :root .view-fiche .hp-compact .hp-k:hover { background: var(--surface-3); }
 :root .view-fiche .esp-toggles .chip, :root .view-fiche .esp-condrow .chip { border-radius: var(--r-plein); }
 /* CA, initiative, vitesse, maîtrise, perception passive, dés de vie : des tuiles (étiquette, puis le chiffre) */
-:root .view-fiche .esp-vitals .esp-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin-top: var(--s-2); }
+:root .view-fiche .esp-vitals .esp-kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-2); margin: var(--s-1) 0 var(--s-2); }
 /* (#view : passe devant « :root #view .kv > div » des accessoires d'avant la charte, apparences/traitements.css) */
 :root #view .view-fiche .esp-vitals .esp-kv > div, :root #view .view-fiche .esp-vitals .esp-kv > .g1-kv { display: flex; flex-direction: column; gap: 2px; min-height: 64px; margin: 0; padding: var(--s-3) var(--s-3); border: 0; border-radius: var(--r-3); background: var(--surface-2); box-shadow: none; text-align: left; }
 :root #view .view-fiche .esp-vitals .esp-kv > .g1-kv:hover { background: var(--surface-3); }
@@ -153,6 +154,8 @@
 .fss-harmo i.on { background: var(--accent); border-color: var(--accent); }
 
 @media (max-width: 719.98px) {
+  /* cibles de 44 px au doigt (banc : pastille de CA, boutons des attaques) */
+  :root .view-fiche .esp-vitals .g1-acpill, :root .view-fiche .esp-atk .btn.sm { min-height: 44px; }
   .view-fiche .fd-fiche-h { margin: var(--s-2) 0 var(--s-4); gap: var(--s-4); }
   .view-fiche .fd-fiche-h .perso-h { gap: var(--s-4); }
   :root .view-fiche .fd-fiche-h h1 { font-size: var(--t-32); }
