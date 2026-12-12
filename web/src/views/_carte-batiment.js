@@ -11,6 +11,7 @@ import { h01, graine } from '../../../shared/cartographie.js';
 import { esc } from '../core/util.js';
 import { meuble } from './_carte-meubles.js';
 import { rocheAutour, mursStyle } from './_carte-dessin.js';
+import { chateauCouches, CHATEAU_RULES } from './_carte-chateau.js'; // 4.0 (lieux-chateau) : couches du château
 
 const f = (v) => String(Math.round(v * 10) / 10);
 
@@ -81,7 +82,7 @@ export const BAT_RULES = `
 .bt-portee{fill:none;stroke:var(--ct-gold);stroke-linecap:round}
 .bt-nom{fill:var(--ct-label,var(--ct-ink));stroke:var(--ct-halo,var(--ct-paper));paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);text-anchor:middle;dominant-baseline:central}
 .bt-nom.gm{fill:var(--ct-gm);font-style:italic}
-`;
+` + CHATEAU_RULES;
 
 /** Réglages du dessin propres à l'encre (dérivés de son dessin : aucune couleur ici). */
 function reglages(e) {
@@ -294,7 +295,7 @@ const OUVERT = 'dol';
  * Murs par suites d'arêtes (un trait par suite, épaisseur selon la classe : façade ou cloison) et ouvertures.
  * Renvoie { ext, int (chemins), extIn, intIn (traits intérieurs des murs creux), portes, fenetres, secretes }.
  */
-function murs(m, A, eh, ev, showGm, T) {
+function murs(m, A, eh, ev, showGm, T, X = null) {
   const S = m.cell, cols = m.cols, rows = m.rows, ox = m.ox, oy = m.oy;
   const cel = (c, r) => (c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c);
   const din = (i) => (i < 0 ? 0 : A.dedans[i]);
@@ -302,20 +303,22 @@ function murs(m, A, eh, ev, showGm, T) {
   // classe d'une arête : 2 façade (dedans d'un côté seulement), 1 cloison
   const classeH = (k) => { const c = k % cols, r = (k - c) / cols; return din(cel(c, r - 1)) !== din(cel(c, r)) ? 2 : 1; };
   const classeV = (k) => { const W = cols + 1, c = k % W, r = (k - c) / W; return din(cel(c - 1, r)) !== din(cel(c, r)) ? 2 : 1; };
+  // château : les arêtes de la maçonnerie et des parapets se dessinent avec elles (classe 0 : pas de trait ici)
+  const clH = X ? (k) => X.classe('h', k, classeH(k)) : classeH, clV = X ? (k) => X.classe('v', k, classeV(k)) : classeV;
   const ep = (cl) => (cl === 2 ? T.ext : T.int);
   // épaisseur des murs perpendiculaires à un sommet (cx, cy) : prolongement d'une suite pour fermer l'angle
-  const perpH = (cx, cy) => { let t = 0; for (const r of [cy - 1, cy]) { if (r < 0 || r >= rows || cx < 0 || cx > cols) continue; const k = r * (cols + 1) + cx; if (estMur(ev[k])) t = Math.max(t, ep(classeV(k))); } return t; };
-  const perpV = (cx, cy) => { let t = 0; for (const c of [cx - 1, cx]) { if (c < 0 || c >= cols || cy < 0 || cy > rows) continue; const k = cy * cols + c; if (estMur(eh[k])) t = Math.max(t, ep(classeH(k))); } return t; };
+  const perpH = (cx, cy) => { let t = 0; for (const r of [cy - 1, cy]) { if (r < 0 || r >= rows || cx < 0 || cx > cols) continue; const k = r * (cols + 1) + cx; if (estMur(ev[k]) && clV(k)) t = Math.max(t, ep(clV(k))); } return t; };
+  const perpV = (cx, cy) => { let t = 0; for (const c of [cx - 1, cx]) { if (c < 0 || c >= cols || cy < 0 || cy > rows) continue; const k = cy * cols + c; if (estMur(eh[k]) && clH(k)) t = Math.max(t, ep(clH(k))); } return t; };
   const out = { ext: '', int: '', extIn: '', intIn: '', portes: [], fenetres: [], secretes: [] };
   const ajoute = (cl, d, dIn) => { if (cl === 2) { out.ext += d; out.extIn += dIn; } else { out.int += d; out.intIn += dIn; } };
   // horizontales
   for (let r = 0; r <= rows; r++) for (let c = 0; c < cols;) {
     const k = r * cols + c;
-    if (!estMur(eh[k])) { c++; continue; }
-    const cl = classeH(k);
-    let e = c; while (e + 1 < cols && estMur(eh[r * cols + e + 1]) && classeH(r * cols + e + 1) === cl) e++;
+    if (!estMur(eh[k]) || !clH(k)) { c++; continue; }
+    const cl = clH(k);
+    let e = c; while (e + 1 < cols && estMur(eh[r * cols + e + 1]) && clH(r * cols + e + 1) === cl) e++;
     const t = ep(cl), lw = T.lw;
-    const avant = c > 0 ? eh[r * cols + c - 1] : '_', apres = e + 1 < cols ? eh[r * cols + e + 1] : '_';
+    const avant = c > 0 && clH(r * cols + c - 1) ? eh[r * cols + c - 1] : '_', apres = e + 1 < cols && clH(r * cols + e + 1) ? eh[r * cols + e + 1] : '_';
     const pa = perpH(c, r), pb = perpH(e + 1, r);
     const xa = OUVERT.includes(avant) || avant === 'n' ? 0 : pa ? pa / 2 : estMur(avant) ? 0 : t / 2;
     const xb = OUVERT.includes(apres) || apres === 'n' ? 0 : pb ? pb / 2 : estMur(apres) ? 0 : t / 2;
@@ -326,11 +329,11 @@ function murs(m, A, eh, ev, showGm, T) {
   // verticales
   for (let c = 0; c <= cols; c++) for (let r = 0; r < rows;) {
     const k = r * (cols + 1) + c;
-    if (!estMur(ev[k])) { r++; continue; }
-    const cl = classeV(k);
-    let e = r; while (e + 1 < rows && estMur(ev[(e + 1) * (cols + 1) + c]) && classeV((e + 1) * (cols + 1) + c) === cl) e++;
+    if (!estMur(ev[k]) || !clV(k)) { r++; continue; }
+    const cl = clV(k);
+    let e = r; while (e + 1 < rows && estMur(ev[(e + 1) * (cols + 1) + c]) && clV((e + 1) * (cols + 1) + c) === cl) e++;
     const t = ep(cl), lw = T.lw;
-    const avant = r > 0 ? ev[(r - 1) * (cols + 1) + c] : '_', apres = e + 1 < rows ? ev[(e + 1) * (cols + 1) + c] : '_';
+    const avant = r > 0 && clV((r - 1) * (cols + 1) + c) ? ev[(r - 1) * (cols + 1) + c] : '_', apres = e + 1 < rows && clV((e + 1) * (cols + 1) + c) ? ev[(e + 1) * (cols + 1) + c] : '_';
     const pa = perpV(c, r), pb = perpV(c, e + 1);
     const ya = OUVERT.includes(avant) || avant === 'n' ? 0 : pa ? pa / 2 : estMur(avant) ? 0 : t / 2;
     const yb = OUVERT.includes(apres) || apres === 'n' ? 0 : pb ? pb / 2 : estMur(apres) ? 0 : t / 2;
@@ -358,12 +361,12 @@ function bande(it, a, L, e, d = 0) {
 
 // ------------------------------------------------------------ mobilier
 const MAT = {
-  bois: ['table', 'table-ronde', 'chaise', 'tabouret', 'banc', 'comptoir', 'bureau', 'tonneau', 'caisse', 'coffre', 'etagere', 'bibliotheque', 'armoire', 'lit', 'lits-superposes', 'pupitre', 'cercueil', 'trone', 'orgue', 'etal', 'piano', 'trappe', 'echelle', 'escalier', 'miroir'],
+  bois: ['table', 'table-ronde', 'chaise', 'tabouret', 'banc', 'comptoir', 'bureau', 'tonneau', 'caisse', 'coffre', 'etagere', 'bibliotheque', 'armoire', 'lit', 'lits-superposes', 'pupitre', 'cercueil', 'trone', 'orgue', 'etal', 'piano', 'trappe', 'echelle', 'escalier', 'miroir', 'ratelier', 'baliste', 'treuil', 'pont-levis'],
   pierre: ['cheminee', 'four', 'forge', 'autel', 'statue', 'colonne', 'puits', 'fontaine', 'sarcophage', 'pierre-tombale'],
-  metal: ['enclume', 'chaudron', 'brasero', 'chandelier', 'cage', 'baignoire'],
+  metal: ['enclume', 'chaudron', 'brasero', 'chandelier', 'cage', 'baignoire', 'herse', 'chaines'],
   tissu: ['fauteuil', 'tapis', 'sac', 'banniere', 'mannequin', 'cercle-rituel'],
   vert: ['arbre', 'plante'],
-  paille: ['botte-de-foin', 'feu-de-camp'],
+  paille: ['botte-de-foin', 'feu-de-camp', 'cible'],
 };
 const MAT_DE = Object.fromEntries(Object.entries(MAT).flatMap(([k, l]) => l.map((t) => [t, k])));
 const FLAMME = (x, y, h) => `M${f(x)} ${f(y - h)}c${f(h * 0.35)} ${f(h * 0.45)} ${f(h * 0.5)} ${f(h * 0.6)} ${f(h * 0.4)} ${f(h * 0.95)}a${f(h * 0.42)} ${f(h * 0.42)} 0 0 1 ${f(-h * 0.8)} 0c${f(-h * 0.1)} ${f(-h * 0.35)} ${f(h * 0.1)} ${f(-h * 0.55)} ${f(h * 0.4)} ${f(-h * 0.95)}z`;
@@ -434,11 +437,16 @@ function extras(t, W, H, S, sd) {
   if (t === 'brasero' || t === 'feu-de-camp') return `<path class="bt-feu" stroke-width="${f(S * 0.02)}" d="${FLAMME(0, Math.min(w, h) * 0.12, Math.min(w, h) * 0.34)}"/>`;
   if (t === 'chandelier') { const r = Math.min(w, h) / 2; return `<path class="bt-feu" stroke-width="${f(S * 0.012)}" d="${FLAMME(0, -r * 0.22, r * 0.2)}${FLAMME(-r * 0.2, r * 0.12, r * 0.2)}${FLAMME(r * 0.2, r * 0.12, r * 0.2)}"/>`; }
   if (t === 'autel') return `<path class="bt-drap" stroke-width="${f(S * 0.025)}" d="M${f(-w * 0.14)} ${f(y + h * 0.1)}h${f(w * 0.28)}v${f(h * 0.8)}h${f(-w * 0.28)}z"/>`;
+  // château : terre du carré potager, pousses vertes ; plancher du pont-levis
+  if (t === 'potager') return `<path class="bt-terre" d="M${f(x)} ${f(y + h * 0.08)}h${f(w)}v${f(h * 0.84)}h${f(-w)}z"/>`;
+  if (t === 'pont-levis') return `<path class="bt-bois" d="M${f(x)} ${f(y)}h${f(w)}v${f(h)}h${f(-w)}z"/>`;
   if (t === 'baignoire') return `<path class="bt-eau" d="M${f(x + w * 0.2)} ${f(y + h * 0.15)}h${f(w * 0.6)}v${f(h * 0.7)}h${f(-w * 0.6)}z" fill-opacity=".8"/>`;
   return '';
 }
 
 // ------------------------------------------------------------ dessin complet
+// abréviations d'une pièce numérotée trop étroite, comme sur un plan de jeu (autres mots : deux lettres et un point)
+const ABREGE = { chambre: 'Ch.', bedroom: 'Rm.', cachot: 'Cach.' };
 const CACHE = new Map();
 /**
  * Dessin d'un bâtiment généré. m : modèle décodé (plan en clair) ; e : encre ; o : { key, view, showGm, doors, lang }.
@@ -470,6 +478,9 @@ function dessiner(m, e, o) {
   const T = { ext: S * 0.3, int: S * 0.15, lw: S * (G.creux ? 0.035 : 0.03) };
   const defs = [], dessous = [], sols = [], dessus = [];
   const id = (n) => `${key}-bt-${n}`;
+  // château (hors sous-sol) : maçonnerie, créneaux, vue plongeante et toits des étages, meurtrières, herse
+  const X = pl.etage?.bat === 'chateau' && A.n >= 0 ? chateauCouches(m, pl, A, eff, G, { S, id, casesD, bordD, hach: id('hach') }) : null;
+  if (X?.defs) defs.push(X.defs);
   // motifs : hachures d'ombre (gravure, crayon, plume), quadrillage en points ou en croix
   const hp = S * 0.16;
   defs.push(`<pattern id="${id('hach')}" width="${f(hp)}" height="${f(hp)}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path class="bt-hach" stroke-width="${f(S * 0.03)}" d="M0 0V${f(hp)}"/></pattern>`);
@@ -482,6 +493,7 @@ function dessiner(m, e, o) {
   const dedansD = casesD(m, (i) => A.dedans[i] && A.vu(i));
   // 1. dehors : vide (étage), roche hachée (cave), rue et cour (rez-de-chaussée)
   if (A.n < 0) dessous.push(rocheAutour(m, e, (x, y) => { const c = Math.floor((x - m.ox) / S), r = Math.floor((y - m.oy) / S); return c >= 0 && r >= 0 && c < m.cols && r < m.rows && m.cells[r * m.cols + c] !== '#'; }, sd));
+  if (X?.dessous) dessous.push(X.dessous);
   // ombre portée du bâtiment (rez-de-chaussée et étages) : douce, estompée ou hachurée selon l'encre
   if (A.n >= 0 && dedansD) {
     const dx = S * 0.16, dy = S * 0.22;
@@ -517,6 +529,7 @@ function dessiner(m, e, o) {
     sols.push(`<path class="bt-lavis" fill-opacity=".2" d="${dedansD}"/>`);
     for (const R of A.regions) if (R.dedans) { const b = bordD(m, (i) => A.region[i] === R.k); if (b) sols.push(`<path class="bt-lavis-bord" stroke-opacity=".45" stroke-width="${f(S * 0.08)}" d="${b}"/>`); }
   }
+  if (X?.ombre) sols.push(X.ombre);
   // 3. quadrillage sur ce qui se parcourt
   if (libreD) {
     if (G.grille === 'points' || G.grille === 'croix') sols.push(`<path fill="url(#${id('g')})" d="${libreD}"/>`);
@@ -528,6 +541,7 @@ function dessiner(m, e, o) {
       sols.push(`<path class="bt-grille" clip-path="url(#${id('clip')})" stroke-opacity="${G.gravure ? '.75' : '1'}" stroke-width="${f(S * 0.03)}" d="${d}"/>`);
     }
   }
+  if (X?.macon) sols.push(X.macon);
   // 4. mobilier : à plat d'abord (tapis, escaliers, trappes), ombres, puis le reste ; lueurs des foyers
   const items = (pl.items || []).filter((it) => MOBILIER[it.t] && (showGm || !it.gm) && boxVue(m, A, it)).sort((a, b) => (MOBILIER[a.t].forme === 'flat' ? 0 : 1) - (MOBILIER[b.t].forme === 'flat' ? 0 : 1));
   const ombres = [], meubles = [], lueurs = [];
@@ -574,7 +588,10 @@ function dessiner(m, e, o) {
     if (G.id === 'topo') dessus.push(`<path class="bt-portee" stroke-opacity=".5" stroke-width="${f(S * 0.02)}" stroke-dasharray="${f(S * 0.1)} ${f(S * 0.08)}" d="${lueurs.filter((L) => !L.lampe).map((L) => `M${f(L.x - L.r * 0.8)} ${f(L.y)}a${f(L.r * 0.8)} ${f(L.r * 0.8)} 0 1 0 ${f(L.r * 1.6)} 0a${f(L.r * 0.8)} ${f(L.r * 0.8)} 0 1 0 ${f(-L.r * 1.6)} 0`).join('')}"/>`);
   }
   // 5. murs (façades épaisses, cloisons), selon l'encre ; ombre des murs (trait net)
-  const M = murs(m, A, eff.eh, eff.ev, showGm, T);
+  const M = murs(m, A, eff.eh, eff.ev, showGm, T, X);
+  // château : meurtrières (fenêtres dans la maçonnerie) et portes sous une herse, dessinées à part
+  const fentes = X ? M.fenetres.filter(X.fente) : [], portesHerse = X ? M.portes.filter(X.herse) : [];
+  if (X) { M.fenetres = M.fenetres.filter((w) => !fentes.includes(w)); M.portes = M.portes.filter((p) => !portesHerse.includes(p)); }
   const tous = M.ext + M.int;
   let debutMurs = dessus.length;
   if (tous) {
@@ -635,6 +652,7 @@ function dessiner(m, e, o) {
   if (arcs) dessus.push(`<path class="bt-arc" stroke-opacity=".5" stroke-width="${f(S * 0.022)}" stroke-dasharray="${f(S * 0.06)} ${f(S * 0.06)}" d="${arcs}"/>`);
   if (battants) dessus.push(`<path class="bt-porte" data-key="btd" stroke-width="${f(S * 0.035)}" d="${battants}"/>`);
   if (battantsLk) dessus.push(`<path class="bt-porte lk" stroke-width="${f(S * 0.05)}" d="${battantsLk}"/><path class="bt-cle" d="${cles}"/>`);
+  if (X) { const s = X.dessus(fentes, portesHerse); if (s) dessus.push(s); }
   // vue des joueurs : murs, portes et fenêtres redessinés par-dessus le brouillard (son bord doux les couvrirait : la
   // porte fermée devant laquelle se tient un personnage doit se voir) ; ce sont les arêtes d'une case levée seulement
   const brume = showGm ? '' : `<g class="bt-brume">${dessus.slice(debutMurs).join('').replaceAll(' data-key="btd"', '')}</g>`;
@@ -649,21 +667,27 @@ function dessiner(m, e, o) {
     const c = Math.floor((l.x - m.ox) / S), r = Math.floor((l.y - m.oy) / S);
     if (c >= 0 && r >= 0 && c < m.cols && r < m.rows && !A.vu(r * m.cols + c)) continue;
     const txt = G.nom === 'caps' ? String(l.text).toLocaleUpperCase(o.lang === 'en' ? 'en' : 'fr') : String(l.text);
-    // taille : la place libre (l.lw × l.lh cases) et la longueur du texte ; sur deux lignes s'il le faut et si la place
-    // a deux cases de haut ; jamais plus grand que le gabarit de la taille
+    // taille : la place libre (l.lw × l.lh cases) et la longueur du texte ; sur deux lignes s'il le faut, quand c'est
+    // plus grand (une case de haut suffit à deux lignes serrées : « Chambre 4 » d'une petite chambre d'auberge) ; jamais
+    // plus grand que le gabarit de la taille
     const largeurLettre = { topo: 0.72, 'taille-douce': 0.5, enseigne: 0.9, carnet: 0.6, codex: 0.52 }[G.id] || 0.6;
     const max = S * (l.size === 2 ? 0.56 : 0.42), min = S * 0.27;
     const place = (Number(l.lw) || 99) * S * 0.94;
     const taille = (t) => Math.min(max, place / Math.max(1, t.length * largeurLettre));
     let lignes = [txt];
     const mots = txt.split(' ');
-    if (taille(txt) < S * 0.34 && mots.length > 1 && (Number(l.lh) || 1) >= 2) {
+    const deuxMax = ((Number(l.lh) || 1) * S * 0.95) / 2.1; // deux lignes dans la hauteur libre
+    if (taille(txt) < S * 0.34 && mots.length > 1) {
       // coupe au mot qui équilibre le mieux les deux lignes
       let best = null;
       for (let k = 1; k < mots.length; k++) { const a = mots.slice(0, k).join(' '), b = mots.slice(k).join(' '); const lg = Math.max(a.length, b.length); if (!best || lg < best[2]) best = [a, b, lg]; }
-      lignes = [best[0], best[1]];
+      if (Math.min(taille(best[0]), taille(best[1]), deuxMax) > taille(txt)) lignes = [best[0], best[1]];
     }
-    const fs = Math.max(min, Math.min(...lignes.map(taille)));
+    let fs = Math.min(...lignes.map(taille), lignes.length > 1 ? deuxMax : max);
+    // pièce numérotée trop étroite (« Chambre 4 ») : abrégée (« Ch. 4 »), comme sur un plan de jeu
+    const num = fs < S * 0.34 && /^(\p{L}{3,})\s+(\d+)$/u.exec(txt);
+    if (num) { const ab = `${ABREGE[num[1].toLowerCase()] || `${num[1].slice(0, 2)}.`} ${num[2]}`; if (taille(ab) > fs) { lignes = [ab]; fs = taille(ab); } }
+    fs = Math.max(min, fs);
     // vue des joueurs : un nom ne s'écrit que si toute sa place est levée (jamais coupé par le brouillard)
     const demi = (Math.max(...lignes.map((t) => t.length)) * fs * largeurLettre) / 2, haut = (lignes.length * fs * 1.05) / 2;
     let cache = false;

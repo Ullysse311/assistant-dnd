@@ -9,6 +9,7 @@ import { personName, generate as tableMj, seeded } from './_mj-tables.js';
 import { findTable, rollTable } from '../../../shared/gmtables.js';
 import { hashSeed } from '../../../shared/mapgen.js';
 import { RULESETS } from '../../../shared/rulesets.js';
+import { contenuChateau, nomCreature, texteSuggestion } from './_lieu-chateau.js';
 
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
 
@@ -220,12 +221,15 @@ export function reglagesBoutique(variante, taille) {
 
 // ------------------------------------------------------------ tout le contenu
 /**
- * Contenu d'un lieu (reproductible par graine) : { nom, personnel, menu, rumeurs, boutique, attribution }.
- * o : { type, variante, taille, graine, lang, options, tables (tables du MJ) }.
+ * Contenu d'un lieu (reproductible par graine) : { nom, personnel, menu, rumeurs, boutique, attribution } ; un château
+ * ajoute garnison et salles (suggestions pour les pièces notables du plan).
+ * o : { type, variante, taille, graine, lang, options, tables (tables du MJ), pieces (pièces du plan, château) }.
  */
 export function contenuLieu(o = {}) {
   const lang = o.lang === 'en' ? 'en' : 'fr';
   const rng = seeded(hashSeed(`contenu|${o.type}|${o.variante}|${o.taille}|${o.graine}`));
+  // château (chantier lieux-chateau) : seigneur, capitaine, intendant, garnison, salles notables (views/_lieu-chateau.js)
+  if (o.type === 'chateau') return contenuChateau({ ...o, lang }, rng);
   const nom = nomLieu(o.type, o.variante, lang, rng);
   const personnel = personnelLieu(o.type, o.variante, lang, rng, { cour: !!o.options?.cour });
   const menu = o.type === 'taverne' ? menuTaverne(o.variante, o.taille, lang) : [];
@@ -235,8 +239,8 @@ export function contenuLieu(o = {}) {
 }
 
 /**
- * Corps Markdown de la fiche du lieu (privée au MJ). t : traduction ; liens : { cartes: [{ id, nom }], pnj: [{ id, nom }],
- * boutique: { id, titre } } (identifiants des fiches créées, liés par [[entry:…]]).
+ * Corps Markdown de la fiche du lieu (privée au MJ). t : traduction ; liens : { cartes: [{ id, nom, n }], pnj: [{ id, nom }],
+ * boutique: { id, titre } } (identifiants des fiches créées, liés par [[entry:…]] ; n : niveau de la carte).
  */
 export function corpsLieu(c, t, liens = {}) {
   const L = [];
@@ -245,8 +249,21 @@ export function corpsLieu(c, t, liens = {}) {
   L.push(`## ${t('lieu.body.people')}`);
   c.personnel.forEach((p, k) => {
     const id = liens.pnj?.[k]?.id;
-    L.push(`- **${id ? lien(id, p.nom) : p.nom}**, ${p.role.toLocaleLowerCase(c.lang)} — ${p.trait}. _${t('lieu.body.hook')}_ ${p.accroche}.`);
+    const profil = p.srd ? ` _${t('lieu.body.profile')}_ ${nomCreature(p.srd, c.lang)}.` : '';
+    L.push(`- **${id ? lien(id, p.nom) : p.nom}**, ${p.role.toLocaleLowerCase(c.lang)} — ${p.trait}. _${t('lieu.body.hook')}_ ${p.accroche}.${profil}`);
   });
+  if (c.garnison?.length) {
+    L.push('', `## ${t('lieu.body.garrison')}`);
+    for (const g of c.garnison) L.push(`- ${g.n} × ${nomCreature(g.id, c.lang)}`);
+  }
+  if (c.salles?.length) {
+    L.push('', `## ${t('lieu.body.rooms')}`);
+    for (const x of c.salles) {
+      const carte = liens.cartes?.find((k) => k.n === x.n);
+      L.push(`- **${x.nom}**${carte ? ` (${lien(carte.id, carte.nom)})` : ''} — ${texteSuggestion(x, c.lang, t)}`);
+    }
+  }
+  if (c.garnison?.length || c.salles?.length) L.push('', `_${c.attribution}_`);
   if (c.menu.length) {
     L.push('', `## ${t('lieu.body.menu')}`);
     for (const x of c.menu) L.push(`- ${x.nom} — **${x.prix}**`);

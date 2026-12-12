@@ -187,6 +187,7 @@ export const cas = [
       'aide:sauvegardes',
       'aide:cli',
       'aide:carte-ville', // 4.0 (chantier lieux-ville)
+      'aide:carte-chateau', // 4.0 (chantier lieux-chateau)
     ],
     verifie_par: [
       'unit:test/shared/help.test.js',

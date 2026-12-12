@@ -41,7 +41,7 @@ export const SOL_IDS = Object.values(SOLS_PLAN);
 export const solCode = (id) => Object.keys(SOLS_PLAN).find((k) => SOLS_PLAN[k] === id) || '_';
 
 /**
- * Mobilier (≈ 45 objets) : id → { en, fr, w, h (cases), bloque (arrête la vue), forme ('rect' | 'round' | 'flat' : posé
+ * Mobilier (≈ 60 objets) : id → { en, fr, w, h (cases), bloque (arrête la vue), forme ('rect' | 'round' | 'flat' : posé
  * à plat, sous le reste), icone (game-icons.net, CC BY 3.0 : web/icones, crédits dans web/icones/credits.json),
  * lum? [vive, faible] (pieds : lumière propre au Grimoire, allumée par défaut), cat }.
  * @type {Readonly<Record<string, { en: string, fr: string, w: number, h: number, bloque?: boolean, forme: string, icone: string, lum?: [number, number], cat: string }>>}
@@ -98,10 +98,19 @@ export const MOBILIER = Object.freeze({
   mannequin: { en: 'Training dummy', fr: 'Mannequin d’entraînement', w: 1, h: 1, forme: 'round', icone: 'target-dummy', cat: 'dehors' },
   banniere: { en: 'Banner', fr: 'Bannière', w: 1, h: 1, forme: 'flat', icone: 'knight-banner', cat: 'dehors' },
   piano: { en: 'Piano', fr: 'Piano', w: 2, h: 2, forme: 'rect', icone: 'grand-piano', cat: 'salle' },
+  // 4.0 (chantier lieux-chateau) : château et fort
+  ratelier: { en: 'Weapon rack', fr: 'Râtelier d’armes', w: 2, h: 1, forme: 'rect', icone: 'spears', cat: 'chateau' },
+  baliste: { en: 'Ballista', fr: 'Baliste', w: 2, h: 2, forme: 'rect', icone: 'ballista', cat: 'chateau' },
+  herse: { en: 'Portcullis', fr: 'Herse', w: 2, h: 1, forme: 'flat', icone: 'dungeon-gate', cat: 'chateau' },
+  'pont-levis': { en: 'Drawbridge', fr: 'Pont-levis', w: 2, h: 3, forme: 'flat', icone: 'drawbridge', cat: 'chateau' },
+  treuil: { en: 'Winch', fr: 'Treuil', w: 2, h: 1, forme: 'rect', icone: 'gears', cat: 'chateau' },
+  chaines: { en: 'Shackles', fr: 'Chaînes', w: 1, h: 1, forme: 'flat', icone: 'manacles', cat: 'chateau' },
+  cible: { en: 'Archery target', fr: 'Cible', w: 1, h: 1, forme: 'round', icone: 'archery-target', cat: 'chateau' },
+  potager: { en: 'Vegetable bed', fr: 'Carré potager', w: 2, h: 1, forme: 'flat', icone: 'sprout', cat: 'chateau' },
 });
 export const MOBILIER_IDS = Object.keys(MOBILIER);
 /** Familles de mobilier (ordre du choix dans l'éditeur). */
-export const MOBILIER_CATS = ['salle', 'reserve', 'chambre', 'feu', 'temple', 'passage', 'dehors'];
+export const MOBILIER_CATS = ['salle', 'reserve', 'chambre', 'feu', 'temple', 'chateau', 'passage', 'dehors'];
 /** Icônes game-icons citées par le plan (copiées par scripts/icones.mjs avec celles des fiches). */
 export const ICONES_PLAN = Object.freeze([...new Set(Object.values(MOBILIER).map((o) => o.icone))].sort());
 export const ROTS = [0, 90, 180, 270];

@@ -3,7 +3,7 @@
 // Mêmes clés en français et en anglais.
 const fr = {
   'lieu.new': 'Générer un lieu',
-  'lieu.newHint': 'Taverne, auberge, boutique, maison ou temple, prêt à jouer : plan de chaque niveau, personnel, carte des consommations ou stock, rumeurs.',
+  'lieu.newHint': 'Taverne, auberge, boutique, maison, temple ou château, prêt à jouer : plan de chaque niveau, personnel, carte des consommations, stock ou garnison, rumeurs.',
   'lieu.type': 'Type de lieu',
   'lieu.type.taverne': 'Taverne',
   'lieu.type.boutique': 'Boutique',
@@ -69,7 +69,7 @@ const fr = {
 };
 const en = {
   'lieu.new': 'Generate a place',
-  'lieu.newHint': 'Tavern, inn, shop, house or temple, ready to play: a plan for each level, staff, bill of fare or stock, rumors.',
+  'lieu.newHint': 'Tavern, inn, shop, house, temple or castle, ready to play: a plan for each level, staff, bill of fare, stock or garrison, rumors.',
   'lieu.type': 'Kind of place',
   'lieu.type.taverne': 'Tavern',
   'lieu.type.boutique': 'Shop',

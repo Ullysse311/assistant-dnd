@@ -1,8 +1,9 @@
 /* 4.0 (chantier lieux-batiments) : « Générer un lieu » depuis l'écran Carte (MJ seulement).
-   Feuille : type (taverne, boutique, maison, temple), variante, taille, niveaux (cave, étage, cour), graine, nom proposé
+   Feuille : type (taverne, boutique, maison, temple, château), variante, taille, niveaux (cave, étage, cour), graine, nom proposé
    (modifiable), aperçu de chaque niveau dans l'encre de la page, résumé du contenu. Deux sorties :
      « Préparer »      tout est créé privé : une carte par niveau (escaliers et trappes reliés), la fiche du lieu (personnel,
-                       carte des consommations aux prix du SRD 5.2.1, rumeurs), une fiche par PNJ, la boutique et son stock,
+                       carte des consommations aux prix du SRD 5.2.1, rumeurs ; château : garnison et salles notables, dont
+                       la rencontre ou le piège suggérés vont aussi dans la fiche de la salle), une fiche par PNJ, la boutique et son stock,
                        un repère caché au MJ sur le rez-de-chaussée qui mène à la fiche du lieu ;
      « Ouvrir en jeu » la même chose, puis les cartes sont montrées à la table (brouillard plein), les jetons des
                        personnages actifs posés dans la rue devant l'entrée et la vision allumée (lever au passage) : les
@@ -20,6 +21,7 @@ import { generate, modelToData, regenMerge, handmade, hashSeed } from '../../../
 import { decodeMap, cellCenter } from '../../../shared/mapdata.js';
 import { snapToken, playerColor, BOARD_LIMITS } from '../../../shared/board.js';
 import { contenuLieu, corpsLieu, reglagesBoutique } from './_lieu-contenu.js';
+import { nomCreature, texteSuggestion } from './_lieu-chateau.js';
 import { generateShop } from './_marchand-logic.js';
 import { loadPools, SHOPS_KEY } from './_marchand.js';
 import { charsKey } from './_mj-pj.js';
@@ -39,7 +41,9 @@ const nomNiveau = (ctx, nv) => nv.nom || (nv.n === 0 ? ctx.t('plan.floor.ground'
 function champsHtml(ctx, v) {
   const { th } = ctx;
   const seg = (name, opts, cur) => `<div class="seg">${opts.map(([val, label]) => `<label><input type="radio" name="${name}" value="${esc(val)}"${String(val) === String(cur) ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
-  const opts = OPTIONS_TYPE[v.type].map((k) => `<label class="check"><input type="checkbox" name="lo-${k}"${v.options[k] ? ' checked' : ''}><span>${th(k === 'cave' && v.type === 'temple' ? 'lieu.opt.crypte' : 'lieu.opt.' + k)}</span></label>`).join('');
+  // château : souterrains, étages (étage et sommet du donjon), douves et pont-levis
+  const libOpt = (k) => (v.type === 'chateau' ? { cave: 'lieu.opt.souterrains', etage: 'lieu.opt.etages', cour: 'lieu.opt.douves' }[k] : k === 'cave' && v.type === 'temple' ? 'lieu.opt.crypte' : 'lieu.opt.' + k);
+  const opts = OPTIONS_TYPE[v.type].map((k) => `<label class="check"><input type="checkbox" name="lo-${k}"${v.options[k] ? ' checked' : ''}><span>${th(libOpt(k))}</span></label>`).join('');
   return `<fieldset class="field full"><legend>${th('lieu.type')}</legend>${seg('ltype', TYPES_BATIMENT.map((k) => [k, th('lieu.type.' + k)]), v.type)}</fieldset>
     <div class="field"><label for="lieu-var">${th('lieu.var')}</label><select id="lieu-var" name="lvar">${VARIANTES[v.type].map((k) => `<option value="${k}"${k === v.variante ? ' selected' : ''}>${th('lieu.var.' + k)}</option>`).join('')}</select></div>
     <fieldset class="field"><legend>${th('lieu.size')}</legend>${seg('lsize', TAILLES.map((k) => [k, th('lieu.size.' + k)]), v.taille)}</fieldset>
@@ -93,7 +97,7 @@ export function lieuSheet(ctx, env, o = {}) {
     const choix = lire(f);
     const lang = langOf(ctx);
     const res = genererBatiment({ ...choix, lang });
-    const contenu = contenuLieu({ ...choix, options: res.options, lang, tables });
+    const contenu = contenuLieu({ ...choix, options: res.options, lang, tables, pieces: res.pieces });
     cur = { choix, res, contenu };
     if (!nomTouche) nomEl().value = contenu.nom;
     if (!res.niveaux.some((x) => x.n === niveau)) niveau = 0;
@@ -111,6 +115,8 @@ export function lieuSheet(ctx, env, o = {}) {
     const lignes = [th('lieu.content.people', { list: c.personnel.map((p) => `${p.nom} (${p.role.toLocaleLowerCase(lang)})`).join(', ') })];
     if (c.menu.length) lignes.push(th('lieu.content.menu', { n: c.menu.length }));
     if (c.boutique) lignes.push(th('lieu.content.stock', { kind: ctx.t('shop.kind.' + c.boutique.kind) }));
+    if (c.garnison?.length) lignes.push(th('lieu.content.garrison', { n: c.garnison.reduce((s, g) => s + g.n, 0) }));
+    if (c.salles?.length) lignes.push(th('lieu.content.rooms', { n: c.salles.length }));
     if (c.rumeurs.length) lignes.push(th('lieu.content.rumors', { n: c.rumeurs.length }));
     f.querySelector('[data-lieu-contenu]').innerHTML = `<b>${th('lieu.content')}</b><ul class="list tight small">${lignes.map((l) => `<li>${l}</li>`).join('')}</ul>`;
   };
@@ -175,9 +181,15 @@ export async function creerLieu(ctx, ch, o = {}) {
   const lang = langOf(ctx);
   const post = (body) => ctx.api.post(ctx.path('/entries'), body, { queue: false, label: 'note' });
   const res = genererBatiment({ type: ch.type, variante: ch.variante, taille: ch.taille, graine: ch.graine, options: ch.options, b: ED.newSmallId('b'), lang });
-  const c = contenuLieu({ type: res.type, variante: res.variante, taille: res.taille, graine: res.graine, options: res.options, lang, tables: ch.tables || [] });
+  const c = contenuLieu({ type: res.type, variante: res.variante, taille: res.taille, graine: res.graine, options: res.options, lang, tables: ch.tables || [], pieces: res.pieces });
   const nom = ch.nom || c.nom;
   const visibility = o.jouer ? 'group' : 'private';
+  const t = (k, v) => ctx.t(k, v);
+  // château : la rencontre ou le piège suggérés vont dans la fiche de la salle (texte du MJ, jamais montré aux joueurs)
+  for (const x of c.salles || []) {
+    const salle = res.niveaux.find((nv) => nv.n === x.n)?.model.rooms?.find((r) => r.id === x.id);
+    if (salle && !salle.note) salle.note = texteSuggestion(x, lang, t).slice(0, 2000);
+  }
   // 1. une carte par niveau : rez-de-chaussée d'abord (c'est lui que la barre des étages et l'atlas montrent)
   const ordre = [...res.niveaux].sort((a, b) => (a.n === 0 ? -1 : b.n === 0 ? 1 : a.n - b.n));
   const ids = {};
@@ -211,13 +223,13 @@ export async function creerLieu(ctx, ch, o = {}) {
     ctx.store.invalidate(SHOPS_KEY(ctx));
   }
   // 4. fiche du lieu, puis une fiche par personne (liée au lieu), puis le corps du lieu avec ses liens
-  const t = (k, v) => ctx.t(k, v);
-  const liens = { cartes: [...cartes].sort((a, b) => a.n - b.n).map((x) => ({ id: x.id, nom: x.nom })), boutique };
+  const liens = { cartes: [...cartes].sort((a, b) => a.n - b.n).map((x) => ({ id: x.id, nom: x.nom, n: x.n })), boutique };
   const lieuData = { lieu: { type: res.type, variante: res.variante, taille: res.taille, graine: res.graine, b: res.b, cartes: cartes.map((x) => x.id) } };
   const lieu = await post({ type: 'place', title: nom, body: corpsLieu(c, t, liens), visibility: 'private', data: lieuData });
   const pnj = [];
   for (const p of c.personnel) {
-    const body = [`${p.role} — **${t('lieu.body.place')}** [[entry:${lieu.id}|${nom.replace(/[[\]|]/g, '')}]]`, '', `**${t('lieu.body.trait')}** ${p.trait}.`, '', `_${t('lieu.body.hook')}_ ${p.accroche}.`].join('\n');
+    const body = [`${p.role} — **${t('lieu.body.place')}** [[entry:${lieu.id}|${nom.replace(/[[\]|]/g, '')}]]`, '', `**${t('lieu.body.trait')}** ${p.trait}.`, '', `_${t('lieu.body.hook')}_ ${p.accroche}.`,
+      ...(p.srd ? ['', `**${t('lieu.body.profile')}** ${nomCreature(p.srd, lang)}`] : [])].join('\n');
     const e = await post({ type: 'npc', title: p.nom, body, visibility: 'private' });
     pnj.push({ id: e.id, nom: p.nom });
   }
