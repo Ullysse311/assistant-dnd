@@ -124,6 +124,11 @@ function monter(L, O, p, t, c, r, rot, id, nom, o = {}) {
   if (it) { const b = O.boite(it); for (let y = b.r; y < b.r + b.h; y++) for (let x = b.c; x < b.c + b.w; x++) L.garde[O.idx(L, x, y)] = 1; }
   return it;
 }
+/** Premier emplacement qui convient parmi des candidats [c, r, rot] (l'autre niveau reprend celui-là). */
+function monterSur(L, O, p, t, cands, id, nom) {
+  for (const [c, r, rot] of cands) { const it = monter(L, O, p, t, c, r, rot, id, nom); if (it) return it; }
+  return null;
+}
 /** Meurtrières : une fente au milieu de chaque côté demandé (deux sur un long côté) quand la pièce y touche la maçonnerie. */
 function meurtrieres(L, O, p, cotes) {
   for (const s of cotes) {
@@ -428,7 +433,8 @@ function planChateauFort(ctx, O, T) {
       t.esc = monter(L, O, t.p, 'escalier', c, t.cy - 1, 0, `vers1${lettres[nl]}`, T.etage);
       if (t.esc) { t.id = lettres[nl]; nl++; }
     }
-    esc.garde = monter(L, O, garde1, 'escalier', gc - 2, y1 - 1, 0, `vers1${lettres[nl]}`, T.salleArmes);
+    // couché sur la rangée du fond : jamais devant la porte du passage ici, ni devant celle du chemin de ronde à l'étage
+    esc.garde = monterSur(L, O, garde1, 'escalier', [[gc - 2, y1 - 1, 90], [gc - 2, y1 + 1, 90]], `vers1${lettres[nl]}`, T.salleArmes);
     if (esc.garde) { esc.gardeId = lettres[nl]; nl++; }
   }
   // 8. mobilier
@@ -566,7 +572,7 @@ function etageChateau(ctx, O, T) {
   if (esc0.donjon) monter(L, O, cabinet, 'escalier', exUp, I.y + I.h - 2, 0, 'vers0', T.salleBasse);
   monter(L, O, cabinet, 'escalier', m ? I.x : I.x + I.w - 1, I.y + I.h - 2, 0, 'vers2', T.sommet);
   for (const t of Object.values(C.tours)) if (t.esc) monter(L, O, t.p1, 'escalier', t.esc.c, t.esc.r, 0, `vers0${t.id}`, T.cour);
-  if (esc0.garde) monter(L, O, armes, 'escalier', gc - 2, y1 - 1, 0, `vers0${esc0.gardeId}`, T.corpsGarde);
+  if (esc0.garde) monter(L, O, armes, 'escalier', esc0.garde.c, esc0.garde.r, esc0.garde.rot || 0, `vers0${esc0.gardeId}`, T.corpsGarde);
   // mobilier : appartements (lit, cheminée, tapis, armoire, coffre), cabinet (bureau, bibliothèque, coffre du trésor)
   const lit = O.leLong(L, chambre, 'lit', 'n', O.ordreBord(chambre.w, 1, !m).slice(1));
   O.contreMur(L, chambre, 'cheminee', m ? 'w' : 'e', 1) || O.garnir(L, R, chambre, ['cheminee'], 'nsew');
@@ -914,7 +920,11 @@ function planCitadelle(ctx, O, T) {
     }
     esc.garde = monter(L, O, garde1, 'escalier', gc - 2, y1 - 2, 0, 'vers1', T.salleHerse);
   }
-  if (cave) esc.cave = monter(L, O, cdt, 'escalier', m ? cdt.x + cdt.w - 1 : cdt.x, cdt.y, 0, 'vers-1', T.souterrains);
+  if (cave) {
+    // dans un angle du fond du logis (pas devant sa porte) ; le magasin souterrain le reprend au même endroit
+    const xa = m ? cdt.x + cdt.w - 1 : cdt.x, xb = m ? cdt.x : cdt.x + cdt.w - 1;
+    esc.cave = monterSur(L, O, cdt, 'escalier', [[xa, cdt.y, 0], [xb, cdt.y, 0], [xa, cdt.y + 1, 0], [xb, cdt.y + 1, 0]], 'vers-1', T.souterrains);
+  }
   // mobilier
   for (let r = dortoir.y; r + 2 <= dortoir.y + dortoir.h; r += 2) { O.poser(L, dortoir, 'lits-superposes', m ? dortoir.x + dortoir.w - 1 : dortoir.x, r); O.poser(L, dortoir, 'coffre', m ? dortoir.x + dortoir.w - 2 : dortoir.x + 1, r); }
   O.garnir(L, R, dortoir, ['ratelier', 'brasero'], 'ns');
@@ -1018,9 +1028,9 @@ function souterrainsCitadelle(ctx, O, T) {
   porteEntre(L, O, R, citerne, couloir, 'd') || porteEntre(L, O, R, citerne, mag, 'd');
   for (const c of cachots) porteEntre(L, O, R, c, couloir, 'l');
   porteIci(L, O, tunnel, tc, cdt.y - 1, tc, cdt.y, 's');
-  const ex = m ? cdt.x + cdt.w - 1 : cdt.x;
-  O.depart(L, m ? ex - 1 : ex + 1, cdt.y);
-  monter(L, O, mag, 'escalier', ex, cdt.y, 0, 'vers0', T.commandant);
+  const sc = C.esc.cave || { c: m ? cdt.x + cdt.w - 1 : cdt.x, r: cdt.y };
+  O.depart(L, sc.c > cdt.x ? sc.c - 1 : sc.c + 1, sc.r);
+  monter(L, O, mag, 'escalier', sc.c, sc.r, 0, 'vers0', T.commandant);
   monter(L, O, tunnel, 'echelle', tc, ye, 0, 'vers0b', T.tunnel);
   monter(ctx.niveaux[0], O, null, 'trappe', tc, ye, 0, 'vers-1b', T.tunnel, { gm: true });
   O.garnir(L, R, mag, ['tonneau', 'tonneau', 'tonneau', 'caisse', 'caisse', 'caisse', 'sac', 'tonneau', 'coffre'], 'nsew');
@@ -1058,6 +1068,23 @@ function vueDessous(ctx) {
   }
 }
 
+/**
+ * Filet de sécurité : un escalier, une échelle ou une trappe (`vers<n>…`) sans passage qui lui réponde sur l'autre
+ * niveau (`vers<ce niveau>…`, cases communes) est retiré : jamais un escalier qui ne mène nulle part.
+ */
+function apparier(ctx, O) {
+  const recouvre = (A, B) => A.c < B.c + B.w && B.c < A.c + A.w && A.r < B.r + B.h && B.r < A.r + A.h;
+  const vers = (it) => /^vers(-?\d+)[a-z]?$/.exec(String(it.id || ''));
+  for (const [n, L] of Object.entries(ctx.niveaux)) {
+    L.items = L.items.filter((it) => {
+      const m = vers(it);
+      if (!m) return true;
+      const autre = ctx.niveaux[m[1]];
+      return !!autre && autre.items.some((x) => { const k = vers(x); return k && k[1] === String(n) && recouvre(O.boite(it), O.boite(x)); });
+    });
+  }
+}
+
 /** Plan d'un château (appelé par genererBatiment de shared/lieux.js avec ses outils). */
 export function planChateau(ctx, O) {
   const T = NOMS_CHATEAU[ctx.P.lang === 'en' ? 'en' : 'fr'];
@@ -1065,6 +1092,7 @@ export function planChateau(ctx, O) {
   if (v === 'manoir') planManoir(ctx, O, T);
   else if (v === 'citadelle') planCitadelle(ctx, O, T);
   else planChateauFort(ctx, O, T);
+  apparier(ctx, O);
   vueDessous(ctx);
   // enceinte (dans plan.etage.enc) : le dessin y lit le dedans (cour) et le dehors (créneaux, parapets)
   const { K } = ctx;
