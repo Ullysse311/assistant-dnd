@@ -7,12 +7,12 @@ dialog.sheet { border: 0; padding: 0; margin: auto auto 0; width: 100%; max-widt
 /* feuille du bas : poignée visible ; glisser vers le bas ferme, vers le haut passe en plein écran (core/dom.js) */
 dialog.sheet .sheet-h { position: relative; }
 dialog.sheet .sheet-grip { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 18px; border: 0; padding: 0; background: none; cursor: grab; touch-action: none; }
-dialog.sheet .sheet-grip::before { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 4px; border-radius: 4px; background: color-mix(in srgb, var(--muted) 55%, var(--surface)); }
+dialog.sheet .sheet-grip::before { content: ""; position: absolute; left: 14px; right: 14px; top: 6px; height: 4px; border-radius: var(--r-2); background: color-mix(in srgb, var(--muted) 55%, var(--surface)); }
 dialog.sheet.full { max-height: 100dvh; height: 100dvh; border-radius: 0; }
 dialog.sheet.dragging { transition: none; animation: none; }
 dialog.sheet:not([open]) { display: none; }
 dialog.sheet::backdrop { background: rgb(10 8 6 / .5); }
-dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
+dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: var(--dur-1); }
 @keyframes up { from { transform: translateY(30px); opacity: .4; } }
 @media (min-width: 720px) {
   dialog.sheet { margin: auto; width: min(580px, calc(100vw - 48px)); border-radius: var(--sheet-radius); max-height: 86dvh; border: var(--border); box-shadow: var(--elev-2), 0 24px 60px rgb(0 0 0 / .25); }
@@ -20,10 +20,10 @@ dialog.sheet.out { opacity: 0; transform: translateY(20px); transition: .15s; }
   dialog.sheet.full { max-height: 86dvh; height: auto; border-radius: var(--sheet-radius); }
   dialog.sheet.wide { width: min(900px, calc(100vw - 48px)); }
 }
-.sheet-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 12px 10px 20px; border-bottom: 1px solid var(--line); }
-.sheet-h h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 1.2rem; }
-.sheet-b { padding: 16px 20px; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
-.sheet-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.sheet-h { display: flex; align-items: center; justify-content: space-between; gap: var(--esp-2); padding: var(--esp-4) var(--esp-3) var(--esp-2) var(--esp-4); border-bottom: 1px solid var(--line); }
+.sheet-h h2 { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; font-size: var(--t-l); }
+.sheet-b { padding: var(--esp-4) var(--esp-4); overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+.sheet-f { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--esp-2); padding: var(--esp-3) var(--esp-4) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .sheet-f .danger:first-child { margin-right: auto; }
 
 /* ---- Atelier (3.0) : la feuille est une page posée au-dessus de tout (profondeur 4), dans la matière de la famille */

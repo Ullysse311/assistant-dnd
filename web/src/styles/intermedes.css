@@ -1,23 +1,23 @@
 /* 2.4 (lot 3, J1) : intermèdes entre les sorties (views/intermedes.js) */
 .dt-view { gap: var(--gap); }
-.dt-sec h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 6px; }
-.dt-sec > summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; min-height: 40px; }
+.dt-sec h2 { display: flex; align-items: baseline; gap: var(--esp-2); margin: 0 0 var(--esp-1); }
+.dt-sec > summary { cursor: pointer; display: flex; align-items: baseline; gap: var(--esp-2); min-height: 40px; }
 .dt-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
-.dt-card { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
+.dt-card { display: grid; gap: var(--esp-1); padding: var(--esp-3) 0; border-top: 1px solid var(--line); }
 .dt-card:first-child { border-top: 0; }
-.dt-top { gap: 8px; align-items: flex-start; }
-.dt-t { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.dt-top { gap: var(--esp-2); align-items: flex-start; }
+.dt-t { display: inline-flex; align-items: center; gap: var(--esp-2); min-width: 0; overflow-wrap: anywhere; }
 .dt-t .ic { flex: none; width: 1.15rem; height: 1.15rem; color: var(--brand); }
 .dt-detail, .dt-note, .dt-ask, .dt-gmnote { margin: 0; overflow-wrap: anywhere; }
 .dt-note { color: var(--muted); font-style: italic; }
-.dt-gmnote { padding: 6px 10px; border-left: 3px solid var(--brand); background: var(--surface2); border-radius: 0 8px 8px 0; }
-.dt-bar { height: 8px; border-radius: 99px; background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
+.dt-gmnote { padding: var(--esp-1) var(--esp-2); border-left: 3px solid var(--brand); background: var(--surface2); border-radius: 0 var(--r-3) var(--r-3) 0; }
+.dt-bar { height: 8px; border-radius: var(--r-plein); background: var(--surface2); border: 1px solid var(--line); overflow: hidden; }
 .dt-bar i { display: block; height: 100%; background: var(--brand); }
-.dt-btns { gap: 8px; margin-top: 4px; }
-.dt-plan { margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); line-height: 1.5; }
+.dt-btns { gap: var(--esp-2); margin-top: var(--esp-1); }
+.dt-plan { margin: var(--esp-1) 0 2px; padding: var(--esp-2) var(--esp-2); border-radius: var(--r-3); background: var(--surface2); border: 1px solid var(--line); line-height: 1.5; }
 .dt-plan:empty { display: none; }
-.dt-rules > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-height: 40px; }
-.dt-rlist { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
-.dt-rlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
+.dt-rules > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--esp-2); min-height: 40px; }
+.dt-rlist { list-style: none; margin: var(--esp-2) 0; padding: 0; display: grid; gap: var(--esp-1); }
+.dt-rlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--esp-2); align-items: baseline; }
 .dt-rlist li small { grid-column: 1 / -1; }
 .field[hidden] { display: none; }

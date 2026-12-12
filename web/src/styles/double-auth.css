@@ -1,42 +1,42 @@
 /* 2.7 (A4) : double authentification et clés d'accès (Réglages → Connexion et sécurité, écran d'activation obligatoire,
    2e temps de la connexion, administration). */
-.mfa-status p { margin: 0 0 4px; }
+.mfa-status p { margin: 0 0 var(--esp-1); }
 .mfa-status .pill { white-space: normal; }
-.mfa-state { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 8px; }
+.mfa-state { display: flex; align-items: flex-start; gap: var(--esp-1); margin: 0 0 var(--esp-2); }
 .mfa-state.ok .ic { color: var(--ok); flex: none; margin-top: 2px; }
-.mfa-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 14px; }
+.mfa-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--esp-3); }
 .mfa-steps > li { min-width: 0; overflow-wrap: anywhere; }
 .mfa-steps > li::marker { font-weight: 700; }
 /* QR code : fond blanc imposé par le dessin (lecteurs de QR code), cadre aux couleurs du thème */
-.mfa-qr { width: min(240px, 100%); margin: 10px 0; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
+.mfa-qr { width: min(240px, 100%); margin: var(--esp-2) 0; padding: var(--esp-2); background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
 .mfa-qr svg { display: block; width: 100%; height: auto; }
-.mfa-secret code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; font-size: 1rem; }
-.mfa-confirm { margin-top: 8px; }
-.mfa-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.35rem; letter-spacing: .14em; min-height: 48px; width: 100%; max-width: 16ch; }
+.mfa-secret code { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: .06em; font-size: var(--t-m); }
+.mfa-confirm { margin-top: var(--esp-2); }
+.mfa-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--t-xl); letter-spacing: .14em; min-height: 48px; width: 100%; max-width: 16ch; }
 .mfa-step .mfa-code { max-width: none; text-align: center; }
-.mfa-step h2 { display: flex; align-items: center; gap: 8px; }
-.mfa-step .btn.block + .btn.block { margin-top: 8px; }
-.mfa-step-alt { justify-content: space-between; gap: 8px; margin-top: 4px; }
+.mfa-step h2 { display: flex; align-items: center; gap: var(--esp-2); }
+.mfa-step .btn.block + .btn.block { margin-top: var(--esp-2); }
+.mfa-step-alt { justify-content: space-between; gap: var(--esp-2); margin-top: var(--esp-1); }
 .mfa-step-alt .btn { min-height: 44px; }
-.mfa-or { display: flex; align-items: center; gap: 10px; margin: 6px 0; color: var(--on-muted); font-size: .9rem; }
+.mfa-or { display: flex; align-items: center; gap: var(--esp-2); margin: var(--esp-1) 0; color: var(--on-muted); font-size: var(--t-s); }
 .mfa-or::before, .mfa-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .mfa-codes { align-items: flex-start; }
 .mfa-codes .grow { min-width: 0; }
-.mfa-codelist { list-style: decimal-leading-zero; margin: 8px 0; padding-left: 2.4em; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 4px 16px; }
-.mfa-codelist code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.05rem; letter-spacing: .04em; color: var(--ink); background: var(--surface2); border-radius: 6px; padding: 2px 6px; }
-.mfa-keys li { flex-wrap: wrap; gap: 6px; }
+.mfa-codelist { list-style: decimal-leading-zero; margin: var(--esp-2) 0; padding-left: 2.4em; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: var(--esp-1) var(--esp-4); }
+.mfa-codelist code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: var(--t-m); letter-spacing: .04em; color: var(--ink); background: var(--surface2); border-radius: var(--r-2); padding: 2px var(--esp-1); }
+.mfa-keys li { flex-wrap: wrap; gap: var(--esp-1); }
 .mfa-keys .t .ic { vertical-align: -3px; }
-.mfa-key-acts { flex-wrap: wrap; gap: 6px; }
+.mfa-key-acts { flex-wrap: wrap; gap: var(--esp-1); }
 .mfa-key-acts .btn, .mfa-users .btn { min-height: 44px; }
-.mfa-users li { flex-wrap: wrap; gap: 6px; }
-.mfa-pills { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mfa-users li { flex-wrap: wrap; gap: var(--esp-1); }
+.mfa-pills { display: inline-flex; flex-wrap: wrap; gap: var(--esp-1); margin-top: var(--esp-1); }
 .mfa-pills .pill { white-space: normal; }
-.mfa-force .card { gap: 12px; }
-.mfa-force h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
-.mfa-force .sec h3 { display: flex; align-items: center; gap: 6px; }
-.mfa-force-f { gap: 8px; margin-top: 8px; }
+.mfa-force .card { gap: var(--esp-3); }
+.mfa-force h2 { display: flex; align-items: center; gap: var(--esp-2); margin: 0; }
+.mfa-force .sec h3 { display: flex; align-items: center; gap: var(--esp-1); }
+.mfa-force-f { gap: var(--esp-2); margin-top: var(--esp-2); }
 .mfa-force-f .btn { min-height: 44px; }
-.mfa-sheet .intro p { margin: 0 0 8px; }
+.mfa-sheet .intro p { margin: 0 0 var(--esp-2); }
 @media (min-width: 720px) {
   .mfa-setup { max-width: 640px; }
 }

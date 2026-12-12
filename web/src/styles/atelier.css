@@ -26,5 +26,5 @@
 .at-in .bar + .bar { margin-top: var(--esp-2); }
 .at-in .kv { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .at-orn { align-items: center; gap: var(--esp-4); }
-.at-grave { font-size: 2rem; font-weight: 700; color: var(--bg-ink); }
+.at-grave { font-size: var(--t-3xl); font-weight: 700; color: var(--bg-ink); }
 .at-in .c-vide { padding: var(--esp-4) var(--esp-3); }

@@ -11,12 +11,12 @@
 .fd-col > * { margin: 0; }
 .fd-col > .fd-rollmode { margin: 0; }
 /* pavé de PV compact : une ligne de saisie, des touches plus basses (la colonne du combat fait un tiers de l'écran) */
-.fd-col-combat .esp-hpblock { gap: 8px; }
-.fd-col-combat .esp-hpform { grid-template-columns: minmax(3.5rem, 4.5rem) repeat(3, minmax(0, 1fr)); gap: 4px; }
-.fd-col-combat .esp-hpform input { min-height: 40px; font-size: 1.05rem; padding: 6px 4px; }
-.fd-col-combat .esp-hpform .btn { min-height: 40px; padding: 0 6px; gap: 4px; font-size: var(--fs-1, .92rem); }
-.fd-col-combat .hp-keys.hp-compact { gap: 4px; }
-.fd-col-combat .hp-compact .hp-k { min-height: 36px; font-size: 1rem; }
+.fd-col-combat .esp-hpblock { gap: var(--esp-2); }
+.fd-col-combat .esp-hpform { grid-template-columns: minmax(3.5rem, 4.5rem) repeat(3, minmax(0, 1fr)); gap: var(--esp-1); }
+.fd-col-combat .esp-hpform input { min-height: 40px; font-size: var(--t-m); padding: var(--esp-1) var(--esp-1); }
+.fd-col-combat .esp-hpform .btn { min-height: 40px; padding: 0 var(--esp-1); gap: var(--esp-1); font-size: var(--fs-1, .92rem); }
+.fd-col-combat .hp-keys.hp-compact { gap: var(--esp-1); }
+.fd-col-combat .hp-compact .hp-k { min-height: 36px; font-size: var(--t-m); }
 .fd-col-combat .esp-toggles .chip, .fd-col-combat .esp-toggles .btn { min-height: 40px; }
 /* tuiles et listes resserrées dans une colonne étroite */
 .fd-col .esp-kv { grid-template-columns: repeat(3, minmax(0, 1fr)); }

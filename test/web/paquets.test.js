@@ -213,8 +213,10 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
     assert.deepEqual(m.noyau.js, b.noyau);
     assert.ok(m.vues.carte.js[0].startsWith('chunks/carte-'));
     assert.ok(m.textes.fr.socle && m.textes.en.socle && m.textes.fr.noyau);
-    assert.deepEqual(m.themes.registre, [], 'le thème de index.html est dans app.css');
-    assert.equal(m.themes.tobin.length, 1);
+    // 4.0 (socle-v4) : plus de feuilles de thèmes ; l'apparence par défaut a ses jetons dans app.css et sa feuille de
+    // personnalité (matière, gestes) en un morceau chargé à la demande
+    assert.equal(m.apparences.topo.length, 1);
+    assert.ok(m.apparences.topo[0].startsWith('chunks/apparence-topo-perso-'), m.apparences.topo[0]);
     // amorce : en tête de page, mise en cache hors ligne, elle connaît les textes du socle et le noyau
     const am = /<script src="dist\/(chunks\/amorce-[A-Z0-9]{8}\.js)" async><\/script>/.exec(html);
     assert.ok(am && html.indexOf(am[0]) < html.indexOf('rel="stylesheet"'), 'amorce avant les feuilles');

@@ -3,14 +3,14 @@
    (--or, --brand, --ink, --surface) : un rendu dans les huit familles, de jour comme de nuit, contrastes AA. */
 
 /* en-tête : grand portrait encadré, ruban du niveau, emblème de la classe */
-.fss-h-pt { position: relative; flex: none; display: inline-grid; padding-bottom: 8px; }
+.fss-h-pt { position: relative; flex: none; display: inline-grid; padding-bottom: var(--esp-2); }
 .fd-fiche-h .fss-h-pt .pt.esp-plg { width: 72px; height: 72px; --pt-e: 4px; }
 @media (min-width: 900px) { .fd-fiche-h .fss-h-pt .pt.esp-plg { width: 88px; height: 88px; --pt-e: 5px; } }
 .fss-ruban { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; z-index: 1;
-  padding: 1px 9px 2px; font: 700 var(--fs-0, .75rem)/1.25 var(--font-title, inherit); letter-spacing: .02em;
+  padding: 1px var(--esp-2) 2px; font: 700 var(--fs-0, .75rem)/1.25 var(--font-title, inherit); letter-spacing: .02em;
   color: var(--ink); background: color-mix(in oklch, var(--surface) 82%, var(--or)); border: 1px solid color-mix(in oklch, var(--or) 60%, var(--ink));
-  border-radius: 3px; box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 30%, transparent);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%, 5px 50%); padding-inline: 11px; }
+  border-radius: var(--r-1); box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 30%, transparent);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 50%, 100% 100%, 0 100%, 5px 50%); padding-inline: var(--esp-3); }
 .fss-ruban[data-cadre="or"], .fss-ruban[data-cadre="enlumine"] { background: color-mix(in oklch, var(--surface) 62%, var(--or)); }
 .fss-emb { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .3em; color: inherit; } /* la couleur du texte de la ligne : lisible sur tous les fonds (en-tête sombre de l’antre) */
 
@@ -36,6 +36,6 @@
 @media (forced-colors: active) { .view-fiche li[data-rarity], .view-sac li[data-rarity] { box-shadow: inset 4px 0 0 CanvasText; background-image: none; } }
 
 /* harmonisation : une gemme par place */
-.fss-harmo { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; margin-inline-end: 8px; }
-.fss-harmo i { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid color-mix(in oklch, var(--brand) 70%, var(--ink)); border-radius: 2px; background: transparent; }
+.fss-harmo { display: inline-flex; gap: var(--esp-1); align-items: center; margin-inline-start: auto; margin-inline-end: var(--esp-2); }
+.fss-harmo i { width: 11px; height: 11px; transform: rotate(45deg); border: 1.5px solid color-mix(in oklch, var(--brand) 70%, var(--ink)); border-radius: var(--r-1); background: transparent; }
 .fss-harmo i.on { background: var(--brand); box-shadow: 0 0 6px color-mix(in oklch, var(--brand) 55%, transparent); }

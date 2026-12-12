@@ -1,10 +1,10 @@
 /* 3.1 (lot 7, IA6) : Claude qui voit l'écran : écran donné à l'assistant (vue Claude) et cartes « Appliquer ». */
-.ia6-screen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface2); }
+.ia6-screen { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin: 0 0 var(--esp-3); padding: var(--esp-2) var(--esp-2) var(--esp-2) var(--esp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface2); }
 .ia6-screen .ia6-what { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .ia6-screen details { flex: 1 1 100%; min-width: 0; }
 .ia6-screen summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
-.ia6-pre { margin: 6px 0 0; padding: 8px 10px; max-height: 40dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
-.ia6-props { display: grid; gap: 8px; margin-top: 10px; }
-.ia6-card { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: var(--radius); background: var(--surface); }
+.ia6-pre { margin: var(--esp-1) 0 0; padding: var(--esp-2) var(--esp-2); max-height: 40dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--t-xs); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--ink); }
+.ia6-props { display: grid; gap: var(--esp-2); margin-top: var(--esp-2); }
+.ia6-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); padding: var(--esp-2) var(--esp-3); border: 1px solid var(--line); border-left: 3px solid var(--brand); border-radius: var(--radius); background: var(--surface); }
 .ia6-card .ia6-cmd { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .ia6-card .ia6-prev { flex: 1 1 100%; margin: 0; }

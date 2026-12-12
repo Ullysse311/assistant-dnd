@@ -1,27 +1,27 @@
 /* 2.6 (A14) : modules activables par campagne et vocabulaire (Réglages → Modules, page « module désactivé »). */
-.mod-presets { display: grid; gap: 8px; grid-template-columns: 1fr; }
-.mod-preset { display: flex; flex-direction: column; align-items: stretch; gap: 4px; min-height: 44px; height: auto; padding: 10px 12px; text-align: left; white-space: normal; }
-.mod-preset-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.mod-presets { display: grid; gap: var(--esp-2); grid-template-columns: 1fr; }
+.mod-preset { display: flex; flex-direction: column; align-items: stretch; gap: var(--esp-1); min-height: 44px; height: auto; padding: var(--esp-2) var(--esp-3); text-align: left; white-space: normal; }
+.mod-preset-t { display: flex; align-items: center; flex-wrap: wrap; gap: var(--esp-1); }
 .mod-preset small { display: block; color: var(--on-muted); font-weight: 400; overflow-wrap: anywhere; }
 .mod-preset.on { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
-.mod-count { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--on-muted); }
+.mod-count { display: flex; align-items: center; gap: var(--esp-1); margin: 0; color: var(--on-muted); }
 .mod-group { min-width: 0; }
 .mod-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.mod-row .check { min-height: 44px; align-items: flex-start; padding-block: 6px; }
+.mod-row .check { min-height: 44px; align-items: flex-start; padding-block: var(--esp-1); }
 .mod-row .check input { margin-top: 1px; }
 .mod-row .check > span { min-width: 0; overflow-wrap: anywhere; }
-.mod-row.child { padding-left: 22px; }
+.mod-row.child { padding-left: var(--esp-5); }
 .mod-row.off .check > span { color: var(--on-muted); }
 .mod-voc-row { min-width: 0; }
-.mod-voc-pair { display: grid; gap: 8px; grid-template-columns: 1fr; }
+.mod-voc-pair { display: grid; gap: var(--esp-2); grid-template-columns: 1fr; }
 .mod-voc-pair .field { min-width: 0; }
 .mod-voc-pair input { width: 100%; min-height: 44px; }
-.mod-offpage { display: grid; gap: 8px; }
-.mod-offpage h2 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.mod-offpage { display: grid; gap: var(--esp-2); }
+.mod-offpage h2 { display: flex; align-items: center; gap: var(--esp-2); margin: 0; }
 .mod-offpage p { margin: 0; }
-.mod-offpage .row { flex-wrap: wrap; gap: 8px; }
+.mod-offpage .row { flex-wrap: wrap; gap: var(--esp-2); }
 @media (min-width: 720px) {
   .mod-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mod-voc-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mod-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .mod-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--esp-4); }
 }

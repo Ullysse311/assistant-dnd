@@ -253,7 +253,7 @@ def t_lumiere(b):
     ctx.close()
 
 
-@test('mouvement : plus de décor derrière les titres (4.0), titre qui s’efface au défilement, version fixe', real=True)
+@test('mouvement : plus de décor derrière les titres (4.0), en-tête qui se replie au défilement, version fixe', real=True)
 def t_tableau(b):
     # 4.0 (socle-v4, contrat §1.2) : le tableau en plans superposés (VP18) derrière les titres est retiré ; aucun espace
     # n'en pose ; le titre s'efface toujours en douceur au défilement
@@ -262,14 +262,15 @@ def t_tableau(b):
     for space, path in [('soir', ''), ('perso', '/fiche'), ('compagnie', '/wiki'), ('marches', '/expeditions'), ('plus', '/settings')]:
         go(p, f'#/c/{c}{path}'); settle(p, 700)
         assert p.locator('#view .mvt-tableau').count() == 0, (space, p.evaluate('location.hash'))
-    # défilement : le titre s'efface en douceur (animation liée au défilement), il revient en haut
+    # défilement (4.0) : l'en-tête se replie quand on descend et revient quand on remonte ; le titre reste lisible
     go(p, f'#/c/{c}/wiki'); settle(p, 700)
     h1 = "getComputedStyle(document.querySelector('#view .view-h h1, #view h1')).opacity"
-    assert float(p.evaluate(h1)) > 0.95
+    replie = "document.getElementById('top').hasAttribute('data-replie')"
+    assert float(p.evaluate(h1)) > 0.95 and not p.evaluate(replie)
     p.mouse.wheel(0, 400); settle(p, 600)
-    assert float(p.evaluate(h1)) < 0.9, p.evaluate(h1)
+    assert p.evaluate(replie), 'en-tête replié au défilement'
     p.mouse.wheel(0, -2000); settle(p, 600)
-    assert float(p.evaluate(h1)) > 0.95
+    assert not p.evaluate(replie) and float(p.evaluate(h1)) > 0.95
     clean(p); assert_clean(p, 'mouvement tableau')
     ctx.close()
     # préférence de l'appareil : le titre ne s'efface pas

@@ -2,11 +2,11 @@
    l'en-tête : encres --bg-*. Au téléphone, le fil n'apparaît qu'à partir de trois maillons (fiche ou écran de second
    rang ouvert) ; au PC (≥ 900 px), dès deux quand le premier maillon est un hub (Compagnie, MJ : data-hub) — ailleurs,
    deux maillons répéteraient la barre des espaces et les onglets. */
-.crumbs { min-width: 0; padding: 0 4px 2px; color: var(--bg-muted); font-size: var(--fs-0); }
+.crumbs { min-width: 0; padding: 0 var(--esp-1) 2px; color: var(--bg-muted); font-size: var(--fs-0); }
 .crumbs ol { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; min-width: 0; overflow: hidden; white-space: nowrap; }
 .crumbs li { display: inline-flex; align-items: center; gap: 2px; min-width: 0; flex: 0 1 auto; }
 .crumbs li:last-child { flex: 0 1 auto; min-width: 2.5em; }
-.crumbs a, .crumbs span[aria-current] { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 6px 4px; border-radius: 6px; }
+.crumbs a, .crumbs span[aria-current] { display: inline-block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: var(--esp-1) var(--esp-1); border-radius: var(--r-2); }
 .crumbs a { color: var(--bg-muted); text-decoration: underline; text-decoration-color: color-mix(in oklch, var(--bg-muted) 40%, transparent); text-underline-offset: 3px; }
 .crumbs a:hover { color: var(--bg-ink); text-decoration-color: currentColor; }
 .crumbs span[aria-current] { color: var(--bg-ink); font-weight: 700; }
@@ -20,5 +20,5 @@
 }
 /* « Tout » : dernier onglet d'un espace à hub (Compagnie, MJ) */
 .stab-tout .ic, .rail-s-tout .ic { width: 1.05rem; height: 1.05rem; flex: none; }
-.rail-s-tout { gap: 8px; }
+.rail-s-tout { gap: var(--esp-2); }
 @media print { .crumbs { display: none; } }

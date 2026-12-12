@@ -25,12 +25,12 @@
    sombre ; la cire suit --cire (= --seal, l'accent du thème). */
 .c-cachet { display: inline-grid; place-items: center; width: 56px; aspect-ratio: 1; flex: none;
   border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
-  color: oklch(.97 .02 80); font-family: var(--font-sc); font-size: 1.4rem; font-weight: 700; line-height: 1;
+  color: oklch(.97 .02 80); font-family: var(--font-sc); font-size: var(--t-xl); font-weight: 700; line-height: 1;
   background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--cire) 70%, white) 0, color-mix(in oklch, var(--cire) 80%, black) 45%, color-mix(in oklch, var(--cire) 55%, black) 100%);
   box-shadow: inset 0 0 0 4px color-mix(in oklch, var(--cire) 55%, black), inset 0 0 0 5px color-mix(in oklch, var(--cire) 60%, white),
     0 2px 3px color-mix(in oklch, var(--ombre) 40%, transparent);
   text-shadow: 0 -1px 0 oklch(0 0 0 / .45); }
-.c-cachet.sm { width: 32px; font-size: .9rem; box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--cire) 55%, black), 0 1px 2px color-mix(in oklch, var(--ombre) 40%, transparent); }
+.c-cachet.sm { width: 32px; font-size: var(--t-s); box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--cire) 55%, black), 0 1px 2px color-mix(in oklch, var(--ombre) 40%, transparent); }
 
 /* graisse qui respire : le titre s'épaissit d'un rien au survol ou au focus (contour du glyphe, pas de changement de
    largeur, donc rien ne bouge autour) */

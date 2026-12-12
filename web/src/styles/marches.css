@@ -3,12 +3,12 @@
    Cibles de 44 px (boutons, cases), aucun libellé sous 13 px, couleurs dérivées des jetons du thème. */
 
 /* ---- écran du MJ : groupe du soir */
-.mj-panel .card-h .mh-ptools { gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mj-panel .card-h .mh-ptools { gap: var(--esp-1); flex-wrap: wrap; justify-content: flex-end; }
 .mh-ptools .btn.sm, .mh-ptools .iconbtn.sm { min-height: 44px; }
 .mh-ptools .iconbtn.sm { min-width: 44px; }
-.mh-psrc { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); }
-.mh-pg + .mh-pg { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
-.mh-pgh { font-size: var(--fs-1, 14px); margin: 0 0 6px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.mh-psrc { display: flex; align-items: center; gap: var(--esp-1); margin: 0; color: var(--muted); }
+.mh-pg + .mh-pg { margin-top: var(--esp-1); padding-top: var(--esp-1); border-top: 1px dashed var(--line); }
+.mh-pgh { font-size: var(--fs-1, 14px); margin: 0 0 var(--esp-1); color: var(--muted); font-weight: 600; letter-spacing: .02em; }
 .mj-party > li .iconbtn.sm { min-width: 44px; min-height: 44px; }
 .mh-others summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); }
 .mh-others .list li { align-items: center; }
@@ -17,35 +17,35 @@
 /* ---- feuille « Attribuer de l'XP » */
 .mh-xp .mh-xall .field { margin: 0; }
 .mh-xlist { margin: 0; }
-.list > li.mh-xrow { display: grid; grid-template-columns: minmax(0, 1fr) 8.5em; align-items: center; gap: 10px; }
+.list > li.mh-xrow { display: grid; grid-template-columns: minmax(0, 1fr) 8.5em; align-items: center; gap: var(--esp-2); }
 .mh-xrow .check { min-width: 0; min-height: 44px; }
 .mh-xrow .check > span { min-width: 0; overflow-wrap: anywhere; }
 .mh-xrow .check small { display: block; color: var(--muted); }
 .mh-xrow input.mh-xamt { width: 100%; min-height: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 .mh-xmore summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
-.mh-prop { align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-.mh-prop .hint { margin: 4px 0 0; }
+.mh-prop { align-items: flex-start; gap: var(--esp-2); flex-wrap: wrap; }
+.mh-prop .hint { margin: var(--esp-1) 0 0; }
 .mh-prop .btn { min-height: 44px; }
 
 /* ---- journal de l'XP */
 .mh-journal > li { align-items: flex-start; }
-.mh-jl { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.mh-jl li { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.mh-jl { list-style: none; margin: var(--esp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.mh-jl li { display: flex; align-items: center; gap: var(--esp-2); min-height: 44px; }
 .mh-jl li.removed { color: var(--muted); text-decoration: line-through; }
 .mh-jl .iconbtn.sm { min-width: 44px; min-height: 44px; }
 
 /* ---- fiche d'un PJ vue par le MJ, bonus du MJ */
-.mh-kv { margin: 6px 0 10px; }
-.mh-pjtools { margin: 4px 0 8px; }
+.mh-kv { margin: var(--esp-1) 0 var(--esp-2); }
+.mh-pjtools { margin: var(--esp-1) 0 var(--esp-2); }
 .mh-pjtools .btn { min-height: 44px; }
 .mh-bonuses li { align-items: center; }
 .mh-bonuses .iconbtn.sm { min-width: 44px; min-height: 44px; }
-.mh-bform { margin-top: 8px; }
+.mh-bform { margin-top: var(--esp-2); }
 .mh-pgroup .check { min-height: 44px; }
 .mh-pgroup .check small { display: block; color: var(--muted); }
 
 /* ---- écran de table */
-.mh-tvnew .ou-copybox { flex-wrap: wrap; gap: 6px; }
+.mh-tvnew .ou-copybox { flex-wrap: wrap; gap: var(--esp-1); }
 .mh-tvurl { word-break: break-all; font-size: var(--fs-1, 14px); }
 .mh-tvlist li { align-items: center; }
 .mh-tvlist .btn.sm, .mj-p-tv form .btn { min-height: 44px; }
@@ -53,14 +53,14 @@
 .mj-p-tv form.mj-add .btn { flex: none; white-space: nowrap; }
 
 /* ---- fiche « objet » structurée (wiki) */
-.mh-itemf { border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; margin: 4px 0; }
-.mh-itemf > legend { font-weight: 600; padding: 0 6px; }
-.mh-sub { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
+.mh-itemf { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--esp-2) var(--esp-3); margin: var(--esp-1) 0; }
+.mh-itemf > legend { font-weight: 600; padding: 0 var(--esp-1); }
+.mh-sub { margin-top: var(--esp-2); border-top: 1px solid var(--line); padding-top: var(--esp-1); }
 .mh-sub > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
-.mh-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.mh-checks { display: flex; flex-wrap: wrap; gap: var(--esp-1) var(--esp-3); }
 .mh-checks .check { min-height: 44px; }
-.mh-brows { display: flex; flex-direction: column; gap: 6px; }
-.mh-brow { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em minmax(0, 9em); gap: 6px; align-items: center; }
+.mh-brows { display: flex; flex-direction: column; gap: var(--esp-1); }
+.mh-brow { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em minmax(0, 9em); gap: var(--esp-1); align-items: center; }
 .mh-brow select, .mh-brow input { min-height: 44px; min-width: 0; }
 @media (max-width: 520px) { .mh-brow { grid-template-columns: minmax(0, 1fr) 5em; } .mh-brow select:last-of-type { grid-column: 1 / -1; } }
 
@@ -70,9 +70,9 @@
 /* ---- expéditions : chronique, équité */
 .mh-exp-done { margin-top: 2px; }
 .mh-exp-done a { font-weight: 600; }
-.mh-prio { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px; font-size: var(--fs-0, 13px); background: color-mix(in srgb, var(--warn, #b8731f) 18%, transparent); color: var(--ink); }
+.mh-prio { display: inline-block; margin-left: var(--esp-1); padding: 0 var(--esp-1); border-radius: var(--r-plein); font-size: var(--fs-0, 13px); background: color-mix(in srgb, var(--warn, #b8731f) 18%, transparent); color: var(--ink); }
 .mh-equity { margin-bottom: var(--gap); }
-.mh-equity > summary { min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; flex-wrap: wrap; }
+.mh-equity > summary { min-height: 44px; display: flex; align-items: center; gap: var(--esp-2); cursor: pointer; flex-wrap: wrap; }
 .mh-eqlist li { align-items: center; }
 
 /* ---- rapport d'expédition */
@@ -87,5 +87,5 @@
 
 @media (prefers-reduced-motion: reduce) { .mh-sub > summary, .mh-others summary { transition: none; } }
 /* la première sous-section après le formulaire de la campagne : même respiration que les suivantes */
-form + .sec[data-key="k-jeu"] { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
-.mh-set > legend { font-weight: 600; margin-bottom: 4px; }
+form + .sec[data-key="k-jeu"] { margin-top: var(--esp-4); padding-top: var(--esp-4); border-top: 1px solid var(--line); }
+.mh-set > legend { font-weight: 600; margin-bottom: var(--esp-1); }

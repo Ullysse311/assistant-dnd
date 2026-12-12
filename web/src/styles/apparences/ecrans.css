@@ -12,7 +12,7 @@
 
 /* ------------------------------------------------------------ fiche : le héros est le bloc des PV */
 /* PV : le grand chiffre de l'écran */
-:root .esp-hpblock .esp-hp-n { font-family: var(--police-chiffres); font-size: var(--t-4xl); font-weight: 700; line-height: 1; }
+:root .esp-hpblock .esp-hp-n, :root .view-fiche .fd-col .esp-vitals .esp-hp-n, :root .view-fiche .esp-vitals .esp-hp-n { font-family: var(--police-chiffres); font-size: var(--t-4xl); font-weight: 700; line-height: 1; }
 :root .esp-hpblock .hp-m { font-size: var(--t-m); color: var(--texte-2); }
 :root .esp-hpblock .bar { height: 10px; border-radius: var(--r-1); }
 /* caractéristiques : une case compacte (abréviation, valeur, modificateur), plus de médaillon */
@@ -208,3 +208,16 @@
 :root .ap-pastille { width: 24px; height: 24px; border-radius: var(--r-plein); background: var(--action); box-shadow: inset 0 0 0 1px var(--bord-fort); }
 :root .ap-accent:has(input:checked) { border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
 :root .ap-accent:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* ------------------------------------------------------------ session : la saisie et le fil sont le héros */
+/* onglets de la soirée : soulignés comme les autres onglets (jamais un bloc plein) */
+:root .so-tabs .ptab[aria-current="page"] { background: none; color: var(--texte); border-color: transparent; box-shadow: inset 0 -2px 0 var(--marque); }
+/* genre de la ligne : un choix exclusif, pas une action (le bouton plein de l'écran est « Ajouter ») */
+:root .so-kind span { border-radius: var(--r-2); border: 1px solid var(--bord-2); background: var(--surface); color: var(--texte-2); }
+:root .so-kind input:checked + span { background: var(--action-doux); border-color: var(--action); color: var(--action-texte); box-shadow: inset 0 -2px 0 var(--action); }
+
+/* ------------------------------------------------------------ états vides : une action, sans doubler le bouton plein de l'écran */
+:root :is(.card.empty, .c-vide, .empty) .btn.primary {
+  background: var(--surface); color: var(--action-texte); border: 1px solid var(--action); box-shadow: none;
+}
+:root :is(.card.empty, .c-vide, .empty) .btn.primary:hover { background: var(--action-doux); }
