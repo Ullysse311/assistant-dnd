@@ -584,7 +584,7 @@ Dans la **Base commune**, une fiche de type objet a un formulaire **Caractérist
 
 - **Donner** : **Ajouter à un butin** (existant, ou **Nouveau butin** publié au groupe), ou **Révéler la fiche**.
 - Les joueurs touchent **Prendre** (sur la fiche ou la ligne de butin) : l'objet arrive dans leur sac, relié à sa fiche, avec seulement les effets que tu as déclarés (lisibles : « Vitesse de nage +9 m »). Rien ne s'applique hors du sac d'un personnage. **Prendre** n'apparaît pas à qui n'a pas de personnage actif (toi, en général).
-- Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin.
+- Une ligne de butin prise montre « Pris par Tobin (3), Mass Baf' (1) » et ne propose plus que ce qui reste ; ton éditeur du butin garde ces prises. Le joueur qui vient de prendre peut **Annuler** : l'objet revient au butin. **Rendre au butin**, sous la ligne, efface une prise (celle de n'importe qui pour toi) : l'objet redevient à prendre, mais reste dans le sac où il est tant que son joueur ne l'en retire pas.
 
 ### Objets non identifiés
 <!-- aide: objets-inconnus -->
