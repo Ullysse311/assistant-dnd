@@ -61,10 +61,10 @@
 /* quatre clous de laiton aux angles du cadre */
 [data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   background:
-    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) left top / var(--esp-2) var(--esp-2) no-repeat border-box,
-    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) right top / var(--esp-2) var(--esp-2) no-repeat border-box,
-    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) left bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
-    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) right bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) left top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) right top / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) left bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
+    radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.8px, var(--laiton) 2.6px, var(--clou-ombre) 3.3px, #0000 3.8px) right bottom / var(--esp-2) var(--esp-2) no-repeat border-box,
     var(--poussiere-craie) padding-box, var(--ardoise) padding-box;
 }
 /* sur l'ardoise : des lignes tirées à la craie, pas de cartes */

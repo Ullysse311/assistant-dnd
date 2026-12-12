@@ -226,3 +226,55 @@ def t_apparence_carnet(b):
             p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
             p.wait_for_timeout(800)
             ctx.close()
+
+
+def api(p, method, path, body=None):
+    return p.evaluate("""async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b == null ? undefined : JSON.stringify(b) });
+      let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
+
+
+@test('apparence : L’Enseigne, l’initiative sur l’ardoise (tour souligné à la craie), la nuit et le jour', real=True)
+def t_apparence_enseigne_initiative(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    cb = None
+    try:
+        cur = api(pN, 'GET', f'{B}/combat')['body'].get('current')
+        if cur:
+            api(pN, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+        cb = api(pN, 'POST', f'{B}/combats', {'name': 'Rixe au comptoir', 'combatants': [
+            {'kind': 'npc', 'name': 'Goblin', 'init': 15, 'hp': 10, 'ac': 15, 'srd': 'goblin-warrior'},
+            {'kind': 'npc', 'name': 'Bandit', 'init': 11, 'hp': 11, 'ac': 12},
+            {'kind': 'npc', 'name': 'Ivrogne', 'init': 6, 'hp': 4, 'ac': 10}]})
+        assert cb['status'] == 201, cb
+        for w in (390, 1366):
+            for mode in ('nuit', 'jour'):
+                ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+                login(p, 'remy')
+                p.errors.clear()
+                saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+                try:
+                    set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': mode}); settle(p, 600)
+                    p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
+                    go(p, f'#/c/{cid}/combat'); p.wait_for_selector('.so-ordercard .so-cb', timeout=10000); settle(p, 600)
+                    assert lum(couleur(p, '.so-ordercard')) < 200, f'ardoise sombre ({mode})'
+                    assert lum(couleur(p, '.so-ordercard', 'color')) > 500, f'craie claire ({mode})'
+                    assert 'Shantell Sans' in couleur(p, '.so-ordercard .card-h h2', 'fontFamily'), 'titre à la craie'
+                    assert couleur(p, '.so-cur .so-cb-n b', 'content', '::after') not in (None, 'none', 'normal'), 'tour souligné à la craie'
+                    no_overflow(p, f'initiative {mode} {w}')
+                    shot(p, f'apparence_enseigne_initiative_{mode}_{w}')
+                    assert_clean(p, f'initiative {mode} {w}')
+                finally:
+                    p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+                    p.wait_for_timeout(600)
+                    ctx.close()
+    finally:
+        if cb and cb.get('status') == 201:
+            api(pN, 'POST', f"{B}/combats/{cb['body']['id']}/ops", {'action': 'end', 'args': {}})
+        cN.close()
