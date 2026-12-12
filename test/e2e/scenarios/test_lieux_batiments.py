@@ -45,6 +45,8 @@ def confirm_if_asked(p):
 
 
 def stage_click(p, m, c, r):
+    # 4.0 (poids-2) : le dessin (moteur chargé à la demande) doit être posé avant de viser une case
+    p.wait_for_selector('.ct-pz:not([aria-busy="true"]) svg', timeout=10000)
     loc = p.locator('.ct-pz')
     loc.scroll_into_view_if_needed(); settle(p, 150)
     box = loc.bounding_box()
@@ -205,7 +207,8 @@ def _lieux(b, st):
 
     # ---- noah choisit la case devant la porte (entre Tobin et la porte) et l'ouvre en direct
     go(pn, f"#/c/{cid}/carte/{rdc['id']}")
-    pn.wait_for_selector('.ct-pz', timeout=10000); settle(pn, 600)
+    # 4.0 (poids-2) : le moteur de dessin arrive un instant après l'écran ; un clic sur le cadre vide ne vise aucune case
+    pn.wait_for_selector('.ct-pz:not([aria-busy="true"])', timeout=10000); settle(pn, 600)
     front = a[1] * rdc['data']['grid']['cols'] + a[0]
     stage_click(pn, rdc['data'], *a)
     sel = f'[data-key="pl-doors-{front}"] [data-a="pl-door"]'

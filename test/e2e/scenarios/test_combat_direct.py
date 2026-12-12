@@ -397,7 +397,7 @@ def t_presence(b):
         carte = api(pN, 'POST', f'{B}/entries', {'type': 'map', 'title': 'Crypt', 'visibility': 'group', 'data': {'width': 400, 'height': 300, 'grid': grid}})['body']
         go(pJ, f"#/c/{cid}/carte/{carte['id']}")
         go(pR, f"#/c/{cid}/carte/{carte['id']}")
-        pR.wait_for_selector('.ct-pz', timeout=10000); pJ.wait_for_selector('.ct-pz', timeout=10000); settle(pR, 600)
+        pR.wait_for_selector('.ct-pz:not([aria-busy="true"])', timeout=10000); pJ.wait_for_selector('.ct-pz:not([aria-busy="true"])', timeout=10000); settle(pR, 600)
         box = pR.locator('.ct-pz').first.bounding_box()
         for i in range(6):
             pR.mouse.move(box['x'] + box['width'] * (0.3 + 0.05 * i), box['y'] + box['height'] * 0.5)
