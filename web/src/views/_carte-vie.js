@@ -125,8 +125,8 @@ function dessiner(m, s, man, { key, mode }) {
     const T = clamp(Math.max(W, H) / 90, S * 0.5, S * 3);
     if (man.nuit === 'hachure' && nuit > 0.25) {
       // taille-douce : la nuit se grave (hachures croisées de plus en plus serrées)
-      defs.push(`<pattern id="${id('nh')}" width="${f(T * 0.5)}" height="${f(T * 0.5)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0V${f(T * 0.5)}" stroke="${coul(C.trait)}" stroke-width="${f(T * 0.06)}"/></pattern>`);
-      parts.push(`<path fill="url(#${id('nh')})" fill-opacity="${Math.round(clamp(nuit * 0.5, 0, 0.42) * 100) / 100}" d="${dehorsD}"/>`);
+      defs.push(`<pattern id="${id('nh')}" width="${f(T * 0.5)}" height="${f(T * 0.5)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 0V${f(T * 0.5)}" stroke="${coul(C.trait)}" stroke-width="${f(T * 0.045)}"/></pattern>`);
+      parts.push(`<path fill="url(#${id('nh')})" fill-opacity="${Math.round(clamp(nuit * 0.4, 0, 0.3) * 100) / 100}" d="${dehorsD}"/>`);
     } else if (man.nuit === 'craie' && nuit > 0.25) {
       // enseigne : un grain de craie effacée
       const pts = []; for (let q = 0; q < 9; q++) pts.push(`M${f(h01(q * 3 + 1) * T)} ${f(h01(q * 3 + 2) * T)}h${f(T * 0.04)}`);
@@ -148,11 +148,15 @@ function dessiner(m, s, man, { key, mode }) {
     for (const w of s.fenetresAllumees.slice(0, 420)) {
       const R = ville ? S * 0.75 : S * 1.05, o = ville ? S * 0.4 : S * 0.55;
       if (s.dehors) flaques.push(`<circle cx="${f(w.x + w.nx * o)}" cy="${f(w.y + w.ny * o)}" r="${f(R)}"/>`);
-      const l = w.l * (ville ? 0.6 : 0.36);
+      const l = w.l * (ville ? 0.42 : 0.34);
       carreaux.push(`M${f(w.x - w.ny * l)} ${f(w.y + w.nx * l)}L${f(w.x + w.ny * l)} ${f(w.y - w.nx * l)}`);
     }
     if (flaques.length) parts.push(`<g class="cvie-lum" fill="url(#${id('g')})" opacity="${Math.round((0.38 + 0.32 * gl) * 100) / 100}">${flaques.join('')}</g>`);
-    if (carreaux.length) parts.push(`<path class="cvie-carreau" d="${carreaux.join('')}" stroke="#FFD27A" stroke-opacity="${Math.round((0.55 + 0.4 * gl) * 100) / 100}" stroke-width="${f(S * (ville ? 0.16 : 0.13))}" stroke-linecap="round" fill="none"/>`);
+    // carreau allumé : vitre chaude dans un cadre à l'encre (lisible de près comme de loin)
+    if (carreaux.length) {
+      const d = carreaux.join('');
+      parts.push(`<path class="cvie-carreau" d="${d}" stroke="${coul(C.trait)}" stroke-opacity=".75" stroke-width="${f(S * (ville ? 0.15 : 0.12))}" fill="none"/><path d="${d}" stroke="#FFD27A" stroke-opacity="${Math.round((0.6 + 0.4 * gl) * 100) / 100}" stroke-width="${f(S * (ville ? 0.09 : 0.075))}" fill="none"/>`);
+    }
     const lan = s.lanternes.map((l) => `<circle cx="${f(l.x)}" cy="${f(l.y)}" r="${f(S * (mode === 'anime' ? 0.8 : 1.1))}"/>`);
     const vil = s.villages.map((p) => `<circle cx="${f(p.x)}" cy="${f(p.y)}" r="${f(S * 0.3)}"/>`);
     if (lan.length || vil.length) parts.push(`<g class="cvie-lum" fill="url(#${id('g')})" opacity="${Math.round((0.45 + 0.35 * gl) * 100) / 100}">${lan.join('')}${vil.join('')}</g>`);

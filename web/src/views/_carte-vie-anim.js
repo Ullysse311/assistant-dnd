@@ -18,6 +18,7 @@ import { cellsContour } from './_carte-render.js';
 import { cellCenter } from '../../../shared/mapdata.js';
 
 const MAX_PX = 1e6; // pixels du canevas, au plus
+const MAX_PX_TV = 0.5e6; // écran de table : tout l'écran, vu de loin (la pluie n'a pas besoin du plein détail)
 const MAX_MASQUE = 1.2e6; // pixels du masque (unités de carte), au plus
 const INST = new Map(); // clé → instance
 let raf = 0;
@@ -139,7 +140,7 @@ function geometrie(I) {
   if (o.tv) {
     const H = I.hote.getBoundingClientRect();
     if (!(H.width > 0 && H.height > 0)) return null;
-    taille(I, H.width, H.height, Math.min(1, q.px), 0, 0);
+    taille(I, H.width, H.height, Math.min(1, q.px), 0, 0, MAX_PX_TV);
     const T = ref.getScreenCTM();
     if (!T) return null;
     const sx = c.width / H.width, sy = c.height / H.height;
@@ -178,10 +179,10 @@ function geometrie(I) {
   return g;
 }
 /** Pose le canevas (unités du calque) et sa résolution (pixels par unité : px), bornée ; ne réalloue que si besoin. */
-function taille(I, w, h, px, left, top) {
+function taille(I, w, h, px, left, top, max = MAX_PX) {
   const c = I.c;
   let bw = Math.max(1, Math.round(w * px)), bh = Math.max(1, Math.round(h * px));
-  const k = Math.sqrt(MAX_PX / (bw * bh));
+  const k = Math.sqrt(max / (bw * bh));
   if (k < 1) { bw = Math.max(1, Math.floor(bw * k)); bh = Math.max(1, Math.floor(bh * k)); }
   if (Math.abs(c.width - bw) > bw * 0.06 || Math.abs(c.height - bh) > bh * 0.06) { c.width = bw; c.height = bh; }
   const st = `${left.toFixed(2)}|${top.toFixed(2)}|${w.toFixed(2)}|${h.toFixed(2)}`;
@@ -495,7 +496,8 @@ function dessiner(I, t) {
     g.save();
     if (I.dehorsP) g.clip(I.dehorsP);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    const W = c.width, H = c.height, sc = geo.sc, F = s.ciel?.force ?? 0.5, vent = s.ciel?.vent ?? 0;
+    // écran de table : vu de loin, des gouttes et des flocons plus francs (et moins nombreux)
+    const W = c.width, H = c.height, sc = geo.sc * (I.o.tv ? 1.6 : 1), F = s.ciel?.force ?? 0.5, vent = s.ciel?.vent ?? 0;
     if (fx.includes('brume')) {
       for (let j = 0; j < 7; j++) {
         const R = (0.34 + 0.22 * h01(j * 3 + 1)) * Math.max(W, H);
