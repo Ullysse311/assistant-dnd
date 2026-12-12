@@ -50,13 +50,15 @@ test('géométrie : chaque centre retombe dans sa case ; voisins symétriques ; 
 test('générateurs : même graine → même carte (empreintes figées), autre graine → autre carte', () => {
   const sig = (m) => hashSeed(m.cells + '|' + m.feat + '|' + JSON.stringify(m.symbols.map((s) => [s.i, s.s])) + JSON.stringify(m.rooms));
   const golden = { dungeon: 4044937754, cave: 2957861462, hex: 1529988389 };
+  // 4.0 (cartes-v4) : la génération 1 (cartes d'avant la 4.0, gen.algo absent) reste figée ; la 2 a ses empreintes
+  // dans test/shared/cartographie.test.js
   for (const type of ['dungeon', 'cave', 'hex']) {
-    const a = generate({ type, seed: 'marches-1', density: 0.5 });
-    const b = generate({ type, seed: 'marches-1', density: 0.5 });
+    const a = generate({ type, seed: 'marches-1', density: 0.5, algo: 1 });
+    const b = generate({ type, seed: 'marches-1', density: 0.5, algo: 1 });
     assert.deepEqual(a, b, `${type} : reproductible`);
     assert.equal(sig(a), golden[type], `${type} : empreinte inchangée (un changement d’algorithme doit être voulu)`);
-    assert.notEqual(sig(generate({ type, seed: 'marches-2', density: 0.5 })), sig(a));
-    assert.notEqual(sig(generate({ type, seed: 'marches-1', density: 0.9 })), sig(a));
+    assert.notEqual(sig(generate({ type, seed: 'marches-2', density: 0.5, algo: 1 })), sig(a));
+    assert.notEqual(sig(generate({ type, seed: 'marches-1', density: 0.9, algo: 1 })), sig(a));
     assert.equal(a.gen.seed, 'marches-1');
   }
   assert.equal(hashSeed('abc'), hashSeed('abc'));

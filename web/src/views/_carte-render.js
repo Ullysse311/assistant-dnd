@@ -8,6 +8,13 @@ import { SQ, HEX, FEAT, UNKNOWN, isWalk, cellCenter, cellCorners, featMask, cell
 import { reliefOmbre } from '../core/carte-fx/relief-region.js';
 // 4.0 (plans-lieux) : plan d'un bâtiment (sols, mobilier, murs fins, portes) dessiné par-dessus la grille
 import { planSvg, PLAN_RULES } from './_carte-plan.js';
+// 4.0 (cartes-v4) : encres par apparence, dessin de cartographe des souterrains, habillage (cartouche, échelle, rose…)
+import { varsEncre } from '../../../shared/encres.js';
+import { encreActive } from './_carte-encre.js';
+import { souterrainSvg, symbolesSvg, numerosSvg, sallesD, DESSIN_RULES, estGrotte } from './_carte-dessin.js';
+import { palOf } from '../../../shared/mapdata.js';
+import { echelleSvg, HABILLAGE_RULES } from './_carte-habillage.js';
+import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessin.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -47,7 +54,7 @@ export const SVG_RULES = `
 .ct-house{fill:var(--ct-floor);stroke:var(--ct-ink);stroke-linejoin:round}
 .ct-sym{fill:var(--ct-floor);stroke:var(--ct-ink);stroke-linecap:round;stroke-linejoin:round}
 .ct-sym.gm{stroke:var(--ct-gm)}
-.ct-label{fill:var(--ct-ink);stroke:var(--ct-paper);paint-order:stroke;stroke-linejoin:round;font-family:var(--font-title, Georgia, serif);font-weight:700;text-anchor:middle;dominant-baseline:middle}
+.ct-label{fill:var(--ct-label,var(--ct-ink));stroke:var(--ct-halo,var(--ct-paper));paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title,var(--font-title, Georgia, serif));font-weight:700;text-anchor:middle;dominant-baseline:middle}
 .ct-label.gm{fill:var(--ct-gm);font-style:italic}
 .ct-fog{fill:var(--ct-fog);stroke:var(--ct-fog);stroke-linejoin:round}
 .ct-fog-edge{stroke:var(--ct-fog);stroke-linecap:round;stroke-linejoin:round}
@@ -69,7 +76,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}`;
+${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -103,10 +110,12 @@ export const SYM_PATHS = {
 };
 
 // ------------------------------------------------------------ couches : cases carrées
-function wobbleLine(x0, y0, x1, y1, S, seed, out) {
+/** 4.0 : amplitude du tremblé des murs, réglée par l'encre (1 : le tremblé d'avant ; 0 : trait net). */
+let TREMBLE = 1;
+function wobbleLine(x0, y0, x1, y1, S0, seed, out) {
   // segment découpé en morceaux d'au plus ~2 cases, points intermédiaires décalés de quelques % de case
-  const len = Math.hypot(x1 - x0, y1 - y0);
-  const parts = Math.max(1, Math.round(len / (S * 2)));
+  const S = S0 * TREMBLE, len = Math.hypot(x1 - x0, y1 - y0);
+  const parts = Math.max(1, Math.round(len / (S0 * 2)));
   const nx = -(y1 - y0) / (len || 1), ny = (x1 - x0) / (len || 1);
   let d = `M${f(x0 + jit(seed, 1) * S * 0.03)} ${f(y0 + jit(seed, 2) * S * 0.03)}`;
   for (let k = 1; k <= parts; k++) {
@@ -354,11 +363,16 @@ const BAND = 6; // lignes par bande : un coup de pinceau ne recalcule qu'une à 
 const LAYERS = new Map(); // clé de rendu → { géométrie, bandes: [{ sig, layers }] }
 /** Couches du terrain, recalculées par bandes de lignes (seules les bandes dont les cases ont changé). */
 function baseLayers(m, o) {
-  const k = `${o.key}|${o.overlay ? 1 : 0}|${o.gridLines === false ? 0 : 1}`;
+  // 4.0 (cartes-v4) : o.encre (épaisseur et tremblé du trait), o.carto ('donjon' | 'grotte' : couches remplacées par le
+  // dessin de cartographe, voir _carte-dessin.js), o.apresSol (sols des salles, posés sur celui des couloirs)
+  const e = o.encre || null;
+  const carto = o.carto || '';
+  const k = `${o.key}|${o.overlay ? 1 : 0}|${o.gridLines === false ? 0 : 1}|${e ? e.cle : ''}|${carto}`;
   const geo = `${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.ox}|${m.oy}|${m.orient}`;
   let c = LAYERS.get(k);
-  if (c && c.cells === m.cells && c.feat === m.feat && c.geo === geo) return c.html;
+  if (c && c.cells === m.cells && c.feat === m.feat && c.geo === geo && c.apres === (o.apresSol || '')) return c.html;
   if (!c || c.geo !== geo) c = { geo, bands: [] };
+  TREMBLE = e ? Math.min(2, e.trait.tremble / 0.6) : 1;
   const nb = Math.ceil(m.rows / BAND);
   const bands = [];
   for (let b = 0; b < nb; b++) {
@@ -368,10 +382,12 @@ function baseLayers(m, o) {
     const old = c.bands[b];
     bands.push(old && old.sig === sig ? old : { sig, layers: m.kind === 'square' ? squareBand(m, r0, r1) : hexBand(m, r0, r1) });
   }
+  TREMBLE = 1;
   // un chemin par couche ET par bande (clé stable) : un coup de pinceau ne change que les chemins de sa bande,
   // le navigateur ne relit et ne redessine que ceux-là
   const parts = [];
-  const emit = (name, attrs, alias = name) => bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${alias}${b}" ${attrs} d="${d}"/>`); });
+  const skip = new Set(carto === 'grotte' ? ['rockt', 'hatch', 'floor', 'grid', 'water', 'waves', 'stairs', 'walls', 'doors'] : carto === 'region' ? ['gfc', 'gp', 'gf', 'gh', 'gm', 'gw', 'gs', 'roads', 'houses'] : carto ? ['rockt', 'hatch', 'stairs', 'doors'] : []);
+  const emit = (name, attrs, alias = name) => { if (skip.has(name)) return; bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${alias}${b}" ${attrs} d="${d}"/>`); }); };
   // 3.1 (VP8) : sols texturés (motif du sol choisi, défini par mapSvg), murs épais à l'ombre portée, eau qui ondule
   const pid = String(o.key || 'm').replace(/[^\w-]/g, '');
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
@@ -380,13 +396,21 @@ function baseLayers(m, o) {
   // terrains (extérieur) : contour de chaque hexagone porté par son chemin ; cases carrées : lignes de grille à part
   const outline = m.kind === 'hex' && (!overlay || o.gridLines !== false);
   const lw = f(m.cell * (overlay ? 0.035 : 0.045));
-  for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}${code === 'p' && !overlay ? ` style="fill:url(#${pid}-herbe)"` : ''}`);
+  if (carto === 'region') { if (m.kind === 'hex') for (const code of TER_CODES) emit('t' + code, `class="c4-hexg" stroke-width="${f(m.cell * 0.035)}"`); } else for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}${code === 'p' && !overlay ? ` style="fill:url(#${pid}-herbe)"` : ''}`);
   emit('rockt', 'class="ct-rockt"');
   emit('hatch', `class="ct-hatch" stroke-width="${f(S * 0.05)}"`);
-  emit('floor', overlay ? 'class="ct-floor"' : `class="ct-floor" style="fill:url(#${pid}-sol)"`);
-  emit('grid', `class="ct-gridl" stroke-width="${f(S * 0.03)}"`);
-  emit('gridt', `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
-  emit('water', 'class="ct-wat"');
+  emit('floor', overlay ? 'class="ct-floor"' : carto ? 'class="c4-couloir"' : `class="ct-floor" style="fill:url(#${pid}-sol)"`);
+  if (o.apresSol) parts.push(o.apresSol);
+  emit('grid', `class="ct-gridl" stroke-width="${f(S * (carto ? 0.022 : 0.03))}"`);
+  emit('gridt', carto === 'region' ? `class="c4-hexg" stroke-width="${f(m.cell * 0.03)}"` : `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
+  if (carto === 'region' && e) {
+    // routes et villages à l'encre : balisage, double trait gravé, craie, pointillés, trait
+    const st = e.route, rw = R * 0.1;
+    const road = (attrs, alias) => { skip.delete('roads'); emit('roads', attrs, alias); skip.add('roads'); };
+    if (st === 'double') { road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * 1.7)}"`, 'rd1'); road(`class="c4-roads c4-road-in" stroke-width="${f(rw * 0.7)}"`, 'rd2'); } else road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * (st === 'balisage' ? 1 : 0.9))}"${st === 'balisage' ? ` stroke-dasharray="${f(R * 0.3)} ${f(R * 0.14)}"` : st === 'pointilles' ? ` stroke-dasharray="0.1 ${f(R * 0.22)}" stroke-width="${f(rw * 1.3)}"` : st === 'craie' ? ` stroke-dasharray="${f(R * 0.4)} ${f(R * 0.08)}"` : ''}`, 'rd1');
+    skip.delete('houses'); emit('houses', `class="c4-house" stroke-width="${f(R * 0.06)}"`); skip.add('houses');
+  }
+  emit('water', carto ? `class="c4-eau" stroke-width="${f(S * 0.03)}"` : 'class="ct-wat"');
   emit('waves', `class="ct-wave cv-houle" style="--cv-houle:${f(S * 0.12)}px" stroke-width="${f(S * 0.045)}"`);
   emit('rough', 'class="ct-rough"');
   emit('stairs', `class="ct-stairs" stroke-width="${f(S * 0.06)}"`);
@@ -395,10 +419,12 @@ function baseLayers(m, o) {
   for (const g of ['p', 'f', 'h', 'm', 'w', 's']) emit('g' + g, `class="ct-g ct-g-${g}" stroke-width="${gw}"`);
   emit('roads', `class="ct-road" stroke-width="${f(R * 0.13)}" stroke-dasharray="${f(R * 0.32)} ${f(R * 0.12)}"`);
   emit('houses', `class="ct-house" stroke-width="${f(R * 0.05)}"`);
-  if (!overlay) emit('walls', `class="ct-wall-sh" transform="translate(${f(S * 0.07)} ${f(S * 0.09)})" stroke-width="${f(S * 0.24)}"`, 'wsh');
-  emit('walls', `class="ct-wall" stroke-width="${f(S * (overlay ? 0.14 : 0.19))}"`);
+  if (!overlay && (!e || e.trait.ombre)) emit('walls', `class="ct-wall-sh" transform="translate(${f(S * 0.07)} ${f(S * 0.09)})" stroke-width="${f(S * 0.24)}"`, 'wsh');
+  const ww = e && !overlay ? e.trait.mur : overlay ? 0.14 : 0.19;
+  emit('walls', `class="ct-wall" stroke-width="${f(S * ww)}"`);
+  if (e && !overlay && e.hachures.style === 'craie') emit('walls', `class="ct-wall c4-craie" stroke-opacity=".45" transform="translate(${f(S * 0.04)} ${f(-S * 0.03)})" stroke-width="${f(S * ww * 0.45)}"`, 'w2');
   emit('doors', `class="ct-door" stroke-width="${f(S * 0.06)}"`);
-  c = { geo, bands, cells: m.cells, feat: m.feat, html: parts.join('') };
+  c = { geo, bands, cells: m.cells, feat: m.feat, apres: o.apresSol || '', html: parts.join('') };
   LAYERS.delete(k);
   LAYERS.set(k, c);
   if (LAYERS.size > 16) LAYERS.delete(LAYERS.keys().next().value);
@@ -518,35 +544,70 @@ export function mapSvg(m, o = {}) {
   ensureSvgStyle();
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
   const W = m.width, H = m.height, S = m.cell;
+  // 4.0 (cartes-v4) : encre de l'apparence (o.encre, sinon celle de la page) ; dessin de cartographe des souterrains
+  const e = o.encre || encreActive();
+  const showGm = o.showGm !== false && o.view !== 'player';
+  const carto = !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
+  const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm }) : null;
+  const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
+  const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
   const parts = [];
   if (o.style) parts.push(`<style>${o.style}</style>`);
   const pat = `${key}-fp`;
   // 3.1 (VP8) : motifs du sol (choisi par le MJ dans les réglages du plateau : o.sol) et de l'herbe des plaines
   const sol = SOLS.includes(o.sol) ? o.sol : 'pierre';
   const motifs = o.overlay ? '' : motifSol(`${key}-sol`, sol, S) + motifSol(`${key}-herbe`, 'herbe', S, 'ct-t-p');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}</defs>`);
+  // sols des salles : le sol choisi par le MJ, sinon les dalles de l'encre
+  const solSalles = U && carto === 'donjon' ? sallesD(m) : '';
+  const apresSol = solSalles ? `<path class="c4-salle" style="fill:url(#${o.sol && SOLS.includes(o.sol) ? `${key}-sol` : `${key}-c4-dalles`})" d="${solSalles}"/>` : '';
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`);
-  parts.push(baseLayers(m, o));
+  if (U) parts.push(U.dessous);
+  if (RG) parts.push(RG.fond);
+  parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
+  if (RG) parts.push(RG.dessus);
+  if (U?.grotte && m.kind === 'square') {
+    let d = '';
+    for (let c = 1; c < m.cols; c++) d += `M${f(m.ox + c * S)} ${f(m.oy)}V${f(m.oy + m.rows * S)}`;
+    for (let r = 1; r < m.rows; r++) d += `M${f(m.ox)} ${f(m.oy + r * S)}H${f(m.ox + m.cols * S)}`;
+    parts.push(`<path class="c4-grille" clip-path="url(#${key}-c4-clip)" stroke-width="${f(S * 0.02)}" d="${d}"/>`);
+  }
+  if (U) parts.push(U.dessus);
   // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
-  if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol }));
-  if (!o.overlay) parts.push(reliefHtml(m, key));
+  if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
+  if (!o.overlay && !RG) parts.push(reliefHtml(m, key));
   if (o.relief && !o.overlay) parts.push(mursRelief(m));
   // symboles et étiquettes
-  const showGm = o.showGm !== false && o.view !== 'player';
-  const sz = S * 0.84, sc = sz / 24;
-  for (const s of m.symbols || []) {
-    if (!SYM_PATHS[s.s] || !(s.i >= 0 && s.i < m.n) || m.cells[s.i] === UNKNOWN || (s.gm && !showGm)) continue;
-    const [x, y] = cellCenter(m, s.i);
-    parts.push(`<path class="ct-sym${s.gm ? ' gm' : ''}" transform="translate(${f(x - sz / 2)} ${f(y - sz / 2)}) scale(${(Math.round(sc * 1000) / 1000)})" stroke-width="2" d="${SYM_PATHS[s.s]}"/>`);
+  let numIds = null;
+  if (RG) {
+    parts.push(symbolesSvg(m, e, { showGm }));
+    const villages = [];
+    if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
+    parts.push(etiquettesRegion(m, e, { showGm, villages }));
+    numIds = new Set((m.labels || []).map((l) => l.id));
+  } else if (U) {
+    parts.push(symbolesSvg(m, e, { showGm }));
+    const nums = numerosSvg(m, e, { showGm });
+    parts.push(nums.svg);
+    numIds = nums.ids;
+  } else {
+    const sz = S * 0.84, sc = sz / 24;
+    for (const s of m.symbols || []) {
+      if (!SYM_PATHS[s.s] || !(s.i >= 0 && s.i < m.n) || m.cells[s.i] === UNKNOWN || (s.gm && !showGm)) continue;
+      const [x, y] = cellCenter(m, s.i);
+      parts.push(`<path class="ct-sym${s.gm ? ' gm' : ''}" transform="translate(${f(x - sz / 2)} ${f(y - sz / 2)}) scale(${(Math.round(sc * 1000) / 1000)})" stroke-width="2" d="${SYM_PATHS[s.s]}"/>`);
+    }
   }
   const LS = { 1: 0.55, 2: 0.85, 3: 1.25 };
   for (const l of m.labels || []) {
-    if (l.gm && !showGm) continue;
+    if ((l.gm && !showGm) || numIds?.has(l.id)) continue;
     const ci = cellAt(m, l.x, l.y);
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     const fs = S * (LS[l.size] || LS[2]);
     parts.push(`<text class="ct-label${l.gm ? ' gm' : ''}" x="${f(l.x)}" y="${f(l.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.22)}">${escX(l.text)}</text>`);
   }
+  // 4.0 (cartes-v4) : échelle graphique dans la carte (juste à tout zoom), sauf aperçu réduit ou image dessous
+  if (!o.overlay && o.echelle !== false) parts.push(echelleSvg(m, e, { t: o.t, lang: o.lang, milles: o.milles }));
   // brouillard
   if (m.fogOn) {
     if (o.view === 'player') {
@@ -590,7 +651,11 @@ export function mapSvg(m, o = {}) {
   if (o.sel != null && o.sel >= 0 && o.sel < m.n) parts.push(`<path class="ct-sel" stroke-width="${f(S * 0.14)}" d="${polyD(cellCorners(m, o.sel))}"/>`);
   if (o.cursor != null && o.cursor >= 0 && o.cursor < m.n) parts.push(`<path class="ct-cur" stroke-width="${f(S * 0.1)}" d="${polyD(cellCorners(m, o.cursor))}"/>`);
   if (o.kc) parts.push(kcMark(o.kc[0], o.kc[1], Math.max(S, Math.min(W, H) / 30)));
-  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${o.attrs || 'aria-hidden="true" focusable="false"'}>${parts.join('')}</svg>`;
+  // variables de l'encre en style de l'élément (un style déjà donné dans o.attrs y est ajouté)
+  let attrs = o.attrs || 'aria-hidden="true" focusable="false"';
+  let style = varsEncre(e);
+  attrs = attrs.replace(/\sstyle="([^"]*)"/, (_, st) => { style += ';' + st; return ''; });
+  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
 }
 /** Réticule (placement au clavier d'un repère sur n'importe quelle carte). */
 export function kcMark(x, y, s) {

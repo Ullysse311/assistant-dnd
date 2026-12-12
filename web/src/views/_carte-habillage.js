@@ -1,0 +1,209 @@
+/* 4.0 (chantier cartes-v4) : l'habillage d'une carte de cartographe, commun à toutes les apparences et dessiné à leur
+   encre : cartouche (titre), échelle (cases et mètres ou pieds ; jours de marche sur une région), rose des vents,
+   légende des seuls symboles présents. L'échelle est dessinée DANS la carte (elle reste juste à tout zoom) ; cartouche,
+   rose et légende sont posés sur le cadre à l'écran (repliables) et dans le bandeau de l'export PNG. */
+import { SQ, UNKNOWN, palOf } from '../../../shared/mapdata.js';
+import { esc } from '../core/util.js';
+import parts from '../i18n/parts/cartes-v4.js';
+import partsCartes from '../i18n/parts/cartes.js';
+import { SYM4 } from './_carte-dessin.js';
+import { REGION_DEFAULTS } from '../../../shared/region.js';
+
+const f = (v) => String(Math.round(v * 10) / 10);
+/** Traducteur : celui de la page (ctx.t) ou, hors de l'appli (export, planches), le dictionnaire de cette partie. */
+const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
+const nombre = (v, lang) => String(Math.round(v * 10) / 10).replace('.', lang === 'en' ? '.' : ',');
+
+/** Genre de la carte pour l'habillage : donjon, grotte, plan, region. */
+export function genreCarte(m) {
+  if (palOf(m) === 'terrain') return 'region';
+  const pl = m.plan;
+  if (pl && (/[^_]/.test(pl.eh || '') || /[^_]/.test(pl.ev || '') || pl.items?.length)) return 'plan';
+  if (m.gen?.type === 'cave') return 'grotte';
+  return 'donjon';
+}
+
+// ------------------------------------------------------------ échelle (dans la carte)
+/**
+ * Échelle graphique en unités de carte, en bas à gauche, sur une plaque du papier. Souterrains : 5 ou 10 cases,
+ * en mètres (FR) ou en pieds (EN). Région : cases et jours de marche (o.milles : milles par case).
+ */
+export function echelleSvg(m, e, o = {}) {
+  const t = tr(o), lang = o.lang || 'fr';
+  const sq = m.kind === 'square';
+  const pas = sq ? m.cell : m.cell * Math.sqrt(3); // distance entre deux centres voisins
+  const region = genreCarte(m) === 'region';
+  const W = m.width;
+  let n = Math.max(1, Math.min(10, Math.round((W * 0.22) / pas)));
+  n = n >= 8 ? 10 : n >= 4 ? 5 : n;
+  const L = n * pas, h = Math.max(m.cell * 0.22, W * 0.006), x0 = m.cell * 0.9, y0 = m.height - m.cell * 0.9;
+  const fs = Math.max(m.cell * 0.42, W * 0.011);
+  let label;
+  if (region) {
+    const milles = o.milles || REGION_DEFAULTS.miles;
+    const jours = (n * milles) / 24;
+    label = t('c4.ech.region', { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) });
+  } else label = t('c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 });
+  let blocs = '';
+  for (let k = 0; k < n; k++) blocs += `<rect class="${k % 2 ? 'c4-eb' : 'c4-en'}" x="${f(x0 + k * pas)}" y="${f(y0 - h)}" width="${f(pas)}" height="${f(h)}"/>`;
+  const plaqueW = Math.max(L, fs * 0.55 * label.length) + fs * 1.4;
+  return `<g class="c4-echelle" data-key="c4-ech"><rect class="c4-plaque" x="${f(x0 - fs * 0.7)}" y="${f(y0 - h - fs * 1.75)}" width="${f(plaqueW)}" height="${f(h + fs * 2.3)}" rx="${f(fs * 0.2)}"/>${blocs}<rect class="c4-ecadre" x="${f(x0)}" y="${f(y0 - h)}" width="${f(L)}" height="${f(h)}" stroke-width="${f(h * 0.18)}"/><text class="c4-etxt" x="${f(x0)}" y="${f(y0 - h - fs * 0.55)}" font-size="${f(fs)}">${esc(label)}</text></g>`;
+}
+
+// ------------------------------------------------------------ rose des vents (repère 100 × 100)
+/** Rose des vents selon l'encre (4 branches, nord marqué). */
+export function roseSvg(e, x, y, r, o = {}) {
+  const t = tr(o);
+  const st = e.rose;
+  const P = (a, d) => `${f(x + Math.sin(a) * d)} ${f(y - Math.cos(a) * d)}`;
+  let d = '', dn = '';
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2, w = r * (st === 'boussole' ? 0.16 : 0.22);
+    const tri = `M${P(a, r)}L${P(a + Math.PI / 2, w)}L${P(a - Math.PI / 2, w)}Z`;
+    if (k === 0) dn += tri; else d += tri;
+  }
+  let fines = '';
+  for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + (k * Math.PI) / 2; fines += `M${P(a, r * 0.55)}L${P(a + Math.PI / 2, r * 0.1)}L${P(a - Math.PI / 2, r * 0.1)}Z`; }
+  const cercle = st === 'gravee' || st === 'enluminee' || st === 'boussole' ? `<circle class="c4-rc" cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.62)}" stroke-width="${f(r * 0.04)}"/>` : '';
+  return `<g class="c4-rose c4-rose-${st}">${cercle}<path class="c4-rf" stroke-width="${f(r * 0.035)}" d="${fines}"/><path class="c4-rb" stroke-width="${f(r * 0.04)}" d="${d}"/><path class="c4-rn" stroke-width="${f(r * 0.04)}" d="${dn}"/><text class="c4-rt" x="${f(x)}" y="${f(y - r * 1.12)}" font-size="${f(r * 0.42)}">${esc(t('c4.rose.n'))}</text></g>`;
+}
+
+// ------------------------------------------------------------ légende (seuls les symboles présents)
+const TERRAINS = ['p', 'f', 'h', 'm', 'w', 's'];
+/** Entrées de la légende d'une carte : [{ k, cle }] (k : genre de pastille). */
+export function legende(m, { showGm = true } = {}) {
+  const out = [];
+  const has = (ch) => m.cells.includes(ch);
+  if (genreCarte(m) === 'region') {
+    for (const c of TERRAINS) if (has(c)) out.push({ k: 't-' + c, cle: 'c4.leg.t.' + c });
+    if (m.feat && /[cd]/.test(m.feat)) out.push({ k: 'village', cle: 'c4.leg.village' });
+    if (m.feat && /[bd]/.test(m.feat)) out.push({ k: 'route', cle: 'c4.leg.route' });
+    if (o2riv(m)) out.push({ k: 'riviere', cle: 'c4.leg.riviere' });
+  } else {
+    if (has(SQ.door)) out.push({ k: 'porte', cle: 'c4.leg.porte' });
+    if (has(SQ.stairs)) out.push({ k: 'esc', cle: 'c4.leg.esc' });
+    if (has(SQ.water)) out.push({ k: 'eau', cle: 'c4.leg.eau' });
+    if (has(SQ.rough)) out.push({ k: 'eboulis', cle: 'c4.leg.eboulis' });
+  }
+  const seen = new Set();
+  for (const s of m.symbols || []) {
+    if (!SYM4[s.s] || seen.has(s.s) || (s.gm && !showGm) || !(s.i >= 0 && s.i < m.n) || m.cells[s.i] === UNKNOWN) continue;
+    seen.add(s.s);
+    out.push({ k: 'sym-' + s.s, cle: 'cartes.sym.' + s.s });
+  }
+  return out;
+}
+const o2riv = (m) => /[mh]/.test(m.cells) && /[w]/.test(m.cells);
+
+/** Pastille d'une entrée de légende (repère 24 × 24). */
+function pastille(k) {
+  if (k.startsWith('t-')) return `<rect class="ct-t-${k.slice(2)}" x="3" y="5" width="18" height="14" rx="2" stroke="var(--ct-ink)" stroke-opacity=".5" stroke-width="1"/>`;
+  if (k.startsWith('sym-')) return `<path class="c4-sym-h" stroke-width="4" d="${SYM4[k.slice(4)]}"/><path class="c4-sym${k === 'sym-trap' || k === 'sym-secret' ? ' gm' : ''}" stroke-width="1.6" d="${SYM4[k.slice(4)]}"/>`;
+  switch (k) {
+    case 'porte': return '<path class="c4-mur" stroke-width="3" d="M2 12h5M17 12h5"/><rect class="c4-porte" x="8" y="9.5" width="8" height="5" stroke-width="1.6"/>';
+    case 'esc': return '<path class="c4-esc" stroke-width="1.5" d="M5 4h14v16H5zM6 8h12M7 12h10M8 16h8"/>';
+    case 'eau': return '<rect class="c4-eau" x="3" y="5" width="18" height="14" rx="2" stroke-width="1.4"/><path class="ct-wave" stroke-width="1.3" d="M6 12q2-2 4 0t4 0t4 0"/>';
+    case 'eboulis': return '<circle class="ct-rough" cx="8" cy="10" r="2"/><circle class="ct-rough" cx="15" cy="9" r="1.5"/><circle class="ct-rough" cx="12" cy="15" r="2.2"/>';
+    case 'village': return '<path class="c4-village" stroke-width="1.4" d="M5 19v-6l4-4 4 4v6zM13 19v-5l3-3 3 3v5z"/>';
+    case 'route': return '<path class="c4-route" stroke-width="2.4" d="M3 16q5-8 9-4t9-4"/>';
+    case 'riviere': return '<path class="c4-riv" stroke-width="2.6" d="M3 8q5 0 8 4t10 5"/>';
+    default: return '';
+  }
+}
+
+// ------------------------------------------------------------ cartouche
+/** Cartouche (titre et sous-titre) au style de l'encre, en SVG dans un cadre w × h. */
+function cartoucheSvg(e, titre, sous, w, h) {
+  const st = e.cartouche.style, fs = h * 0.36;
+  const box = `<rect class="c4-cart" x="1" y="1" width="${f(w - 2)}" height="${f(h - 2)}" rx="${st === 'etiquette' || st === 'ardoise' ? 4 : 0}" stroke-width="${st === 'grave' ? 2.4 : 1.6}"/>`;
+  let deco = '';
+  if (st === 'balise') deco = `<rect class="c4-cacc" x="1" y="1" width="${f(h * 0.14)}" height="${f(h - 2)}"/>`;
+  else if (st === 'grave' || st === 'enlumine') deco = `<rect class="c4-cart2${st === 'enlumine' ? ' or' : ''}" x="5" y="5" width="${f(w - 10)}" height="${f(h - 10)}" fill="none" stroke-width="1"/>`;
+  else if (st === 'ardoise') deco = `<rect class="c4-cacc" x="1" y="1" width="${f(w - 2)}" height="${f(h - 2)}" rx="4" fill="none" stroke-width="5" stroke-opacity=".9"/>`;
+  else if (st === 'etiquette') deco = `<path class="c4-ruban" d="M${f(w * 0.08)} -4l${f(w * 0.12)} 0l-4 12l${f(-w * 0.12)} 0z"/>`;
+  const x0 = st === 'balise' ? h * 0.3 : h * 0.28;
+  return `${box}${deco}<text class="c4-ctit" x="${f(x0)}" y="${f(h * 0.46)}" font-size="${f(fs)}">${esc(titre)}</text><text class="c4-csous" x="${f(x0)}" y="${f(h * 0.78)}" font-size="${f(fs * 0.62)}">${esc(sous)}</text>`;
+}
+
+/** Sous-titre du cartouche (genre de la carte et taille). */
+export function sousTitre(m, o = {}) {
+  const t = tr(o);
+  return t('c4.cart.' + genreCarte(m), { c: m.cols, r: m.rows });
+}
+
+/**
+ * Habillage posé sur le cadre de la carte à l'écran (ne zoome pas avec elle) : cartouche en haut à gauche, rose en haut
+ * à droite, légende en bas à droite ; bouton pour le replier. o : { titre, t, lang, replie, showGm, encre }.
+ */
+export function habillageHtml(m, e, o = {}) {
+  const t = tr(o);
+  const repli = `<button type="button" class="c4-hab-btn" data-a="c4-hab" aria-pressed="${!o.replie}" aria-label="${esc(t(o.replie ? 'c4.hab.montrer' : 'c4.hab.replier'))}" title="${esc(t(o.replie ? 'c4.hab.montrer' : 'c4.hab.replier'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${o.replie ? 'M4 4h16v16H4zM4 9h16M9 9v11' : 'M6 6l12 12M18 6L6 18'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+  if (o.replie) return `<div class="c4-hab replie" style="${o.vars || ''}" data-key="c4-hab">${repli}</div>`;
+  const titre = String(o.titre || '').slice(0, 60);
+  const w = Math.max(150, Math.min(320, titre.length * 9 + 60)), h = 50;
+  const leg = legende(m, { showGm: o.showGm !== false });
+  const lh = 20, lw = 176;
+  const legSvg = leg.length ? `<figure class="c4-hab-leg" aria-label="${esc(t('c4.leg.titre'))}"><svg viewBox="0 0 ${lw} ${leg.length * lh + 26}" width="${lw}" height="${leg.length * lh + 26}" role="img" aria-label="${esc(leg.map((x) => t(x.cle)).join(', '))}"><rect class="c4-cart" x="1" y="1" width="${lw - 2}" height="${leg.length * lh + 24}" rx="3" stroke-width="1.2"/><text class="c4-ltit" x="10" y="16" font-size="12">${esc(t('c4.leg.titre'))}</text>${leg.map((x, k) => `<g transform="translate(8 ${22 + k * lh}) scale(.75)">${pastille(x.k)}</g><text class="c4-ltxt" x="32" y="${f(36 + k * lh)}" font-size="12">${esc(t(x.cle))}</text>`).join('')}</svg></figure>` : '';
+  return `<div class="c4-hab" style="${o.vars || ''}" data-key="c4-hab">${repli}
+    <svg class="c4-hab-cart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(titre)}">${cartoucheSvg(e, titre, sousTitre(m, o), w, h)}</svg>
+    <svg class="c4-hab-rose" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">${roseSvg(e, 32, 36, 24, o)}</svg>
+    ${legSvg}</div>`;
+}
+
+/**
+ * Bandeau de l'export PNG (sous la carte) : cartouche, légende en colonnes, rose. Renvoie { h, svg } en unités de
+ * l'image (largeur W).
+ */
+export function bandeauExport(m, e, W, o = {}) {
+  const t = tr(o);
+  const u = W / 1000; // unité : millième de la largeur
+  const H = 120 * u;
+  const titre = String(o.titre || '').slice(0, 60);
+  const cw = 330 * u;
+  const leg = legende(m, { showGm: o.showGm !== false });
+  const parCol = 3, colW = 170 * u, lh = 26 * u;
+  let legSvg = '';
+  leg.slice(0, 12).forEach((x, k) => {
+    const cx = cw + 50 * u + Math.floor(k / parCol) * colW, cy = 24 * u + (k % parCol) * lh;
+    legSvg += `<g transform="translate(${f(cx)} ${f(cy)}) scale(${f(u * 0.85 * 10) / 10})">${pastille(x.k)}</g><text class="c4-ltxt" x="${f(cx + 26 * u)}" y="${f(cy + 15 * u)}" font-size="${f(15 * u)}">${esc(t(x.cle))}</text>`;
+  });
+  const svg = `<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/><line class="c4-filet" x1="0" y1="${f(u)}" x2="${f(W)}" y2="${f(u)}" stroke-width="${f(2 * u)}"/>`
+    + `<g transform="translate(${f(20 * u)} ${f(22 * u)}) scale(${f(cw / 330)})">${cartoucheSvg(e, titre, sousTitre(m, o), 330, 76)}</g>`
+    + legSvg + roseSvg(e, W - 60 * u, 66 * u, 34 * u, o);
+  return { h: H, svg };
+}
+
+/** Règles des classes de l'habillage (écran et export). Le cadre à l'écran : coins de la scène, sans couvrir le centre. */
+export const HABILLAGE_RULES = `
+.c4-plaque{fill:var(--ct-paper);fill-opacity:.88;stroke:var(--ct-ink);stroke-opacity:.35;stroke-width:1}
+.c4-en{fill:var(--ct-ink)}.c4-eb{fill:var(--ct-paper)}
+.c4-ecadre{fill:none;stroke:var(--ct-ink)}
+.c4-etxt{fill:var(--ct-label);font-family:var(--ct-font);font-weight:600;font-variant-numeric:tabular-nums}
+.c4-rc{fill:var(--ct-paper);fill-opacity:.7;stroke:var(--ct-ink)}
+.c4-rb{fill:var(--ct-paper);stroke:var(--ct-ink);stroke-linejoin:round}
+.c4-rn{fill:var(--ct-accent);stroke:var(--ct-ink);stroke-linejoin:round}
+.c4-rf{fill:var(--ct-ink);fill-opacity:.5;stroke:none}
+.c4-rt{fill:var(--ct-label);font-family:var(--ct-font-title);font-weight:700;text-anchor:middle}
+.c4-cart{fill:var(--ct-cart);stroke:var(--ct-cartline)}
+.c4-cart2{stroke:var(--ct-cartline)}.c4-cart2.or{stroke:var(--ct-cartacc)}
+.c4-cacc{fill:var(--ct-cartacc);stroke:var(--ct-cartacc)}
+.c4-ruban{fill:var(--ct-cartacc);fill-opacity:.55}
+.c4-ctit{fill:var(--ct-cartline);font-family:var(--ct-font-title);font-weight:700}
+.c4-csous{fill:var(--ct-cartline);fill-opacity:.8;font-family:var(--ct-font)}
+.c4-ltit{fill:var(--ct-cartline);font-family:var(--ct-font-title);font-weight:700}
+.c4-ltxt{fill:var(--ct-cartline);font-family:var(--ct-font)}
+.c4-mur{fill:none;stroke:var(--ct-ink)}
+.c4-village{fill:var(--ct-symbg);stroke:var(--ct-village);stroke-linejoin:round}
+.c4-route{fill:none;stroke:var(--ct-road);stroke-linecap:round}
+.c4-riv{fill:none;stroke:var(--ct-river);stroke-linecap:round}
+.c4-filet{stroke:var(--ct-ink)}
+.c4-hab{position:absolute;inset:0;pointer-events:none;z-index:3}
+.c4-hab>*{pointer-events:none}.c4-hab>.c4-hab-btn{pointer-events:auto}
+.c4-hab-cart{position:absolute;left:8px;top:8px;max-width:calc(100% - 140px);height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+.c4-hab-rose{position:absolute;right:8px;top:56px}
+.c4-hab-leg{position:absolute;right:8px;bottom:8px;margin:0}
+.c4-hab-btn{position:absolute;right:8px;top:8px;width:44px;height:44px;display:grid;place-items:center;border-radius:6px;border:1px solid var(--ct-cartline);background:var(--ct-cart);color:var(--ct-cartline);cursor:pointer;padding:0}
+.c4-hab-btn svg{width:20px;height:20px}
+.c4-hab.replie .c4-hab-btn{opacity:.85}
+@media (max-width:600px){.c4-hab-leg{display:none}.c4-hab-rose{top:56px;width:40px;height:40px}}
+`;

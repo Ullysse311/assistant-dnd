@@ -1,4 +1,5 @@
 // Cartes (chantier D) : rendu SVG (léger, reproductible, sans fuite) et logique de l'éditeur, sans navigateur
+import { VARS_ENCRE } from '../../shared/encres.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, modelToData } from '../../shared/mapgen.js';
@@ -52,7 +53,10 @@ test('rendu joueur : aucune trace des cases cachées, des étiquettes ni des sym
 test('rendu : règles de style et variables de couleur cohérentes avec styles/cartes.css', () => {
   const css = fs.readFileSync(new URL('../../web/src/styles/cartes.css', import.meta.url), 'utf8');
   for (const v of CT_VARS) assert.ok(css.includes(`--ct-${v}:`), `--ct-${v} déclarée`);
-  for (const v of SVG_RULES.match(/var\(--ct-[\w-]+\)/g)) assert.ok(CT_VARS.includes(v.slice(9, -1)), `${v} listée pour l’export`);
+  // 4.0 (cartes-v4) : les variables des encres (shared/encres.js) sont posées sur le SVG lui-même (attribut style), à
+  // l'écran comme dans l'export : elles n'ont pas à venir du thème
+  const parSvg = new Set([...VARS_ENCRE, 'font', 'font-title']);
+  for (const v of SVG_RULES.match(/var\(--ct-[\w-]+\)/g)) assert.ok(CT_VARS.includes(v.slice(9, -1)) || parSvg.has(v.slice(9, -1)), `${v} listée pour l’export`);
   for (const [k, d] of Object.entries(SYM_PATHS)) assert.match(d, /^M[\d.\s,a-zA-Z-]+$/, k);
 });
 
@@ -154,10 +158,11 @@ test('éditeur : hexagones — terrain, route (bascule selon la 1re case), villa
   assert.ok(featMask(ed.m.feat[7]) & FEAT.village);
   assert.equal(ED.areaCells(ed.m, 30).length, 7, 'hexagone et ses six voisins');
   const [x, y] = cellCenter(ed.m, 30);
+  const n0 = ed.m.labels.length; // 4.0 : la génération 2 nomme déjà villages et grandes zones
   ED.putLabel(ed, { id: 'lab1', x, y, text: 'Gué du Saule', size: 2 });
   assert.equal(ED.labelNear(ed.m, x + 2, y + 2).id, 'lab1');
   ED.putLabel(ed, { id: 'lab1', remove: true });
-  assert.equal(ed.m.labels.length, 0);
+  assert.equal(ed.m.labels.length, n0);
   ED.setNote(ed, 30, 'Un ogre dort sous le pont');
   assert.equal(ED.dataOf(ed).notes[30], 'Un ogre dort sous le pont');
   ED.setNote(ed, 30, '');
@@ -359,7 +364,8 @@ test('2.2 rendu : donjon en hexagones (murs, portes) et région en cases carrée
   const pm = decodeMap(projectMapData(modelToData(sq, { fog: true })));
   const ps = mapSvg(pm, { key: 'rsp', view: 'player' });
   assert.equal(mapStats(pm, 'player').shown, 1);
-  assert.ok(!ps.includes('ct-road') || featMask(sq.feat[0]) & FEAT.road, 'pas de route cachée dessinée');
+  // 4.0 : « --ct-road » figure désormais dans les couleurs de l'encre posées sur le SVG : on cherche un tracé de route
+  assert.ok(!/class="[^"]*ct-road/.test(ps) || featMask(sq.feat[0]) & FEAT.road, 'pas de route cachée dessinée');
   // élément sélectionné encadré
   const pick = mapSvg(hx, { key: 'rh2', view: 'full', pick: { cells: [0, 1, 2] } });
   assert.ok(pick.includes('ct-pick') && pick.includes('ct-pickf'));
