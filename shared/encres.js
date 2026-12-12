@@ -169,8 +169,10 @@ const E = {
       hachures: { style: 'peigne', couleur: '#5D636B', densite: 0.6, bande: 0.6 },
       sols: { salle: '#F8F7F1', couloir: '#F8F7F1', grotte: '#F8F7F1', grain: '#A3A58C', rocher: '#F8F7F1', eau: '#BCD6E6', eauTrait: '#3D6F8E', grille: '#C5D8E6', grilleForte: '#9DBCD3' },
       symboles: { couleur: '#383C42', fond: '#F8F7F1', accent: '#9C2F57', porte: '#383C42', verrou: '#A9741B', secret: '#9C2F57', mj: '#9C2F57' },
-      biomes: { p: '#E6EACB', f: '#BFD3A8', h: '#E8DCBC', m: '#DCD6CB', w: '#C3D9E4', s: '#CFDCC6', _: '#F1F3EC',
-        arbre: '#2F4A26', arbreFond: '#9FBF86', montagne: '#3A3A2E', montagneOmbre: '#A79F8E', colline: '#7A6540', herbe: '#7C8C4E', marais: '#3D6F8E',
+      // 4.0 (cartes-v4-2) : une région au carnet est un relevé de terrain — papier presque nu, arbres et sommets au
+      // crayon graphite, lavis pâles ; seule l'eau garde son aquarelle (distincte de la topographique, colorée et ombrée)
+      biomes: { p: '#F5F4EC', f: '#E0E9D2', h: '#F1E9D6', m: '#ECE8E0', w: '#C6DDEA', s: '#E3EADB', _: '#F4F5F0',
+        arbre: '#45494C', arbreFond: '#CFDDBC', montagne: '#45494C', montagneOmbre: '#BDB6A8', colline: '#6E6656', herbe: '#7F876A', marais: '#3D6F8E',
         route: '#7A5530', riviere: '#3D6F8E', cote: '#3D6F8E', village: '#26301F' },
       relief: 'lavis',
       etiquettes: { texte: P.carnet.texte, titre: P.carnet.titre, couleur: '#26301F', halo: '#F8F7F1', eau: '#2E5A75', numero: '#383C42', numeroFond: '#F8F7F1' },
@@ -187,8 +189,8 @@ const E = {
       hachures: { style: 'peigne', couleur: '#8A9A86', densite: 0.6, bande: 0.6 },
       sols: { salle: '#141B16', couloir: '#141B16', grotte: '#141B16', grain: '#5E6E5A', rocher: '#141B16', eau: '#1A3340', eauTrait: '#8FBCD6', grille: '#26372D', grilleForte: '#36503F' },
       symboles: { couleur: '#E2E8DA', fond: '#141B16', accent: '#F0A0C0', porte: '#E2E8DA', verrou: '#E2BC6A', secret: '#F0A0C0', mj: '#F0A0C0' },
-      biomes: { p: '#1E2A20', f: '#18301F', h: '#2A2A1F', m: '#2A2C28', w: '#142C38', s: '#1A2C25', _: '#141B16',
-        arbre: '#93C26F', arbreFond: '#244A2A', montagne: '#E2E8DA', montagneOmbre: '#6D7766', colline: '#D2BC8A', herbe: '#93C26F', marais: '#8FBCD6',
+      biomes: { p: '#18201A', f: '#1B251D', h: '#211F19', m: '#202220', w: '#142C38', s: '#18241E', _: '#141B16',
+        arbre: '#B9C6AE', arbreFond: '#1F2B22', montagne: '#E2E8DA', montagneOmbre: '#59614F', colline: '#CDBB92', herbe: '#9DAE8A', marais: '#8FBCD6',
         route: '#D9B27A', riviere: '#8FBCD6', cote: '#8FBCD6', village: '#E2E8DA' },
       relief: 'lavis',
       etiquettes: { texte: P.carnet.texte, titre: P.carnet.titre, couleur: '#E2E8DA', halo: '#141B16', eau: '#A6CDE3', numero: '#E2E8DA', numeroFond: '#141B16' },

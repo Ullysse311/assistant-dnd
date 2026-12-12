@@ -216,7 +216,9 @@ export function regionSvg(m, e, o = {}) {
   const parLargeur = new Map();
   for (const l of R.lignes) {
     // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
-    const pts = chaikin(bruiter(bruiter(l.pts, S * 0.24, sd + 11, S * 1.3, false), S * 0.07, sd + 12, S * 0.45, false), 3, false);
+    // (points intermédiaires d'abord : un cours d'eau de quelques cases alignées doit pouvoir se courber)
+    const dense = l.pts.flatMap((a, k) => (k === l.pts.length - 1 ? [a] : [0, 1, 2].map((j) => [a[0] + ((l.pts[k + 1][0] - a[0]) * j) / 3, a[1] + ((l.pts[k + 1][1] - a[1]) * j) / 3])));
+    const pts = chaikin(bruiter(bruiter(dense, S * 0.5, sd + 11, S * 1.6, false), S * 0.08, sd + 12, S * 0.4, false), 3, false);
     const q = Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9));
     parLargeur.set(q, (parLargeur.get(q) || '') + cheminD(pts, false));
   }
