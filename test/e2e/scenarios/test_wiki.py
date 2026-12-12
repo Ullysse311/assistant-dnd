@@ -402,7 +402,8 @@ def t_rumor_gm(b):
     # sécurité du 2 déc., docs/API.md « corbeille ») ; le scénario, plus ancien, attendait encore une page commune
     back = [x for x in api(p, 'GET', f"/api/campaigns/{c}/entries?type=npc&q={UNIQ}")['body']['items'] if f'Fiche à modérer {UNIQ}' in x['title']]
     assert len(back) == 1 and back[0]['visibility'] == 'private', back
-    assert api(p, 'GET', f"/api/campaigns/{c}/entries?type=npc&visibility=group&q={UNIQ}")['body']['items'] == []
+    # (seulement cette fiche : d'autres scénarios du fichier publient des PNJ dont le titre porte aussi UNIQ)
+    assert [x for x in api(p, 'GET', f"/api/campaigns/{c}/entries?type=npc&visibility=group&q={UNIQ}")['body']['items'] if f'Fiche à modérer {UNIQ}' in x['title']] == []
     clean(p); assert_clean(p, 'remy')
     clean(p2); assert_clean(p2, 'noah')
     ctx2.close(); ctx.close()
