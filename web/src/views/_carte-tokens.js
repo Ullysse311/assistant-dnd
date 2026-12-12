@@ -176,6 +176,32 @@ export function templateShape(m, tpl, board) {
 }
 const TPL_COLOR = '#d9480f';
 /**
+ * 4.0 (cartes-v4-2) : matière d'un gabarit, des ondes qui partent du point d'origine (cercles pour une sphère, arcs
+ * pour un cône, travers pour une ligne ou un cube), toutes dedans la forme : pas de découpe, pas d'identifiant.
+ */
+function texture(m, tpl, board, S, col) {
+  const k = stepOf(m) / ftOf(board);
+  const L = Math.max(1, Number(tpl.size) || 0) * k;
+  const a = ((Number(tpl.dir) || 0) * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const P = (al, ac) => [tpl.x + ux * al - uy * ac, tpl.y + uy * al + ux * ac];
+  const n = Math.max(2, Math.min(16, Math.round(L / (S * 0.55))));
+  let d = '';
+  if (tpl.shape === 'sphere') {
+    for (let i = 1; i < n; i++) { const r = (L * i) / n; d += `M${f(tpl.x - r)} ${f(tpl.y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`; }
+  } else if (tpl.shape === 'cone') {
+    const h = Math.atan(0.5);
+    for (let i = 1; i <= n; i++) {
+      const r = (L * i) / n * 0.97;
+      const s0 = [tpl.x + r * Math.cos(a - h), tpl.y + r * Math.sin(a - h)], s1 = [tpl.x + r * Math.cos(a + h), tpl.y + r * Math.sin(a + h)];
+      d += `M${f(s0[0])} ${f(s0[1])}A${f(r)} ${f(r)} 0 0 1 ${f(s1[0])} ${f(s1[1])}`;
+    }
+  } else {
+    const w = tpl.shape === 'cube' ? L / 2 : (5 * k) / 2;
+    for (let i = 1; i < n; i++) { const al = (L * i) / n; const [x0, y0] = P(al, -w), [x1, y1] = P(al, w); d += `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`; }
+  }
+  return d ? `<path class="c42-tpltx" d="${d}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${f(S * 0.04)}" stroke-linecap="round" stroke-dasharray="${f(S * 0.34)} ${f(S * 0.1)}"/>` : '';
+}
+/**
  * Gabarits : cases touchées (teintées), contour, point d'origine et étiquette (taille). list : gabarits ; o : { board,
  * label(tpl) → texte, draft (gabarit en cours, en pointillés) }.
  */
@@ -197,7 +223,9 @@ export function templatesSvg(m, list, o = {}) {
     }
     const cells = templateCells(m, tpl, o.board);
     const outline = sh.circle ? `<circle cx="${f(sh.circle[0])}" cy="${f(sh.circle[1])}" r="${f(sh.circle[2])}"` : `<path d="${sh.d}"`;
-    return `<g class="${cls}"${key} pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".28" stroke="none"/>` : ''}
+    // 4.0 (cartes-v4-2) : cases un peu moins teintées, matière en ondes, liseré large et doux sous le contour
+    return `<g class="${cls}"${key} pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".22" stroke="none"/>` : ''}
+      ${draft ? '' : texture(m, tpl, o.board, S, col)}${draft ? '' : `${outline} fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="${f(S * 0.3)}"/>`}
       ${outline} fill="none" stroke="${col}" stroke-width="${f(S * 0.07)}"${draft ? ` stroke-dasharray="${f(S * 0.2)} ${f(S * 0.12)}"` : ''}/>
       <circle cx="${f(tpl.x)}" cy="${f(tpl.y)}" r="${f(S * 0.12)}" fill="${col}" stroke="#fff" stroke-width="${f(S * 0.04)}"/>
       ${text}</g>`;

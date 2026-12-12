@@ -458,6 +458,8 @@ Generated maps (dungeon, cave, region) and hand-drawn maps are drawn as a cartog
 - **Table screen**: the map put on screen takes the whole screen, with no header or footer, framed to the screen's proportions; in combat, the turn and the order stay on the right. The screen's buttons (sound, night, full screen) stay at the top right, discreet.
 - **Fog**: each ink has its own — an "unsurveyed" sheet (topographic), engraved hatching (copperplate), wiped slate (signboard), pencilled blank paper (sketchbook), faded vellum (codex) — with a soft edge.
 - **Tokens**: without a portrait, a token shows its initial in the ink's title font over the emblem of its kind (a shield for a character, claw marks for a monster, a lozenge for an NPC), ringed in the ink's line.
+- **Spell templates**: a shared template keeps its damage type's color and takes a texture of ripples spreading from its point of origin (circles for a sphere, arcs for a cone, cross-strokes for a line or a cube).
+- **Atlas markers**: a marker that leads to another map of the atlas is drawn in the map's ink according to that map's level — a globe (world), a coat of arms (region), a crenellated tower (city), a portcullis gate (dungeon) — with its name underneath; a marker to a wiki entry keeps its drop.
 
 ### The game board: tokens, measuring and combat on the map
 

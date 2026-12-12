@@ -458,6 +458,8 @@ Les cartes générées (donjon, grotte, région) et les cartes dessinées à la 
 - **Écran de table** : la carte mise à l'écran prend tout l'écran, sans en-tête ni pied, cadrée à la proportion de l'écran ; en combat, le tour et l'ordre restent à droite. Les boutons de l'écran (son, nuit, plein écran) restent en haut à droite, discrets.
 - **Brouillard** : chaque encre a le sien — feuille « non levée » (topographique), hachures gravées (taille-douce), ardoise effacée (enseigne), papier crayonné (carnet), vélin pâli (codex) — avec un bord doux.
 - **Jetons** : sans portrait, un jeton porte l'initiale dans la police de titre de l'encre, sur l'emblème de son genre (écu d'un personnage, griffes d'un monstre, losange d'un PNJ), cerclé au trait de l'encre.
+- **Gabarits de sort** : un gabarit partagé garde la couleur de son type de dégâts et prend une matière d'ondes qui partent du point d'origine (cercles d'une sphère, arcs d'un cône, travers d'une ligne ou d'un cube).
+- **Repères de l'atlas** : un repère qui mène à une autre carte de l'atlas se dessine à l'encre de la carte selon le niveau de cette carte — globe (monde), blason (région), tour crénelée (ville), porte à herse (donjon) — avec son nom dessous ; un repère vers une fiche du wiki garde sa goutte.
 
 ### Le plateau de jeu : jetons, mesures et combat sur la carte
 
