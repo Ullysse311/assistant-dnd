@@ -6,12 +6,13 @@ import { SQ, UNKNOWN, palOf } from '../../../shared/mapdata.js';
 import { esc } from '../core/util.js';
 import parts from '../i18n/parts/cartes-v4.js';
 import partsCartes from '../i18n/parts/cartes.js';
+import partsC42 from '../i18n/parts/cartes-v4-2.js';
 import { SYM4 } from './_carte-dessin.js';
 import { REGION_DEFAULTS } from '../../../shared/region.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 /** Traducteur : celui de la page (ctx.t) ou, hors de l'appli (export, planches), le dictionnaire de cette partie. */
-const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
+const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? partsC42[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
 const nombre = (v, lang) => String(Math.round(v * 10) / 10).replace('.', lang === 'en' ? '.' : ',');
 
 /** Genre de la carte pour l'habillage : donjon, grotte, plan, region. */
@@ -40,7 +41,8 @@ export function echelleSvg(m, e, o = {}) {
   const fs = Math.max(m.cell * 0.42, W * 0.011);
   let label;
   if (region) {
-    const milles = o.milles || REGION_DEFAULTS.miles;
+    // monde : dix fois l'échelle d'une région par défaut (une case, une journée de navire ou trois de marche)
+    const milles = o.milles || REGION_DEFAULTS.miles * (m.gen?.type === 'world' ? 10 : 1);
     const jours = (n * milles) / 24;
     label = t('c4.ech.region', { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) });
   } else label = t('c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 });
@@ -130,7 +132,8 @@ function cartoucheSvg(e, titre, sous, w, h) {
 /** Sous-titre du cartouche (genre de la carte et taille). */
 export function sousTitre(m, o = {}) {
   const t = tr(o);
-  return t('c4.cart.' + genreCarte(m), { c: m.cols, r: m.rows });
+  // 4.0 (cartes-v4-2) : une carte du monde se dit « monde » (même habillage qu'une région)
+  return t(m.gen?.type === 'world' ? 'c42.cart.monde' : 'c4.cart.' + genreCarte(m), { c: m.cols, r: m.rows });
 }
 
 /**

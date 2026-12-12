@@ -260,12 +260,13 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
     const ci = cellAt(m, l.x, l.y);
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     const k = l.k || 'x';
-    const zone = 'fmsw'.includes(k) && k !== 'x';
-    const fs = S * (zone ? 0.5 : k === 'v' ? 0.42 : 0.4 * (l.size === 3 ? 1.5 : l.size === 1 ? 0.8 : 1));
+    // 4.0 (cartes-v4-2) : continent d'une carte du monde (k = 'c') : le plus grand nom, en capitales espacées
+    const zone = ('fmsw'.includes(k) && k !== 'x') || k === 'c';
+    const fs = S * (k === 'c' ? 0.8 : zone ? 0.5 : k === 'v' ? 0.42 : 0.4 * (l.size === 3 ? 1.5 : l.size === 1 ? 0.8 : 1));
     // capitales espacées des zones : plus larges que le texte courant (4.0 cartes-v4-2 : 1,6, sinon coupées au bord)
     const w = largeurTexte(l.text, fs, zone ? 1.6 : 1), h = fs * 1.2;
     const ax = Math.max(w / 2 + S * 0.2, Math.min(m.width - w / 2 - S * 0.2, l.x));
-    items.push({ id: l.id, x: zone ? ax : l.x, y: l.y, w, h, prio: zone ? 2 : k === 'v' ? 3 : 4, libre: k === 'x', pos: zone ? [[0, 0], [0, -h], [0, h]] : k === 'v' ? [[0, -S * 0.62], [w / 2 + S * 0.35, 0], [-w / 2 - S * 0.35, 0], [0, S * 0.62]] : [[0, 0]] });
+    items.push({ id: l.id, x: zone ? ax : l.x, y: l.y, w, h, prio: k === 'c' ? 5 : zone ? 2 : k === 'v' ? 3 : 4, libre: k === 'x', pos: zone ? [[0, 0], [0, -h], [0, h]] : k === 'v' ? [[0, -S * 0.62], [w / 2 + S * 0.35, 0], [-w / 2 - S * 0.35, 0], [0, S * 0.62]] : [[0, 0]] });
     src.push({ l, fs, zone, k });
   }
   const obs = villages.map(([x, y]) => ({ x: x - S * 0.3, y: y - S * 0.3, w: S * 0.6, h: S * 0.6 }));
@@ -292,8 +293,8 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
   placed.forEach((p, k) => {
     if (!garde.has(k)) return;
     const { l, fs, zone, k: kind } = src[k];
-    const cls = kind === 'w' ? 'c4-et eau' : zone ? 'c4-et zone' : 'c4-et';
-    out += `<text class="${cls}${l.gm ? ' gm' : ''}" x="${f(p.x)}" y="${f(p.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.3)}"${zone ? ` letter-spacing="${f(fs * 0.18)}"` : ''}>${esc(zone && kind !== 'w' ? String(l.text).toUpperCase() : l.text)}</text>`;
+    const cls = kind === 'w' ? 'c4-et eau' : kind === 'c' ? 'c4-et zone royaume' : zone ? 'c4-et zone' : 'c4-et';
+    out += `<text class="${cls}${l.gm ? ' gm' : ''}" x="${f(p.x)}" y="${f(p.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.3)}"${zone ? ` letter-spacing="${f(fs * (kind === 'c' ? 0.32 : 0.18))}"` : ''}>${esc(zone && kind !== 'w' ? String(l.text).toUpperCase() : l.text)}</text>`;
   });
   return out;
 }
@@ -321,6 +322,7 @@ export const REGION_RULES = `
 .c4-hexg{fill:none;stroke:var(--ct-ink);stroke-opacity:.16}
 .c4-et{fill:var(--ct-label);stroke:var(--ct-halo);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:700;text-anchor:middle;dominant-baseline:central}
 .c4-et.zone{fill-opacity:.82;font-family:var(--ct-font);font-weight:600}
+.c4-et.royaume{fill-opacity:.62;font-family:var(--ct-font-title,var(--ct-font));font-weight:700}
 .c4-et.eau{fill:var(--ct-wlabel);font-family:var(--ct-font);font-style:italic;font-weight:600}
 .c4-et.gm{fill:var(--ct-gm);font-style:italic}
 .c4-roads{fill:none;stroke-linecap:round;stroke-linejoin:round}

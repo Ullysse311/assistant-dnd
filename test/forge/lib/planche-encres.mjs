@@ -2,7 +2,7 @@
 // la galerie) avec le vrai rendu (views/_carte-render.js) dans chaque encre (shared/encres.js), jour et nuit, sur une
 // page HTML autonome ; test/forge/lib/planche_encres.py la photographie (Chromium) et assemble les planches JPEG.
 //   node test/forge/lib/planche-encres.mjs --sortie=<dossier> [--graine=grimoire] [--encres=topo,carnet] [--modes=jour,nuit]
-//     [--cartes=donjon,grotte,region,plan] [--brouillard] [--largeur=900]
+//     [--cartes=donjon,grotte,region,plan,monde] [--brouillard] [--largeur=900]
 // Aucun appel réseau ; rien de ceci n'est livré.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,7 +35,7 @@ export function modele(cle, g = graine) {
   m.fogOn = false;
   return m;
 }
-const TITRES = { donjon: 'Les Caves de Brumevaux', 'donjon-hex': 'Les Caves de Brumevaux', grotte: 'Grotte du Croc-Gris', 'grotte-hex': 'Grotte du Croc-Gris', region: 'Marches de Valrose', 'region-carre': 'Marches de Valrose', plan: 'Auberge du Sanglier' };
+const TITRES = { donjon: 'Les Caves de Brumevaux', 'donjon-hex': 'Les Caves de Brumevaux', grotte: 'Grotte du Croc-Gris', 'grotte-hex': 'Grotte du Croc-Gris', region: 'Marches de Valrose', 'region-carre': 'Marches de Valrose', plan: 'Auberge du Sanglier', monde: 'Les Royaumes connus' };
 mkdirSync(sortie, { recursive: true });
 const figs = [];
 for (const c of cartes) {

@@ -27,6 +27,7 @@ export function niveauDe(data) {
   const lv = data?.level;
   if (typeof lv === 'string' && NIVEAUX.includes(lv)) return /** @type {any} */ (lv);
   const gen = data?.gen?.type;
+  if (gen === 'world') return 'world'; // 4.0 (cartes-v4-2) : carte du monde générée
   if (gen === 'region' || data?.grid?.kind === 'hex') return 'region';
   if (data?.grid && typeof data.grid === 'object') return 'dungeon';
   return 'region';

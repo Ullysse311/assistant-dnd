@@ -17,6 +17,8 @@ const fr = {
   'c42.panneau.montrer': 'Panneau',
   'c42.panneau.replier': 'Replier le panneau',
   'c42.fog.nonleve': 'non levé',
+  'c42.cart.monde': 'Monde de {c} × {r} cases',
+  'cartes.gen.world': 'Monde',
 };
 const en = {
   'c42.note.esc': 'stairs going down',
@@ -35,5 +37,7 @@ const en = {
   'c42.panneau.montrer': 'Panel',
   'c42.panneau.replier': 'Hide panel',
   'c42.fog.nonleve': 'unsurveyed',
+  'c42.cart.monde': 'World, {c} × {r} spaces',
+  'cartes.gen.world': 'World',
 };
 export default { fr, en };

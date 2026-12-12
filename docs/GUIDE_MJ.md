@@ -460,6 +460,7 @@ Les cartes générées (donjon, grotte, région) et les cartes dessinées à la 
 - **Jetons** : sans portrait, un jeton porte l'initiale dans la police de titre de l'encre, sur l'emblème de son genre (écu d'un personnage, griffes d'un monstre, losange d'un PNJ), cerclé au trait de l'encre.
 - **Gabarits de sort** : un gabarit partagé garde la couleur de son type de dégâts et prend une matière d'ondes qui partent du point d'origine (cercles d'une sphère, arcs d'un cône, travers d'une ligne ou d'un cube).
 - **Repères de l'atlas** : un repère qui mène à une autre carte de l'atlas se dessine à l'encre de la carte selon le niveau de cette carte — globe (monde), blason (région), tour crénelée (ville), porte à herse (donjon) — avec son nom dessous ; un repère vers une fiche du wiki garde sa goutte.
+- **Carte du monde** : à la création d'une carte, **Monde** génère des continents et des îles entourés de mer, des côtes découpées, des chaînes de montagnes au cœur des terres, des rivières, des villes reliées par la route sur chaque terre (jamais sur la mer) et les noms des continents en grandes capitales. Son échelle par défaut est dix fois celle d'une région, et l'atlas la range au niveau **Monde**.
 
 ### Le plateau de jeu : jetons, mesures et combat sur la carte
 

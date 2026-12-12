@@ -38,18 +38,19 @@ export function randomSeed(rand = Math.random) {
   return s;
 }
 
-export const GEN_TYPES = ['dungeon', 'cave', 'hex'];
+export const GEN_TYPES = ['dungeon', 'cave', 'hex', 'world'];
 /** Tailles proposées (colonnes × lignes). */
 export const GEN_SIZES = {
   dungeon: { s: [40, 30], m: [60, 45], l: [80, 60] },
   cave: { s: [48, 36], m: [72, 54], l: [96, 72] },
   hex: { s: [16, 12], m: [24, 18], l: [36, 27] },
+  world: { s: [28, 20], m: [40, 28], l: [56, 40] },
 };
 export const CELL = { square: 32, hex: 24 };
 /** Taille d'une case selon le type et la forme : un hexagone de souterrain est un peu plus petit (largeur proche d'une case). */
-export const cellFor = (type, kind) => (kind === 'hex' ? (type === 'hex' ? CELL.hex : 20) : CELL.square);
+export const cellFor = (type, kind) => (kind === 'hex' ? (type === 'hex' || type === 'world' ? CELL.hex : 20) : CELL.square);
 /** Forme par défaut d'un type (cartes d'avant la 2.2) : région en hexagones, donjon et grotte en cases carrées. */
-export const defaultGrid = (type) => (type === 'hex' ? 'hex' : 'square');
+export const defaultGrid = (type) => (type === 'hex' || type === 'world' ? 'hex' : 'square');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let uid = 0;
 const mkId = (r, p) => `${p}${(++uid).toString(36)}${Math.floor(r() * 1e8).toString(36)}`.slice(0, 20);
@@ -334,30 +335,13 @@ class Heap {
   }
 }
 
-function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
-  const g = gridInfo({ kind, cols, rows, cell: 1, orient });
-  // cases carrées : routes en diagonale aussi (huit voisins), sinon elles feraient des escaliers
+/** Villages, routes et lieux remarquables d'une carte de terrain (région ; monde avec o.monde : villes plus rares,
+ * plus espacées, jamais de route sur la mer). Écrit dans feat ; renvoie { symbols }. */
+function peupler(R, g, cells, feat, density, kind, o = {}) {
   const near = (i) => neighbors(g, i, kind === 'square');
   const n = g.n;
-  const { w, h } = gridExtent(g);
-  const e1 = valueNoise(R, w, h, 5), e2 = valueNoise(R, w, h, 2.5), m1 = valueNoise(R, w, h, 4), m2 = valueNoise(R, w, h, 2);
-  const cells = new Array(n), feat = new Array(n).fill(0);
-  const wild = (density - 0.5) * 2; // -1 … 1
-  for (let i = 0; i < n; i++) {
-    const [x, y] = cellCenter(g, i);
-    const e = e1(x, y) * 0.68 + e2(x, y) * 0.32;
-    const m = m1(x, y) * 0.65 + m2(x, y) * 0.35;
-    let t;
-    if (e < 0.3) t = HEX.water;
-    else if (e > 0.72 - 0.04 * wild) t = HEX.mountain;
-    else if (e > 0.6 - 0.03 * wild) t = HEX.hills;
-    else if (m > 0.64 && e < 0.44) t = HEX.swamp;
-    else if (m > 0.5 - 0.1 * wild) t = HEX.forest;
-    else t = HEX.plain;
-    cells[i] = t;
-  }
   // villages : sur la plaine, de préférence près de l'eau, espacés d'au moins 4 hexagones
-  const want = clamp(Math.round((n / 70) * (1.25 - 0.5 * density)), 2, 24);
+  const want = o.monde ? clamp(Math.round((n / 110) * (1.15 - 0.4 * density)), 3, 18) : clamp(Math.round((n / 70) * (1.25 - 0.5 * density)), 2, 24);
   const cand = [];
   for (let i = 0; i < n; i++) if (cells[i] === HEX.plain) cand.push([neighbors(g, i).some((j) => cells[j] === HEX.water) ? 3 : 1, i]);
   const villages = [];
@@ -365,11 +349,11 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
     const total = cand.reduce((s, [wgt]) => s + wgt, 0);
     let r = R() * total, pick = cand[0][1];
     for (const [wgt, i] of cand) { r -= wgt; if (r <= 0) { pick = i; break; } }
-    if (villages.every((v) => cellDistance(g, v, pick) >= 4)) villages.push(pick);
+    if (villages.every((v) => cellDistance(g, v, pick) >= (o.monde ? 5 : 4))) villages.push(pick);
   }
   for (const v of villages) feat[v] |= FEAT.village;
   // routes : arbre couvrant entre villages, chemins A* selon le terrain (les routes existantes coûtent moins)
-  const COST = { [HEX.plain]: 1, [HEX.forest]: 2.2, [HEX.hills]: 3, [HEX.swamp]: 4, [HEX.mountain]: 9, [HEX.water]: 40 };
+  const COST = { [HEX.plain]: 1, [HEX.forest]: 2.2, [HEX.hills]: 3, [HEX.swamp]: 4, [HEX.mountain]: 9, [HEX.water]: o.monde ? 1e4 : 40 };
   const path = (a, b) => {
     const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
     dist[a] = 0;
@@ -389,11 +373,27 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
     for (let k = b; k >= 0; k = prev[k]) { out.push(k); if (k === a) break; }
     return out;
   };
+  // monde : terres (composantes de cases hors de l'eau), pour ne relier que les villes d'une même terre
+  let terre = null;
+  if (o.monde) {
+    terre = new Int32Array(n).fill(-1);
+    for (let i = 0, id = 0; i < n; i++) {
+      if (terre[i] >= 0 || cells[i] === HEX.water) continue;
+      const q = [i]; terre[i] = id;
+      for (let k = 0; k < q.length; k++) for (const j of neighbors(g, q[k])) if (terre[j] < 0 && cells[j] !== HEX.water) { terre[j] = id; q.push(j); }
+      id++;
+    }
+  }
   if (villages.length > 1) {
     const inTree = new Set([0]);
     while (inTree.size < villages.length) {
       let best = null;
-      for (const i of inTree) for (let j = 0; j < villages.length; j++) if (!inTree.has(j)) { const d = cellDistance(g, villages[i], villages[j]); if (!best || d < best[0]) best = [d, i, j]; }
+      for (const i of inTree) for (let j = 0; j < villages.length; j++) if (!inTree.has(j)) {
+        if (terre && terre[villages[i]] !== terre[villages[j]]) continue;
+        const d = cellDistance(g, villages[i], villages[j]); if (!best || d < best[0]) best = [d, i, j];
+      }
+      // monde : un autre continent, un autre réseau de routes (jamais de route sur la mer)
+      if (!best) { inTree.add(villages.findIndex((v, k) => !inTree.has(k))); continue; }
       inTree.add(best[2]);
       for (const k of path(villages[best[1]], villages[best[2]])) feat[k] |= FEAT.road;
     }
@@ -407,6 +407,104 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
     const i = spots.splice(R.int(spots.length), 1)[0];
     symbols.push({ id: mkId(R, 's'), i, s: POI[cells[i]][R.int(POI[cells[i]].length)] });
   }
+  return { symbols };
+}
+
+/**
+ * 4.0 (cartes-v4-2) : carte du monde. Deux à quatre continents (masses autour de centres tirés, bord de la carte en
+ * pleine mer), côtes découpées par trois octaves de bruit, chaînes de montagnes sur les crêtes d'un bruit « en arête »
+ * (au cœur des terres), collines à leurs pieds, forêts et marais selon l'humidité ; villes rares, routes jamais sur la mer.
+ */
+function monde(R, cols, rows, density, orient, kind = 'hex') {
+  const g = gridInfo({ kind, cols, rows, cell: 1, orient });
+  const n = g.n;
+  const { w, h } = gridExtent(g);
+  const e1 = valueNoise(R, w, h, 6), e2 = valueNoise(R, w, h, 3), e3 = valueNoise(R, w, h, 1.5);
+  const r1 = valueNoise(R, w, h, 4.5), m1 = valueNoise(R, w, h, 5), m2 = valueNoise(R, w, h, 2);
+  const wild = (density - 0.5) * 2;
+  const nc = 2 + Math.floor(R() * 3);
+  const centres = [];
+  for (let k = 0; k < nc * 8 && centres.length < nc; k++) {
+    const c = [w * (0.16 + 0.68 * R()), h * (0.2 + 0.6 * R()), 0.15 + 0.1 * R()];
+    if (centres.every(([x, y, r]) => Math.hypot((x - c[0]) / w, (y - c[1]) / h) > (r + c[2]) * 1.25)) centres.push(c);
+  }
+  const elev = new Float64Array(n), cells = new Array(n), feat = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = cellCenter(g, i);
+    let c = 0;
+    for (const [cx, cy, rad] of centres) c = Math.max(c, 1 - Math.hypot((x - cx) / w, ((y - cy) / h) * 0.8) / rad);
+    const bord = Math.min(x / w, 1 - x / w, y / h, 1 - y / h);
+    const e = (Math.max(-0.4, c) * 0.62 + e1(x, y) * 0.22 + e2(x, y) * 0.11 + e3(x, y) * 0.05) * Math.min(1, 0.35 + bord / 0.09);
+    elev[i] = e;
+  }
+  // mer : un peu plus de la moitié de la carte (seuil au rang, quelle que soit la graine)
+  const tri = [...elev].sort((a, b) => a - b);
+  const mer = tri[Math.floor(n * (0.56 - 0.06 * wild))];
+  for (let i = 0; i < n; i++) {
+    const [x, y] = cellCenter(g, i);
+    const e = elev[i];
+    if (e <= mer) { cells[i] = HEX.water; continue; }
+    const ar = 1 - Math.abs(r1(x, y) * 2 - 1); // arête : 1 sur la crête
+    const haut = (e - mer) / Math.max(0.01, 1 - mer);
+    const m = m1(x, y) * 0.65 + m2(x, y) * 0.35;
+    let t;
+    if (ar > 0.86 - 0.04 * wild && haut > 0.12) t = HEX.mountain;
+    else if (ar > 0.72 && haut > 0.08) t = HEX.hills;
+    else if (m > 0.66 && haut < 0.1) t = HEX.swamp;
+    else if (m > 0.5 - 0.08 * wild) t = HEX.forest;
+    else t = HEX.plain;
+    cells[i] = t;
+  }
+  const { symbols } = peupler(R, g, cells, feat, density, kind, { monde: true });
+  return { cells: cells.join(''), feat: feat.map(featChar).join(''), rooms: [], symbols, labels: [] };
+}
+
+/** Noms des continents d'une carte du monde : les terres d'au moins 24 cases, les plus vastes d'abord (six au plus). */
+function nomsContinents(res, g, seed) {
+  const R = rng(`continents|${g.cols}x${g.rows}|${seed}`);
+  const c = res.cells;
+  const vu = new Uint8Array(g.n), terres = [];
+  for (let i = 0; i < g.n; i++) {
+    if (vu[i] || c[i] === HEX.water) continue;
+    const comp = [i]; vu[i] = 1;
+    for (let k = 0; k < comp.length; k++) for (const j of neighbors(g, comp[k])) if (!vu[j] && c[j] !== HEX.water) { vu[j] = 1; comp.push(j); }
+    if (comp.length >= 24) terres.push(comp);
+  }
+  terres.sort((a, b) => b.length - a.length || a[0] - b[0]);
+  const pris = new Set((res.labels || []).map((l) => l.text));
+  const labels = terres.slice(0, 6).map((comp) => {
+    let sx = 0, sy = 0; for (const j of comp) { const [x, y] = cellCenter(g, j); sx += x; sy += y; }
+    sx /= comp.length; sy /= comp.length;
+    // posé sur une case de terre proche du centre, mais sous lui (les noms de zones restent lisibles au-dessus)
+    let best = comp[0], bd = Infinity;
+    for (const j of comp) { const [x, y] = cellCenter(g, j); const d = (x - sx) ** 2 + (y - sy - 1) ** 2; if (d < bd) { bd = d; best = j; } }
+    const [x, y] = cellCenter(g, best);
+    return { id: mkId(R, 'l'), x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, text: nomCourt(R, 'royaume', pris), size: 3, k: 'c' };
+  });
+  return { ...res, labels: [...labels, ...(res.labels || [])].slice(0, LIMITS.labels) };
+}
+
+function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
+  const g = gridInfo({ kind, cols, rows, cell: 1, orient });
+  const n = g.n;
+  const { w, h } = gridExtent(g);
+  const e1 = valueNoise(R, w, h, 5), e2 = valueNoise(R, w, h, 2.5), m1 = valueNoise(R, w, h, 4), m2 = valueNoise(R, w, h, 2);
+  const cells = new Array(n), feat = new Array(n).fill(0);
+  const wild = (density - 0.5) * 2; // -1 … 1
+  for (let i = 0; i < n; i++) {
+    const [x, y] = cellCenter(g, i);
+    const e = e1(x, y) * 0.68 + e2(x, y) * 0.32;
+    const m = m1(x, y) * 0.65 + m2(x, y) * 0.35;
+    let t;
+    if (e < 0.3) t = HEX.water;
+    else if (e > 0.72 - 0.04 * wild) t = HEX.mountain;
+    else if (e > 0.6 - 0.03 * wild) t = HEX.hills;
+    else if (m > 0.64 && e < 0.44) t = HEX.swamp;
+    else if (m > 0.5 - 0.1 * wild) t = HEX.forest;
+    else t = HEX.plain;
+    cells[i] = t;
+  }
+  const { symbols } = peupler(R, g, cells, feat, density, kind);
   return { cells: cells.join(''), feat: feat.map(featChar).join(''), rooms: [], symbols, labels: [] };
 }
 
@@ -456,7 +554,7 @@ function finitionsDonjon(res, cols, rows, seed) {
  * voisines), noms des villages et des grandes zones (forêts, montagnes, eaux, marais) posés en étiquettes
  * (k : 'v' village, sinon la lettre du terrain). Tirage à part, après le reste.
  */
-function finitionsRegion(res, g, seed) {
+function finitionsRegion(res, g, seed, o = {}) {
   const R = rng(`noms|${g.cols}x${g.rows}|${seed}`);
   const c = res.cells.split('');
   const feat = res.feat || '';
@@ -464,7 +562,7 @@ function finitionsRegion(res, g, seed) {
   const seuil = diag ? 5 : 4;
   const next = c.slice();
   for (let i = 0; i < g.n; i++) {
-    if (feat[i] && featMask(feat[i]) & FEAT.village) continue;
+    if (feat[i] && featMask(feat[i]) & (o.monde ? FEAT.village | FEAT.road : FEAT.village)) continue; // monde : une route ne devient pas mer
     const cnt = {};
     for (const j of neighbors(g, i, diag)) cnt[c[j]] = (cnt[c[j]] || 0) + 1;
     if ((cnt[c[i]] || 0) > 1) continue;
@@ -516,8 +614,9 @@ function nomCourt(R, genre, pris) {
 export function generate(o = {}) {
   const type = GEN_TYPES.includes(o.type) ? o.type : 'dungeon';
   const size = GEN_SIZES[type].m;
-  const cols = clamp(Math.trunc(Number(o.cols) || size[0]), type === 'hex' ? 4 : 12, type === 'hex' ? 80 : 160);
-  const rows = clamp(Math.trunc(Number(o.rows) || size[1]), type === 'hex' ? 4 : 10, type === 'hex' ? 80 : 120);
+  const terre = type === 'hex' || type === 'world';
+  const cols = clamp(Math.trunc(Number(o.cols) || size[0]), terre ? 4 : 12, terre ? 80 : 160);
+  const rows = clamp(Math.trunc(Number(o.rows) || size[1]), terre ? 4 : 10, terre ? 80 : 120);
   const density = clamp(Number.isFinite(Number(o.density)) ? Number(o.density) : 0.5, 0, 1);
   const seed = String(o.seed ?? '').slice(0, 64) || 'grimoire';
   const orient = o.orient === 'pointy' ? 'pointy' : 'flat';
@@ -528,14 +627,16 @@ export function generate(o = {}) {
   let res = null;
   for (let attempt = 0; !res && attempt < 8; attempt++) {
     const R = rng(`${type}|${cols}x${rows}|${density}|${seed}${attempt ? '#' + attempt : ''}`);
-    res = type === 'dungeon' ? dungeon(R, cols, rows, density, g, algoDe(o.algo)) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null) : hexRegion(R, cols, rows, density, orient, kind);
+    res = type === 'dungeon' ? dungeon(R, cols, rows, density, g, algoDe(o.algo)) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null)
+      : type === 'world' ? monde(R, cols, rows, density, orient, kind) : hexRegion(R, cols, rows, density, orient, kind);
   }
   if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
   const algo = algoDe(o.algo);
   if (algo >= 2 && type === 'dungeon') res = finitionsDonjon(res, cols, rows, seed);
-  if (algo >= 2 && type === 'hex') res = finitionsRegion(res, g, seed);
+  if (algo >= 2 && terre) res = finitionsRegion(res, g, seed, { monde: type === 'world' });
+  if (type === 'world') res = nomsContinents(res, g, seed);
   const ext = gridExtent(g);
-  const terrain = type === 'hex';
+  const terrain = terre;
   const pal = terrain ? 'terrain' : 'dungeon';
   return {
     ...g, pal: pal === (kind === 'hex' ? 'terrain' : 'dungeon') ? null : pal,

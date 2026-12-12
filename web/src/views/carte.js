@@ -817,7 +817,7 @@ function newMapSheet(ctx) {
   const gm = isGm(ctx);
   const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
   const th = ctx.th;
-  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['uvtt', th('cartes.src.uvtt')]];
+  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['world', th('cartes.gen.world')], ['uvtt', th('cartes.src.uvtt')]];
   const segR = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const s = sheet({
     title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
@@ -843,7 +843,7 @@ function newMapSheet(ctx) {
     f.querySelector('[data-part="image"]').hidden = v !== 'image';
     f.querySelector('[data-part="uvtt"]').hidden = v !== 'uvtt';
     f.querySelector('[data-part="grid"]').hidden = v !== 'image' && v !== 'blank';
-    genBox.hidden = !['dungeon', 'cave', 'hex'].includes(v);
+    genBox.hidden = !['dungeon', 'cave', 'hex', 'world'].includes(v);
     const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
     f.querySelector('[data-part="pal"]').hidden = v !== 'blank' || igrid === 'none';
     f.querySelector('[data-part="fog"]').hidden = (v === 'blank' || v === 'image') && igrid === 'none';
@@ -911,7 +911,7 @@ function newMapSheet(ctx) {
         m.fogOn = fog;
         data = ED.dataOfModel(m);
         after = { ct: 'draw' };
-      } else if (['dungeon', 'cave', 'hex'].includes(srcV)) {
+      } else if (['dungeon', 'cave', 'hex', 'world'].includes(srcV)) {
         const p = ED.readGen(f);
         const m = generate(p);
         data = modelToData(m, { fog });
@@ -940,7 +940,7 @@ function newMapSheet(ctx) {
 function regenSheet(ctx, map, ed) {
   const th = ctx.th;
   const g = ed.m.gen || {};
-  const kinds = ['dungeon', 'cave', 'hex'];
+  const kinds = ['dungeon', 'cave', 'hex', 'world'];
   const type = kinds.includes(g.type) ? g.type : palOf(ed.m) === 'terrain' ? 'hex' : 'dungeon';
   const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t]).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
   const hm = handmade(ed.m);
@@ -963,7 +963,7 @@ function regenSheet(ctx, map, ed) {
   ED.bindGenPreview(ctx, s.el, (t) => {
     // le type change : on redessine les champs (la taille et la forme de case par défaut dépendent du type)
     const seed = box.querySelector('[name="gseed"]')?.value;
-    box.innerHTML = ED.genFieldsHtml(ctx, { type: t, size: 'm', density: '0.5', seed, orient: 'flat', grid: t === 'hex' ? 'hex' : 'square' }, kinds);
+    box.innerHTML = ED.genFieldsHtml(ctx, { type: t, size: 'm', density: '0.5', seed, orient: 'flat', grid: t === 'hex' || t === 'world' ? 'hex' : 'square' }, kinds);
   });
   s.el.querySelector('[data-ok]').onclick = async () => {
     const p = ED.readGen(f);

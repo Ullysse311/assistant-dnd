@@ -16,6 +16,8 @@ export const GENERATEURS = [
   ['grotte-hex', { type: 'cave', grid: 'hex', cols: 48, rows: 36 }, 'Grotte (hexagones)'],
   ['region', { type: 'hex', grid: 'hex', cols: 24, rows: 18 }, 'Région (hexagones)'],
   ['region-carre', { type: 'hex', grid: 'square', cols: 24, rows: 18 }, 'Région (cases carrées)'],
+  // 4.0 (cartes-v4-2) : carte du monde (continents, mers, chaînes de montagnes, villes rares)
+  ['monde', { type: 'world', grid: 'hex', cols: 40, rows: 28 }, 'Monde (hexagones)'],
 ];
 
 const SOLS = ['parquet', 'pierre', 'paves', 'tapis', 'marbre', 'carrelage', 'terre', 'paille'];

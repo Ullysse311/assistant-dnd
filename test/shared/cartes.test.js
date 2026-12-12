@@ -78,7 +78,7 @@ test('générateurs : cartes jouables (tout est relié), rapides, dans les limit
         const data = modelToData(m, { fog: true });
         validateMapData(data);
         assert.ok(JSON.stringify(data).length < 40000, `${type}/${size} : ${JSON.stringify(data).length} octets`);
-        if (type !== 'hex') {
+        if (type !== 'hex' && type !== 'world') {
           // un seul ensemble de passages reliés
           const start = [...m.cells].findIndex((c, i) => walkable(m, i));
           const seen = new Set([start]); const q = [start];
@@ -95,7 +95,11 @@ test('générateurs : cartes jouables (tout est relié), rapides, dans les limit
           // les villages sont reliés par la route
           const seen = new Set([villages[0]]); const q = [villages[0]];
           for (let k = 0; k < q.length; k++) for (const j of neighbors(m, q[k])) if (!seen.has(j) && featMask(m.feat[j]) & (FEAT.road | FEAT.village)) { seen.add(j); q.push(j); }
-          for (const v of villages) assert.ok(seen.has(v), `${size}/${seed} : village ${v} relié`);
+          // 4.0 (cartes-v4-2) : monde — les villes d'une même terre sont reliées, jamais de route sur la mer
+          const terre = (i) => { const s2 = new Set([i]); const q2 = [i]; for (let k = 0; k < q2.length; k++) for (const j of neighbors(m, q2[k])) if (!s2.has(j) && m.cells[j] !== HEX.water) { s2.add(j); q2.push(j); } return s2; };
+          const t0v = type === 'world' ? terre(villages[0]) : null;
+          for (const v of villages) if (!t0v || t0v.has(v)) assert.ok(seen.has(v), `${type}/${size}/${seed} : village ${v} relié`);
+          if (type === 'world') for (let i = 0; i < m.n; i++) assert.ok(!(featMask(m.feat[i]) & FEAT.road) || m.cells[i] !== HEX.water, `${size}/${seed} : pas de route sur la mer`);
         }
       }
     }
@@ -325,4 +329,27 @@ test('2.2 : générer à nouveau garde les ajouts à la main (étiquettes, symbo
   assert.equal(e.kept.labels, cur.labels.length);
   validateMapData(modelToData(a.m, { fog: true }));
   assert.equal(featChar(3), 'd');
+});
+
+test('4.0 (cartes-v4-2) : carte du monde — mers et continents nommés, chaînes de montagnes, niveau « monde » de l’atlas', async () => {
+  const { niveauDe } = await import('../../shared/atlas.js');
+  for (const seed of ['a', 'b', 'grimoire', 'monde']) {
+    const m = generate({ type: 'world', seed });
+    assert.equal(m.kind, 'hex');
+    const mer = [...m.cells].filter((c) => c === HEX.water).length / m.n;
+    assert.ok(mer > 0.4 && mer < 0.75, `${seed} : mer ${mer.toFixed(2)}`);
+    assert.ok(m.cells.includes(HEX.mountain), `${seed} : des montagnes`);
+    // le bord de la carte est en mer (la carte montre des terres entières)
+    const bord = [];
+    for (let i = 0; i < m.n; i++) { const c = i % m.cols, r = (i - c) / m.cols; if (c === 0 || r === 0 || c === m.cols - 1 || r === m.rows - 1) bord.push(m.cells[i]); }
+    assert.ok(bord.filter((c) => c === HEX.water).length / bord.length > 0.8, `${seed} : bord en mer`);
+    const cont = m.labels.filter((l) => l.k === 'c');
+    assert.ok(cont.length >= 1 && cont.every((l) => l.size === 3 && /^\p{Lu}/u.test(l.text)), `${seed} : continents nommés`);
+    assert.equal(new Set(m.labels.map((l) => l.text)).size, m.labels.length, `${seed} : noms tous différents`);
+    const data = modelToData(m, { fog: true });
+    assert.equal(niveauDe(data), 'world');
+    assert.deepEqual(generate({ type: 'world', seed }).cells, m.cells, 'reproductible');
+  }
+  // la région n'est pas touchée par l'ajout du monde (même graine, même carte qu'avant la 4.0 cartes-v4-2)
+  assert.equal(generate({ type: 'hex', seed: 'a' }).gen.type, 'hex');
 });

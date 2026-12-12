@@ -460,6 +460,7 @@ Generated maps (dungeon, cave, region) and hand-drawn maps are drawn as a cartog
 - **Tokens**: without a portrait, a token shows its initial in the ink's title font over the emblem of its kind (a shield for a character, claw marks for a monster, a lozenge for an NPC), ringed in the ink's line.
 - **Spell templates**: a shared template keeps its damage type's color and takes a texture of ripples spreading from its point of origin (circles for a sphere, arcs for a cone, cross-strokes for a line or a cube).
 - **Atlas markers**: a marker that leads to another map of the atlas is drawn in the map's ink according to that map's level — a globe (world), a coat of arms (region), a crenellated tower (city), a portcullis gate (dungeon) — with its name underneath; a marker to a wiki entry keeps its drop.
+- **World map**: when creating a map, **World** generates continents and islands surrounded by sea, indented coasts, mountain ranges at the heart of the land, rivers, towns linked by roads on each landmass (never across the sea) and the continents' names in large capitals. Its default scale is ten times a region's, and the atlas files it at the **World** level.
 
 ### The game board: tokens, measuring and combat on the map
 
