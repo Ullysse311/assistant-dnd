@@ -83,7 +83,12 @@ test('contraste de chaque couple utile, jour et nuit, pour chaque accent : aucun
       // l'action n'est jamais la couleur du danger
       assert.notEqual(r['--action'], r['--danger']);
       for (const k of ['--fond', '--surface', '--surface-2', '--bord', '--texte', '--texte-2', '--texte-3', '--action', '--sur-action', '--marque', '--danger', '--succes', '--avert', '--info', '--magie', '--pv']) assert.match(r[k], /^#[0-9a-f]{6}$/, `${mode} ${k}`);      // la nuit, le texte secondaire de 16 px passe Lc 75 sur les fonds et surfaces (le banc visuel le relevait à Lc 63)
-      if (mode === 'nuit') for (const f of ['--fond', '--surface', '--surface-2']) assert.ok(mesurer(r['--texte-2'], r[f], 'courant').ok, `${a.id} nuit : --texte-2 sur ${f}`);
+      if (mode === 'nuit') {
+        for (const ac of accentsDe(a.id)) {
+          const rr = rolesDe(a.id, mode, ac.id);
+          for (const t of ['--texte-2', '--action-texte']) for (const f of ['--fond', '--surface', '--surface-2']) assert.ok(mesurer(rr[t], rr[f], 'courant').ok, `${a.id} nuit ${ac.id} : ${t} sur ${f}`);
+        }
+      }
     }
   }
 });

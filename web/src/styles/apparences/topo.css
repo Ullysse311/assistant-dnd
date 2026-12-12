@@ -147,7 +147,7 @@
   --action-doux: #1e282d;
   --action-doux-2: #233238;
   --action-bord: #365b6a;
-  --action-texte: #7ec5e2;
+  --action-texte: #97dffc;
   --sur-action: #0e1620;
   --marque: #ff696d;
   --marque-plein: #d2233a;
@@ -191,7 +191,7 @@
   --action-doux: #1c2a27;
   --action-doux-2: #203430;
   --action-bord: #2d6058;
-  --action-texte: #6fcfc0;
+  --action-texte: #85e4d5;
   --focus: #6fcfc0;
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="alpage"] {
@@ -200,7 +200,7 @@
   --action-doux: #202a1d;
   --action-doux-2: #263421;
   --action-bord: #3f5f34;
-  --action-texte: #94d27e;
+  --action-texte: #a5e48f;
   --focus: #94d27e;
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="gentiane"] {
@@ -209,7 +209,7 @@
   --action-doux: #252530;
   --action-doux-2: #2c2e3d;
   --action-bord: #505175;
-  --action-texte: #b1b5f9;
+  --action-texte: #ced2ff;
   --focus: #aeb2f6;
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="lichen"] {
@@ -218,7 +218,7 @@
   --action-doux: #2d2516;
   --action-doux-2: #382e16;
   --action-bord: #6b510f;
-  --action-texte: #e8b740;
+  --action-texte: #ffce5c;
   --focus: #e8b740;
 }
 [data-apparence="topo"][data-mode="nuit"][data-accent="cuivre"] {
@@ -227,7 +227,7 @@
   --action-doux: #30231c;
   --action-doux-2: #3c2b20;
   --action-bord: #744a31;
-  --action-texte: #f9a878;
+  --action-texte: #ffc8a9;
   --focus: #f0a070;
 }
 /* </couleurs générées> */

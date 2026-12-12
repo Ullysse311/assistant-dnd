@@ -260,3 +260,5 @@
 /* identité de l'instance (connexion, réglages de l'administrateur) : le disque prend la couleur principale de l'instance ;
    l'or par défaut sur le rouge du balisage tombait à 2,4:1 */
 :root .adr-inst .emblem { background: var(--inst-1, var(--emblem-bg)); }
+/* titre d'aptitude de la fiche : la couleur d'action est réservée aux gestes (Lc 63 de nuit en 16 px) */
+:root .esp-feat-h { color: var(--texte); }

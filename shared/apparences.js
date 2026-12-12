@@ -91,7 +91,8 @@ export function rolesDe(id, mode, accent) {
   r['--action'] = ac.graines[m];
   r['--action-survol'] = sombre ? oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: Math.min(0.95, hexVersOklch(ac.graines[m]).l + 0.06) }) : oklchVersHex({ ...hexVersOklch(ac.graines[m]), l: hexVersOklch(ac.graines[m]).l - 0.06 });
   r['--action-doux'] = a[2]; r['--action-doux-2'] = a[3]; r['--action-bord'] = a[6];
-  r['--action-texte'] = ajuster(ac.graines[m], [...fonds, a[2]], 'secondaire');
+  // liens et boutons en contour : de nuit, Lc 75 aussi (texte de 16 px)
+  r['--action-texte'] = ajuster(ac.graines[m], [...fonds, a[2]], sombre ? 'courant' : 'secondaire');
   r['--sur-action'] = choisirSur(ac.graines[m], '#ffffff', sombre ? g.fond : g.texte);
   // marque (balise) : filets, repères, onglet actif ; jamais les boutons
   r['--marque'] = ajuster(g.marque, [surface, g.fond, n[1], n[2]], 'graphique');

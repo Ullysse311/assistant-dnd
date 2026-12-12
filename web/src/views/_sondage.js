@@ -106,8 +106,9 @@ function optionsHtml(ctx, p, { key }) {
     const cls = `pl-opt${on ? ' on' : ''}${win.has(o.n) ? ' pl-win' : ''}`;
     const inner = `<span class="pl-lbl">${on ? icon('check') : win.has(o.n) ? icon('star') : ''}<span>${esc(o.label)}</span></span><span class="pl-num num">${th('pl.count', { n: o.count, pct: o.pct })}</span>`;
     const voters = o.voters?.length ? `<p class="pl-voters xsmall" aria-label="${th('pl.voters', { label: o.label, list: o.voters.join(', ') })}">${esc(o.voters.join(', '))}</p>` : '';
+    // 4.0 (socle-v4) : nom accessible = texte visible (réponse et compte) puis le geste, en texte masqué (axe)
     return `<li data-key="${esc(key)}-o${o.n}">${vote
-      ? `<button type="button" class="${cls}" style="--pct:${Number(o.pct) || 0}%" data-a="pl-vote" data-id="${esc(p.id)}" data-n="${o.n}" aria-pressed="${on}" aria-label="${th('pl.voteFor', { label: o.label })} (${th('pl.count', { n: o.count, pct: o.pct })})">${inner}</button>`
+      ? `<button type="button" class="${cls}" style="--pct:${Number(o.pct) || 0}%" data-a="pl-vote" data-id="${esc(p.id)}" data-n="${o.n}" aria-pressed="${on}">${inner}<span class="sr"> — ${th('pl.voteFor', { label: o.label })}</span></button>`
       : `<div class="${cls}" style="--pct:${Number(o.pct) || 0}%">${inner}</div>`}${voters}</li>`;
   }).join('')}</ul>`;
 }
