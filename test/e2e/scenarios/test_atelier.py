@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """Atelier (3.0, chantier atelier-design) : la page cachée #/atelier montre chaque composant du système de design dans
-les huit familles de thèmes, de jour et à la bougie ; tout texte mesurable y passe l'AA (4,5:1, 3:1 pour les icônes et
+chaque apparence (4.0, finitions-c : les apparences actives remplacent les huit familles de thèmes de la 3.x), de jour et
+de nuit ; tout texte mesurable y passe l'AA (4,5:1, 3:1 pour les icônes et
 les grands titres). Liens depuis l'Aide et les Réglages. États vides utiles (illustration, phrase, exemple, action) et
 erreurs utiles (cause, remède, « Réessayer ») sur les écrans du wiki et du MJ. Faux serveur (mode démo)."""
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, low_contrast, first_campaign_dashboard, set_prefs
 
-FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne']
+APPARENCES = ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']
 COMPOSANTS = ['type', 'prof', 'bouton', 'carte', 'feuille', 'jauge', 'puce', 'onglet', 'ruban', 'champ', 'liste', 'bandeau', 'ornement', 'vide']
 
 
@@ -14,29 +15,31 @@ def open_atelier(b, w=1366, h=900):
     login(p)
     go(p, '#/atelier')
     p.wait_for_selector('#view .at-comp', timeout=8000)
-    # 3.0 (UX13) : les feuilles des huit familles arrivent à part
-    p.wait_for_function("document.documentElement.dataset.themesTous === 'prets'", timeout=8000)
+    # les feuilles de chaque apparence arrivent à part
+    p.wait_for_function("document.documentElement.dataset.apparencesPretes === 'oui'", timeout=8000)
     settle(p, 300)
     return ctx, p
 
 
-@test('atelier : chaque composant dans les huit familles, contraste AA de jour et à la bougie')
+@test('atelier : chaque composant dans chaque apparence, contraste AA de jour et de nuit')
 def atelier_familles(b):
     ctx, p = open_atelier(b)
     for c in COMPOSANTS:
-        fams = p.eval_on_selector_all(f'#at-{c} .at-fam', '(els) => els.map((e) => Array.from(e.classList).find((x) => x.startsWith("theme-")))')
-        assert fams == ['theme-' + f for f in FAMILLES], f'{c} : {fams}'
-    # chaque panneau prend bien la police et le fond de sa famille (pas ceux de la page)
+        fams = p.eval_on_selector_all(f'#at-{c} .at-fam', '(els) => els.map((e) => e.dataset.apparence + "/" + e.dataset.mode)')
+        assert fams == [f'{a}/jour' for a in APPARENCES], f'{c} : {fams}'
+    # chaque panneau prend bien la police et le fond de son apparence (pas ceux de la page)
     fonts = p.eval_on_selector_all('#at-type .at-in', '(els) => els.map((e) => getComputedStyle(e).fontFamily.split(",")[0])')
-    assert len(set(fonts)) >= 6, f'polices des familles : {fonts}'
+    assert len(set(fonts)) == len(APPARENCES), f'polices des apparences : {fonts}'
+    fonds = p.eval_on_selector_all('#at-carte .at-in', '(els) => els.map((e) => getComputedStyle(e).backgroundColor)')
+    assert len(set(fonds)) == len(APPARENCES), f'fonds des apparences : {fonds}'
     bad = low_contrast(p)
     assert not bad, f'contraste insuffisant (jour) : {bad}'
     shot(p, 'atelier-jour-1366', full_page=False)
     p.click('[data-a="at-mode"][data-v="nuit"]')
     settle(p, 400)
-    assert p.eval_on_selector_all('#view .at-fam[data-ambient="night"] > .ambient-probe', '(els) => els.length') == len(COMPOSANTS) * len(FAMILLES)
+    assert p.eval_on_selector_all('#view .at-fam[data-mode="nuit"]', '(els) => els.length') == len(COMPOSANTS) * len(APPARENCES)
     bad = low_contrast(p)
-    assert not bad, f'contraste insuffisant (à la bougie) : {bad}'
+    assert not bad, f'contraste insuffisant (de nuit) : {bad}'
     shot(p, 'atelier-nuit-1366')
     # un seul composant
     p.select_option('select[data-bind="comp"]', 'ruban')
@@ -109,7 +112,7 @@ COUPES = """() => [...document.querySelectorAll('.tabs .tab span')].filter((s) =
 }).filter((o) => o.lignes > o.mots || o.rogne)"""
 
 
-@test('atelier : barre du bas, aucun libellé coupé au milieu d’un mot dans les huit familles (360 et 390 px, FR et EN)')
+@test('atelier : barre du bas, aucun libellé coupé au milieu d’un mot dans chaque apparence (360 et 390 px, FR et EN)')
 def barre_libelles(b):
     for lang, user in (('fr', 'julien'), ('en', 'sarah')):
         for w in (360, 390):
@@ -117,12 +120,17 @@ def barre_libelles(b):
             login(p, user)
             first_campaign_dashboard(p)
             assert p.eval_on_selector_all('.tabs .tab span', '(els) => els.filter((e) => e.offsetParent).length') >= 4
-            for f in FAMILLES:
-                set_prefs(p, theme=f)
+            # 4.0 (finitions-c) : les apparences remplacent les huit familles de thèmes (polices et cadres propres)
+            for a in APPARENCES:
+                set_prefs(p, look={'jour': a, 'nuit': a, 'mode': 'jour'})
+                p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=a, timeout=8000)
+                p.evaluate("document.fonts.ready"); settle(p, 300)
                 bad = p.evaluate(COUPES)
-                assert not bad, f'{lang} {w} px, {f} : {bad}'
+                assert not bad, f'{lang} {w} px, {a} : {bad}'
             if lang == 'fr' and w == 360:
-                set_prefs(p, theme='feerique')
-                shot(p, 'atelier-barre-feerique-360')
+                set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': 'jour'})
+                p.wait_for_function("document.documentElement.dataset.apparence === 'enseigne'", timeout=8000); settle(p, 300)
+                shot(p, 'atelier-barre-enseigne-360')
+            set_prefs(p, look=None)
             assert_clean(p, f'barre {lang} {w}')
             ctx.close()

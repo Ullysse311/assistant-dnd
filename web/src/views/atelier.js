@@ -1,8 +1,11 @@
 // Page « Atelier » (3.0, VP1 ; docs/DIRECTION_ARTISTIQUE.md) : chaque composant du système de design dans chacune des
-// huit familles de thèmes, côte à côte, le jour ou à la bougie. Pour vérifier un rendu, comparer deux familles ou
-// choisir son thème. Page cachée (#/atelier), ouverte à tout membre connecté ; liens dans l'Aide et dans Réglages.
+// apparences, côte à côte, de jour ou de nuit. Pour vérifier un rendu, comparer deux apparences ou choisir la sienne.
+// Page cachée (#/atelier), ouverte à tout membre connecté ; liens dans l'Aide et dans Réglages.
 // Rien n'y est enregistré ni envoyé : les échantillons sont du HTML fixe (textes de atelier.s.*).
-import { FAMILLES, ambient, preloadThemes } from '../core/theme.js';
+// 4.0 (finitions-c) : les huit familles de thèmes de la 3.x ont laissé la place aux apparences actives (shared/apparences.js) ;
+// chaque panneau porte son apparence (data-apparence, data-mode…) comme l'aperçu des Réglages, ses feuilles chargées à part.
+import { ambient, prechargerApparences } from '../core/theme.js';
+import { apparencesActives } from '../../../shared/apparences.js';
 import { videHtml, erreurHtml } from './_vide.js';
 
 /** Composants montrés, dans l'ordre de la charte (§ Composants). */
@@ -41,12 +44,13 @@ function sample(ctx, c, f) {
 }
 
 function section(ctx, c, nuit) {
-  const { th } = ctx;
-  const fams = FAMILLES.map((f) => {
-    const name = th(`theme.famille.${f}`);
-    // de nuit : la famille sur l'enveloppe, l'ambiance appliquée à l'intérieur (comme pour <html> et <body>)
-    return `<section class="at-fam theme-${f}"${nuit ? ' data-ambient="night"' : ''} aria-label="${name}" data-key="f-${f}">
-      <div class="at-in${nuit ? ' ambient-probe' : ''}"><p class="at-fam-h c-sc">${name}</p>${sample(ctx, c, `${c}-${f}`)}</div></section>`;
+  const { th, esc } = ctx;
+  const mode = nuit ? 'nuit' : 'jour';
+  const fams = apparencesActives().map((a) => {
+    const name = esc(a.noms[ctx.lang === 'en' ? 'en' : 'fr']);
+    // l'apparence posée sur le panneau, avec son premier accent et la matière par défaut (comme l'aperçu des Réglages)
+    return `<section class="at-fam" data-apparence="${esc(a.id)}" data-mode="${mode}" data-accent="${esc(a.accents[0].id)}" data-matiere="2" aria-label="${name}" data-key="f-${esc(a.id)}">
+      <div class="at-in"><p class="at-fam-h c-sc">${name}</p>${sample(ctx, c, `${c}-${a.id}`)}</div></section>`;
   }).join('');
   return `<section class="at-comp" aria-labelledby="at-h-${c}" data-key="c-${c}" id="at-${c}">
     <h2 id="at-h-${c}">${th(`atelier.comp.${c}`)}</h2><p class="at-desc">${th(`atelier.comp.${c}.desc`)}</p>
@@ -58,9 +62,9 @@ export default {
   ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
-    // 3.0 (UX13) : chaque famille a sa feuille, chargée à part ; la page les montre toutes côte à côte
-    if (typeof document !== 'undefined' && document.documentElement.dataset.themesTous !== 'prets') {
-      preloadThemes().then(() => { document.documentElement.dataset.themesTous = 'prets'; }, () => {});
+    // chaque apparence a ses feuilles (jetons, personnalité) et ses polices, chargées à part ; la page les montre toutes
+    if (typeof document !== 'undefined' && document.documentElement.dataset.apparencesPretes !== 'oui') {
+      prechargerApparences().then(() => { document.documentElement.dataset.apparencesPretes = 'oui'; }, () => {});
     }
     const nuit = ctx.ui.nuit ?? ambient();
     const only = COMPOSANTS.includes(ctx.ui.comp) ? ctx.ui.comp : '';
