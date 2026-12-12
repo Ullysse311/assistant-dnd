@@ -17,7 +17,7 @@ export function choisirCarte(items) {
 /**
  * Cadrage : point visé (fractions de la carte). Sur la compagnie si la carte de région est active et sa case révélée ;
  * sinon au milieu des cases révélées ; sinon au centre. (Le zoom se fait en CSS : une colonne de cases prend 1/vis de
- * la largeur du cadre, entre 24 et 44 px ; vis : les colonnes révélées, plus une de chaque côté, 36 au plus : une
+ * la largeur du cadre, 56 px au plus et au moins 12 colonnes dans le cadre, premium-finitions ; vis : les colonnes révélées, plus une de chaque côté, 36 au plus : une
  * petite zone révélée remplit le cadre au lieu de flotter dans le brouillard.)
  * @returns {{ px: number, py: number, compagnie: boolean, vis: number }}
  */

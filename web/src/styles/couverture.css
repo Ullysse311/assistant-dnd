@@ -27,17 +27,35 @@
 .couv-btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: var(--s-2); justify-content: flex-end; }
 
 /* ── carte héroïque ── */
-.couv-heros { position: relative; height: 360px; border-radius: var(--r-5); overflow: hidden; isolation: isolate; background: var(--surface-3); box-shadow: var(--e-2); }
-/* cadrage sans mesure (unités de conteneur) : la carte couvre le cadre ; une colonne de cases (--n colonnes) prend
-   1/--vis de sa largeur (les colonnes révélées, 36 au plus ; _soir-heros.js), entre 24 et 44 px (trois douzaines
-   d’hexagones au plus au PC, une quinzaine au téléphone) ; le point visé
-   (--px, --py : fractions de la carte) est posé à (--fx, --fy) du cadre, à gauche du panneau ; jamais de bord vide */
-.couv-fond { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; container-type: size;
-  --fx: .36; --fy: .5;
-  --lw: max(100cqw, calc(100cqh * var(--ar, 1.6)), calc(var(--n, 36) * clamp(24px, 100cqw / var(--vis, 36), 44px)));
+/* 4.0 premium (premium-finitions) : jamais plus de 56 px par colonne de cases. Une grande carte remplit le bandeau,
+   cadrée sur la compagnie avec au moins 12 colonnes ; une petite s'affiche entière, posée sur le papier de son encre
+   (--couv-papier, _soir-heros.js), dans un bandeau plus bas (sa hauteur suit la carte : unités du conteneur .couv). */
+.couv { container: couv / inline-size; }
+.couv-heros, .couv-fond { --hmax: 360px; --mmax: var(--s-6);
+  /* pas d'une colonne (--c0) : de quoi couvrir la largeur (100cqw / --n) ; sinon les colonnes révélées (--vis, 8 à 36,
+     _soir-heros-logic.js), 12 au moins dans le cadre, pas moins de 28 px ; 56 px au plus */
+  --c0: min(56px, max(100cqw / var(--n, 36), min(100cqw / 12, max(28px, 100cqw / var(--vis, 36)))));
+  /* une petite carte (moins large que le cadre à --c0) tient aussi en hauteur dans le bandeau le plus haut (--ch) :
+     --grande vaut au moins 500 px pour une carte qui couvre la largeur, moins que rien pour une petite */
+  --ch: calc((var(--hmax) - 2 * var(--mmax)) * var(--ar, 1.6) / var(--n, 36));
+  --grande: calc((var(--n, 36) * var(--c0) - 100cqw + .5px) * 1000);
+  --c: max(min(var(--c0), var(--ch)), min(var(--c0), var(--grande)));
+  --lw: calc(var(--n, 36) * var(--c));
   --lh: calc(var(--lw) / var(--ar, 1.6));
-  --l: clamp(calc(100cqw - var(--lw)), calc(var(--fx) * 100cqw - var(--px, .5) * var(--lw)), 0px);
-  --h: clamp(calc(100cqh - var(--lh)), calc(var(--fy) * 100cqh - var(--py, .5) * var(--lh)), 0px); }
+  /* marge de papier autour d'une carte moins large que le cadre (0 dès qu'elle le couvre) */
+  --marge: clamp(0px, (100cqw - var(--lw)) / 2, var(--mmax)); }
+.couv-heros { position: relative; display: grid; align-items: end; justify-items: end; padding: var(--s-6);
+  min-height: clamp(240px, calc(var(--lh) + 2 * var(--marge)), var(--hmax));
+  border-radius: var(--r-5); overflow: hidden; isolation: isolate; background: var(--couv-papier, var(--surface-3)); box-shadow: var(--e-2); }
+/* cadrage sans mesure : plus grande que le cadre, la carte le couvre sans bord vide et pose le point visé (--px, --py :
+   fractions de la carte) en (--fx, --fy) du cadre ; une marge --reserve peut rester à droite, sous le panneau, pour que
+   la compagnie n'y passe jamais ; plus petite, elle est posée entière (centrée en hauteur) */
+.couv-fond { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; container-type: size;
+  --fx: .36; --fy: .5; --reserve: 0px;
+  --lo: min(0px, 100cqw - var(--lw)); --hi: max(0px, 100cqw - var(--lw));
+  --l: max(calc(var(--lo) - var(--reserve)), min(clamp(var(--lo), calc(var(--fx) * 100cqw - var(--px, .5) * var(--lw)), var(--hi)), calc(100cqw - var(--reserve) - var(--px, .5) * var(--lw))));
+  --h: clamp(calc(min(0px, 100cqh - var(--lh)) + max(0px, 100cqh - var(--lh)) / 2), calc(var(--fy) * 100cqh - var(--py, .5) * var(--lh)), calc(max(0px, 100cqh - var(--lh)) / 2)); }
+.couv-heros:has(.couv-repere) > .couv-fond { --reserve: calc(min(440px, 100cqw - 48px) + var(--s-6) + 80px); }
 .couv-fond > .couv-svg { position: absolute; left: var(--l); top: var(--h); width: var(--lw); height: var(--lh); max-width: none; }
 .couv-fond > .couv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transform: scale(1.02); }
 /* la grille des hexagones s'efface (la carte reste lisible comme une image ; elle se lit en entier dans Cartes) */
@@ -71,7 +89,7 @@
 .couv-carte-lien::after { content: ""; position: absolute; inset: -6px; } /* cible de 44 px */
 
 /* ── panneau givré : la session (en cours, prochaine, ou aucune) ── */
-.couv-heros > .couv-next { position: absolute; z-index: 2; right: var(--s-6); bottom: var(--s-6); width: min(440px, calc(100% - 48px));
+.couv-heros > .couv-next { position: relative; z-index: 2; width: min(440px, 100%);
   padding: var(--s-5) var(--s-6) var(--s-6); border-radius: var(--r-4); color: var(--text);
   background: var(--verre); -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5); box-shadow: var(--e-3), var(--halo); }
 .couv-next { display: block; min-width: 0; }
@@ -103,7 +121,7 @@ h2.couv-next-v[data-rebours] { font-family: var(--sans); font-variation-settings
 .couv-attente { display: grid; gap: var(--s-3); }
 .couv-attente .skel { display: block; height: 14px; border-radius: var(--r-1); background: var(--surface-3); }
 /* sans carte : le panneau devient une carte posée sur la page (même contenu) */
-.couv-heros-vide { height: auto; overflow: visible; background: none; box-shadow: none; border-radius: 0; }
+.couv-heros-vide { display: block; min-height: 0; padding: 0; overflow: visible; background: none; box-shadow: none; border-radius: 0; }
 .couv-heros-vide > .couv-next { position: static; width: auto; max-width: 720px; background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--e-1); }
 
 /* ── derniers événements et colonne ── */
@@ -139,10 +157,12 @@ h2.couv-next-v[data-rebours] { font-family: var(--sans); font-variation-settings
   .couv-cit { font-size: var(--t-15); }
   .couv-btns { margin-left: 0; justify-content: flex-start; }
   /* la carte au-dessus, le panneau en dessous sur la surface (plus de verre : rien à voir au travers) */
-  .couv-heros { height: auto; display: grid; border-radius: var(--r-4); }
+  .couv-heros { min-height: 0; padding: 0; display: grid; align-items: stretch; justify-items: stretch; border-radius: var(--r-4); }
   .couv-heros::after { content: none; }
   /* point visé bas (.7) : la bulle de la compagnie (tige de 30 px) passe sous le lien de la carte, en haut à gauche */
-  .couv-fond { position: relative; inset: auto; height: 210px; --fx: .5; --fy: .7; }
+  .couv-heros, .couv-fond { --hmax: 210px; --mmax: var(--s-3); }
+  .couv-fond { position: relative; inset: auto; height: clamp(150px, calc(var(--lh) + 2 * var(--marge)), var(--hmax)); --fx: .5; --fy: .7; }
+  .couv-heros:has(.couv-repere) > .couv-fond { --reserve: 0px; }
   .couv-heros-attente .couv-fond { height: 210px; }
   .couv-heros > .couv-next { position: relative; right: auto; bottom: auto; width: auto; border-radius: 0; padding: var(--s-4) var(--s-4) var(--s-5);
     background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
@@ -161,7 +181,7 @@ h2.couv-next-v[data-rebours] { font-family: var(--sans); font-variation-settings
   .couv-pied { forced-color-adjust: none; background: Highlight; }
 }
 @media print {
-  .couv-heros { height: auto; box-shadow: none; }
+  .couv-heros { min-height: 0; box-shadow: none; }
   .couv-fond, .couv-carte-lien, .couv-btns, .couv-heros::after { display: none; }
   .couv-heros > .couv-next { position: static; width: auto; background: none; box-shadow: none; backdrop-filter: none; }
 }

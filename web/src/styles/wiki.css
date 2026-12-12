@@ -501,7 +501,7 @@ a.wk-act:hover { background: var(--surface2); }
 }
 /* encart de carte (lieu, lieu d'un PNJ ; _soir-heros.js encartCarte) : la carte du monde cadrée sur le nom, un repère au
    centre, « Voir sur la carte » en verre ; même cadrage CSS que la carte héroïque (couverture.css .couv-fond) */
-.wk-encart { position: relative; height: 168px; margin: 0; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--surface-3); box-shadow: var(--e-1); }
+.wk-encart { position: relative; height: 168px; margin: 0; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--couv-papier, var(--surface-3)); box-shadow: var(--e-1); }
 .wk-encart > .couv-fond { --fx: .5; --fy: .5; }
 .wk-encart-attente > .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
 .wk-encart-pied { position: absolute; z-index: 1; left: calc(var(--l) + var(--px, .5) * var(--lw)); top: calc(var(--h) + var(--py, .5) * var(--lh)); width: 34px; height: 34px; margin: -17px 0 0 -17px;

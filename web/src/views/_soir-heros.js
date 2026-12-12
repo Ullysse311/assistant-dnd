@@ -21,6 +21,9 @@ export { choisirCarte, cadrage };
 /** Cartes publiées lues pour la carte héroïque (seulement sans image de fond). */
 const listeKey = (ctx) => ctx.path('/entries?type=map&visibility=group&limit=12');
 
+/** Fond du cadre autour d'une petite carte : le papier de l'encre (couleur écrite par shared/encres.js, jamais par un membre). */
+const papier = (e) => (/^#[0-9a-f]{3,8}$/i.test(e?.papier?.fond || '') ? `;--couv-papier:${e.papier.fond}` : '');
+
 const modeles = new Map(); // clé (id, version, date) → modèle projeté en vue des joueurs
 /** Modèle de la carte tel que les joueurs la reçoivent (projection refaite : le MJ reçoit la carte entière). */
 export function modeleJoueurs(entry) {
@@ -80,7 +83,7 @@ export function carteHeros(ctx, b) {
   const svg = dessin(cle, () => mapSvg(m, { key: 'couv-h', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'couv-svg' }));
   const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
   return {
-    html: svg || '', style: `--ar:${ar};--n:${m.cols || 1};--vis:${c.vis};--px:${c.px};--py:${c.py}`,
+    html: svg || '', style: `--ar:${ar};--n:${m.cols || 1};--vis:${c.vis};--px:${c.px};--py:${c.py}${papier(e)}`,
     compagnie: c.compagnie, titre: carte.title, id: carte.id, image: false, attente: !svg,
   };
 }
@@ -105,7 +108,7 @@ export function encartCarte(ctx, nom) {
     const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, () => mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'couv-svg' }));
     const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
     const borne = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
-    const style = `--ar:${ar};--n:${m.cols || 1};--px:${borne(l.x / (m.width || 1))};--py:${borne(l.y / (m.height || 1))}`;
+    const style = `--ar:${ar};--n:${m.cols || 1};--px:${borne(l.x / (m.width || 1))};--py:${borne(l.y / (m.height || 1))}${papier(e)}`;
     const lien = `<a class="wk-encart-lien" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'carte', id: carte.id }))}">${ctx.icon('map')}<span>${ctx.th('pe.encart.voir')}</span><span class="sr"> · ${ctx.esc(carte.title || '')}</span></a>`;
     return `<figure class="wk-encart${svg ? '' : ' wk-encart-attente'}" data-key="wk-encart" style="${style}"><div class="couv-fond couv-m" aria-hidden="true">${svg || ''}<span class="wk-encart-pied"></span></div><figcaption>${lien}</figcaption></figure>`;
   }
