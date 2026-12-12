@@ -7,7 +7,7 @@
    - Calque animé (_carte-vie-anim.js, chargé à la demande) : un seul canevas par carte, une seule boucle pour toute la
      page, posé sous les jetons ; arrêté hors de l'écran, page cachée, version fixe.
    La partie pure (ce qui se voit selon la carte, la météo, le moment, l'encre) : _carte-vie-logique.js. */
-import { sceneVie, effetsAnimes, maniereVie, voileNuit, casesDehors, natureCarte } from './_carte-vie-logique.js';
+import { sceneVie, effetsAnimes, maniereVie, voileNuit, casesDehors, natureCarte, meteoPossible } from './_carte-vie-logique.js';
 import { cellsContour } from './_carte-render.js';
 import { esc } from '../core/util.js';
 
@@ -19,7 +19,7 @@ const h01 = (n) => { let x = (n | 0) ^ 0x9e3779b9; x = Math.imul(x ^ (x >>> 16),
 // ------------------------------------------------------------ styles (une fois)
 const STYLES = `
 .cvie-hote{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;contain:strict}
-.cvie-hote>canvas{position:absolute;left:0;top:0;pointer-events:none}
+.cvie-hote>canvas{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
 .tv-map:has(>.cvie-hote){position:relative}
 .cvie-nuit,.cvie-ciel{mix-blend-mode:multiply;pointer-events:none}
 .cvie *{pointer-events:none}
@@ -262,4 +262,4 @@ export function brancherVie(o) {
 }
 /** Arrête le calque animé d'une carte (vue quittée, carte changée). */
 export function arreterVie(cle) { if (anim) anim.arreter(cle); }
-export { natureCarte };
+export { natureCarte, meteoPossible };

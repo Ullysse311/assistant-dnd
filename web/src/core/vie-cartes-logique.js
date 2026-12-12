@@ -19,8 +19,14 @@ export function modeVie(o = {}) {
   if (r === 'auto' && o.lent) return 'fixe';
   return 'anime';
 }
-/** Qualités du calque animé : pixels du canevas par pixel d'écran, part des particules. */
-export const QUALITES_VIE = Object.freeze([{ px: 1.25, part: 1 }, { px: 0.8, part: 0.55 }]);
+/** Qualités du calque animé : pixels du canevas par pixel d'écran (CSS), part des particules. */
+export const QUALITES_VIE = Object.freeze([{ px: 1, part: 1 }, { px: 0.7, part: 0.6 }]);
+/**
+ * Intervalle entre deux images du calque animé (ms) : 30 images par seconde au téléphone (pointeur grossier) et pour
+ * ce qui bouge lentement (feux, eau, fumées, brume) ; 60 pour la pluie et la neige sur un ordinateur.
+ * @param {{ vif: boolean, tactile: boolean }} o
+ */
+export const intervalleVie = (o) => (o.vif && !o.tactile ? 0 : 30);
 /**
  * Décision après une mesure d'images par seconde (même logique que le fond vivant, fond-vivant-logique.js) :
  * 'garder' | 'baisser' | 'arreter' (appareil trop lent : version fixe, réglage « Automatique »).

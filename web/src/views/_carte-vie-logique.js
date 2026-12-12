@@ -398,7 +398,7 @@ export function effetsAnimes(s) {
 }
 
 // ------------------------------------------------------------ appareil : animé, fixe (core/vie-cartes-logique.js)
-export { REGLAGES_VIE, modeVie, QUALITES_VIE, decisionVie, IPS_MIN, doitTourner } from '../core/vie-cartes-logique.js';
+export { REGLAGES_VIE, modeVie, QUALITES_VIE, decisionVie, IPS_MIN, doitTourner, intervalleVie } from '../core/vie-cartes-logique.js';
 
 // ------------------------------------------------------------ manières de l'encre
 /**

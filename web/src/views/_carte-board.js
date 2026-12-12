@@ -37,7 +37,7 @@ import { DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
 import { useRefData } from './_outils.js';
 import { refKey } from '../core/ruleset.js';
 import { SOLS } from './_carte-render.js';
-import { meteoPossible } from './_carte-vie-logique.js'; // 4.0 (immersion-cartes)
+import { vieCartes } from './_carte-vie-pont.js'; // 4.0 (immersion-cartes)
 import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
@@ -338,7 +338,7 @@ function settingsBox(ctx, map, bd, m = null) {
   const { th, icon } = ctx;
   const b = bd.b;
   // 4.0 (immersion-cartes) : météo et heure du monde sur cette carte (dehors : région, ville, rue et cour ; fenêtres)
-  const vieM = m && bd.canEdit && meteoPossible(m);
+  const vieM = m && bd.canEdit && !!vieCartes()?.meteoPossible(m);
   const gm = isGm(ctx);
   const hidden = b.tokens.filter((t) => t.hidden && t.k !== 'trap').length; // les pièges restent cachés (2.5, M8)
   const group = map.visibility === 'group';

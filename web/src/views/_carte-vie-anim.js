@@ -11,13 +11,13 @@
      visible (au plus 1,2 million de pixels), particules sans état (calculées depuis l'heure), 30 images par seconde
      quand rien ne tombe ; mesure des images par seconde : qualité réduite, puis version fixe (appareil trop lent,
      réglage « Automatique » : 30 jours). */
-import { QUALITES_VIE, decisionVie, doitTourner } from '../core/vie-cartes-logique.js';
+import { QUALITES_VIE, decisionVie, doitTourner, intervalleVie } from '../core/vie-cartes-logique.js';
 import { vieReglage, marquerVieLente } from '../core/vie-cartes.js';
 import { casesDehors, casePermise } from './_carte-vie-logique.js';
 import { cellsContour } from './_carte-render.js';
 import { cellCenter } from '../../../shared/mapdata.js';
 
-const MAX_PX = 1.2e6; // pixels du canevas, au plus
+const MAX_PX = 1e6; // pixels du canevas, au plus
 const MAX_MASQUE = 1.2e6; // pixels du masque (unités de carte), au plus
 const INST = new Map(); // clé → instance
 let raf = 0;
@@ -31,6 +31,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => planifier());
   try { document.fonts?.ready?.then(() => { for (const I of INST.values()) I.mq = null; }); } catch (e) { /* pas de polices à attendre */ }
 }
+const tactile = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const g0 = /** @type {any} */ (globalThis);
 g0.__carteVie = g0.__carteVie || {};
 g0.__carteVie.etat = () => etat();
@@ -71,6 +72,7 @@ export function brancher(o) {
 export function arreter(cle) { const I = INST.get(cle); if (I) detruire(I); planifier(); }
 function detruire(I) {
   try { I.io?.disconnect(); } catch (e) { /* déjà fermé */ }
+  if (I.murl) URL.revokeObjectURL(I.murl);
   if (I.c.isConnected) I.c.remove();
   INST.delete(I.cle);
 }
@@ -93,9 +95,9 @@ function boucle(now) {
     if (!I.hote.isConnected) { detruire(I); continue; }
     if (!tourne(I)) continue;
     actifs++;
-    // 60 images par seconde quand il pleut ou neige, 30 sinon (feux, eau, fumées, brume : lents)
+    // 60 images par seconde quand il pleut ou neige (ordinateur), 30 sinon et au téléphone
     const vif = I.effets.includes('pluie') || I.effets.includes('neige') || I.effets.includes('eclair');
-    if (!vif && now - I.dernier < 30) continue;
+    if (now - I.dernier < intervalleVie({ vif, tactile })) continue;
     I.dernier = now;
     const t0 = performance.now();
     try { dessiner(I, now / 1000); } catch (e) { /* une carte qui change sous nos pieds : on réessaie au prochain tour */ I.geo = null; }
@@ -145,8 +147,13 @@ function geometrie(I) {
   }
   const L = o.calque, F = o.cadre;
   if (!L || !F) return null;
-  const cle = `${L.style.transform}|${F.clientWidth}x${F.clientHeight}|${L.offsetWidth}x${L.offsetHeight}|${qualite}`;
-  if (I.geo && I.geo.cle === cle) return I.geo;
+  const cle = `${L.style.transform}|${F.clientWidth}x${F.clientHeight}|${L.offsetWidth}x${L.offsetHeight}|${qualite}|${o.relief ? 1 : 0}`;
+  // pendant un geste (glisser, pincer, zoom), l'image en cours suit le calque, immobile : rien n'est redessiné ni
+  // recadré avant que la vue soit posée (le fil principal reste au geste)
+  const now = performance.now();
+  if (I.cleVue !== cle) { I.cleVue = cle; I.depuis = now; }
+  I.geste = !!I.geo && now - I.depuis < 220;
+  if (I.geo && (I.geo.cle === cle || I.geste)) return I.geo;
   const lw = L.offsetWidth, lh = L.offsetHeight;
   if (!(lw > 0 && lh > 0)) return null;
   let g;
@@ -177,8 +184,8 @@ function taille(I, w, h, px, left, top) {
   const k = Math.sqrt(MAX_PX / (bw * bh));
   if (k < 1) { bw = Math.max(1, Math.floor(bw * k)); bh = Math.max(1, Math.floor(bh * k)); }
   if (Math.abs(c.width - bw) > bw * 0.06 || Math.abs(c.height - bh) > bh * 0.06) { c.width = bw; c.height = bh; }
-  const st = `left:${left.toFixed(2)}px;top:${top.toFixed(2)}px;width:${w.toFixed(2)}px;height:${h.toFixed(2)}px`;
-  if (c.dataset.st !== st) { c.dataset.st = st; c.style.cssText = st; }
+  const st = `${left.toFixed(2)}|${top.toFixed(2)}|${w.toFixed(2)}|${h.toFixed(2)}`;
+  if (c.dataset.st !== st) { c.dataset.st = st; Object.assign(c.style, { left: `${left.toFixed(2)}px`, top: `${top.toFixed(2)}px`, width: `${w.toFixed(2)}px`, height: `${h.toFixed(2)}px` }); }
 }
 function finir(I, T, sc) {
   const [a, b, c, d, e, f] = T;
@@ -238,6 +245,43 @@ function masque(I) {
   }
   I.mq = { ref, c, n: textes.length };
   return I.mq;
+}
+
+/** Masque à la taille du canevas (r : résolution relative), pour le cadrage en cours (refait s'il change). */
+function masqueVue(I, mq, geo, r) {
+  const c = I.c;
+  const w = Math.max(1, Math.round(c.width * r)), h = Math.max(1, Math.round(c.height * r));
+  const k = `${geo.T.map((x) => Math.round(x * 100)).join(',')}|${w}x${h}`;
+  if (I.mv && I.mv.k === k && I.mv.mq === mq) return I.mv.c;
+  const v = I.mv?.c || document.createElement('canvas');
+  if (v.width !== w || v.height !== h) { v.width = w; v.height = h; }
+  const g = v.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, w, h);
+  g.setTransform(...geo.T.map((x) => x * r));
+  g.drawImage(mq.c, 0, 0, I.m.width, I.m.height);
+  I.mv = { k, mq, c: v };
+  return v;
+}
+/** Carte : le masque devient le masque CSS du canevas (image encodée hors du fil principal) ; prêt : on dessine. */
+function masqueCss(I, geo) {
+  const mq = masque(I);
+  if (!mq) { I.mPret = true; return; }
+  const vue = masqueVue(I, mq, geo, 0.5);
+  if (I.mcss === vue && I.mk === I.mv.k) return;
+  I.mcss = vue; I.mk = I.mv.k; I.mPret = false;
+  const k = I.mk;
+  vue.toBlob((bl) => {
+    if (!bl || I.mk !== k || !I.c.isConnected) return;
+    const u = URL.createObjectURL(bl);
+    if (I.murl) URL.revokeObjectURL(I.murl);
+    I.murl = u;
+    const st = I.c.style;
+    st.webkitMaskImage = st.maskImage = `url(${u})`;
+    st.webkitMaskSize = st.maskSize = '100% 100%';
+    st.webkitMaskRepeat = st.maskRepeat = 'no-repeat';
+    I.mPret = true;
+  }, 'image/png');
 }
 
 // ------------------------------------------------------------ eau : cases d'eau, rivières relevées sur le dessin
@@ -308,6 +352,11 @@ function dessiner(I, t) {
   if (!geo) return;
   if (!I.geo || I.geo !== geo) I.geo = geo;
   const g = I.g, c = I.c, m = I.m, s = I.scene, man = I.man, C = man.couleurs, A = man.alpha, S = m.cell;
+  if (!I.o.tv) {
+    if (I.geste) return;
+    masqueCss(I, geo);
+    if (!I.mPret) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); return; } // masque en route
+  }
   const [a, b, cc, d, e, f] = geo.T;
   const k = geo.k; // pixels du canevas par unité de carte
   const px = 1 / k; // une unité de pixel, en unités de carte
@@ -318,6 +367,11 @@ function dessiner(I, t) {
   g.globalAlpha = 1;
   g.clearRect(0, 0, c.width, c.height);
   g.setTransform(a, b, cc, d, e, f);
+  // rien hors de la feuille (le masque ne couvre que la carte)
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, m.width, m.height);
+  g.clip();
   const v = geo.vis;
   const fx = I.effets;
   // eau : reflets qui naissent et s'éteignent (cases d'eau visibles, rivières)
@@ -326,7 +380,7 @@ function dessiner(I, t) {
     if (!geo.eauVis) { const vis = []; for (let i = 0; i < P.length; i += 3) if (dans(v, P[i], P[i + 1], S)) vis.push(i); geo.eauVis = vis; }
     const V = geo.eauVis;
     if (V.length) {
-      const n = Math.min(Math.round(90 * part), Math.round(V.length * 0.35) + 4);
+      const n = Math.min(Math.round(56 * part), Math.round(V.length * 0.3) + 4);
       const lmin = 7 * px;
       g.lineCap = 'round';
       const seaux = [[], [], []];
@@ -393,9 +447,11 @@ function dessiner(I, t) {
   }
   // lanternes des rues et lumières des villages
   if (fx.includes('lanternes')) {
+    // au plus 28 lumières qui vacillent à l'écran (les autres restent allumées, fixes, dans le SVG)
+    let nl = 0;
     for (const [liste, rr] of [[s.lanternes, S * 0.75], [s.villages, S * 0.32]]) {
       for (const L of liste) {
-        if (!dans(v, L.x, L.y, rr)) continue;
+        if (!dans(v, L.x, L.y, rr) || ++nl > 28 * part) continue;
         const n = vacille(t * 0.8, L.h * 40);
         g.globalAlpha = 0.2 + 0.2 * n;
         g.drawImage(sp.lueur, L.x - rr, L.y - rr, rr * 2, rr * 2);
@@ -406,10 +462,11 @@ function dessiner(I, t) {
   if (fx.includes('fumee')) {
     const vent = s.ciel?.vent ?? 0.25;
     const wx = 0.9 * (0.35 + vent), wy = -0.45 * (0.35 + vent);
+    let nf = 0;
     for (const Fm of s.fumees) {
-      if (!dans(v, Fm.x, Fm.y, S * 2)) continue;
-      for (let p = 0; p < 3; p++) {
-        const ag = ((t / 3.2 + Fm.h * 3 + p / 3) % 1) * 3.2;
+      if (!dans(v, Fm.x, Fm.y, S * 2) || ++nf > 16 * part) continue;
+      for (let p = 0; p < 2; p++) {
+        const ag = ((t / 3.2 + Fm.h * 3 + p / 2) % 1) * 3.2;
         const x = Fm.x + wx * ag * S * 0.42 + Math.sin(ag * 2 + Fm.h * 9) * S * 0.07, y = Fm.y + wy * ag * S * 0.42 - ag * S * 0.1;
         const r = S * (0.16 + 0.2 * ag);
         g.globalAlpha = A.fumee * Math.min(1, ag * 2.5) * (1 - ag / 3.2);
@@ -460,13 +517,18 @@ function dessiner(I, t) {
     }
     g.restore();
   }
-  // masque : rien hors des cases permises (brouillard, cases non vues), rien sur les noms
-  const mq = masque(I);
-  if (mq) {
-    g.globalAlpha = 1;
-    g.globalCompositeOperation = 'destination-in';
-    g.setTransform(a, b, cc, d, e, f);
-    g.drawImage(mq.c, 0, 0, m.width, m.height);
+  // masque : rien hors des cases permises (brouillard, cases non vues), rien sur les noms. Carte : masque CSS du
+  // canevas (posé une fois par cadrage, appliqué par le compositeur : presque rien sur le fil principal) ; écran de
+  // table (la caméra bouge sous le canevas) : composition à chaque image
+  g.restore();
+  if (I.o.tv) {
+    const mq = masque(I);
+    if (mq) {
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = 'destination-in';
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(masqueVue(I, mq, geo, 1), 0, 0);
+    }
   }
   // écran de table : les jetons (et leurs noms) passent par-dessus la pluie
   if (I.o.tv && I.o.jetons) {
@@ -498,7 +560,7 @@ function flamme(g, x, y, w, h, ox) {
 /** Pluie : traits qui tombent en biais avec le vent (fil, hachures gravées, craie, lavis, plume). */
 function pluie(g, man, t, W, H, sc, F, vent, part) {
   const css = (W / sc) * (H / sc);
-  const n = Math.min(460, Math.round((css / 1700) * (0.45 + 0.55 * F) * part));
+  const n = Math.min(320, Math.round((css / 1700) * (0.45 + 0.55 * F) * part));
   const L = (man.pluie === 'hachure' ? 26 : man.pluie === 'lavis' ? 30 : 18) * sc * (0.8 + 0.4 * F);
   const vit = (man.pluie === 'lavis' ? 650 : 880) * sc;
   const pente = 0.12 + vent * 0.45;

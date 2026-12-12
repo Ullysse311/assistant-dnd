@@ -40,7 +40,7 @@ import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 import { appliquerLumiere, poserFond, lumiereVue } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
 // 4.0 (immersion-cartes) : vie des cartes sur l'écran de table (météo, nuit, feux, eau, fumées)
-import { preparerVie, hoteVie, brancherVie } from './_carte-vie.js';
+import { vieCartes } from './_carte-vie-pont.js';
 import { modeVieAppareil } from '../core/vie-cartes.js';
 import { encreActive } from './_carte-encre.js';
 // 3.1 (carte vivante : VP8, VP29, VP31, VP32, VP33) : jetons à portrait et états animés, effets de sorts, relief (régie)
@@ -165,7 +165,8 @@ function revealedHtml(ctx, r, st = {}) {
   if (r.type === 'map' && r.data) {
     const m = modelOf({ id: r.id, version: r.revealedAt, data: r.data, updatedAt: r.revealedAt });
     // 4.0 (immersion-cartes) : la carte montrée vit aussi (météo et moment du monde, feux, eau)
-    const VIE = m && !r.image ? preparerVie(m, { lumiere: lumiereVue(st.monde), board: null, mode: modeVieAppareil() }) : null;
+    const VM = m && !r.image ? vieCartes() : null;
+    const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereVue(st.monde), board: null, mode: modeVieAppareil() }) : null;
     let svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
     if (svg) {
       // une seule image SVG, cadrée sur la zone révélée (plus une case de marge) et ajustée à la place disponible sans
@@ -175,8 +176,8 @@ function revealedHtml(ctx, r, st = {}) {
       svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(b.x)} ${r2(b.y)} ${r2(b.w)} ${r2(b.h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
       if (r.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(r.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);
     }
-    const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? hoteVie(`tv-r-${r.id}`) : '';
-    brancherVieTv(`tv-r-${r.id}`, '.tv-rev:not(.tv-board) .tv-map', VIE, m, !!hote, (racine) => racine.querySelector(':scope > svg.ct-svg'));
+    const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? VM.hoteVie(`tv-r-${r.id}`) : '';
+    if (VM) brancherVieTv(VM, `tv-r-${r.id}`, '.tv-rev:not(.tv-board) .tv-map', VIE, m, !!hote, (racine) => racine.querySelector(':scope > svg.ct-svg'));
     visual = `<div class="tv-map">${svg}${hote}</div>`;
   } else if (r.image) visual = `<img class="tv-img" src="${esc(r.image)}" alt="${esc(r.title)}">`;
   // 2.9 (M10) : lieu ou PNJ montré depuis le plan de séance (fiche publiée au groupe)
@@ -222,7 +223,8 @@ function boardHtml(ctx, bv, combat, s = {}) {
   // 4.0 (immersion-cartes) : vie de la carte (calque fixe dans le SVG ; calque animé par-dessus, troué sous les jetons) ;
   // le groupe ne voit vivre que les cases que le serveur lui montre (vision)
   const vusTv = bv.board?.vision?.on && bv.board.sight ? decodeSight(bv.board.sight, m.n) : null;
-  const VIE = !bv.image ? preparerVie(m, { lumiere: lumiereVue(s.monde), board: bv.board || null, vus: vusTv, sight: bv.board?.sight || '', mode: modeVieAppareil() }) : null;
+  const VM = !bv.image ? vieCartes() : null;
+  const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereVue(s.monde), board: bv.board || null, vus: vusTv, sight: bv.board?.sight || '', mode: modeVieAppareil() }) : null;
   let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', doors: bv.board?.doors || null, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
   if (!svg) return '';
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
@@ -238,7 +240,7 @@ function boardHtml(ctx, bv, combat, s = {}) {
   const sorted = [...toks].sort((a, b) => (order[a.k] ?? 2) - (order[b.k] ?? 2));
   // vision et lumière (2.5) : voile de ce que le groupe ne voit pas (vue reçue du serveur, déjà projetée)
   // 4.0 (immersion-cartes) : sur une carte dessinée, la vie de la carte remplace la teinte (la nuit tombe dehors seulement)
-  const tint = bv.image ? FX.teinteMonde(lumiereVue(s.monde)) : null;
+  const tint = bv.image || !VM ? FX.teinteMonde(lumiereVue(s.monde)) : null;
   const tintR = tint ? `<rect class="cv-teinte-tv" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" fill="${tint.couleur.replace(/[^\w#(). ,%-]/g, '')}" opacity="${tint.opacite}" style="mix-blend-mode:multiply" pointer-events="none"/>` : '';
   const layer = `${tintR}${veilSvg(m, bv.board, { key: 'tv' })}${templatesSvg(m, bv.board?.templates || [], { board: bv.board, clip: cellulesVuesD(m, bv.board, false), clipId: 'cv-tplclip-tv' })}${tokensSvg(m, sorted, face, { debout: relief ? 1 / kRel : 0 })}`;
   svg = svg.replace(/<\/svg>\s*$/, `${layer}</svg>`);
@@ -264,17 +266,17 @@ function boardHtml(ctx, bv, combat, s = {}) {
       jeton: (id) => racine.querySelector(`[data-tok="${CSS.escape(id)}"]`), unite: () => 1,
     });
   }, 0);
-  const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? hoteVie(`tv-b-${bv.id}`) : '';
-  brancherVieTv(`tv-b-${bv.id}`, '.tv-board .tv-map', VIE, m, !!hote, (racine) => racine.querySelector('g.cv-relief-tv') || racine.querySelector('g.cin-tv-cam'), vusTv);
+  const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? VM.hoteVie(`tv-b-${bv.id}`) : '';
+  if (VM) brancherVieTv(VM, `tv-b-${bv.id}`, '.tv-board .tv-map', VIE, m, !!hote, (racine) => racine.querySelector('g.cv-relief-tv') || racine.querySelector('g.cin-tv-cam'), vusTv);
   return `<section class="tv-panel tv-rev tv-board" aria-labelledby="tv-board-h" data-shot="${cam.shot}"><h2 id="tv-board-h">${icon('map')}${th('plateau.tv.map')}</h2>
     <h3 class="tv-revt">${esc(bv.title)}</h3><div class="tv-map">${svg}${hote}</div></section>`;
 }
 
 /** 4.0 (immersion-cartes) : branche (ou arrête) le calque animé de la carte de l'écran de table après le rendu. */
-function brancherVieTv(cle, sel, VIE, m, avecHote, ref, vus = null) {
+function brancherVieTv(VM, cle, sel, VIE, m, avecHote, ref, vus = null) {
   setTimeout(() => {
     const racine = document.querySelector(sel);
-    brancherVie({ cle, tv: true, hote: avecHote ? racine?.querySelector(':scope > .cvie-hote') : null, prep: VIE, m, vus, encre: encreActive(),
+    VM.brancherVie({ cle, tv: true, hote: avecHote ? racine?.querySelector(':scope > .cvie-hote') : null, prep: VIE, m, vus, encre: encreActive(),
       ref: () => (racine ? ref(racine) : null), jetons: () => (racine ? racine.querySelectorAll('[data-tok]') : []), surLent: () => app.render() });
   }, 0);
 }

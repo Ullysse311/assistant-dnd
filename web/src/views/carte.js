@@ -38,7 +38,7 @@ import * as LX from './_carte-lieu.js'; // 4.0 (lieux-batiments) : « Générer 
 import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { habillageHtml } from './_carte-habillage.js';
 // 4.0 (immersion-cartes) : vie des cartes (météo, heure, feux, eau, fumées)
-import { preparerVie, hoteVie, brancherVie } from './_carte-vie.js';
+import { vieCartes } from './_carte-vie-pont.js';
 import { modeVieAppareil } from '../core/vie-cartes.js';
 import { lumiereCourante } from '../core/lumiere.js';
 import { varsEncre } from '../../../shared/encres.js';
@@ -205,7 +205,8 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const vieOk = !!m && !ctx.ui.ct && !imgSrc && !map.data?.image;
   const gmVue = bd ? !!bd.canEdit && !ctx.ui.asPlayers : s.view === 'full';
   const vus = vieOk && !gmVue && bd?.b?.vision?.on && bd.b.sight ? decodeSight(bd.b.sight, m.n) : null;
-  const VIE = vieOk ? preparerVie(m, { lumiere: lumiereCourante(), board: bd?.b || null, vus, sight: bd?.b?.sight || '', mode: modeVieAppareil() }) : null;
+  const VM = vieOk ? vieCartes() : null;
+  const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereCourante(), board: bd?.b || null, vus, sight: bd?.b?.sight || '', mode: modeVieAppareil() }) : null;
   if (m) {
     grid = mapSvg(m, {
       vie: VIE ? VIE.svg : null,
@@ -241,12 +242,12 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   // 4.0 (immersion-cartes) : sur une carte dessinée, la vie de la carte remplace la teinte (la nuit tombe dehors, pas
   // dans les pièces) ; une image importée garde la teinte
   const tint = m && !ctx.ui.ct && !vieOk ? FX.teinteHtml() : '';
-  const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? hoteVie(id) : '';
+  const hote = VIE && VIE.mode === 'anime' && VIE.effets.length ? VM.hoteVie(id) : '';
   if (m && bd?.b && !ctx.ui.ct) setTimeout(() => brancherFx(ctx, id, m, bd), 0);
-  setTimeout(() => {
+  if (VM) setTimeout(() => {
     const racine = document.querySelector(`.ct-pz[data-ct="${CSS.escape(id)}"]`);
     const calque = racine?.querySelector(':scope > .mj-pz-layer') || null;
-    brancherVie({ cle: id, hote: hote ? calque?.querySelector(':scope > .cvie-hote') : null, prep: VIE, m, vus, calque, cadre: racine, relief: !!relief,
+    VM.brancherVie({ cle: id, hote: hote ? calque?.querySelector(':scope > .cvie-hote') : null, prep: VIE, m, vus, calque, cadre: racine, relief: !!relief,
       ref: () => calque?.querySelector(':scope > svg.ct-svg'), encre: encreActive(), surLent: () => app.render() });
   }, 0);
   // 4.0 (cartes-v4-2) : en plein cadre, le cadre prend l'écran et le calque, à la proportion de la carte, s'y centre
