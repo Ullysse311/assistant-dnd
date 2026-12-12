@@ -38,6 +38,7 @@ import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { habillageHtml } from './_carte-habillage.js';
 import { varsEncre } from '../../../shared/encres.js';
 import { getLang } from '../core/i18n.js';
+import * as PL from './_carte-plein.js'; // 4.0 (cartes-v4-2) : carte plein cadre
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -198,7 +199,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
       relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
-      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), milles: rg?.r?.miles || undefined,
+      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), milles: (m.gen?.type !== 'world' || rg?.r?.on ? rg?.r?.miles : 0) || undefined, // monde : échelle du monde tant que la carte de région n'est pas activée
     });
   } else if (!imgSrc) {
     grid = `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
@@ -212,7 +213,10 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
     const k = kindOf(p);
     const x = k === 'path' ? p.data.path[p.data.path.length - 1][0] : p.data.x;
     const y = k === 'path' ? p.data.path[p.data.path.length - 1][1] : p.data.y;
-    return `<button type="button" class="mj-pin mj-pin-${k}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin')}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
+    // 4.0 (cartes-v4-2) : un repère qui mène à une carte de l'atlas se dessine (blason, tour, porte, globe) à l'encre, nom dessous
+    const rep = k === 'pin' ? AT.repereDessine(ctx, p) : null;
+    const corps = rep ? `${rep.svg}<span class="at-rep-nom" aria-hidden="true">${esc(p.title)}</span>` : ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin');
+    return `<button type="button" class="mj-pin mj-pin-${k}${rep ? ` at-repere at-repere-${rep.niveau}` : ''}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${corps}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
   }).join('');
   const draftDots = draft.map(([x, y], i) => `<span class="mj-dot-draft" style="left:${pct(x)};top:${pct(y)}" aria-hidden="true">${i + 1}</span>`).join('');
   const aiming = !!(mode || tool);
@@ -221,9 +225,12 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   // 3.1 : teinte du moment du monde (au-dessus de la carte, sous les jetons) ; lecteur des effets après le rendu
   const tint = m && !ctx.ui.ct ? FX.teinteHtml() : '';
   if (m && bd?.b && !ctx.ui.ct) setTimeout(() => brancherFx(ctx, id, m, bd), 0);
-  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}">
-    <div class="ct-pz mj-pz-map${cls}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))">
-      <div class="mj-pz-layer" style="${stStyle(id)}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
+  // 4.0 (cartes-v4-2) : en plein cadre, le cadre prend l'écran et le calque, à la proportion de la carte, s'y centre
+  const plein = PL.pleinActif();
+  const cadre = plein ? `--c42-ar:${(W / H).toFixed(4)}` : `aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))`;
+  return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}${plein ? '-plein' : ''}">
+    <div class="ct-pz mj-pz-map${cls}${plein ? ' c42-libre' : ''}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="${cadre}">
+      <div class="mj-pz-layer" style="${stStyle(id)}${m && !imgSrc ? ';' + varsEncre(encreActive()) : ''}">${img}${grid}${tint}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
       ${m && !imgSrc && !map.data?.image ? habillage(ctx, map, m, s) : ''}
     </div></div>`;
 }
@@ -280,7 +287,7 @@ function zoomTools(ctx, id) {
   // 3.1 (VP33) : plateau en relief (facultatif au PC, coupé au départ au téléphone) ; le même bouton ramène la vue de dessus
   const on = stRelief(id);
   const relief = `<button type="button" class="iconbtn bordered cv-relief-btn" data-a="ct-relief" data-pz-id="${esc(id)}" aria-pressed="${on}" aria-label="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}" title="${ctx.th(on ? 'cv.relief.off' : 'cv.relief.on')}">${ctx.icon('cvRelief')}</button>`;
-  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}</div>`;
+  return `<div class="mj-pz-tools" role="group" aria-label="${ctx.th('mj.zoom.tools')}">${b('in', 'mjZoomIn', 'mj.zoom.in')}${b('out', 'mjZoomOut', 'mj.zoom.out')}${b('reset', 'mjFit', 'mj.zoom.reset')}${relief}${PL.boutonsZoom(ctx, PL.pleinActif(), !!ctx.ui.ct)}</div>`;
 }
 const TOOL_ICON = { 'p-wall': 'plWall', 'p-door': 'plDoor', 'p-room': 'plRoom', 'p-item': 'plItem', 'p-sol': 'plSol', 'p-erase': 'plErase', select: 'ctSelect', floor: 'ctFloor', wall: 'ctWall', door: 'ctDoor', water: 'ctWater', rough: 'ctRough', stairs: 'ctStairs', room: 'ctRoom', label: 'ctLabel', symbol: 'star', erase: 'ctErase', road: 'ctRoad', village: 'ctVillage', reveal: 'eye', hide: 'eyeoff', area: 'ctArea' };
 const T_NAME = { p: 'plain', f: 'forest', h: 'hills', m: 'mountain', w: 'water', s: 'swamp', _: 'none', '?': 'unknown' };
@@ -587,6 +594,7 @@ function installKeys() {
   }, true);
 }
 installKeys();
+PL.installEchap((ctx) => curMap(ctx));
 
 // ------------------------------------------------------------ pose au clavier (B-16) et outils
 function kcOf(ctx) { return ctx.ui.kc || [0.5, 0.5]; }
@@ -809,7 +817,7 @@ function newMapSheet(ctx) {
   const gm = isGm(ctx);
   const defVis = ctx.prefs.defaultVisibility === 'group' ? 'group' : 'private';
   const th = ctx.th;
-  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['uvtt', th('cartes.src.uvtt')]];
+  const src = [['image', th('cartes.src.image')], ['blank', th('cartes.src.blank')], ['dungeon', th('cartes.gen.dungeon')], ['cave', th('cartes.gen.cave')], ['hex', th('cartes.gen.hex')], ['world', th('cartes.gen.world')], ['uvtt', th('cartes.src.uvtt')]];
   const segR = (name, opts, cur) => `<div class="seg">${opts.map(([v, l]) => `<label><input type="radio" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`;
   const s = sheet({
     title: `${ctx.icon('map')} ${ctx.th('mj.map.new')}`, wide: true, cls: 'ct-newmap',
@@ -835,7 +843,7 @@ function newMapSheet(ctx) {
     f.querySelector('[data-part="image"]').hidden = v !== 'image';
     f.querySelector('[data-part="uvtt"]').hidden = v !== 'uvtt';
     f.querySelector('[data-part="grid"]').hidden = v !== 'image' && v !== 'blank';
-    genBox.hidden = !['dungeon', 'cave', 'hex'].includes(v);
+    genBox.hidden = !['dungeon', 'cave', 'hex', 'world'].includes(v);
     const igrid = f.querySelector('input[name="igrid"]:checked')?.value || 'none';
     f.querySelector('[data-part="pal"]').hidden = v !== 'blank' || igrid === 'none';
     f.querySelector('[data-part="fog"]').hidden = (v === 'blank' || v === 'image') && igrid === 'none';
@@ -903,7 +911,7 @@ function newMapSheet(ctx) {
         m.fogOn = fog;
         data = ED.dataOfModel(m);
         after = { ct: 'draw' };
-      } else if (['dungeon', 'cave', 'hex'].includes(srcV)) {
+      } else if (['dungeon', 'cave', 'hex', 'world'].includes(srcV)) {
         const p = ED.readGen(f);
         const m = generate(p);
         data = modelToData(m, { fog });
@@ -932,7 +940,7 @@ function newMapSheet(ctx) {
 function regenSheet(ctx, map, ed) {
   const th = ctx.th;
   const g = ed.m.gen || {};
-  const kinds = ['dungeon', 'cave', 'hex'];
+  const kinds = ['dungeon', 'cave', 'hex', 'world'];
   const type = kinds.includes(g.type) ? g.type : palOf(ed.m) === 'terrain' ? 'hex' : 'dungeon';
   const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t]).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
   const hm = handmade(ed.m);
@@ -955,7 +963,7 @@ function regenSheet(ctx, map, ed) {
   ED.bindGenPreview(ctx, s.el, (t) => {
     // le type change : on redessine les champs (la taille et la forme de case par défaut dépendent du type)
     const seed = box.querySelector('[name="gseed"]')?.value;
-    box.innerHTML = ED.genFieldsHtml(ctx, { type: t, size: 'm', density: '0.5', seed, orient: 'flat', grid: t === 'hex' ? 'hex' : 'square' }, kinds);
+    box.innerHTML = ED.genFieldsHtml(ctx, { type: t, size: 'm', density: '0.5', seed, orient: 'flat', grid: t === 'hex' || t === 'world' ? 'hex' : 'square' }, kinds);
   });
   s.el.querySelector('[data-ok]').onclick = async () => {
     const p = ED.readGen(f);
@@ -1079,15 +1087,17 @@ function renderView(ctx) {
   const offBanner = copie ? `<div class="banner warn ct-offline" role="status" data-key="offline">${icon('wifioff')}<span>${th('cartes.offline', { when: ctx.fmtRel(copie.at) })}</span></div>` : '';
   const exportBtn = s.m || s.image ? `<button type="button" class="btn sm ghost" data-a="ct-png">${icon('mjDownload')}<span>${th('cartes.export')}</span></button>${s.view === 'full' && fullView(ctx, map) && !offline ? `<button type="button" class="btn sm ghost" data-a="ct-png" data-for="players" title="${th('plateau.export.playersHint')}">${icon('users')}<span>${th('plateau.export.players')}</span></button>` : ''}` : '';
   const editing = !!ctx.ui.ct && !offline;
+  const plein = PL.pleinActif();
+  if (!pq.loading && !pq.error) PL.apresRendu(map.id, plein);
   const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline, !ctx.ui.ct && bd ? BD.toolsRow(ctx, map, bd) : '');
   // éditeur (Dessin, Brouillard) : les outils vont dans la colonne de droite, la carte reste en haut, visible sans
   // défiler sur un PC 1280×800 (QA MJ-19) ; au téléphone, la colonne passe sous la carte (outils sous le pouce)
   return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
-    ${offline || editing ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
-    <div class="mj-map${editing ? ' ct-ed' : ''}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
-      <div class="mj-map-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
+    ${offline || editing || plein ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}
+    <div class="mj-map${editing ? ' ct-ed' : ''}${PL.classesCarte(ctx, plein, editing)}" data-key="map-${esc(map.id)}"><div class="mj-map-main${ctx.ui.ct ? ' ct-editing' : ''}">${PL.flotHtml(ctx, plein, editing)}${plein && !offline && !editing ? PL.filHtml(AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })) : ''}${offline ? '' : `<div class="row between ct-top" data-key="cttop">${modeSwitch(ctx, map, s)}${ctx.ui.ct ? zoomTools(ctx, `map-${map.id}`) : ''}</div>`}${editing ? '' : bar}${pq.loading ? skel(1) : pq.error ? errBox(ctx, pq.error) : stage(ctx, map, pins, s, bd, rg, dj)}${describe(ctx, map, s)}<p class="hint ct-zhint">${th('mj.zoom.hint')}</p></div>
+      <div class="mj-map-col" id="c42-col" data-key="mcol">${editing ? bar : ''}${side(ctx, map, pins, places, s, bd, rg, dj)}</div></div>`;
 }
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
@@ -1156,6 +1166,7 @@ export default {
       pinAt: (ctx, map, i) => { const m = shown(ctx, map).m; if (!m) return false; const [x, y] = cellCenter(m, i); return pinForm(ctx, map, 'pin', { x: x / m.width, y: y / m.height }, { rumors: true }); },
     }),
     ...DJ.dungeonActions({ curMap, model: (ctx, map) => shown(ctx, map).m, scheduleSave, flush: flushEditor, historyStep }),
+    ...PL.pleinActions({ curMap }),
     'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
     'c4-hab': (el, ctx) => { const r = !habReplie(); try { globalThis.localStorage?.setItem(HAB_CLE, r ? 'replie' : ''); } catch { /* stockage refusé */ } ctx.announce?.(ctx.t(r ? 'c4.hab.montrer' : 'c4.hab.replier')); app.render(); },
     'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },
@@ -1199,7 +1210,13 @@ export default {
       const ok = await pinForm(ctx, map, 'path', { x: draft[0][0], y: draft[0][1], path: draft });
       if (ok) ctx.set({ mode: '', draft: [] });
     },
-    'map-pin': (el, ctx) => { if (!stJustHandled()) ctx.set({ sel: ctx.ui.sel === el.dataset.id ? null : el.dataset.id, cell: null }); },
+    'map-pin': (el, ctx) => {
+      if (stJustHandled()) return;
+      const sel = ctx.ui.sel === el.dataset.id ? null : el.dataset.id;
+      // 4.0 (cartes-v4-2) : en plein cadre, le détail d'un repère s'ouvre dans le panneau (hors de la carte), jamais par-dessus
+      ctx.set({ sel, cell: null, ...(sel && PL.pleinActif() ? { c42pan: true } : {}) });
+      if (sel && PL.pleinActif()) PL.montrerDetail();
+    },
     'map-focus': (el, ctx) => {
       const p = findPin(ctx, el.dataset.id);
       const map = curMap(ctx);

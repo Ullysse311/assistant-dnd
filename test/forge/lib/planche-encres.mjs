@@ -2,7 +2,7 @@
 // la galerie) avec le vrai rendu (views/_carte-render.js) dans chaque encre (shared/encres.js), jour et nuit, sur une
 // page HTML autonome ; test/forge/lib/planche_encres.py la photographie (Chromium) et assemble les planches JPEG.
 //   node test/forge/lib/planche-encres.mjs --sortie=<dossier> [--graine=grimoire] [--encres=topo,carnet] [--modes=jour,nuit]
-//     [--cartes=donjon,grotte,region,plan] [--brouillard] [--largeur=900]
+//     [--cartes=donjon,grotte,region,plan,monde] [--brouillard] [--largeur=900]
 // Aucun appel réseau ; rien de ceci n'est livré.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +23,8 @@ const modes = arg('modes', 'jour,nuit').split(',');
 const largeur = Number(arg('largeur', '900'));
 const GEN = Object.fromEntries(GENERATEURS.map(([k, p, t]) => [k, { p, t }]));
 const cartes = arg('cartes', 'donjon,grotte,region,plan').split(',');
+// 4.0 (cartes-v4-2) : --brouillard : vue des joueurs, les 55 % de gauche révélés (brouillard de chaque encre)
+const brouillard = process.argv.includes('--brouillard');
 
 /** Modèle d'une carte de la planche (même chemin que l'appli : données enregistrées puis relues). */
 export function modele(cle, g = graine) {
@@ -33,16 +35,17 @@ export function modele(cle, g = graine) {
   m.fogOn = false;
   return m;
 }
-const TITRES = { donjon: 'Les Caves de Brumevaux', 'donjon-hex': 'Les Caves de Brumevaux', grotte: 'Grotte du Croc-Gris', 'grotte-hex': 'Grotte du Croc-Gris', region: 'Marches de Valrose', 'region-carre': 'Marches de Valrose', plan: 'Auberge du Sanglier' };
+const TITRES = { donjon: 'Les Caves de Brumevaux', 'donjon-hex': 'Les Caves de Brumevaux', grotte: 'Grotte du Croc-Gris', 'grotte-hex': 'Grotte du Croc-Gris', region: 'Marches de Valrose', 'region-carre': 'Marches de Valrose', plan: 'Auberge du Sanglier', monde: 'Les Royaumes connus' };
 mkdirSync(sortie, { recursive: true });
 const figs = [];
 for (const c of cartes) {
   if (!GEN[c] && c !== 'plan') continue;
   const m = modele(c);
+  if (brouillard) { m.fogOn = true; m.rev = Array.from({ length: m.n }, (_, i) => ((i % m.cols) < m.cols * 0.55 ? 'r' : 'h')).join(''); }
   for (const a of encres) for (const md of modes) {
     const e = encreDe(a, md);
     const t0 = performance.now();
-    const svg = mapSvg(m, { key: `${c}-${a}-${md}`, view: 'full', encre: e, attrs: `width="${largeur}" height="${Math.round((largeur * m.height) / m.width)}"` });
+    const svg = mapSvg(m, { key: `${c}-${a}-${md}`, view: brouillard ? 'player' : 'full', encre: e, attrs: `width="${largeur}" height="${Math.round((largeur * m.height) / m.width)}"` });
     const ms = Math.round(performance.now() - t0);
     const hab = habillageHtml(m, e, { titre: TITRES[c] || c, lang: 'fr', vars: varsEncre(e) });
     figs.push(`<figure id="${c}--${a}--${md}" style="background:${e.papier.fond};position:relative;width:${largeur}px"><figcaption>${c} ${a} ${md} ${ms} ms</figcaption>${svg}${hab}</figure>`);

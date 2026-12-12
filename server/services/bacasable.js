@@ -125,7 +125,7 @@ function remplir(ctx, actor, T, R, lang) {
   const perso = creerFiche(ctx, actor, { name: T.perso, sheet, shareGroup: 'full' }, sheet);
   entries.create(ctx, actor, { type: 'note', title: T.note, body: T.noteCorps, visibility: 'private', pinned: true });
   entries.create(ctx, actor, { type: 'npc', title: T.pnj, body: T.pnjCorps, visibility: 'group', data: { attitude: 'friendly', role: lang === 'en' ? 'Innkeeper' : 'Aubergiste' } });
-  const m = generate({ type: 'dungeon', cols: 18, rows: 14, seed: 'bac-a-sable' });
+  const m = generate({ type: 'dungeon', cols: 18, rows: 14, seed: 'bac-a-sable', algo: 2 }); // salle rectangulaire : les jetons y tiennent
   const carte = entries.create(ctx, actor, { type: 'map', title: T.carte, body: '', visibility: 'group', data: modelToData(m, { fog: false }) });
   // trois cases de sol de la première salle : le personnage et deux gobelins
   const room = m.rooms[0] || { x: 1, y: 1, w: 4, h: 3 };

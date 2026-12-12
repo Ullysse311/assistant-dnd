@@ -28,6 +28,12 @@ export function portraitJeton(p, { cid = '' } = {}) {
 
 /** Pictogramme des jetons qui ne sont pas des créatures (trésor, piège ; marqueur sans nom). */
 const GLYPH = { treasure: 'chest', trap: 'trap' };
+/** 4.0 (cartes-v4-2) : emblèmes des jetons sans portrait (viewBox 0 0 100 100, dessins originaux). */
+const EMBLEME = {
+  pc: 'M50 17l25 9v19c0 17-10 28-25 36-15-8-25-19-25-36V26z',
+  monster: 'M33 27l12 44M47 23l10 48M61 26l9 41',
+  npc: 'M50 15l31 35-31 35-31-35z',
+};
 const TONE = { ok: '#2e9e4f', warn: '#e0a100', hurt: '#e0a100', bad: '#d0342c' };
 /** Part de PV restante et teinte : chiffres connus (MJ, personnage partagé), sinon l'état en mots (sain, blessé…). */
 export function hpRing(c) {
@@ -67,7 +73,7 @@ export function tokenFace(t, o = {}) {
   if (o.turn) out.push('<circle class="ct-tok-turn" cx="50" cy="50" r="58" fill="none" stroke="#f5b400" stroke-width="9"/><circle class="cv-tour" cx="50" cy="50" r="64" fill="none" stroke="#f5b400" stroke-width="3" stroke-dasharray="10 9" stroke-linecap="round"/>');
   if (o.sel) out.push('<circle cx="50" cy="50" r="58" fill="none" stroke="#1a73e8" stroke-width="7" stroke-dasharray="14 7"/>');
   out.push(`<circle class="cv-souffle" cx="50" cy="50" r="48" fill="#111" opacity="${o.hidden ? 0.25 : 0.55}"/>`);
-  out.push(`<circle cx="50" cy="50" r="44" fill="${col}" stroke="#fff" stroke-width="5"${o.hidden ? ' stroke-dasharray="9 6" fill-opacity=".55"' : ''}/>`);
+  out.push(`<circle class="ct-tokr" cx="50" cy="50" r="44" fill="${col}" stroke="#fff" stroke-width="5"${o.hidden ? ' stroke-dasharray="9 6" fill-opacity=".55"' : ''}/>`);
   const glyph = GLYPH[t.k] || (!t.name && t.k === 'marker' ? 'star' : '');
   // 3.1 (VP8) : portrait du personnage dans son jeton (image envoyée ou portrait dessiné), découpé en cercle
   const pid = o.portrait && o.uid ? `cv-pc-${String(o.uid).replace(/[^\w-]/g, '')}` : '';
@@ -79,7 +85,10 @@ export function tokenFace(t, o = {}) {
   } else if (glyph && SYM_PATHS[glyph]) out.push(`<path d="${SYM_PATHS[glyph]}" transform="translate(22 22) scale(2.33)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`);
   else {
     const ini = initials(t.name);
-    out.push(`<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="${ini.length > 2 ? 30 : 38}" fill="#fff">${escX(ini)}</text>`);
+    // 4.0 (cartes-v4-2) : emblème du genre (écu d'un personnage, griffes d'un monstre, losange d'un PNJ) sous l'initiale,
+    // lettre dans la police de titre de l'encre (variables de l'encre posées sur la carte)
+    if (EMBLEME[t.k]) out.push(`<path class="ct-toke" d="${EMBLEME[t.k]}" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`);
+    out.push(`<text class="ct-toki" x="50" y="52" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-weight="800" font-size="${ini.length > 2 ? 30 : 38}" fill="#fff">${escX(ini)}</text>`);
   }
   const hp = o.hp;
   if (hp && !hp.down) {
@@ -167,6 +176,32 @@ export function templateShape(m, tpl, board) {
 }
 const TPL_COLOR = '#d9480f';
 /**
+ * 4.0 (cartes-v4-2) : matière d'un gabarit, des ondes qui partent du point d'origine (cercles pour une sphère, arcs
+ * pour un cône, travers pour une ligne ou un cube), toutes dedans la forme : pas de découpe, pas d'identifiant.
+ */
+function texture(m, tpl, board, S, col) {
+  const k = stepOf(m) / ftOf(board);
+  const L = Math.max(1, Number(tpl.size) || 0) * k;
+  const a = ((Number(tpl.dir) || 0) * Math.PI) / 180, ux = Math.cos(a), uy = Math.sin(a);
+  const P = (al, ac) => [tpl.x + ux * al - uy * ac, tpl.y + uy * al + ux * ac];
+  const n = Math.max(2, Math.min(16, Math.round(L / (S * 0.55))));
+  let d = '';
+  if (tpl.shape === 'sphere') {
+    for (let i = 1; i < n; i++) { const r = (L * i) / n; d += `M${f(tpl.x - r)} ${f(tpl.y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`; }
+  } else if (tpl.shape === 'cone') {
+    const h = Math.atan(0.5);
+    for (let i = 1; i <= n; i++) {
+      const r = (L * i) / n * 0.97;
+      const s0 = [tpl.x + r * Math.cos(a - h), tpl.y + r * Math.sin(a - h)], s1 = [tpl.x + r * Math.cos(a + h), tpl.y + r * Math.sin(a + h)];
+      d += `M${f(s0[0])} ${f(s0[1])}A${f(r)} ${f(r)} 0 0 1 ${f(s1[0])} ${f(s1[1])}`;
+    }
+  } else {
+    const w = tpl.shape === 'cube' ? L / 2 : (5 * k) / 2;
+    for (let i = 1; i < n; i++) { const al = (L * i) / n; const [x0, y0] = P(al, -w), [x1, y1] = P(al, w); d += `M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}`; }
+  }
+  return d ? `<path class="c42-tpltx" d="${d}" fill="none" stroke="${col}" stroke-opacity=".6" stroke-width="${f(S * 0.04)}" stroke-linecap="round" stroke-dasharray="${f(S * 0.34)} ${f(S * 0.1)}"/>` : '';
+}
+/**
  * Gabarits : cases touchées (teintées), contour, point d'origine et étiquette (taille). list : gabarits ; o : { board,
  * label(tpl) → texte, draft (gabarit en cours, en pointillés) }.
  */
@@ -188,7 +223,9 @@ export function templatesSvg(m, list, o = {}) {
     }
     const cells = templateCells(m, tpl, o.board);
     const outline = sh.circle ? `<circle cx="${f(sh.circle[0])}" cy="${f(sh.circle[1])}" r="${f(sh.circle[2])}"` : `<path d="${sh.d}"`;
-    return `<g class="${cls}"${key} pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".28" stroke="none"/>` : ''}
+    // 4.0 (cartes-v4-2) : cases un peu moins teintées, matière en ondes, liseré large et doux sous le contour
+    return `<g class="${cls}"${key} pointer-events="none">${cells.length ? `<path d="${cellsD(m, cells)}" fill="${col}" fill-opacity=".22" stroke="none"/>` : ''}
+      ${draft ? '' : texture(m, tpl, o.board, S, col)}${draft ? '' : `${outline} fill="none" stroke="${col}" stroke-opacity=".22" stroke-width="${f(S * 0.3)}"/>`}
       ${outline} fill="none" stroke="${col}" stroke-width="${f(S * 0.07)}"${draft ? ` stroke-dasharray="${f(S * 0.2)} ${f(S * 0.12)}"` : ''}/>
       <circle cx="${f(tpl.x)}" cy="${f(tpl.y)}" r="${f(S * 0.12)}" fill="${col}" stroke="#fff" stroke-width="${f(S * 0.04)}"/>
       ${text}</g>`;

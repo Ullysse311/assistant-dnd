@@ -17,7 +17,7 @@ import { charsKey } from './_mj-pj.js';
 import { indexMonsters, combatants as encCombatants } from './_mj-enc.js';
 import { monsterName } from './_soiree-logic.js';
 import { condText, hpWord } from './_soiree.js';
-import { stState, stFocus, stFit, stKeepVisible } from './_carte-stage.js';
+import { stState, stFocus, stFit, stKeepVisible, boite } from './_carte-stage.js';
 import { tokenFace, templatesSvg, rulerSvg, hpRing, tokensBox, exportBoardSvg } from './_carte-tokens.js';
 import { SIZES, SIZE_IDS, SHAPES, COLOR_IDS, snapToken, tokenDiameter, measure, ftOf, nextName, nearestFree, sizeFromSrd, playerColor, tokenFromCombatant, tokenCells, combatantsInTemplate, BOARD_LIMITS } from '../../../shared/board.js';
 import { creatureName } from '../../../shared/creatures.js'; // 2.5 (J3) : jetons des créatures des personnages
@@ -390,7 +390,7 @@ export const gestureActive = () => !!TD.t;
 export function nearestToken(ctx, map, m, bd, pt, filter = () => true) {
   if (!pt || !bd?.b) return null;
   const el = typeof document !== 'undefined' ? document.querySelector(`.ct-pz[data-ct="map-${CSS.escape(map.id)}"]`) : null;
-  const pxPerUnit = el && el.clientWidth ? (el.clientWidth * stState(`map-${map.id}`).s) / m.width : 1;
+  const pxPerUnit = el && el.clientWidth ? (boite(el).lw * stState(`map-${map.id}`).s) / m.width : 1; // 4.0 (cartes-v4-2) : calque centré en plein cadre
   const x = pt.x * m.width, y = pt.y * m.height;
   let best = null, bd2 = Infinity;
   for (const t of bd.b.tokens) {
@@ -583,7 +583,8 @@ function anchorCell(ctx, map, m) {
   const el = typeof document !== 'undefined' ? document.querySelector(`.ct-pz[data-ct="map-${CSS.escape(map.id)}"]`) : null;
   if (el && el.clientWidth) {
     const p = stState(`map-${map.id}`);
-    const rx = (el.clientWidth / 2 - p.x) / (el.clientWidth * p.s), ry = (el.clientHeight / 2 - p.y) / (el.clientHeight * p.s);
+    const b = boite(el);
+    const rx = (b.fw / 2 - b.lx - p.x) / (b.lw * p.s), ry = (b.fh / 2 - b.ly - p.y) / (b.lh * p.s);
     const i = cellAt(m, rx * m.width, ry * m.height);
     if (i >= 0) return i;
   }

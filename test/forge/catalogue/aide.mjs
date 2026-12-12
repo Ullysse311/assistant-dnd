@@ -124,6 +124,7 @@ export const cas = [
       'aide:regles',
       'aide:carte',
       'aide:carte-encres', // 4.0 (chantier cartes-v4)
+      'aide:carte-plein-cadre', // 4.0 (chantier cartes-v4-2)
       'aide:expeditions',
       'aide:dispos',
       'aide:intermedes',

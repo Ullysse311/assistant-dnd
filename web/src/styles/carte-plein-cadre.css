@@ -1,0 +1,102 @@
+/* 4.0 (cartes-v4-2) : carte plein cadre (écran Carte) et écran de table sans en-tête ni pied quand la carte y est.
+   Plein cadre : .mj-map-main passe au-dessus de l'en-tête et des onglets (z-index 32 : au-dessus de .top et .tabs, sous
+   les bulles d'aide et les fenêtres) ; le cadre de la carte remplit l'écran, le calque (proportion de la carte, variable
+   --c42-ar posée par carte.js) s'y centre ; les outils flottent en haut, repliables ; le panneau devient un tiroir. */
+html:has(.mj-map.ct-plein) { overflow: hidden; }
+/* #view porte un nom de transition (base.css) : il fait de la page un contexte d'empilement, sous l'en-tête ; en plein
+   cadre, la carte doit passer au-dessus (la transition d'écran reprend en sortant du plein cadre) */
+html:has(.mj-map.ct-plein) #view { view-transition-name: none; }
+.mj-map.ct-plein { display: block; }
+.mj-map.ct-plein .mj-map-main { position: fixed; inset: 0; z-index: 32; display: block; gap: 0; background: var(--bg-ink, var(--bg));
+  padding: 0; overscroll-behavior: contain; }
+.mj-map.ct-plein .mj-map-stage { position: absolute; inset: 0; }
+.mj-map.ct-plein .ct-pz.c42-libre { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 0; container-type: size;
+  background: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
+.mj-map.ct-plein .ct-pz.c42-libre > .mj-pz-layer { inset: 0; margin: auto; width: min(100cqw, 100cqh * var(--c42-ar, 1.333));
+  height: min(100cqh, 100cqw / var(--c42-ar, 1.333)); box-shadow: var(--elev-3); }
+.mj-map.ct-plein .ct-pz.c42-libre:focus-visible { outline-offset: -4px; }
+.mj-map.ct-plein .mj-map-main > .ct-zhint { display: none; }
+
+/* outils flottants : barres d'origine posées par-dessus la carte, sur une plaque */
+.mj-map.ct-plein .mj-map-main > .ct-top, .mj-map.ct-plein .mj-map-main > .mj-map-bar, .mj-map.ct-plein .mj-map-main > .mj-map-hint {
+  position: absolute; z-index: 5; left: max(var(--esp-2), env(safe-area-inset-left)); right: auto; max-width: calc(100% - 2 * var(--esp-2));
+  margin: 0; padding: var(--esp-1) var(--esp-2); background: var(--surface); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--elev-2); flex-wrap: wrap; gap: var(--esp-1); }
+.mj-map.ct-plein .mj-map-main > .ct-top { top: calc(var(--esp-2) + env(safe-area-inset-top)); }
+.mj-map.ct-plein .mj-map-main > .mj-map-bar { top: calc(var(--esp-2) + 64px + env(safe-area-inset-top)); }
+.mj-map.ct-plein .mj-map-main > .mj-map-hint { bottom: calc(var(--esp-2) + env(safe-area-inset-bottom)); top: auto; }
+/* outils repliés : seul le zoom reste (avec le bouton du plein cadre) */
+.mj-map.c42-outils-replies .mj-map-main > .ct-top > :not(.mj-pz-tools),
+.mj-map.c42-outils-replies .mj-map-main > .mj-map-bar > :not(.mj-pz-tools) { display: none; }
+.mj-map.c42-outils-replies .mj-map-main > .ct-top:not(:has(.mj-pz-tools)) { display: none; }
+.mj-map.c42-outils-replies .mj-map-main > .mj-map-bar { top: calc(var(--esp-2) + env(safe-area-inset-top)); }
+.mj-map.c42-outils-replies .mj-map-main > .ct-top:has(.mj-pz-tools) ~ .mj-map-bar { display: none; }
+
+/* habillage (cartouche, rose, légende) : sous les outils flottants et à côté du panneau ouvert */
+.mj-map.ct-plein .c4-hab { inset: 140px 0 0 0; }
+.mj-map.ct-plein.c42-outils-replies .c4-hab { top: 60px; }
+@media (min-width: 700px) { .mj-map.ct-plein:not(.c42-sans-panneau) .c4-hab { right: calc(380px + 2 * var(--esp-2)); } }
+
+/* commandes du plein cadre : en haut à droite */
+.c42-flot { position: absolute; z-index: 6; top: calc(var(--esp-2) + env(safe-area-inset-top)); right: max(var(--esp-2), env(safe-area-inset-right));
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--esp-1); max-width: 60%; }
+.c42-flot .btn { background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--elev-2); }
+.c42-flot .btn[aria-expanded="true"] { background: var(--brand-soft, var(--surface)); }
+.c42-flot .c42-sortie { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* panneau en tiroir : à droite (ordinateur), en bas (téléphone) ; replié : caché */
+.mj-map.ct-plein > .mj-map-col { position: fixed; z-index: 33; top: calc(var(--esp-2) + 52px + env(safe-area-inset-top)); right: max(var(--esp-2), env(safe-area-inset-right));
+  bottom: var(--esp-2); width: min(380px, calc(100vw - 2 * var(--esp-2))); overflow: auto; overscroll-behavior: contain; padding: var(--esp-3);
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--elev-3); }
+.mj-map.ct-plein.c42-sans-panneau > .mj-map-col { display: none; }
+@media (max-width: 699.98px) {
+  .mj-map.ct-plein > .mj-map-col { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58dvh; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(var(--esp-3) + env(safe-area-inset-bottom)); }
+  .c42-flot { max-width: 52%; }
+  .c42-flot .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mj-map.ct-plein:not(.c42-outils-replies) .mj-map-main > .ct-top { top: calc(var(--esp-2) + 52px + env(safe-area-inset-top)); }
+  .mj-map.ct-plein:not(.c42-outils-replies) .mj-map-main > .mj-map-bar { top: calc(var(--esp-2) + 112px + env(safe-area-inset-top)); }
+  .mj-map.ct-plein:not(.c42-outils-replies) .mj-map-main > .ct-top ~ .mj-map-bar { top: calc(var(--esp-2) + 112px + env(safe-area-inset-top)); }
+}
+
+/* hors plein cadre, à l'ordinateur : le panneau de droite se replie, la carte prend la largeur */
+@media (min-width: 1000px) {
+  .mj-map.c42-sans-panneau:not(.ct-plein) { grid-template-columns: minmax(0, 1fr); }
+}
+.mj-map.c42-sans-panneau:not(.ct-plein) > .mj-map-col { display: none; }
+.mj-map.c42-sans-panneau:not(.ct-plein) .ct-pz { --ct-h: calc(100dvh - 180px); }
+.mj-pz-tools .c42-pan-btn { display: none; }
+@media (min-width: 1000px) { .mj-pz-tools .c42-pan-btn { display: inline-flex; } }
+
+/* écran de table : la carte mise à l'écran prend tout l'écran (sans en-tête ni pied) ; en combat, le tour et l'ordre
+   restent à droite. Les boutons (son, nuit, plein écran) flottent, discrets, en haut à droite. */
+.tv.tv-hasboard:not(.tv-paused) { position: fixed; inset: 0; z-index: 2; height: 100dvh; min-height: 0; margin: 0; padding: 0; gap: 0; background: var(--bg); }
+.tv.tv-hasboard:not(.tv-paused) > .tv-top { position: fixed; z-index: 5; top: 1vh; right: 1vw; left: auto; width: auto; margin: 0; padding: 0; background: none;
+  border: 0; box-shadow: none; opacity: .28; transition: opacity var(--dur-2, .2s) var(--ease, ease); }
+.tv.tv-hasboard:not(.tv-paused) > .tv-top:is(:hover, :focus-within) { opacity: 1; }
+.tv.tv-hasboard:not(.tv-paused) > .tv-top > div:first-child { display: none; }
+.tv.tv-hasboard:not(.tv-paused) > .tv-foot { display: none; }
+.tv.tv-hasboard:not(.tv-paused) .tv-grid { min-height: 100dvh; height: 100dvh; padding: 0; gap: 1vw; }
+.tv.tv-hasboard:not(.tv-paused):not(.tv-fight):not(.tv-hasquote):not(.tv-hasread) .tv-grid { grid-template-columns: minmax(0, 1fr); }
+.tv.tv-hasboard:not(.tv-paused) .tv-board { position: relative; padding: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; height: 100%; }
+.tv.tv-hasboard:not(.tv-paused) .tv-board > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tv.tv-hasboard:not(.tv-paused) .tv-board > .tv-revt { position: absolute; z-index: 2; left: 1.2vw; top: 1.2vh; margin: 0; padding: .25em .7em;
+  background: color-mix(in srgb, var(--bg) 86%, transparent); border-radius: var(--radius); font-size: clamp(1.6rem, 1.8vw, 2.6rem); }
+.tv.tv-hasboard:not(.tv-paused) .tv-board .tv-map { flex: 1 1 auto; min-height: 0; height: 100%; }
+.tv.tv-hasboard:not(.tv-paused) .tv-board .tv-map .ct-svg { width: 100%; height: 100%; max-height: none; background: var(--ct-paper); }
+@media (min-width: 900px) {
+  .tv.tv-hasboard.tv-fight:not(.tv-paused) .tv-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); padding-right: 1vw; }
+}
+
+/* fil de l'atlas en plein cadre (views/_carte-plein.js, filHtml) : plaque flottante en bas, au centre */
+.mj-map.ct-plein .c42-fil { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 5; max-width: min(94vw, 960px);
+  padding: 0 10px; border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 2px 10px rgb(0 0 0 / .28); }
+.mj-map.ct-plein .c42-fil .at-bar { margin: 0; }
+.mj-map.ct-plein .c42-fil .hint { display: none; }
+@media (max-width: 699.98px) { .mj-map.ct-plein .c42-fil { bottom: 6px; max-width: calc(100vw - 12px); } }
+@media (min-width: 700px) {
+  .mj-map.ct-plein .c42-fil { left: calc(var(--esp-2) + 12px); transform: none; max-width: calc(100vw - 2 * var(--esp-2) - 24px); }
+  .mj-map.ct-plein:not(.c42-sans-panneau) .c42-fil { max-width: calc(100vw - 380px - 4 * var(--esp-2) - 24px); }
+  /* la plaque de l'échelle (en bas à gauche de l'habillage) reste lisible : le fil se pose au-dessus d'elle */
+  .mj-map.ct-plein .c42-fil { bottom: 64px; }
+}

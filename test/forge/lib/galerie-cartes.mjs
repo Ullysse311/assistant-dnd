@@ -16,6 +16,8 @@ export const GENERATEURS = [
   ['grotte-hex', { type: 'cave', grid: 'hex', cols: 48, rows: 36 }, 'Grotte (hexagones)'],
   ['region', { type: 'hex', grid: 'hex', cols: 24, rows: 18 }, 'Région (hexagones)'],
   ['region-carre', { type: 'hex', grid: 'square', cols: 24, rows: 18 }, 'Région (cases carrées)'],
+  // 4.0 (cartes-v4-2) : carte du monde (continents, mers, chaînes de montagnes, villes rares)
+  ['monde', { type: 'world', grid: 'hex', cols: 40, rows: 28 }, 'Monde (hexagones)'],
 ];
 
 const SOLS = ['parquet', 'pierre', 'paves', 'tapis', 'marbre', 'carrelage', 'terre', 'paille'];
@@ -33,7 +35,7 @@ const PAR_SALLE = [
  * mobilier et une lumière. Rend les données d'entrée « map » (avec data.plan).
  */
 export function planDeLieu(graine) {
-  const m = generate({ type: 'dungeon', grid: 'square', cols: 30, rows: 22, density: 0.45, seed: graine });
+  const m = generate({ type: 'dungeon', grid: 'square', cols: 30, rows: 22, density: 0.45, seed: graine, algo: 2 }); // salles rectangulaires : le plan les ferme de murs
   const R = rng(`plan|${graine}`);
   const g = { cols: m.cols, rows: m.rows, n: m.n };
   const pl = emptyPlan(g);
@@ -105,7 +107,8 @@ export function cartesGalerie(graines) {
 export function atlasGalerie(graine) {
   const carte = (p, niveau) => ({ ...modelToData(generate({ ...p, density: 0.5 }), { fog: false }), level: niveau });
   return {
-    monde: carte({ type: 'hex', grid: 'hex', cols: 36, rows: 27, seed: `${graine}|monde` }, 'world'),
+    // 4.0 (cartes-v4-2) : le monde de l'atlas sort du générateur du monde (continents, mers)
+    monde: carte({ type: 'world', grid: 'hex', cols: 40, rows: 28, seed: `${graine}|monde` }, 'world'),
     region: carte({ type: 'hex', grid: 'hex', cols: 24, rows: 18, seed: `${graine}|region` }, 'region'),
     donjon: carte({ type: 'dungeon', grid: 'square', cols: 40, rows: 30, seed: `${graine}|crypte` }, 'dungeon'),
   };
