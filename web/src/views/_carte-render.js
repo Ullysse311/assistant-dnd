@@ -18,6 +18,9 @@ import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessi
 // 4.0 (cartes-v4-2) : matière du papier et cadre de la feuille, propres à chaque encre
 import { papierDefs, papierDessous, papierDessus, bordureSvg, PAPIER_RULES } from './_carte-papier.js';
 import { brouillardDefs, bordDoux, styleBrouillard, BROUILLARD_RULES } from './_carte-brouillard.js'; // 4.0 (cartes-v4-2) : brouillard de chaque encre
+// 4.0 (lieux-ville) : dessin des villes générées (toits, rues, enceinte, champs) et leurs couleurs par encre
+import { villeSvg, VILLE_RULES } from './_carte-ville-dessin.js';
+import { varsVille } from '../../../shared/ville-encres.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -79,7 +82,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}`;
+${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}${PAPIER_RULES}${BROUILLARD_RULES}${VILLE_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -568,7 +571,9 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4) : encre de l'apparence (o.encre, sinon celle de la page) ; dessin de cartographe des souterrains
   const e = o.encre || encreActive();
   const showGm = o.showGm !== false && o.view !== 'player';
-  const carto = !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
+  // 4.0 (lieux-ville) : une ville générée (dessin vectoriel enregistré) se dessine en ville, pas en souterrain
+  const VL = !o.overlay && m.ville && m.kind === 'square' && m.cells ? villeSvg(m, e, { key, showGm }) : null;
+  const carto = !VL && !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
   const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm, lang: o.lang, t: o.t }) : null;
   const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
   const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
@@ -583,11 +588,12 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4-2) : sans sol choisi, le sol de l'encre (papier, ardoise, planche ou vélin qui transparaît), puis lavis et quadrillage
   const solMj = o.sol && SOLS.includes(o.sol);
   const apresSol = (solSalles ? `<path class="c4-salle" ${solMj ? `style="fill:url(#${key}-sol)"` : U.solOp < 1 ? `fill-opacity="${U.solOp}"` : ''} d="${solSalles}"/>` : '') + (U && carto === 'donjon' ? U.lavis + U.grille : '');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t }) : ''}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}${VL ? VL.defs : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, papierDessous(key, e, m));
   if (U) parts.push(U.dessous);
   if (RG) parts.push(RG.fond);
-  parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
+  if (VL) parts.push(VL.fond, VL.dessus);
+  else parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
   if (RG) parts.push(RG.dessus);
   if (U?.grotte && m.kind === 'square' && U.grille) parts.push(U.grille);
   else if (U?.grotte && m.kind === 'square' && (e.dessin?.grille || 'lignes') === 'lignes') {
@@ -599,13 +605,17 @@ export function mapSvg(m, o = {}) {
   if (U) parts.push(U.dessus);
   // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
   if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
-  if (!o.overlay && !RG) parts.push(reliefHtml(m, key));
+  if (!o.overlay && !RG && !VL) parts.push(reliefHtml(m, key));
   if (o.relief && !o.overlay) parts.push(mursRelief(m));
   // 4.0 (cartes-v4-2) : matière du papier par-dessus (régions) et bords brunis ou assombris de la feuille
-  if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG }));
+  if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG || !!VL }));
   // symboles et étiquettes
   let numIds = null;
-  if (RG) {
+  if (VL) {
+    parts.push(symbolesSvg(m, e, { showGm }));
+    parts.push(VL.etiquettes);
+    numIds = VL.ids;
+  } else if (RG) {
     parts.push(symbolesSvg(m, e, { showGm }));
     const villages = [];
     if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
@@ -684,7 +694,7 @@ export function mapSvg(m, o = {}) {
   if (o.kc) parts.push(kcMark(o.kc[0], o.kc[1], Math.max(S, Math.min(W, H) / 30)));
   // variables de l'encre en style de l'élément (un style déjà donné dans o.attrs y est ajouté)
   let attrs = o.attrs || 'aria-hidden="true" focusable="false"';
-  let style = varsEncre(e);
+  let style = varsEncre(e) + (VL ? ';' + varsVille(e) : '');
   attrs = attrs.replace(/\sstyle="([^"]*)"/, (_, st) => { style += ';' + st; return ''; });
   return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
 }

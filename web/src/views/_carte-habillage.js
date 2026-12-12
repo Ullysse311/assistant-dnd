@@ -7,16 +7,18 @@ import { esc } from '../core/util.js';
 import parts from '../i18n/parts/cartes-v4.js';
 import partsCartes from '../i18n/parts/cartes.js';
 import partsC42 from '../i18n/parts/cartes-v4-2.js';
+import partsVille from '../i18n/parts/lieux-ville.js';
 import { SYM4 } from './_carte-dessin.js';
 import { REGION_DEFAULTS } from '../../../shared/region.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 /** Traducteur : celui de la page (ctx.t) ou, hors de l'appli (export, planches), le dictionnaire de cette partie. */
-const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? partsC42[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
+const tr = (o) => o.t || ((k, v = {}) => { const l = o.lang === 'en' ? 'en' : 'fr'; return String(parts[l][k] ?? partsCartes[l]?.[k] ?? partsC42[l]?.[k] ?? partsVille[l]?.[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? ''); });
 const nombre = (v, lang) => String(Math.round(v * 10) / 10).replace('.', lang === 'en' ? '.' : ',');
 
-/** Genre de la carte pour l'habillage : donjon, grotte, plan, region. */
+/** Genre de la carte pour l'habillage : donjon, grotte, plan, region, ville (4.0, lieux-ville). */
 export function genreCarte(m) {
+  if (m.ville && m.kind === 'square') return 'ville';
   if (palOf(m) === 'terrain') return 'region';
   const pl = m.plan;
   if (pl && (/[^_]/.test(pl.eh || '') || /[^_]/.test(pl.ev || '') || pl.items?.length)) return 'plan';
@@ -45,7 +47,8 @@ export function echelleSvg(m, e, o = {}) {
     const milles = o.milles || REGION_DEFAULTS.miles * (m.gen?.type === 'world' ? 10 : 1);
     const jours = (n * milles) / 24;
     label = t('c4.ech.region', { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) });
-  } else label = t('c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 });
+  } else if (genreCarte(m) === 'ville') label = t('c4.ech.cases', { n, m: nombre(n * 3, lang), ft: n * 10 }); // une case de ville : 3 m, 10 pieds
+  else label = t('c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 });
   let blocs = '';
   for (let k = 0; k < n; k++) blocs += `<rect class="${k % 2 ? 'c4-eb' : 'c4-en'}" x="${f(x0 + k * pas)}" y="${f(y0 - h)}" width="${f(pas)}" height="${f(h)}"/>`;
   const plaqueW = Math.max(L, fs * 0.55 * label.length) + fs * 1.4;
@@ -76,7 +79,20 @@ const TERRAINS = ['p', 'f', 'h', 'm', 'w', 's'];
 export function legende(m, { showGm = true } = {}) {
   const out = [];
   const has = (ch) => m.cells.includes(ch);
-  if (genreCarte(m) === 'region') {
+  if (genreCarte(m) === 'ville') {
+    // 4.0 (lieux-ville) : ce que montre une ville (seulement ce qu'elle a)
+    const V = m.ville;
+    out.push({ k: 'v-maison', cle: 'lv.leg.maison' }, { k: 'v-rue', cle: 'lv.leg.rue' });
+    if (V.bat?.some((b) => b.t === 'temple')) out.push({ k: 'v-temple', cle: 'lv.leg.temple' });
+    if (V.bat?.some((b) => b.t === 'donjon')) out.push({ k: 'v-chateau', cle: 'lv.leg.chateau' });
+    if (V.murs?.some((w) => w.k === 'muraille')) out.push({ k: 'v-mur', cle: 'lv.leg.mur' });
+    if (V.murs?.some((w) => w.k === 'palissade')) out.push({ k: 'v-pal', cle: 'lv.leg.palissade' });
+    if (V.portes?.length) out.push({ k: 'v-porte', cle: 'lv.leg.porte' });
+    if (V.ponts?.length) out.push({ k: 'v-pont', cle: 'lv.leg.pont' });
+    if (has(SQ.water)) out.push({ k: 'eau', cle: 'c4.leg.eau' });
+    if (V.champs?.length) out.push({ k: 'v-champ', cle: 'lv.leg.champ' });
+    if (has(SQ.rough)) out.push({ k: 'v-bois', cle: 'lv.leg.bois' });
+  } else if (genreCarte(m) === 'region') {
     for (const c of TERRAINS) if (has(c)) out.push({ k: 't-' + c, cle: 'c4.leg.t.' + c });
     if (m.feat && /[cd]/.test(m.feat)) out.push({ k: 'village', cle: 'c4.leg.village' });
     if (m.feat && /[bd]/.test(m.feat)) out.push({ k: 'route', cle: 'c4.leg.route' });
@@ -109,6 +125,17 @@ function pastille(k) {
     case 'village': return '<path class="c4-village" stroke-width="1.4" d="M5 19v-6l4-4 4 4v6zM13 19v-5l3-3 3 3v5z"/>';
     case 'route': return '<path class="c4-route" stroke-width="2.4" d="M3 16q5-8 9-4t9-4"/>';
     case 'riviere': return '<path class="c4-riv" stroke-width="2.6" d="M3 8q5 0 8 4t10 5"/>';
+    // 4.0 (lieux-ville) : pastilles d'une ville (classes du dessin des villes, couleurs --vl-*)
+    case 'v-maison': return '<path class="vl-toit" d="M4 7h16v10H4z"/><path class="vl-toit o" d="M4 17l4-5h8l4 5z"/><path class="vl-faite" stroke-width="1.2" d="M8 12h8M4 7l4 5M20 7l-4 5M4 17l4-5M20 17l-4-5"/><path class="vl-cerne" stroke-width="1.2" d="M4 7h16v10H4z"/>';
+    case 'v-rue': return '<path class="vl-rue-b" stroke-width="8" d="M2 12h20"/><path class="vl-rue grande" stroke-width="6" d="M2 12h20"/>';
+    case 'v-temple': return '<path class="vl-toit noble" d="M3 8h13l4 4-4 4H3z"/><path class="vl-cerne noble" stroke-width="1.4" d="M3 8h13l4 4-4 4H3z"/><path class="vl-clocher" stroke-width="1.2" d="M4 9.5h5v5H4z"/>';
+    case 'v-chateau': return '<path class="vl-donjon" stroke-width="1.6" d="M5 5h14v14H5z"/><path class="vl-creneau" stroke-width="2.4" stroke-dasharray="2.4 2" d="M6.5 6.5h11v11h-11z"/>';
+    case 'v-mur': return '<path class="vl-mur-b" stroke-width="7" d="M2 14h20"/><path class="vl-mur" stroke-width="5" d="M2 14h20"/><circle class="vl-tour" cx="12" cy="14" r="4.4" stroke-width="1.2"/>';
+    case 'v-pal': return '<path class="vl-pal-b" stroke-width="5" d="M2 13h20"/><path class="vl-pal" stroke-width="3.6" stroke-dasharray="2 .8" d="M2 13h20"/>';
+    case 'v-porte': return '<path class="vl-mur-b" stroke-width="6" d="M2 12h5M17 12h5"/><path class="vl-mur" stroke-width="4" d="M2 12h5M17 12h5"/><path class="vl-porte" stroke-width="1.3" d="M7 8h10v8H7zM7 12h10"/>';
+    case 'v-pont': return '<rect class="c4-eau" x="2" y="3" width="20" height="18" rx="2" stroke-width="1"/><path class="vl-pont" stroke-width="1.3" d="M8 2h8v20H8z"/><path class="vl-parapet" stroke-width="1.6" d="M8 2v20M16 2v20"/>';
+    case 'v-champ': return '<path class="vl-champ vl-ble" d="M3 5h8v14H3z"/><path class="vl-champ vl-pre" d="M13 5h8v14h-8z"/><path class="vl-sillon" stroke-width="1" d="M5 5v14M7 5v14M9 5v14"/><path class="vl-haie" stroke-width="1.2" d="M3 5h8v14H3zM13 5h8v14h-8z"/>';
+    case 'v-bois': return '<circle class="vl-bois" cx="8" cy="10" r="4.5" stroke-width="1.2"/><circle class="vl-bois" cx="15" cy="14" r="4.5" stroke-width="1.2"/>';
     default: return '';
   }
 }
@@ -133,6 +160,8 @@ function cartoucheSvg(e, titre, sous, w, h) {
 export function sousTitre(m, o = {}) {
   const t = tr(o);
   // 4.0 (cartes-v4-2) : une carte du monde se dit « monde » (même habillage qu'une région)
+  // 4.0 (lieux-ville) : une ville se dit par sa taille (hameau, village, bourg, ville)
+  if (genreCarte(m) === 'ville') return t('lv.cart.' + (['hameau', 'village', 'bourg', 'ville'].includes(m.ville.t) ? m.ville.t : 'village'), { c: m.cols, r: m.rows });
   return t(m.gen?.type === 'world' ? 'c42.cart.monde' : 'c4.cart.' + genreCarte(m), { c: m.cols, r: m.rows });
 }
 

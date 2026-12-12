@@ -47,9 +47,7 @@ export const GEN_SIZES = {
   cave: { s: [48, 36], m: [72, 54], l: [96, 72] },
   hex: { s: [16, 12], m: [24, 18], l: [36, 27] },
   world: { s: [28, 20], m: [40, 28], l: [56, 40] },
-  // ville : la taille se choisit par son nom (hameau, village, bourg, ville) ; s, m, l, xl pour les feuilles communes
-  // (mêmes valeurs que DIM_VILLE de shared/ville.js, écrites ici : pas de constante d'un module en cycle au chargement)
-  town: { s: [56, 42], m: [80, 60], l: [112, 84], xl: [160, 120] },
+  // (ville : pas ici — sa taille se choisit par son nom, hameau, village, bourg ou ville : TAILLES_VILLE, DIM_VILLE)
 };
 export const CELL = { square: 32, hex: 24 };
 /** Taille d'une case selon le type et la forme : un hexagone de souterrain est un peu plus petit (largeur proche d'une case). */

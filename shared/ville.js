@@ -7,8 +7,9 @@
 
    Appel : genererVille({ taille, cols, rows, density, seed, eau, enceinte, lang }) depuis shared/mapgen.js (type
    « town »). Renvoie { cells, labels, symbols, ville, lieux } :
-   - cells : une lettre par case (« . » rue, place, pont ; « # » bâtiment, mur, tour ; « + » porte de l'enceinte ;
-     « ~ » eau ; « p » jardins, prés et champs ; « f » bois) : la règle du jeu (vision, brouillard, éditeur) ;
+   - cells : une lettre par case, celles des souterrains (« . » sol où l'on marche : rue, place, pont, jardin, pré,
+     champ ; « # » bâtiment, mur, tour ; « + » porte de l'enceinte ; « ~ » eau ; « % » bois, terrain difficile) : la
+     règle du jeu (déplacement, vision, brouillard, éditeur) ; le dessin suit les cases que le MJ repeint ;
    - labels : noms des quartiers (k 'q'), des rues (k 'r', r : identifiant de la rue, posé le long de son tracé), des
      places (k 'pl'), de l'eau (k 'w'), des portes (k 'pt') et des villages où mènent les routes (k 'dest') ;
    - ville : le dessin vectoriel, en unités de carte (entiers ; 32 par case) — rues { id, k (1 route, 2 principale,
@@ -28,9 +29,8 @@ export const ENCEINTES_VILLE = Object.freeze(['auto', 'aucune', 'palissade', 'mu
 /** Échelle d'une carte de ville : une case vaut 3 m (10 pieds). */
 export const METRES_CASE_VILLE = 3;
 export const PIEDS_CASE_VILLE = 10;
-/** Types de lieux notables (repères) et leurs variantes. */
-export const TYPES_LIEU = Object.freeze(['taverne', 'boutique', 'maison', 'temple', 'chateau']);
-export const VARIANTES_LIEU = Object.freeze({ taverne: ['taverne', 'auberge'], boutique: ['general', 'forge', 'apothicaire', 'magie', 'armurier', 'libraire'], maison: ['modeste', 'aisee'], temple: ['sanctuaire', 'temple'], chateau: ['manoir', 'citadelle'] });
+/** Types de lieux notables (repères) et leurs variantes (définis dans shared/ville-donnees.js, module sans import). */
+export { TYPES_LIEU, VARIANTES_LIEU, TAILLES_LIEU } from './ville-donnees.js';
 /** Unités de carte par case (comme les autres cartes à cases carrées). */
 const U = 32;
 
@@ -835,14 +835,14 @@ export function genererVille(o = {}) {
       if (G.place[q]) placeN++;
       if (G.champ[q]) champN++;
     }
-    let ch = 'p';
-    if (bois[r * W + c] && !champN && !rueN) ch = 'f';
+    let ch = '.';
+    if (bois[r * W + c] && !champN && !rueN) ch = '%';
     if (eauN >= 2) ch = '~';
-    if (batN >= 2) ch = '#';
-    if (murN >= 1) ch = '#';
     if ((rueN || placeN) && (eauN < 2 || pontN)) ch = '.';
     if (pontN) ch = '.';
-    if (placeN && !batN && !murN) ch = '.';
+    // un bâtiment ou un mur l'emporte sur le sol ouvert (donjon dans la cour du château, courtine) ; jamais sur une rue
+    if (batN >= 2 && !rueN) ch = '#';
+    if (murN >= 1) ch = '#';
     if (porteN) ch = '+';
     if (eauN >= 3 && !pontN) ch = '~';
     cells[r * W + c] = ch;
@@ -999,12 +999,16 @@ export function genererVille(o = {}) {
 
   // ---------------------------------------------------- sortie en unités de carte (entiers)
   const I = (v) => Math.round(v * U);
+  // les dépendances d'abord : une maison sur rue se dessine par-dessus l'appentis de sa cour
+  const ordreB = bats.map((b, i) => i).sort((a, b) => (bats[b].annexe ? 1 : 0) - (bats[a].annexe ? 1 : 0) || a - b);
+  const rang = new Map(ordreB.map((i, k) => [i, k]));
+  for (const l of lieux) l.b = rang.get(l.b);
   const plat = (pts) => pts.flatMap((p) => [I(p[0]), I(p[1])]);
   const ville = {
     v: 1, t: taille, e: eau, m: enceinte,
     rues: rues.map((r) => ({ id: r.id, k: r.k, w: I(r.w), p: plat(r.pts) })),
     places: [{ k: 'marche', p: plat(marche) }, ...(temple?.parvis ? [{ k: 'parvis', p: plat(temple.parvis) }] : []), ...(chateau ? [{ k: 'cour', p: plat(rect(chateau.a, chateau.t, chateau.n, chateau.f, chateau.d)) }] : [])],
-    bat: bats.map((b) => ({ p: plat(b.poly), ...(b.type ? { t: b.type } : {}), ...(b.q ? { q: QCODE[b.q] } : {}) })),
+    bat: ordreB.map((i) => bats[i]).map((b) => ({ p: plat(b.poly), ...(b.type ? { t: b.type } : {}), ...(b.q ? { q: QCODE[b.q] } : {}) })),
     murs: murs.map((m) => ({ k: m.k, p: plat(m.pts) })),
     tours: tours.map((t) => ({ x: I(t.p[0]), y: I(t.p[1]), r: I(t.r), ...(t.porte ? { g: 1 } : {}) })),
     portes: portesV.map((g) => ({ x: I(g.p[0]), y: I(g.p[1]), dx: Math.round(g.t[0] * 100), dy: Math.round(g.t[1] * 100), w: I(g.w) })),

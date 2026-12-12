@@ -11,6 +11,12 @@
        jetees: [{ p }], champs: [{ k: ble|pre|vigne|verger|potager, p, s: [dx, dy] (sens des sillons × 100) }] }
    Les cases restent la règle du jeu : le dessin n'est montré que là où la case le permet (views/_carte-ville-dessin.js). */
 
+/** Lieux notables d'une ville (repères « pin » : data.lieu { type, variante, taille, graine, nom }) : types, variantes,
+    tailles. Le générateur d'intérieurs (chantier lieux-batiments) reçoit ces valeurs telles quelles. */
+export const TYPES_LIEU = Object.freeze(['taverne', 'boutique', 'maison', 'temple', 'chateau']);
+export const VARIANTES_LIEU = Object.freeze({ taverne: ['taverne', 'auberge'], boutique: ['general', 'forge', 'apothicaire', 'magie', 'armurier', 'libraire'], maison: ['modeste', 'aisee'], temple: ['sanctuaire', 'temple'], chateau: ['manoir', 'citadelle'] });
+export const TAILLES_LIEU = Object.freeze(['petite', 'moyenne', 'grande']);
+
 export const VILLE_LIMITES = Object.freeze({ rues: 800, points: 600, places: 24, bat: 5000, sommets: 16, murs: 120, tours: 600, portes: 60, ponts: 30, quais: 60, jetees: 30, champs: 600, nom: 120 });
 const K = Object.freeze({
   t: ['hameau', 'village', 'bourg', 'ville'], e: ['aucune', 'riviere', 'cote'], m: ['aucune', 'palissade', 'muraille'],
