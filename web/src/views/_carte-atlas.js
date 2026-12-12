@@ -68,6 +68,38 @@ export function pinHtml(ctx, sel) {
   if (!c) return '';
   return `<p class="at-entrer">${lien(ctx, c, { sens: 'in', pin: sel.id, cls: ' btn sm primary', label: ctx.t('monde.at.enter', { title: c.title }) })}</p>`;
 }
+// 4.0 (cartes-v4-2) : repères dessinés. Un repère qui mène à une carte de l'atlas se dessine à l'encre de la carte
+// (papier, trait, accent : variables --ct-* posées sur le calque) selon le niveau de la carte où il mène : globe
+// cerclé pour le monde, blason pour une région, tour crénelée pour une ville, porte herse baissée pour un donjon.
+// Dessins originaux (40 × 50, pied du repère en bas au centre), tracés à la main.
+const T = 'stroke="var(--ct-ink, var(--ink))" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+const F = 'fill="var(--ct-paper, var(--surface))"';
+const A = 'stroke="var(--ct-accent, var(--brand))"';
+const DESSIN = {
+  world: `<path d="M20 38v10M13 48h14" fill="none" ${T}/><circle cx="20" cy="22" r="15" ${F} ${T}/>`
+    + `<path d="M20 7c-7 4-7 26 0 30M20 7c7 4 7 26 0 30M6 18h28M6 26h28" fill="none" ${T} stroke-width="1.3"/>`
+    + `<path d="M20 1.5v4.5" fill="none" ${A} stroke-width="2.2" stroke-linecap="round"/>`,
+  region: `<path d="M20 40v8M14 48h12" fill="none" ${T}/><path d="M7 5h26v15c0 11-6 18-13 22C13 38 7 31 7 20z" ${F} ${T}/>`
+    + `<path d="M7 25l13-10 13 10" fill="none" ${A} stroke-width="3.2" stroke-linejoin="miter"/>`
+    + `<path d="M20 30.5l2.2 4.2-2.2 3.3-2.2-3.3z" fill="var(--ct-ink, var(--ink))"/><path d="M11 9h18" fill="none" ${T} stroke-width="1"/>`,
+  city: `<path d="M5 48h30" fill="none" ${T}/><path d="M20 11V2l7 2.6-7 2.6" fill="none" ${A} stroke-width="2"/>`
+    + `<path d="M12 48V20h-2v-9h4v3h3.5v-3h5v3H26v-3h4v9h-2v28z" ${F} ${T}/>`
+    + `<path d="M10 20h20" fill="none" ${T} stroke-width="1.3"/><path d="M17 48v-7a3 3 0 0 1 6 0v7" fill="var(--ct-ink, var(--ink))" ${T}/>`
+    + `<path d="M19.2 26h1.6v5h-1.6z" fill="var(--ct-ink, var(--ink))"/><path d="M14 33h3M23 36h3M15 42h-1.5" fill="none" ${T} stroke-width="1"/>`,
+  dungeon: `<path d="M3 48h34" fill="none" ${T}/><path d="M6 48V23a14 14 0 0 1 28 0v25z" ${F} ${T}/>`
+    + `<path d="M11.5 48V24a8.5 8.5 0 0 1 17 0v24z" fill="var(--ct-ink, var(--ink))" fill-opacity=".82" ${T}/>`
+    + `<path d="M15.5 18v30M20 15.5V48M24.5 18v30M11.5 30h17M11.5 38h17" fill="none" ${F.replace('fill', 'stroke')} stroke-width="1.4"/>`
+    + `<path d="M6 23h5.5M28.5 23H34M9 13l4.4 4M31 13l-4.4 4M20 9v6.5" fill="none" ${T} stroke-width="1.3"/>`
+    + `<path d="M15.5 48l-1.5 0M24.5 48h1.5" fill="none" ${A} stroke-width="2"/>`,
+};
+/** Le repère dessiné d'un repère qui mène à une carte de l'atlas, ou '' (repère ordinaire). */
+export function repereDessine(ctx, p) {
+  const id = p?.data?.entryId;
+  if (!id) return null;
+  const c = noeud(ctx.store.get(atlasKey(ctx)), id);
+  if (!c || !DESSIN[c.niveau]) return null;
+  return { niveau: c.niveau, svg: `<svg class="at-rep" viewBox="0 0 40 50" width="40" height="50" aria-hidden="true" focusable="false">${DESSIN[c.niveau]}</svg>` };
+}
 /** La cible d'un repère est-elle une carte de l'atlas ? (carte.js : ne la cherche pas parmi les fiches du wiki) */
 export const pinVersCarte = (ctx, p) => !!(p?.data?.entryId && noeud(ctx.store.get(atlasKey(ctx)), p.data.entryId));
 

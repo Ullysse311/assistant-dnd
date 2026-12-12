@@ -18,3 +18,19 @@
 @media (max-width: 719.98px) {
   .at-niv { margin-left: 0; }
 }
+
+/* 4.0 (cartes-v4-2) : repères dessinés (views/_carte-atlas.js, repereDessine) : un repère qui mène à une carte de
+   l'atlas n'est plus une goutte de couleur mais un dessin à l'encre de la carte (globe, blason, tour, porte), le nom
+   dessous dans la police de titre de l'encre, sur un halo de papier ; taille constante quel que soit le zoom. */
+.mj-pin.at-repere { width: 44px; height: 54px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ct-ink, var(--ink));
+  transform: translate(-50%, -100%) scale(calc(1 / var(--pz-s, 1))); transform-origin: 50% 100%; overflow: visible; }
+.mj-pin.at-repere .at-rep { width: 40px; height: 50px; filter: drop-shadow(0 1.5px 1.5px rgb(0 0 0 / .32)); }
+.at-rep-nom { position: absolute; top: calc(100% + 1px); left: 50%; transform: translateX(-50%); max-width: 16ch; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font: 700 12.5px/1.15 var(--ct-font-title, var(--font-title, inherit)); color: var(--ct-label, var(--ink)); pointer-events: none;
+  text-shadow: 0 0 2px var(--ct-halo, var(--ct-paper, var(--surface))), 0 0 3px var(--ct-halo, var(--ct-paper, var(--surface))), 0 0 5px var(--ct-halo, var(--ct-paper, var(--surface))); }
+.mj-pin.at-repere.hid { background: none; border: 0; box-shadow: none; }
+.mj-pin.at-repere.hid .at-rep { opacity: .55; }
+.mj-pin.at-repere .mj-pin-hid { transform: none; right: -6px; top: -4px; }
+.mj-pin.at-repere.sel { box-shadow: none; }
+.mj-pin.at-repere.sel .at-rep { filter: drop-shadow(0 0 2px var(--accent, var(--brand))) drop-shadow(0 0 4px var(--accent, var(--brand))); }
+.mj-pin.at-repere:focus-visible { outline: 3px solid var(--accent, var(--brand)); outline-offset: 2px; }

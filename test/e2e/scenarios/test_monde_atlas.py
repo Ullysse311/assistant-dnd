@@ -277,6 +277,9 @@ def t_atlas(b):
         go(pj, f'#/c/{cid}/carte/{world["id"]}')
         pj.wait_for_selector(f'.at-pres [data-id="{region["id"]}"]', timeout=10000); settle(pj, 400)
         pj.evaluate(ZOOMS)
+        # 4.0 (cartes-v4-2) : le repère qui mène à la région se dessine (blason) et porte son nom sous le dessin
+        assert pj.locator(f'.mj-pin.at-repere-region[data-id="{p_region["id"]}"] .at-rep').count() == 1
+        assert pj.inner_text(f'.mj-pin[data-id="{p_region["id"]}"] .at-rep-nom') == 'The northern road'
         # entrer par le repère : la carte de la région grandit depuis lui (transition nommée du lot 2)
         pj.click(f'.mj-pin[data-id="{p_region["id"]}"]')
         pj.wait_for_selector(f'.at-entrer [data-id="{region["id"]}"]', timeout=5000)
@@ -289,6 +292,9 @@ def t_atlas(b):
         # plus près : le donjon seulement (la carte cachée n'apparaît pas)
         assert pj.locator('.at-pres .at-lien').count() == 1, pj.inner_text('.at-bar')
         assert pj.get_attribute(f'.at-pres [data-id="{dungeon["id"]}"]', 'data-pin') == p_dungeon['id']
+        # repères dessinés : porte pour le donjon ; le repère vers une fiche du wiki reste une goutte
+        assert pj.locator(f'.mj-pin.at-repere-dungeon[data-id="{p_dungeon["id"]}"]').count() == 1
+        assert pj.locator(f'.mj-pin[data-id="{p_npc["id"]}"]:not(.at-repere)').count() == 1
         shot(pj, 'monde-atlas-region-1366')
         pj.click(f'.at-pres [data-id="{dungeon["id"]}"]')
         pj.wait_for_function("document.querySelector('.mj-h2')?.textContent === 'The Drowned Crypt'", timeout=8000); settle(pj, 700)
