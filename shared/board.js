@@ -21,7 +21,7 @@
    jetons (sauf personnages des joueurs et leurs créatures) hors de la vue du groupe retirés aussi. */
 import { cellAt, cellCenter, cellDistance, gridInfo, rleDecode, REV_CODES, LIMITS } from './mapdata.js';
 import { normalizeVision, applyVisionOp, projectVision, sightRle, litRle } from './vision.js';
-import { normalizeDoors, projectDoors, parseEdgeKey, isDoorCode, PLAN_LIMITS } from './plan.js';
+import { normalizeDoors, projectDoors, parseEdgeKey, isDoorCode, PLAN_LIMITS, pathBlockedAt } from './plan.js';
 // 3.0 (combat-direct) : couleurs et initiales dans un module sans dépendance (présence vivante, socle du client)
 import { COLORS, KIND_COLOR, playerColor, initials } from './board-couleurs.js';
 export { COLORS, KIND_COLOR, playerColor, initials };
@@ -35,7 +35,7 @@ export const SHAPES = ['cone', 'sphere', 'line', 'cube'];
 export const TPL_FX = ['fire', 'cold', 'lightning', 'acid', 'necrotic', 'radiant', 'psychic', 'thunder', 'force', 'poison'];
 export const BOARD_SOLS = ['pierre', 'bois', 'sable', 'herbe', 'terre'];
 export const COLOR_IDS = Object.keys(COLORS);
-export const BOARD_LIMITS = { tokens: 300, templates: 40, name: 60, note: 500, ft: 5280, tplFt: 1000 };
+export const BOARD_LIMITS = { tokens: 300, templates: 40, name: 60, note: 500, ft: 5280, tplFt: 1000, path: 400 };
 
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= LIMITS.idLen && /^[A-Za-z0-9_-]+$/.test(v);
 const isRef = (v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_:-]+$/.test(v);
@@ -343,6 +343,15 @@ export function applyBoardOp(board, op, who, ext = {}, at = new Date().toISOStri
         const mayMove = full || (who?.canWrite && b.playersMove && t.ctrl && t.ctrl === who.userId && !t.hidden);
         if (!mayMove) deny('Tu ne peux déplacer que ton propre jeton, si le MJ le permet.');
         const n = normalizeToken({ ...t, x: o.x, y: o.y }, ext);
+        // finitions-c : un joueur ne fait franchir à son jeton ni mur fin, ni fenêtre, ni porte fermée du plan (ext.passage,
+        // moveBlocking) ; trajet vérifié case à case depuis la place enregistrée, par les cases traversées pendant le glisser
+        // (path), sinon en ligne droite. Le MJ et l'auteur de la carte passent outre.
+        if (!full && ext.passage) {
+          const g = ext.passage.g;
+          const from = cellAt(g, t.x, t.y), to = cellAt(g, n.x, n.y);
+          const via = (Array.isArray(o.path) ? o.path.slice(0, BOARD_LIMITS.path) : []).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < g.n);
+          if (from >= 0 && to >= 0 && pathBlockedAt(ext.passage, [from, ...via, to]) >= 0) throw new BoardError('blocked', 'Un mur ou une porte fermée barre le passage.');
+        }
         t.x = n.x; t.y = n.y;
         return b;
       }

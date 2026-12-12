@@ -160,7 +160,7 @@ const EXACT = {
   'Seul l’auteur peut changer la visibilité ou la nature de cet élément.': 'Only the author can change this item’s visibility or type.',
   'Données de carte illisibles.': 'Unreadable map data.', 'Cette image est couverte par le brouillard de la carte.': 'This picture is covered by the map’s fog.', // cartes (chantier D)
   'Plateau illisible.': 'Unreadable board.', 'Jeton introuvable.': 'Token not found.', 'Un invité ne touche pas au plateau.': 'Guests cannot change the board.', // plateau de jeu (2.2)
-  'Seul le MJ ou l’auteur de la carte modifie ce plateau.': 'Only the GM or the map’s author can change this board.', 'Tu ne peux déplacer que ton propre jeton, si le MJ le permet.': 'You can only move your own token, if the GM allows it.',
+  'Seul le MJ ou l’auteur de la carte modifie ce plateau.': 'Only the GM or the map’s author can change this board.', 'Tu ne peux déplacer que ton propre jeton, si le MJ le permet.': 'You can only move your own token, if the GM allows it.', 'Un mur ou une porte fermée barre le passage.': 'A wall or a closed door blocks the way.',
   'Seul le MJ choisit la carte de l’écran de table.': 'Only the GM picks the table screen map.',
   'Seul l’auteur peut changer la visibilité.': 'Only the author can change the visibility.', 'Seul l’auteur peut modifier ce fichier.': 'Only the author can change this file.',
   'Seul l’auteur peut supprimer ce commentaire.': 'Only the author can delete this comment.', 'Seul l’auteur peut supprimer ce fichier.': 'Only the author can delete this file.',

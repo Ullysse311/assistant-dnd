@@ -26,6 +26,7 @@ import { canAct } from './_combat-tour-monstre.js'; // 3.0 (lot 4, MJ2) : tour d
 import * as VIS from './_carte-vision.js'; // vision et lumière (2.5, M9)
 import * as PL from './_carte-plan.js'; // 4.0 (plans-lieux) : portes des plans ouvertes en direct
 import { cellAt, cellCenter, cellName, stepCell, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
+import { moveBlocking, pathBlockedAt } from '../../../shared/plan.js'; // 4.0 (finitions-c) : murs et portes arrêtent le jeton
 import { liveToken, onLiveToken, useCursors, cursorShown, showCursor } from './_presence.js'; // 2.13 (BK1) : gestes en direct ; 3.0 (VP43) : curseurs de chacun
 // 3.1 (carte vivante : VP8, VP29, VP32) : jetons à portrait et états animés, gabarits de sort, déplacement case par case
 import { noterDeplacementLocal, noterDirect } from '../core/carte-fx/index.js';
@@ -413,7 +414,8 @@ export function grab(ctx, map, m, bd, pt) {
   const t = nearestToken(ctx, map, m, bd, pt, (x) => canDrag(ctx, bd, x));
   if (!t) return false;
   const id = t.id;
-  Object.assign(TD, { t: 'tok', map: map.id, id, x0: t.x, y0: t.y, pt0: pt, x: t.x, y: t.y, moved: false, cell0: cellAt(m, t.x, t.y), lastCell: cellAt(m, t.x, t.y), lastSent: 0, inflight: false, live: false });
+  // okCell, trace (4.0, finitions-c) : case de la place enregistrée par le serveur, cases traversées depuis (trajet vérifié)
+  Object.assign(TD, { t: 'tok', map: map.id, id, x0: t.x, y0: t.y, pt0: pt, x: t.x, y: t.y, moved: false, cell0: cellAt(m, t.x, t.y), lastCell: cellAt(m, t.x, t.y), lastSent: 0, inflight: false, live: false, okCell: cellAt(m, t.x, t.y), trace: [] });
   return true;
 }
 function originOf(m, x, y) {
@@ -441,6 +443,7 @@ export function move(ctx, map, m, bd, pt) {
     TD.x = Math.max(0, Math.min(m.width, TD.x0 + (pt.x - TD.pt0.x) * m.width));
     TD.y = Math.max(0, Math.min(m.height, TD.y0 + (pt.y - TD.pt0.y) * m.height));
     TD.moved = true;
+    tracer(m);
     liveSend(ctx, map, m, bd);
     app.render();
     return;
@@ -456,6 +459,28 @@ export function move(ctx, map, m, bd, pt) {
   }
 }
 /**
+ * 4.0 (finitions-c) : cases traversées par le jeton glissé depuis sa place enregistrée (le serveur vérifie le trajet case
+ * à case : un mur fin, une fenêtre ou une porte fermée du plan arrête le jeton d'un joueur). Un retour sur ses pas coupe la
+ * boucle : seul compte le chemin qui mène où le jeton se trouve.
+ */
+function tracer(m) {
+  const c = cellAt(m, TD.x, TD.y);
+  if (c < 0 || c === TD.trace[TD.trace.length - 1]) return;
+  if (c === TD.okCell) { TD.trace = []; return; }
+  const k = TD.trace.indexOf(c);
+  if (k >= 0) TD.trace.length = k + 1;
+  else if (TD.trace.length < BOARD_LIMITS.path - 2) TD.trace.push(c);
+}
+/** Un mur fin, une fenêtre ou une porte fermée du plan barrent-ils ce trajet au jeton d'un joueur ? (le serveur décide ;
+ * ceci évite l'aller-retour et l'annonce d'un déplacement refusé ; plan projeté : une porte secrète y est un mur) */
+function passageBarre(ctx, map, m, base, path, z) {
+  const st = ctx.store.get(boardKey(ctx, map.id));
+  if (!m?.plan || !st || st.canEdit || base < 0 || z < 0) return false;
+  const bl = moveBlocking(m, m.plan, st.board?.doors || null, true);
+  return !!bl && pathBlockedAt(bl, [base, ...(path || []), z]) >= 0;
+}
+const direBarre = (ctx) => ctx.toast(ctx.t('fc.passage.barre'), { type: 'error' });
+/**
  * Pendant le glisser, les autres voient le jeton avancer. 2.13 (BK1) : sans vision, la position part en geste en direct
  * (…/board/live : rien n'est écrit, au plus une position toutes les 110 ms, le serveur ne la relaie qu'à qui voit le
  * jeton) ; avec la vision, la case visée est enregistrée (au plus toutes les 250 ms) pour que la vue du groupe suive.
@@ -468,11 +493,20 @@ function liveSend(ctx, map, m, bd) {
   if (c < 0 || c === TD.lastCell || TD.inflight || Date.now() - TD.lastSent < 250) return;
   const at = snapToken(m, TD.x, TD.y, t.size);
   if (!at) return;
-  TD.lastCell = c; TD.lastSent = Date.now(); TD.inflight = true;
+  TD.lastCell = c; TD.lastSent = Date.now();
+  // 4.0 (finitions-c) : un trajet barré n'est pas envoyé (le jeton reste à sa place enregistrée, le dépôt le dira)
+  if (passageBarre(ctx, map, m, TD.okCell, TD.trace, c)) return;
+  TD.inflight = true;
   const id = TD.id;
-  send(ctx, map, { op: 'move', id, x: at[0], y: at[1] }, { quiet: true })
+  send(ctx, map, { op: 'move', id, x: at[0], y: at[1], path: TD.trace.slice(0, -1) }, { quiet: true })
     // vision activée (2.5) : la vue du groupe (et ce qu'elle montre) suit le jeton pendant le glisser
-    .then((res) => { if (TD.t === 'tok' && TD.id === id && res?.board?.vision?.on) ctx.store.patch(boardKey(ctx, map.id), (d) => (d ? { ...d, board: res.board } : d)); })
+    .then((res) => {
+      if (TD.t !== 'tok' || TD.id !== id) return;
+      // place enregistrée : le trajet suivant part d'elle (cases traversées depuis gardées)
+      const k = TD.trace.indexOf(c);
+      TD.okCell = c; TD.trace = k >= 0 ? TD.trace.slice(k + 1) : [];
+      if (res?.board?.vision?.on) ctx.store.patch(boardKey(ctx, map.id), (d) => (d ? { ...d, board: res.board } : d));
+    })
     .catch(() => {}).finally(() => { if (TD.id === id) TD.inflight = false; });
 }
 export function end(ctx, map, m, bd) {
@@ -483,9 +517,19 @@ export function end(ctx, map, m, bd) {
     if (!d.moved) { ctx.set({ tok: ctx.ui.tok === t.id ? null : t.id, cell: null }); return; }
     const at = snapToken(m, d.x, d.y, t.size);
     if (!at) { if (d.live) liveToken(ctx.cid, map.id, { id: t.id, x: d.x0, y: d.y0, end: true }); app.render(); return; }
+    // 4.0 (finitions-c) : mur fin, fenêtre ou porte fermée sur le trajet d'un joueur : le jeton revient à sa place enregistrée
+    const z = cellAt(m, at[0], at[1]);
+    const path = d.trace[d.trace.length - 1] === z ? d.trace.slice(0, -1) : d.trace;
+    if (passageBarre(ctx, map, m, d.okCell, path, z)) {
+      if (d.live) liveToken(ctx.cid, map.id, { id: t.id, x: d.x0, y: d.y0, end: true });
+      ctx.ui.tok = t.id;
+      direBarre(ctx);
+      app.render();
+      return;
+    }
     // le geste en direct se termine sur la case où le jeton se pose (puis l'enregistrement l'annonce à tous)
     if (d.live) liveToken(ctx.cid, map.id, { id: t.id, x: at[0], y: at[1], end: true });
-    moveToken(ctx, map, m, t, at, { from: [d.x0, d.y0] });
+    moveToken(ctx, map, m, t, at, { from: [d.x0, d.y0], path });
     ctx.ui.tok = t.id;
     return;
   }
@@ -508,11 +552,13 @@ export function cancel(ctx, map) {
   app.render();
 }
 /** Déplace un jeton (glisser ou flèches) : affiché tout de suite, envoyé au serveur ; annonce la distance parcourue. */
-function moveToken(ctx, map, m, t, at, { from } = {}) {
+function moveToken(ctx, map, m, t, at, { from, path } = {}) {
   const a = cellAt(m, from ? from[0] : t.x, from ? from[1] : t.y), z = cellAt(m, at[0], at[1]);
+  // 4.0 (finitions-c) : au clavier (flèches), le trajet est la ligne droite depuis la place du jeton
+  if (!path && passageBarre(ctx, map, m, cellAt(m, t.x, t.y), null, z)) { direBarre(ctx); return; }
   noterDeplacementLocal(t.id); // 3.1 : déjà à sa place sous le doigt, pas de pas à pas en plus
   patchLocal(ctx, map, (b) => ({ ...b, tokens: b.tokens.map((x) => (x.id === t.id ? { ...x, x: at[0], y: at[1] } : x)) }));
-  send(ctx, map, { op: 'move', id: t.id, x: at[0], y: at[1] }).catch(() => {});
+  send(ctx, map, { op: 'move', id: t.id, x: at[0], y: at[1], ...(path?.length ? { path } : {}) }).catch(() => {});
   // 3.0 (UX6) : le déplacement entre dans la pile commune (Ctrl+Z le ramène, Ctrl+Maj+Z le refait)
   const back = from || [t.x, t.y];
   const place = (xy) => send(ctx, map, { op: 'move', id: t.id, x: xy[0], y: xy[1] });

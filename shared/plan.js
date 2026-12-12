@@ -1,6 +1,7 @@
 /* 4.0 (chantier plans-lieux) : plans de bâtiments posés sur une carte en cases carrées — murs fins et ouvertures sur les
    arêtes des cases, mobilier posé sur la grille, matériau de sol par case, lumières du plan, étage d'un bâtiment.
-   Module pur, partagé par le serveur (validation à l'écriture, PROJECTION pour les joueurs, vision : services/vision.js)
+   Module pur, partagé par le serveur (validation à l'écriture, PROJECTION pour les joueurs, vision : services/vision.js, passage des jetons :
+   services/board.js)
    et le client (éditeur, rendu). Rétrocompatible : une carte sans `plan` s'ouvre et s'enregistre à l'identique.
 
    map.data.plan (facultatif ; cases carrées seulement) :
@@ -347,6 +348,68 @@ export function sightBlocking(g, pl, doors = null, onWall = false) {
   for (const it of pl.items || []) if (MOBILIER[it.t]?.bloque) cells.push(...itemCells(g, it));
   return any || cells.length ? { h, v, cells, any } : null;
 }
+// ------------------------------------------------------------ passage : ce qui arrête un jeton (finitions-c)
+/**
+ * Bords d'un plan qui arrêtent le passage d'un jeton (portes en jeu appliquées) : mur fin, fenêtre, porte fermée,
+ * verrouillée ou secrète (edgeBlocksMove) ; { g, h, v } (Uint8Array, 1 = infranchissable), ou null (pas de plan, cases
+ * qui ne sont pas carrées, ou rien n'y arrête le passage). onWall : voir effectiveEdge (plan projeté d'un joueur).
+ */
+export function moveBlocking(g, pl, doors = null, onWall = false) {
+  if (!pl || g?.kind !== 'square') return null;
+  const { eh, ev } = effectiveEdges(pl, doors, onWall);
+  const { nh, nv } = edgeCounts(g);
+  if (eh.length !== nh || ev.length !== nv) return null;
+  const h = new Uint8Array(nh), v = new Uint8Array(nv);
+  let any = false;
+  for (let k = 0; k < nh; k++) if (edgeBlocksMove(eh[k])) { h[k] = 1; any = true; }
+  for (let k = 0; k < nv; k++) if (edgeBlocksMove(ev[k])) { v[k] = 1; any = true; }
+  return any ? { g, h, v } : null;
+}
+/** Le côté commun de deux cases voisines est-il fermé ? (deux cases qui ne partagent pas de côté : oui) */
+const sideClosed = (bl, a, b) => { const e = edgeBetween(bl.g, a, b); return !e || (e.o === 'h' ? bl.h[e.k] : bl.v[e.k]) === 1; };
+/**
+ * Un pas d'une case à sa voisine franchit-il un passage fermé ? Par un côté : le bord commun ; en diagonale (une case
+ * selon les règles 2024, par le coin) : libre si l'un des deux détours par les côtés l'est (on ne se faufile pas entre deux
+ * murs qui se touchent au coin). Même case : non ; deux cases qui ne se touchent pas : oui (ce n'est pas un pas).
+ */
+export function stepBlocked(bl, a, b) {
+  if (a === b) return false;
+  const W = bl.g.cols;
+  const ca = a % W, ra = (a - ca) / W, cb = b % W, rb = (b - cb) / W;
+  if (Math.abs(cb - ca) > 1 || Math.abs(rb - ra) > 1) return true;
+  if (ca === cb || ra === rb) return sideClosed(bl, a, b);
+  const parC = ra * W + cb, parR = rb * W + ca;
+  return (sideClosed(bl, a, parC) || sideClosed(bl, parC, b)) && (sideClosed(bl, a, parR) || sideClosed(bl, parR, b));
+}
+/** Cases d'un trait droit de la case a à la case b, de proche en proche (chaque pas par un côté ou un coin), a et b comprises. */
+export function cellsAlong(g, a, b) {
+  const W = g.cols;
+  const c0 = a % W, rr0 = (a - c0) / W, c1 = b % W, rr1 = (b - c1) / W;
+  const n = Math.max(Math.abs(c1 - c0), Math.abs(rr1 - rr0));
+  const out = [a];
+  for (let i = 1; i <= n; i++) {
+    const k = Math.round(rr0 + ((rr1 - rr0) * i) / n) * W + Math.round(c0 + ((c1 - c0) * i) / n);
+    if (k !== out[out.length - 1]) out.push(k);
+  }
+  return out;
+}
+/**
+ * Trajet d'un jeton, case à case : jalons [départ, cases traversées pendant le glisser…, arrivée] (deux jalons qui ne se
+ * touchent pas sont reliés en ligne droite). Rend la première case qu'il n'atteint qu'en franchissant un passage fermé,
+ * ou -1 si le trajet est libre.
+ */
+export function pathBlockedAt(bl, jalons) {
+  let prev = -1;
+  for (const j of jalons) {
+    if (prev >= 0 && j !== prev) {
+      const seg = cellsAlong(bl.g, prev, j);
+      for (let i = 1; i < seg.length; i++) if (stepBlocked(bl, seg[i - 1], seg[i])) return seg[i];
+    }
+    prev = j;
+  }
+  return -1;
+}
+
 /** Lumières d'un plan (posées à l'import, et objets allumés : cheminée, brasero…) au format des lumières du plateau. */
 export function planLights(g, pl) {
   const out = [];
