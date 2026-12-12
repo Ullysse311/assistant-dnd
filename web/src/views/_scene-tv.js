@@ -26,7 +26,22 @@ Object.assign(P, {
 export const FONDU_MS = 900;
 /** Opacité du voile avant la mesure (ou si l'image ne se lit pas) : assez forte pour toute image. */
 export const VOILE_REPLI = 0.72;
-const mem = { key: '', image: '', kb: null, prev: null, timer: null };
+/** Attente maximale de l'image suivante avant le fondu (ms) : passé ce délai, la scène change quand même. */
+const ATTENTE_MAX_MS = 2500;
+const mem = { key: '', image: '', kb: null, prev: null, timer: null, sc: null };
+// images déjà chargées : le fondu enchaîné attend que l'image suivante soit là (sinon il fondrait vers un plan vide)
+const pretes = new Set();
+const enCharge = new Set();
+function precharger(url) {
+  if (enCharge.has(url)) return;
+  enCharge.add(url);
+  const fin = () => { if (pretes.has(url)) return; pretes.add(url); app.render(); };
+  const im = new Image();
+  im.onload = fin;
+  im.onerror = fin;
+  setTimeout(fin, ATTENTE_MAX_MS);
+  im.src = url;
+}
 const voiles = new Map();
 const mesurees = new Set();
 
@@ -39,8 +54,14 @@ const kbStyle = (kb) => (kb ? `--kb-s0:${kb.from.s};--kb-x0:${kb.from.x}%;--kb-y
  * @param {any} ctx @param {any} s @param {{ tools?: string }} [o]
  */
 export function sceneTvHtml(ctx, s, { tools = '' } = {}) {
-  const sc = s.scene;
+  let sc = s.scene;
   const deja = typeof document !== 'undefined' && !!document.querySelector('.scn-tv');
+  // une autre scène arrive alors qu'une scène est à l'écran : on garde l'ancienne le temps de charger la nouvelle image
+  if (sc.key !== mem.key && deja && mem.sc && sc.image && !pretes.has(sc.image)) {
+    precharger(sc.image);
+    sc = mem.sc;
+  }
+  mem.sc = sc;
   if (sc.key !== mem.key) {
     clearTimeout(mem.timer);
     // une scène en remplace une autre à l'écran : l'ancienne reste dessous le temps du fondu
@@ -49,9 +70,11 @@ export function sceneTvHtml(ctx, s, { tools = '' } = {}) {
     Object.assign(mem, { key: sc.key, image: sc.image, kb: kenBurns(sc.key) });
   } else if (sc.image !== mem.image) mem.image = sc.image;
   const mv = mouvementsPermis({ motion: motionLevel(), tv: true, campagne: { tvMouvement: sc.mouvement !== false } });
-  const a = voiles.get(sc.key);
-  if (a == null && typeof document !== 'undefined') setTimeout(() => mesurer(sc.key, sc.image), 0);
   const look = currentLookDe() || {};
+  // le voile dépend de l'image et des couleurs de nuit de l'apparence : une mesure par scène et par apparence
+  const vk = `${sc.key}|${look.apparence || ''}|${look.contraste || ''}`;
+  const a = voiles.get(vk);
+  if (a == null && typeof document !== 'undefined') setTimeout(() => mesurer(vk, sc.image), 0);
   const attrs = `data-apparence="${esc(look.apparence || 'registre')}" data-mode="nuit"${look.accent ? ` data-accent="${esc(look.accent)}"` : ''} data-matiere="${esc(look.matiere ?? 2)}"${look.contraste ? ` data-contraste="${esc(look.contraste)}"` : ''}`;
   const plan = (p, cls) => `<div class="scn-tv-plan ${cls}" data-key="scn-pl-${esc(p.key)}"><img class="scn-tv-img${mv.camera ? ' scn-kb' : ''}" src="${esc(p.image)}" alt="" decoding="async" style="${mv.camera ? kbStyle(p.kb) : ''}"></div>`;
   const sous = s.session?.title || s.campaign?.name || '';

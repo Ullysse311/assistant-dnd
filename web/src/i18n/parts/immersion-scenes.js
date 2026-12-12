@@ -52,7 +52,7 @@ const K = {
   'imm.rg.show': ['Montrer la scène', 'Show the scene'],
   'imm.rg.tableTitle': ['Titre montré à la table :', 'Title shown to the table:'],
   'imm.rg.auto': ['Montrer la scène dès qu’elle commence', 'Show the scene as soon as it starts'],
-  'imm.rg.autoHint': ['Seulement si elle a une image. Tu gardes « Revenir à la carte ».', 'Only if it has an image. “Back to the map” is still there.'],
+  'imm.rg.autoHint': ['Seulement une scène qui a sa propre image. Tu gardes « Revenir à la carte ».', 'Only a scene with its own image. “Back to the map” is still there.'],
   'imm.rg.move': ['Mouvements à l’écran', 'Motion on the screen'],
   'imm.rg.moveHint': ['Caméra lente sur l’image, document qui se pose. Les animations réduites de l’écran les coupent toujours.', 'Slow camera over the image, documents settling in. Reduced motion on the screen always turns them off.'],
   'imm.rg.shownDone': ['Scène montrée à l’écran.', 'Scene shown on the screen.'],

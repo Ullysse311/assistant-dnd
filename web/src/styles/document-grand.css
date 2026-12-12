@@ -84,9 +84,11 @@
 @keyframes dg-rejoint { from { opacity: 0; transform: translate(-1.6em, -.6em) rotate(-3deg); } 70% { opacity: 1; transform: translate(.1em, 0) rotate(.3deg); } to { opacity: 1; transform: none; } }
 
 /* carte au trésor : l'image sur le papier, cartouche du titre en bas */
-.dg-doc.dg-carte { max-width: min(100%, 52em); }
+.dg-doc.dg-carte { max-width: min(100%, 52em); width: fit-content; min-width: min(100%, 22em); }
 .dg-carte .dg-feuille { padding: 1.2em; }
-.dg-carte .dg-img { border: .12em solid var(--doc-cadre); max-height: 50vh; }
+/* l'image garde ses proportions et le cadre la suit (pas de bandes vides autour d'une image en hauteur) */
+.dg-carte .dg-img { border: .12em solid var(--doc-cadre); width: auto; max-width: 100%; max-height: 44vh; margin-inline: auto; }
+.dg-carte .dg-legende { contain: inline-size; }
 .dg-cartouche { margin: .5em auto 0; width: fit-content; max-width: 90%; padding: .2em .9em; text-align: center; font-size: 1.4em;
   border-top: .1em solid var(--doc-cadre); border-bottom: .1em solid var(--doc-cadre); }
 .dg-legende { margin: .3em 0 0; text-align: center; color: var(--doc-encre-2); font-size: 1em; }
@@ -94,8 +96,8 @@
 /* affiche (avis de recherche) : titre en manchette, image encadrée, clous en haut */
 .dg-doc.dg-affiche { max-width: min(100%, 30em); }
 .dg-manchette { text-align: center; text-transform: uppercase; letter-spacing: .06em; font-size: 2em; border-bottom: .12em solid var(--doc-cadre); padding-bottom: .2em; }
-.dg-affiche .dg-cadre { border: .14em solid var(--doc-cadre); margin: 0 auto .7em; }
-.dg-affiche .dg-img { max-height: 40vh; }
+.dg-affiche .dg-cadre { border: .14em solid var(--doc-cadre); margin: 0 auto .7em; width: fit-content; max-width: 100%; }
+.dg-affiche .dg-img { width: auto; max-width: 100%; max-height: 40vh; }
 .dg-affiche .dg-texte { text-align: center; }
 .dg-doc.dg-affiche::before, .dg-doc.dg-affiche::after { content: ""; position: absolute; top: .7em; width: .55em; height: .55em; border-radius: var(--r-plein); background: var(--doc-clou); z-index: 1; }
 .dg-doc.dg-affiche::before { left: 1em; }

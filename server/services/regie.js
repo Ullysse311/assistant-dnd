@@ -454,7 +454,9 @@ export function sceneChange(ctx, actor, planId, before, after) {
   const started = a.status === 'live' && a.current && a.current !== b.current;
   if (started) {
     const sc = a.scenes.find((x) => x.id === a.current);
-    const auto = !!actor.isGm && moduleOn(ctx, cid, 'scenes') && immersionDe(settingsOf(ctx, cid)).autoScene && !!illustration(ctx, cid, sc);
+    // montrée d'office seulement si la scène a sa propre image (le portrait du lieu, lui, attend « Montrer la scène » :
+    // une table d'avant la 4.0 ne voit rien changer tout seul)
+    const auto = !!actor.isGm && moduleOn(ctx, cid, 'scenes') && immersionDe(settingsOf(ctx, cid)).autoScene && illustration(ctx, cid, sc)?.from === 'scene';
     if (auto) { save(ctx, cid, { ...s, scene: { plan: planId, id: sc.id, at: now(), tv: true }, show: null }); publishScene(ctx, cid); return; }
     if (s.scene) { save(ctx, cid, { ...s, scene: null }); publishScene(ctx, cid); }
     return;

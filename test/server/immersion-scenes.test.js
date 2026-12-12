@@ -187,10 +187,15 @@ test('scène suivante sans image : effacée partout ; régie : refus « pas d’
   assert.equal(v.candidate.illustrated, false);
 });
 
-test('portrait publié du lieu : image de la scène à défaut de la sienne ; titre du lieu à défaut d’un titre pour la table', async () => {
+test('portrait publié du lieu : image de la scène à défaut de la sienne (d’un geste du MJ) ; titre du lieu à défaut d’un titre pour la table', async () => {
   await op('next');
+  assert.equal((await tv()).scene, null, 'le portrait du lieu ne se montre pas d’office');
+  const cand = (await P.gm.get(`${B}/regie`)).body.scene.candidate;
+  assert.equal(cand.illustrated, true);
+  assert.equal(cand.from, 'place');
+  assert.equal((await regie({ action: 'scene', plan, scene: cand.id })).status, 200);
   const st = await tv();
-  assert.ok(st.scene, 'scène du moulin montrée d’office');
+  assert.ok(st.scene, 'scène du moulin montrée par la régie');
   assert.equal(st.scene.title, 'Le moulin brûlé');
   assert.match(st.scene.image, new RegExp(`${placeImg}$`));
   assert.equal((await P.gm.get(`${B}/regie`)).body.scene.shown.from, 'place');

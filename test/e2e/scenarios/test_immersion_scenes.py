@@ -235,6 +235,7 @@ def t_scene(b):
         pJ.wait_for_selector('.sv-mode .scn-j', timeout=10000)
         pJ.wait_for_function("(() => { const i = document.querySelector('.scn-j-img'); return i && i.complete && i.naturalWidth > 0; })()", timeout=8000)
         assert CAPTION in pJ.inner_text('.scn-j') and pJ.locator('.scn-j-tv').count() == 1
+        assert pJ.locator('.sv-head [data-a="imm-enter"]').count() == 1 and pJ.locator('.scn-j [data-a="imm-enter"]').count() == 0
         no_secret(pJ, 'joueur')
         sc = api(pJ, 'GET', B() + '/regie/scene')['body']['scene']
         assert sc and sc['tv'] and sc['title'] == CAPTION and status_of(pJ, sc['image']) == 200, sc
@@ -343,7 +344,7 @@ def t_joueur(b):
         api(pN, 'POST', f"{B()}/scenes/{plan['id']}/ops", {'op': 'start', 'args': {'scene': plan['scenes'][0]['id']}})
         pJ.wait_for_selector('.sv-mode .scn-j', timeout=10000)
         # entrer : depuis l'en-tête du mode Soirée
-        pJ.click('.sv-mode [data-a="imm-enter"]')
+        pJ.click('.sv-head [data-a="imm-enter"]')
         pJ.wait_for_selector('.imm', timeout=10000)
         pJ.wait_for_function("document.documentElement.dataset.mode === 'nuit'", timeout=5000)
         assert pJ.locator('#top').count() == 0 or not pJ.is_visible('#top'), 'aucun menu'
@@ -417,6 +418,9 @@ def t_reduit(b):
         assert tv.locator('.scn-tv-img.scn-kb').count() == 0, 'image fixe'
         assert tv.evaluate("getComputedStyle(document.querySelector('.scn-tv-img')).animationName") == 'none'
         assert tv.evaluate("getComputedStyle(document.querySelector('.scn-tv-bas')).animationName") == 'scn-fondu', 'simple fondu'
+        # l'ouverture de la session (moment de l'écran, au-dessus) se termine, la scène est dessous
+        tv.wait_for_function("!document.querySelector('.cin-tv-m:not(.cin-tv-out)')", timeout=20000)
+        settle(tv, 600)
         snap(tv, 'scene_tv_reduit_1366')
         # téléphone (animations réduites du système) : image fixe
         pJ.wait_for_selector('.scn-j-img', timeout=10000)
