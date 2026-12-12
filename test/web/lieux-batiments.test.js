@@ -1,0 +1,138 @@
+// 4.0 (chantier lieux-batiments) : contenu d'un lieu (nom, personnel, carte des consommations aux prix du SRD 5.2.1,
+// rumeurs, réglages de la boutique, fiche Markdown) et dessin des bâtiments dans les cinq encres (jour et nuit),
+// reproductible, mis en cache par carte et par encre, sans rien du MJ pour les joueurs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { contenuLieu, corpsLieu, menuTaverne, prix, PRIX_SRD, rumeursLieu, reglagesBoutique, personnelLieu, nomLieu } from '../../web/src/views/_lieu-contenu.js';
+import { seeded } from '../../web/src/views/_mj-tables.js';
+import { genererBatiment, TYPES_BATIMENT, VARIANTES } from '../../shared/lieux.js';
+import { modelToData, generate } from '../../shared/mapgen.js';
+import { decodeMap, projectMapData } from '../../shared/mapdata.js';
+import { encreDe, toutesEncres } from '../../shared/encres.js';
+import { mapSvg } from '../../web/src/views/_carte-render.js';
+import { estBatiment, batimentSvg } from '../../web/src/views/_carte-batiment.js';
+import { RULESETS } from '../../shared/rulesets.js';
+import { SHOPS, SIZES, MARKUPS } from '../../web/src/views/_marchand-logic.js';
+
+const FRENCH = /[éèêàçù]|\b(le|la|les|des|du|une|qui)\b/i;
+const t = (k) => `«${k}»`;
+
+test('contenu : reproductible par graine, français et anglais écrits nativement', () => {
+  for (const type of TYPES_BATIMENT) for (const variante of VARIANTES[type]) {
+    const o = { type, variante, taille: 'm', graine: 'lanterne', options: { cour: true } };
+    const fr = contenuLieu({ ...o, lang: 'fr' });
+    assert.deepEqual(contenuLieu({ ...o, lang: 'fr' }), fr, `${type}/${variante} : même graine, même contenu`);
+    const en = contenuLieu({ ...o, lang: 'en' });
+    assert.ok(fr.nom && en.nom, 'un nom');
+    assert.ok(!FRENCH.test(`${en.nom} ${en.personnel.map((p) => `${p.role} ${p.trait} ${p.accroche}`).join(' ')} ${en.rumeurs.join(' ')}`), `anglais natif : ${en.nom}`);
+    assert.ok(fr.personnel.length >= 2 && fr.personnel.length <= 3 && fr.personnel[0].chef, `${type} : tenancier et un ou deux employés`);
+    assert.ok(fr.rumeurs.length >= 2 && fr.rumeurs.length <= 3, 'deux ou trois rumeurs');
+    for (const p of fr.personnel) assert.ok(p.nom && p.role && p.trait && p.accroche);
+  }
+  const noms = new Set(['a', 'b', 'c', 'd'].map((g) => contenuLieu({ type: 'taverne', variante: 'taverne', taille: 'm', graine: g, lang: 'fr' }).nom));
+  assert.ok(noms.size >= 3, 'autre graine, autre nom');
+  // enseigne accordée (genre, élision)
+  for (let k = 0; k < 40; k++) assert.match(nomLieu('taverne', 'taverne', 'fr', seeded(k)), /^(Au |À la |À l’)/);
+  // pas de palefrenier sans cour ; rôle accordé au prénom (pas de « Bertil, serveuse »)
+  for (let k = 0; k < 30; k++) {
+    const ps = personnelLieu('taverne', 'taverne', 'fr', seeded(k), { cour: false });
+    assert.ok(!ps.some((p) => /Palefreni/.test(p.role)), 'pas d’écurie sans cour');
+  }
+});
+
+test('carte des consommations : prix du SRD 5.2.1 (« Food, Drink, and Lodging »), attribution jointe', () => {
+  assert.equal(PRIX_SRD.biere.cp, 4); assert.equal(PRIX_SRD.pain.cp, 2); assert.equal(PRIX_SRD.fromage.cp, 10);
+  assert.equal(PRIX_SRD.vin.cp, 20); assert.equal(PRIX_SRD.vinFin.cp, 1000);
+  assert.deepEqual(PRIX_SRD.repas, { squalid: 1, poor: 2, modest: 10, comfortable: 20, wealthy: 30, aristocratic: 60 });
+  assert.deepEqual(PRIX_SRD.sejour, { squalid: 7, poor: 10, modest: 50, comfortable: 80, wealthy: 200, aristocratic: 400 });
+  assert.equal(prix(4, 'fr'), '4 pc'); assert.equal(prix(10, 'fr'), '1 pa'); assert.equal(prix(1000, 'fr'), '10 po');
+  assert.equal(prix(4, 'en'), '4 CP'); assert.equal(prix(80, 'en'), '8 SP'); assert.equal(prix(200, 'en'), '2 GP');
+  const auberge = menuTaverne('auberge', 'm', 'fr');
+  assert.deepEqual(auberge.map((x) => x.prix), ['4 pc', '2 pc', '1 pa', '2 pa', '2 pa', '10 po', '8 pa']);
+  assert.match(auberge.at(-1).nom, /^Séjour à l’auberge, par jour \(confortable\)$/);
+  const petite = menuTaverne('taverne', 's', 'en');
+  assert.deepEqual(petite.map((x) => `${x.nom} ${x.prix}`), ['Ale (mug) 4 CP', 'Bread (loaf) 2 CP', 'Cheese (wedge) 1 SP', 'Meal (Poor) 2 CP', 'Common wine (bottle) 2 SP']);
+  const c = contenuLieu({ type: 'taverne', variante: 'taverne', taille: 'm', graine: 'x', lang: 'en' });
+  assert.equal(c.attribution, RULESETS.srd52.attribution);
+  assert.equal(contenuLieu({ type: 'taverne', variante: 'taverne', taille: 'm', graine: 'x', lang: 'fr' }).attribution, RULESETS.srd52.attributionFr);
+  assert.equal(contenuLieu({ type: 'maison', variante: 'modeste', taille: 'm', graine: 'x', lang: 'fr' }).attribution, '', 'pas de carte, pas d’attribution');
+});
+
+test('rumeurs : la table « Rumeurs » du MJ d’abord, sinon les tables du Grimoire', () => {
+  const tables = [{ title: 'Rumeurs', data: { rows: [{ text: 'Le pont s’effondre au premier gel' }, { text: 'Un loup parle aux bergers' }, { text: 'La meunière cache un trésor' }] } }];
+  const r = rumeursLieu('fr', seeded(3), tables);
+  assert.ok(r.length >= 2 && r.every((x) => tables[0].data.rows.some((row) => row.text === x)), r.join(' | '));
+  const sans = rumeursLieu('fr', seeded(3), []);
+  assert.ok(sans.every((x) => /jure qu/.test(x)), sans.join(' | '));
+  assert.ok(!sans.some((x) => /que [aeiouéè]/i.test(x)), 'élision : « jure qu’un… »');
+});
+
+test('boutique : réglages du marchand du Grimoire selon la variante et la taille', () => {
+  for (const v of VARIANTES.boutique) for (const tl of ['s', 'm', 'l']) {
+    const r = reglagesBoutique(v, tl);
+    assert.ok(SHOPS.includes(r.kind) && SIZES.includes(r.size) && r.markup in MARKUPS, `${v}/${tl}`);
+  }
+  assert.equal(reglagesBoutique('forge', 'm').kind, 'smith');
+  assert.equal(reglagesBoutique('apothicaire', 'm').kind, 'alchemist');
+  assert.equal(reglagesBoutique('curiosites', 'l').kind, 'arcane');
+  assert.equal(contenuLieu({ type: 'boutique', variante: 'forge', taille: 's', graine: 'x', lang: 'fr' }).boutique.size, 'village');
+});
+
+test('fiche du lieu : Markdown du Grimoire (liens [[entry:…]], listes), sans tableau ni HTML', () => {
+  const c = contenuLieu({ type: 'taverne', variante: 'auberge', taille: 'm', graine: 'x', lang: 'fr' });
+  const md = corpsLieu(c, t, { cartes: [{ id: 'carteRdc0001', nom: 'Rez | [de] chaussée' }], pnj: c.personnel.map((p, k) => ({ id: `pnj00000000${k}`, nom: p.nom })), boutique: null });
+  assert.match(md, /\[\[entry:carteRdc0001\|Rez {2}de chaussée\]\]/);
+  assert.match(md, /## «lieu\.body\.people»/);
+  assert.match(md, /## «lieu\.body\.menu»\n- Bière \(pichet\) — \*\*4 pc\*\*/);
+  assert.match(md, /## «lieu\.body\.rumors»/);
+  assert.ok(md.includes(`[[entry:pnj000000000|${c.personnel[0].nom}]]`));
+  assert.ok(!/\|\s*---|<\w/.test(md), 'ni tableau ni HTML');
+  const b = corpsLieu(contenuLieu({ type: 'boutique', variante: 'forge', taille: 'm', graine: 'x', lang: 'en' }), t, { boutique: { id: 'boutique0001', titre: 'Stock' } });
+  assert.match(b, /## «lieu\.body\.stock»\n\n\[\[entry:boutique0001\|Stock\]\]/);
+});
+
+test('dessin : chaque type dans chaque encre (jour et nuit), reproductible, sans NaN ; joueurs sans rien du MJ', () => {
+  const res = genererBatiment({ type: 'taverne', variante: 'auberge', taille: 'm', graine: 'dessin', options: { cave: true, etage: true, cour: true } });
+  const autres = [['boutique', 'curiosites'], ['maison', 'aisee'], ['temple', 'temple']].map(([type, variante]) => genererBatiment({ type, variante, taille: 'm', graine: 'dessin' }));
+  const modeles = [...res.niveaux, ...autres.map((r) => r.niveaux.find((x) => x.n === 0))].map((nv) => { const m = decodeMap(modelToData(nv.model, { fog: false })); return m; });
+  for (const m of modeles) assert.ok(estBatiment(m), 'reconnu comme bâtiment');
+  assert.ok(!estBatiment(decodeMap(modelToData(generate({ type: 'dungeon', cols: 30, rows: 20, seed: 's' })))), 'un donjon n’est pas un bâtiment');
+  for (const { encre: e } of toutesEncres()) {
+    for (const [k, m] of modeles.entries()) {
+      const a = mapSvg(m, { key: `lb-${k}`, view: 'full', encre: e });
+      assert.ok(!/NaN|undefined/.test(a), `${e.cle} : pas de NaN`);
+      assert.match(a, /class="bt-mur/, `${e.cle} : murs épais`);
+      assert.match(a, /class="bt-nom/, `${e.cle} : noms des pièces`);
+      const b = mapSvg(m, { key: `lb2-${k}`, view: 'full', encre: e });
+      assert.equal(b.replaceAll('lb2-', 'lb-'), a, `${e.cle} : même carte, même dessin`);
+    }
+  }
+  // cache par carte et par encre : le même objet tant que rien ne change
+  const m = modeles[1];
+  const jour = encreDe('carnet', 'jour'), nuit = encreDe('carnet', 'nuit');
+  const x1 = batimentSvg(m, jour, { key: 'cache' }), x2 = batimentSvg(m, jour, { key: 'cache' });
+  assert.equal(x1, x2, 'même dessin servi du cache');
+  assert.notEqual(batimentSvg(m, nuit, { key: 'cache' }), x1, 'autre encre, autre dessin');
+  // vue des joueurs : la cachette (pièce du MJ) n'est pas nommée, la porte secrète est un mur
+  const cave = decodeMap(projectMapData(modelToData(res.niveaux.find((x) => x.n === -1).model, { fog: false })));
+  const mj = mapSvg(decodeMap(modelToData(res.niveaux.find((x) => x.n === -1).model, { fog: false })), { key: 'cave-mj', view: 'full', encre: jour });
+  const joueur = mapSvg(cave, { key: 'cave-j', view: 'player', encre: jour });
+  const cachette = res.pieces.find((p) => p.n === -1 && p.gm);
+  assert.ok(cachette, 'la cave a une cachette du MJ');
+  {
+    assert.ok(mj.includes(cachette.nom.toUpperCase()) || mj.includes(cachette.nom), 'le MJ voit la cachette');
+    assert.ok(!joueur.includes(cachette.nom) && !joueur.includes(cachette.nom.toUpperCase()), 'les joueurs ne la voient pas nommée');
+  }
+  assert.ok(!/class="bt-sec/.test(joueur), 'aucune porte secrète dessinée pour les joueurs');
+});
+
+test('dessin : un bâtiment se dessine en quelques millisecondes', () => {
+  const res = genererBatiment({ type: 'taverne', variante: 'auberge', taille: 'l', graine: 'mesure', options: { cave: true, etage: true, cour: true } });
+  const m = decodeMap(modelToData(res.niveaux.find((x) => x.n === 0).model, { fog: false }));
+  const e = encreDe('taille-douce', 'nuit');
+  mapSvg(m, { key: 'chauffe', encre: e });
+  const durees = [];
+  for (let k = 0; k < 5; k++) { const m2 = { ...m, labels: m.labels.map((l) => ({ ...l, id: `${l.id}${k}` })) }; const t0 = performance.now(); mapSvg(m2, { key: `perf${k}`, encre: e }); durees.push(performance.now() - t0); }
+  durees.sort((a, b) => a - b);
+  assert.ok(durees[2] < 150, `médiane ${durees[2].toFixed(1)} ms`);
+});

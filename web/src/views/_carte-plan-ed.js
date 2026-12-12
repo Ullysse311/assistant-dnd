@@ -139,7 +139,9 @@ export function planActions(env) {
       });
       if (!v) return;
       const n = Math.max(-9, Math.min(99, Math.round(Number(v.n) || 0)));
-      ED.setEtage(ed, { b: e?.b || ED.newSmallId('b'), n, ...(String(v.nom || '').trim() ? { nom: String(v.nom).trim().slice(0, 60) } : {}) });
+      // 4.0 (lieux-batiments) : les autres clés de l'étage (genre du bâtiment généré, `bat`) restent
+      const { nom: _nom, ...reste } = e || {};
+      ED.setEtage(ed, { ...reste, b: e?.b || ED.newSmallId('b'), n, ...(String(v.nom || '').trim() ? { nom: String(v.nom).trim().slice(0, 60) } : {}) });
       env.scheduleSave(ctx, map.id, 100);
       ctx.render();
     },

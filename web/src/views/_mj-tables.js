@@ -78,7 +78,7 @@ const T = {
       'un tonneau scellé s’est échoué, et une voix parle dedans'],
     where: ['près du vieux moulin', 'sur les marais salants', 'le long de la route du nord', 'à la tour de guet en ruine', 'au fond des tourbières', 'dans les grottes de la falaise',
       'au calvaire du carrefour', 'à la carrière abandonnée', 'sous le pont de pierre', 'derrière la tannerie'],
-    rumor: (who, what, where) => ({ title: cap(`${what} ${where}`), body: `${who} jure que ${what} ${where}.` }),
+    rumor: (who, what, where) => ({ title: cap(`${what} ${where}`), body: `${who} jure qu${/^[aeiouyéèêh]/i.test(what) ? '’' : 'e '}${what} ${where}.` }),
     truth: { true: 'Vraie', false: 'Fausse', half: 'À moitié vraie' },
     truthLine: (x) => `Pour le MJ seulement : ${x.toLowerCase()}.`,
     treasure: ['un médaillon d’étain contenant une mèche de cheveux roux', 'une clé de laiton sans dents', 'une bourse de sept galets polis', 'un dé de bois avec un 7 peint sur chaque face',

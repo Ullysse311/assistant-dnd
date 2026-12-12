@@ -33,6 +33,7 @@ import { alleger } from '../core/alleger.js'; // 3.2 (SV8) : images allégées
 // 4.0 (plans-lieux) : plans de bâtiments (mobilier, sols, étages) et import Universal VTT
 import { MOBILIER } from '../../../shared/plan.js';
 import * as PLX from './_carte-plan-ed.js';
+import * as LX from './_carte-lieu.js'; // 4.0 (lieux-batiments) : « Générer un lieu » (taverne, boutique, maison, temple)
 // 4.0 (cartes-v4) : encre de l'apparence, habillage (cartouche, rose, légende) posé sur le cadre de la carte
 import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { habillageHtml } from './_carte-habillage.js';
@@ -469,6 +470,7 @@ function side(ctx, map, pins, places, s, bd = null, rg = null, dj = null) {
       ${linked ? `<p class="small">${icon('link')} <a href="${esc(entryHref(ctx, linked.id))}">${esc(linked.title)}</a></p>` : ''}${AT.pinHtml(ctx, sel)}
       ${byline(ctx, sel, { verb: sel.revealedAt && gm ? 'revealed' : 'by' })}
       <div class="row end">${sel.mine && hiddenPin(sel) ? `<button type="button" class="btn sm primary" data-a="map-reveal" data-id="${esc(sel.id)}">${icon('eye')}<span>${th(gm ? 'mj.map.reveal' : 'mj.publish.ok')}</span></button>` : ''}
+        ${sel.mine && gm && !sel.data?.entryId ? `<button type="button" class="btn sm" data-a="lieu-pin" data-id="${esc(sel.id)}">${icon('home')}<span>${th('lieu.pin')}</span></button>` : ''}
         ${sel.mine && !hiddenPin(sel) && gm ? `<button type="button" class="btn sm ghost" data-a="map-hide" data-id="${esc(sel.id)}">${icon('eyeoff')}<span>${th('mj.map.hide')}</span></button>` : ''}
         ${sel.mine ? `<button type="button" class="iconbtn sm" data-a="map-pin-del" data-id="${esc(sel.id)}" aria-label="${th('mj.map.deletePin', { title: sel.title })}">${icon('trash')}</button>` : ''}</div></div>`;
   }
@@ -1049,7 +1051,7 @@ async function pinForm(ctx, map, kind, geo, { rumors = false } = {}) {
 function renderView(ctx) {
   const { th, icon } = ctx;
   const q = ctx.use(mapsKey(ctx));
-  const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>` : '';
+  const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>${isGm(ctx) ? `<button type="button" class="btn" data-a="lieu-new">${icon('home')}<span>${th('lieu.new')}</span></button>` : ''}` : '';
   let maps = q.data?.items;
   let offline = null;
   if (!maps && q.error && (q.error.status === 0 || q.error.code === 'offline')) {
@@ -1171,6 +1173,8 @@ export default {
     'c4-hab': (el, ctx) => { const r = !habReplie(); try { globalThis.localStorage?.setItem(HAB_CLE, r ? 'replie' : ''); } catch { /* stockage refusé */ } ctx.announce?.(ctx.t(r ? 'c4.hab.montrer' : 'c4.hab.replier')); app.render(); },
     'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },
     'map-new': (el, ctx) => newMapSheet(ctx),
+    'lieu-new': (el, ctx) => { if (isGm(ctx)) LX.lieuSheet(ctx, { allMaps }); },
+    'lieu-pin': (el, ctx) => { const pin = findPin(ctx, el.dataset.id); if (pin && isGm(ctx)) LX.lieuSheet(ctx, { allMaps }, { pin }); },
     'map-pick': (el, ctx) => { const prev = curMap(ctx); if (prev && ED.peekEditor(prev.id)) flushEditor(ctx, prev.id); ctx.set({ mapId: el.value, sel: null, mode: '', draft: [], cell: null, ct: '', calib: null, asPlayers: false, pal: null, tool: null, tok: null, bt: '', ruler: null, tplDraft: null, djRoom: null, djTrap: null }); },
     'map-mode': (el, ctx) => { ctx.set({ mode: ctx.ui.mode === el.dataset.m ? '' : el.dataset.m, draft: [], kc: ctx.ui.kc || [0.5, 0.5], bt: '', tok: null }); },
     'map-tap': async (el, ctx, ev) => {
@@ -1313,7 +1317,11 @@ export default {
     'ct-asplayers': (el, ctx) => ctx.set({ asPlayers: el.checked }),
     'ct-undo': (el, ctx) => { const map = curMap(ctx); if (map) historyStep(ctx, map, -1); },
     'ct-redo': (el, ctx) => { const map = curMap(ctx); if (map) historyStep(ctx, map, 1); },
-    'ct-regen': (el, ctx) => { const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (ed) regenSheet(ctx, map, ed); },
+    'ct-regen': (el, ctx) => {
+      const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
+      if (LX.estLieuGenere(ed.m)) LX.regenBatimentSheet(ctx, map, ed, { allMaps, scheduleSave, historyStep });
+      else regenSheet(ctx, map, ed);
+    },
     'ct-fog-all': async (el, ctx) => {
       const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (!ed) return;
       const on = el.dataset.on === '1';

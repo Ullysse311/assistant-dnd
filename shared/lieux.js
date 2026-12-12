@@ -1203,6 +1203,45 @@ export function verifierNiveau(model, depart) {
 }
 
 /**
+ * Cases où poser les jetons du groupe devant l'entrée : parcours en largeur depuis `entree` ({ c, r } ou indice) qui
+ * ne franchit ni mur, ni fenêtre, ni porte (les jetons restent dans la rue, du bon côté de la porte d'entrée) et évite
+ * la roche et le mobilier. Renvoie au plus n indices de cases, les plus proches d'abord.
+ */
+export function casesEntree(model, entree, n) {
+  const g = model, pl = model.plan || {};
+  const N = g.cols * g.rows;
+  const d0 = typeof entree === 'number' ? entree : entree && Number.isInteger(entree.c) ? entree.r * g.cols + entree.c : -1;
+  if (!(d0 >= 0 && d0 < N) || !(n > 0)) return [];
+  const occ = new Uint8Array(N);
+  for (const it of pl.items || []) {
+    const d = MOBILIER[it.t];
+    if (!d || d.forme === 'flat') continue;
+    const b = boite(it);
+    for (let r = b.r; r < b.r + b.h; r++) for (let c = b.c; c < b.c + b.w; c++) if (c >= 0 && r >= 0 && c < g.cols && r < g.rows) occ[r * g.cols + c] = 1;
+  }
+  const L = { cols: g.cols, rows: g.rows, eh: String(pl.eh || ''), ev: String(pl.ev || '') };
+  const libre = (i) => g.cells[i] !== '#' && !occ[i];
+  const out = [];
+  const vu = new Uint8Array(N);
+  vu[d0] = 1;
+  const q = [d0];
+  for (let k = 0; k < q.length && out.length < n; k++) {
+    const i = q[k], c = i % g.cols, r = (i - c) / g.cols;
+    if (libre(i)) out.push(i);
+    for (const [dc, dr] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
+      const c2 = c + dc, r2 = r + dr;
+      if (!dedans(L, c2, r2)) continue;
+      const j = idx(L, c2, r2);
+      if (vu[j] || !libre(j)) continue;
+      const ch = lireArete(L, arete(L, c, r, c2, r2)) || '_';
+      if (ch !== '_') continue; // mur, fenêtre ou porte : on reste du côté de la rue
+      vu[j] = 1; q.push(j);
+    }
+  }
+  return out;
+}
+
+/**
  * Plan d'une nouvelle génération qui garde les retouches du MJ (appelé par regenMerge de mapgen.js).
  * cur : plan actuel ; prev : plan de la génération d'origine recalculée (null : inconnue) ; next : nouveau plan.
  * o.cells : reporter aussi les murs, portes, fenêtres et sols retouchés (grille identique) ; o.seulementLiens : ne garder

@@ -6,8 +6,8 @@
    Logique pure dans _marchand-logic.js. */
 import { SIZES, SHOPS, MARKUPS, SIZE_INFO, generateShop, remaining, stockValue } from './_marchand-logic.js';
 import { cpStr, moneyStr } from '../../../shared/rules/index.js';
-import { useRefData } from './_outils.js';
-import { homebrewOnly, hiddenRefs } from '../core/ruleset.js';
+import { useRefData, loadJson } from './_outils.js';
+import { homebrewOnly, hiddenRefs, refKey, refUrl } from '../core/ruleset.js';
 import { withoutHidden } from './_masquer-logic.js';
 import { refreshEntries } from './_mj.js';
 import * as W from './_wiki.js';
@@ -37,10 +37,20 @@ function usePools(ctx) {
   const sp = homebrewOnly().includes('sort') ? { data: [] } : useRefData(ctx, 'srd-sorts.json');
   const hb = ctx.use(ctx.path('/homebrew'));
   if (!eq.data || !it.data || !sp.data || hb.loading) return null;
-  const mine = (kind) => (hb.data?.items || []).filter((x) => x.kind === kind && x.published).map((x) => ({ ...x.data, hb: true }));
+  return assemblePools(eq.data, it.data, sp.data, hb.data?.items);
+}
+function assemblePools(eq, it, sp, hb) {
+  const mine = (kind) => (hb || []).filter((x) => x.kind === kind && x.published).map((x) => ({ ...x.data, hb: true }));
   // fiches masquées par le MJ (settings.hiddenRefs) : jamais en boutique
   const h = hiddenRefs();
-  return { equipment: [...mine('equipement'), ...withoutHidden(eq.data, h, 'equipement')], items: [...mine('objet'), ...withoutHidden(it.data, h, 'objet')], spells: [...mine('sort'), ...withoutHidden(sp.data, h, 'sort')] };
+  return { equipment: [...mine('equipement'), ...withoutHidden(eq, h, 'equipement')], items: [...mine('objet'), ...withoutHidden(it, h, 'objet')], spells: [...mine('sort'), ...withoutHidden(sp, h, 'sort')] };
+}
+/** 4.0 (lieux-batiments) : les mêmes données lues hors rendu (stock de la boutique d'un lieu généré, écran Carte). */
+export async function loadPools(ctx) {
+  const lire = (kind, file) => (homebrewOnly().includes(kind) ? [] : ctx.store.fetch(refKey(file), { loader: () => loadJson(refUrl(file)) }));
+  const [eq, it, sp, hb] = await Promise.all([lire('equipement', 'srd-equipement.json'), lire('objet', 'srd-objets.json'), lire('sort', 'srd-sorts.json'),
+    ctx.store.fetch(ctx.path('/homebrew')).catch(() => null)]);
+  return assemblePools(eq || [], it || [], sp || [], hb?.items);
 }
 
 // ------------------------------------------------------------ Générateurs → Marchand
