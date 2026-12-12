@@ -53,7 +53,7 @@ HEROS = """() => { const f = document.querySelector('.couv-heros .couv-fond'); c
   if (!s) return null; const n = parseFloat(getComputedStyle(s).getPropertyValue('--n')); const a = f.getBoundingClientRect(), b = s.getBoundingClientRect();
   const px = b.width / n; const vis = (Math.min(a.right, b.right) - Math.max(a.left, b.left)) / px;
   return { n, px: Math.round(px * 10) / 10, vis: Math.round(vis * 10) / 10, entiere: b.left >= a.left - 1 && b.right <= a.right + 1 && b.top >= a.top - 1 && b.bottom <= a.bottom + 1,
-    bandeau: Math.round(a.height) }; }"""
+    bandeau: Math.round(a.height), inc: !!f.querySelector('svg.couv-inc') }; }"""
 
 ENTETE = """() => { const vis = (e) => e && e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
   const t = document.querySelector('#top .top-t b'); const row = document.querySelector('#top .top-row').getBoundingClientRect();
@@ -99,7 +99,7 @@ def heros(p, cid):
     return p.evaluate(HEROS)
 
 
-@test('premium-finitions : carte héroïque à 56 px par colonne au plus, petite carte entière, grande région cadrée sur au moins 12 colonnes', real=True)
+@test('premium-finitions : carte héroïque à 56 px par colonne au plus, petite carte entière dans sa grille « non levée », grande région cadrée sur au moins 12 colonnes', real=True)
 def t_heros(b):
     cn, pn, cid = open_as(b, 'noah', w=1366, h=900)
     pages = []
@@ -119,6 +119,7 @@ def t_heros(b):
         assert m and m['n'] == 6, m
         assert m['px'] <= 57, f'petite carte : {m["px"]} px par colonne (56 au plus)'
         assert m['entiere'], f'petite carte : entière dans le bandeau ({m})'
+        assert m['inc'], f'petite carte : la grille « non levée » continue autour ({m})'
         clean(pr); assert not manquants, manquants
         assert_clean(pr, 'remy')
         pages.pop().close()
@@ -128,6 +129,7 @@ def t_heros(b):
         assert m and m['n'] == 36, m
         assert m['px'] <= 57, f'grande région : {m["px"]} px par colonne (56 au plus)'
         assert m['vis'] >= 11.5, f'grande région : {m["vis"]} colonnes à l’écran (12 au moins)'
+        assert not m['inc'], 'grande région : elle couvre le bandeau, rien autour'
         # téléphone : même règle
         pr.set_viewport_size({'width': 390, 'height': 844}); settle(pr, 800)
         m = pr.evaluate(HEROS)
@@ -178,3 +180,20 @@ def t_coquille(b):
             assert_clean(p, user)
         finally:
             c.close()
+
+
+@test('premium-finitions : réglages, lien direct vers une section (bandeau des PV en haut) : la navigation interne la désigne', real=True)
+def t_reglages_section(b):
+    c, p, cid = open_as(b, 'remy', w=1366, h=900)
+    try:
+        for sec in ('apparence', 'notifications'):
+            p.evaluate(f"location.hash = '#/c/{cid}/settings/{sec}'")
+            p.wait_for_selector(f'#ou-s-{sec}', timeout=10000); settle(p, 1600)
+            haut = p.evaluate(f"Math.round(document.getElementById('ou-s-{sec}').getBoundingClientRect().top)")
+            assert haut < 260, f'{sec} : section amenée en haut ({haut} px)'
+            cur = p.evaluate("[...document.querySelectorAll('.ou-subnav .ou-navi[aria-current=\"true\"]')].map((e) => e.dataset.id)")
+            assert cur == [sec], f'{sec} : navigation interne sur {cur}'
+        clean(p)
+        assert_clean(p, 'remy')
+    finally:
+        c.close()

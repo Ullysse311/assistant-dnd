@@ -14,9 +14,9 @@ import { app } from '../core/app.js';
 import { mapSvg } from './_carte-render.js';
 import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { projectMapData, decodeMap, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
-import { choisirCarte, cadrage } from './_soir-heros-logic.js';
+import { choisirCarte, cadrage, terreNonLevee } from './_soir-heros-logic.js';
 
-export { choisirCarte, cadrage };
+export { choisirCarte, cadrage, terreNonLevee };
 
 /** Cartes publiées lues pour la carte héroïque (seulement sans image de fond). */
 const listeKey = (ctx) => ctx.path('/entries?type=map&visibility=group&limit=12');
@@ -80,7 +80,7 @@ export function carteHeros(ctx, b) {
   const c = cadrage(m, rq.data?.region || null);
   const e = encreActive();
   const cle = `${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`;
-  const svg = dessin(cle, () => mapSvg(m, { key: 'couv-h', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'couv-svg' }));
+  const svg = dessin(cle, () => (terreNonLevee(m, e) || '') + mapSvg(m, { key: 'couv-h', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
   const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
   return {
     html: svg || '', style: `--ar:${ar};--n:${m.cols || 1};--vis:${c.vis};--px:${c.px};--py:${c.py}${papier(e)}`,
@@ -105,7 +105,7 @@ export function encartCarte(ctx, nom) {
     const l = (m?.labels || []).find((x) => norm(x.text) === n);
     if (!l) continue;
     const e = encreActive();
-    const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, () => mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'couv-svg' }));
+    const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, () => terreNonLevee(m, e) + mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
     const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
     const borne = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
     const style = `--ar:${ar};--n:${m.cols || 1};--px:${borne(l.x / (m.width || 1))};--py:${borne(l.y / (m.height || 1))}${papier(e)}`;

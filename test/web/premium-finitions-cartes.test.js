@@ -50,3 +50,14 @@ test('cartes : sous brouillard, un nom révélé passe par-dessus le brouillard 
   const mj = mapSvg(m, { key: 'b', view: 'full', showGm: true, encre: encreDe('topo', 'jour'), lang: 'fr' });
   assert.ok(mj.indexOf('>Vuval<') > 0 && mj.indexOf('>Cachenard<') > 0);
 });
+
+test('cartes : brouillard « non levé » sans les mots quand on le demande (carte héroïque, encart : un cadrage les couperait)', () => {
+  const m = decodeMap(modelToData(generate({ type: 'hex', cols: 12, rows: 9, seed: 'sans-mots' }), { fog: true }));
+  const e = encreDe('topo', 'jour');
+  assert.equal(e.brouillard?.style, 'non-leve', 'Atlas : le brouillard « non levé »');
+  const avec = mapSvg(m, { key: 'a', view: 'player', showGm: false, encre: e, lang: 'fr' });
+  assert.match(avec, /class="c42-fogtx"[^>]*>non levé</);
+  const sans = mapSvg(m, { key: 'a', view: 'player', showGm: false, encre: e, lang: 'fr', fogTexte: false });
+  assert.doesNotMatch(sans, /c42-fogtx/);
+  assert.match(sans, /<pattern id="a-c42-fog"[^>]*><path class="c42-fogpt"/, 'les points de nivellement restent');
+});

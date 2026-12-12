@@ -610,7 +610,8 @@ export function cellsBorder(m, test) {
  *   sel, cursor (indices), preview ([c0, r0, c1, r1] : pièce en cours), recent ({ id, cells } : fondu du brouillard),
  *   kc ([x, y] en unités de carte : réticule du clavier), attrs (attributs en plus), style (règles embarquées : export),
  *   doors (4.0 : états en jeu des portes d'un plan, board.doors), vie (4.0, immersion-cartes : (encre, clé) →
- *   { svg, style, cls }, calque fixe de la vie de la carte, _carte-vie.js preparerVie) }
+ *   { svg, style, cls }, calque fixe de la vie de la carte, _carte-vie.js preparerVie), fogTexte (4.0 premium : false,
+ *   brouillard sans les mots « non levé », qu'un cadrage couperait) }
  */
 export function mapSvg(m, o = {}) {
   ensureSvgStyle();
@@ -642,7 +643,7 @@ export function mapSvg(m, o = {}) {
   // 4.0 (cartes-v4-2) : sans sol choisi, le sol de l'encre (papier, ardoise, planche ou vélin qui transparaît), puis lavis et quadrillage
   const solMj = o.sol && SOLS.includes(o.sol);
   const apresSol = (solSalles ? `<path class="c4-salle" ${solMj ? `style="fill:url(#${key}-sol)"` : U.solOp < 1 ? `fill-opacity="${U.solOp}"` : ''} d="${solSalles}"/>` : '') + (U && carto === 'donjon' ? U.lavis + U.grille : '');
-  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t, lang: o.lang }) : ''}${U ? U.defs : ''}${BT ? BT.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}${VL ? VL.defs : ''}</defs>`);
+  parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${o.overlay ? '' : papierDefs(key, e, m)}${m.fogOn && o.view === 'player' ? brouillardDefs(key, e, m, { t: o.t, lang: o.lang, texte: o.fogTexte !== false }) : ''}${U ? U.defs : ''}${BT ? BT.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}${VL ? VL.defs : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`, papierDessous(key, e, m));
   if (U) parts.push(U.dessous);
   if (RG) parts.push(RG.fond);

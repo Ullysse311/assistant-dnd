@@ -1,8 +1,9 @@
 /* 4.0 premium (chantier premium-ecrans) : logique pure de la carte héroïque de l'accueil (_soir-heros.js) : choix de la
-   carte publiée et cadrage sur la compagnie. Sans navigateur (test/web/premium-ecrans.test.js). */
+   carte publiée, cadrage sur la compagnie, terre non levée autour d'une petite carte. Sans navigateur (test/web/premium-ecrans.test.js). */
 import { hasGrid, cellCenter, UNKNOWN } from '../../../shared/mapdata.js';
 import { regionOf, projectRegion } from '../../../shared/region.js';
 import { niveauDe } from '../../../shared/atlas.js';
+import { varsEncre } from '../../../shared/encres.js';
 
 export const RANG = { region: 0, world: 1 };
 
@@ -45,3 +46,31 @@ export function cadrage(m, region) {
   return n ? { px: borne(sx / n / W), py: borne(sy / n / H), compagnie: false, vis } : { px: 0.5, py: 0.5, compagnie: false, vis };
 }
 
+const r1 = (v) => String(Math.round(v * 10) / 10);
+/**
+ * Terre non levée (4.0 premium) : autour d'une petite carte de cases hexagonales, la grille continue, très pâle, jusqu'au
+ * bord du cadre ; la carte se pose dans une feuille d'atlas au lieu d'un rectangle de papier vide. Même géométrie que la
+ * carte (shared/mapdata.js cellCenter : « odd-q » à plats, « odd-r » à pointes), trois côtés par case (aucun trait doublé).
+ * Dessin à part (sous la carte, hors de son masque de bord fondu) : SVG, ou '' (grande carte, quadrillage carré). Il porte
+ * son placement par rapport à la carte, suivi en CSS (--ix, --iy : coin ; --iw, --ih : taille ; --icx, --icy : centre).
+ */
+export function terreNonLevee(m, e) {
+  if (!m || m.kind !== 'hex' || !(m.cols <= 30) || !(m.width > 0) || !(m.height > 0)) return '';
+  const s = m.cell, S3 = Math.sqrt(3), plat = m.orient === 'flat';
+  const ec = Math.max(4, Math.ceil((40 - m.cols) / 2)), er = Math.max(3, Math.ceil((16 - m.rows) / 2));
+  const centre = (c, r) => (plat ? [m.ox + s * (1 + 1.5 * c), m.oy + s * S3 * (r + 0.5 + 0.5 * (c & 1))] : [m.ox + s * S3 * (c + 0.5 + 0.5 * (r & 1)), m.oy + s * (1 + 1.5 * r)]);
+  const coins = plat ? [3, 4, 5, 0] : [2, 3, 4, 5];
+  const dec = plat ? 0 : 30;
+  let d = '';
+  for (let r = -er; r < m.rows + er; r++) {
+    for (let c = -ec; c < m.cols + ec; c++) {
+      const [x, y] = centre(c, r);
+      coins.forEach((k, j) => { const a = (Math.PI / 180) * (60 * k + dec); d += `${j ? 'L' : 'M'}${r1(x + s * Math.cos(a))} ${r1(y + s * Math.sin(a))}`; });
+    }
+  }
+  const [x0, y0] = centre(-ec, -er), [x1, y1] = centre(m.cols + ec - 1, m.rows + er - 1);
+  const minX = x0 - s * 1.2, minY = y0 - s * 1.2, VW = x1 + s * 1.2 - minX, VH = y1 + s * 1.2 - minY;
+  const q = (v) => Math.round(v * 10000) / 10000;
+  const style = `--ix:${q(minX / m.width)};--iy:${q(minY / m.height)};--iw:${q(VW / m.width)};--ih:${q(VH / m.height)};--icx:${q(((m.width / 2 - minX) / VW) * 100)}%;--icy:${q(((m.height / 2 - minY) / VH) * 100)}%`;
+  return `<svg class="couv-inc" style="${varsEncre(e)};${style}" viewBox="${r1(minX)} ${r1(minY)} ${r1(VW)} ${r1(VH)}" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path fill="none" stroke="var(--ct-ink)" stroke-linejoin="round" stroke-width="${r1(s * 0.03)}" d="${d}"/></svg>`;
+}

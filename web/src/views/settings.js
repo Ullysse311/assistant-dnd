@@ -758,8 +758,12 @@ function installSpy() {
       raf = 0;
       const secs = Array.from(document.querySelectorAll('.view-settings .ou-sec'));
       if (!secs.length) return;
+      // 4.0 premium : une section amenée en haut s'arrête sous la marge de défilement de la page (coquille : bandeau des PV,
+      // scroll-padding-top) plus la sienne (scroll-margin-top) ; un seuil fixe de 140 px désignait encore la précédente
+      const marge = (el) => parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      const seuil = (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) + marge(secs[0]) + 48;
       let cur = secs[0];
-      for (const el of secs) if (el.getBoundingClientRect().top < 140) cur = el;
+      for (const el of secs) if (el.getBoundingClientRect().top < Math.max(140, seuil)) cur = el;
       if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) cur = secs[secs.length - 1];
       const id = cur.dataset.sec;
       const ui = app.ctx().ui;

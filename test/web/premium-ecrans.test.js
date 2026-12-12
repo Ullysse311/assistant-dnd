@@ -4,8 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generate, modelToData } from '../../shared/mapgen.js';
-import { decodeMap, cellCenter, cellDistance } from '../../shared/mapdata.js';
-import { choisirCarte, cadrage } from '../../web/src/views/_soir-heros-logic.js';
+import { decodeMap, cellCenter, cellCorners, cellDistance } from '../../shared/mapdata.js';
+import { encreDe } from '../../shared/encres.js';
+import { choisirCarte, cadrage, terreNonLevee } from '../../web/src/views/_soir-heros-logic.js';
 
 const region = (seed = 'pe', fog = null) => {
   const g = generate({ type: 'hex', cols: 24, rows: 16, seed, density: 0.5 });
@@ -56,4 +57,32 @@ test('carte héroïque : cadrage sur la compagnie seulement si sa case est rév�
   libre.fogOn = false;
   const c3 = cadrage(libre, null);
   assert.deepEqual([c3.px, c3.py, c3.compagnie, c3.vis], [0.5, 0.5, false, 36]);
+});
+
+test('terre non levée : autour d’une petite carte de cases hexagonales seulement, grille alignée sur celle de la carte', () => {
+  const e = encreDe('topo', 'jour');
+  for (const orient of ['flat', 'pointy']) {
+    const g = generate({ type: 'hex', cols: 6, rows: 5, seed: 'pe-inc', density: 0.5 });
+    const m = decodeMap({ ...modelToData(g), grid: { ...modelToData(g).grid, orient } });
+    assert.equal(m.orient, orient);
+    const svg = terreNonLevee(m, e);
+    assert.match(svg, /^<svg class="couv-inc" /);
+    assert.match(svg, /aria-hidden="true"/);
+    assert.match(svg, /--ct-ink:/, 'les variables de l’encre (couleur du trait)');
+    // placement relatif à la carte : coin avant elle, taille plus grande qu'elle, centre de la carte dedans
+    const v = (k) => parseFloat(svg.match(new RegExp(`--${k}:(-?[\\d.]+)`))[1]);
+    assert.ok(v('ix') < 0 && v('iy') < 0, 'la grille commence avant la carte');
+    assert.ok(v('iw') > 3 && v('ih') > 1.5, 'et la dépasse largement');
+    assert.ok(v('icx') > 0 && v('icx') < 100 && v('icy') > 0 && v('icy') < 100);
+    // un sommet de chaque case de la carte est un sommet de la grille (même géométrie)
+    const r1 = (x) => String(Math.round(x * 10) / 10);
+    for (const i of [0, 7, m.n - 1]) {
+      const pts = cellCorners(m, i).map(([x, y]) => `${r1(x)} ${r1(y)}`);
+      assert.ok(pts.some((p) => svg.includes(p)), `${orient} : case ${i} alignée`);
+    }
+  }
+  const grande = decodeMap(modelToData(generate({ type: 'hex', cols: 36, rows: 27, seed: 'pe-inc2', density: 0.5 })));
+  assert.equal(terreNonLevee(grande, e), '', 'une grande carte couvre le bandeau : rien autour');
+  assert.equal(terreNonLevee({ kind: 'square', cols: 6, rows: 5, width: 10, height: 10 }, e), '', 'quadrillage carré : rien');
+  assert.equal(terreNonLevee(null, e), '');
 });

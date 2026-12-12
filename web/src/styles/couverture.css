@@ -66,6 +66,13 @@
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent), linear-gradient(180deg, transparent, #000 var(--fh), #000 calc(100% - var(--fb)), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 var(--fg), #000 calc(100% - var(--fd)), transparent), linear-gradient(180deg, transparent, #000 var(--fh), #000 calc(100% - var(--fb)), transparent);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
+/* 4.0 premium : terre non levée autour d'une petite carte (_soir-heros.js terreNonLevee) : la grille continue, pâle, sous
+   la carte (son bord fondu la laisse paraître) et s'efface vers le bord du cadre ; la carte se pose dans une feuille d'atlas */
+.couv-fond > .couv-inc { position: absolute; max-width: none; pointer-events: none; stroke-opacity: .15;
+  left: calc(var(--l) + var(--ix) * var(--lw)); top: calc(var(--h) + var(--iy) * var(--lh));
+  width: calc(var(--iw) * var(--lw)); height: calc(var(--ih) * var(--lh));
+  -webkit-mask-image: radial-gradient(ellipse 58cqw 95cqh at var(--icx) var(--icy), #000 35%, transparent);
+  mask-image: radial-gradient(ellipse 58cqw 95cqh at var(--icx) var(--icy), #000 35%, transparent); }
 .couv-fond > .couv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transform: scale(1.02); }
 /* la grille des hexagones s'efface (la carte reste lisible comme une image ; elle se lit en entier dans Cartes) */
 .couv-svg .c4-hexg { stroke-opacity: .45; }

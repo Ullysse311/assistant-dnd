@@ -22,6 +22,8 @@ export function brouillardDefs(key, e, m, o = {}) {
   if (st === 'non-leve') {
     // feuille non levée : « non levé » en italique, en quinconce, et de rares points de nivellement
     const W = U * 9, H = U * 6, txt = echap(o.t ? o.t('c42.fog.nonleve') : o.lang === 'en' ? 'unsurveyed' : 'non levé');
+    // 4.0 premium : sans les mots (o.texte === false : carte héroïque, encart du wiki), qu'un cadrage couperait au bord
+    if (o.texte === false) return `<pattern id="${id}" width="${f(W)}" height="${f(H)}" patternUnits="userSpaceOnUse"><path class="c42-fogpt" d="M${f(U * 3.6)} ${f(U * 3.1)}h${f(U * 0.12)}M${f(U * 8.1)} ${f(U * 1.2)}h${f(U * 0.12)}M${f(U * 1.4)} ${f(U * 5.2)}h${f(U * 0.12)}"/></pattern>`;
     return `<pattern id="${id}" width="${f(W)}" height="${f(H)}" patternUnits="userSpaceOnUse"><text class="c42-fogtx" x="${f(U * 0.7)}" y="${f(U * 1.8)}" font-size="${f(U * 0.6)}">${txt}</text><text class="c42-fogtx" x="${f(U * 5.2)}" y="${f(U * 4.8)}" font-size="${f(U * 0.6)}">${txt}</text><path class="c42-fogpt" d="M${f(U * 3.6)} ${f(U * 3.1)}h${f(U * 0.12)}M${f(U * 8.1)} ${f(U * 1.2)}h${f(U * 0.12)}"/></pattern>`;
   }
   if (st === 'ardoise') {
