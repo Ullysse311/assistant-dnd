@@ -61,7 +61,7 @@ test('registre : Topo active par défaut ; les apparences « à venir » existen
   // 4.0 (apparences-a) : Taille-douce et Codex rejoignent Topo ; Topo reste la première proposée
   const actives = apparencesActives().map((a) => a.id);
   assert.equal(actives[0], 'topo');
-  for (const id of ['topo', 'taille-douce', 'codex']) assert.ok(actives.includes(id), `${id} active`);
+  for (const id of ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']) assert.ok(actives.includes(id), `${id} active`);
   for (const id of ['enseigne', 'carnet', 'taille-douce', 'codex']) assert.ok(APPARENCES.find((x) => x.id === id), id);
   for (const a of APPARENCES.filter((x) => x.etat !== 'active')) {
     assert.equal(a.etat, 'a-venir');

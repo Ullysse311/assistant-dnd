@@ -30,6 +30,17 @@ export function couleursCss(app) {
       out.push(bloc(`${sel}${m}[data-accent="${ac.id}"]`, diff));
     }
   }
+  // 4.0 (apparences-b) : sélecteurs qui gardent les couleurs de nuit en mode jour (cadre de bois, ardoises de L'Enseigne)
+  if (app.scopesNuit?.length) {
+    const sc = `:is(${app.scopesNuit.join(', ')})`;
+    const base = rolesDe(app.id, 'nuit', app.accents[0].id);
+    out.push(bloc(`${sel}:not([data-mode="nuit"]) ${sc}`, base));
+    for (const ac of app.accents.slice(1)) {
+      const r = rolesDe(app.id, 'nuit', ac.id);
+      const diff = Object.fromEntries(Object.entries(r).filter(([k, v]) => base[k] !== v));
+      out.push(bloc(`${sel}:not([data-mode="nuit"])[data-accent="${ac.id}"] ${sc}`, diff));
+    }
+  }
   return out.join('\n');
 }
 /** Contenu attendu du fichier de jetons (bloc des couleurs remplacé). */

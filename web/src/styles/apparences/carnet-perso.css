@@ -1,0 +1,197 @@
+/* Apparence « Carnet de rôdeur » : feuille de personnalité, chargée à la demande avec l'apparence (core/theme.js).
+   Le carnet de terrain d'un rôdeur-naturaliste : les blocs sont des fiches de spécimen (trait d'encre repassé à la main),
+   les titres sont écrits à la main, le lavis d'aquarelle est derrière les pictogrammes et les portraits seulement (jamais
+   derrière le texte), les images épinglées tiennent par du ruban adhésif, le carnet de notes est quadrillé, les onglets
+   sont des marque-pages de carton.
+   Matière (data-matiere) : 0 aucune ; 1 trait d'encre, onglets, quadrillé du carnet ; 2 (par défaut) + lavis, ruban, grain du papier, fougères ;
+   3 + papier quadrillé aussi sous les blocs héroïques.
+   Écritures sobres (data-ecritures="sobres") : les titres manuscrits passent en Ysabeau Office.
+   Gestes : critique = une tache de couleur fleurit ; échec = l'encre bave ; horloge = le dernier palier se déroule en crosse de fougère ;
+   mouvement « se pose » (le résultat des dés se pose de travers, à peine).
+   Couleurs : jetons seulement (carnet.css) ; les formes (tache, trait) sont des masques. */
+[data-apparence="carnet"] {
+  /* tache de lavis : bord irrégulier et bord humide (plus foncé), dessinée une fois ; sert de masque */
+  --forme-lavis: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><filter id='h' x='-20%25' y='-20%25' width='140%25' height='140%25'><feTurbulence type='fractalNoise' baseFrequency='.03' numOctaves='2' seed='8'/><feDisplacementMap in='SourceGraphic' scale='14'/><feGaussianBlur stdDeviation='.7'/></filter><g filter='url(%23h)'><path d='M50 9C70 8 90 24 91 47S77 90 52 91 10 80 9 52 28 10 50 9Z' fill='%23000' fill-opacity='.55' stroke='%23000' stroke-opacity='.95' stroke-width='3'/></g></svg>");
+  /* état vide : une fronde de fougère (masque) */
+  --picto-vide: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M24 44C24 30 23 18 26 6'/><path d='M24.5 14c-4-.5-7-2.5-8.5-6M25 14c3.5-1 6-3 7-6.5M24.3 22c-5.5-.5-10-3.5-12-8M24.6 22c5-1 9.5-4 11.5-8.5M24.1 30c-6.5-.5-11.5-4-13.5-9M24.3 30c6-1 11-4.5 13-9.5M24 38c-5.5 0-10-2.5-12-6.5M24 38c5.5-.5 9.5-3 11.5-7'/></svg>");
+  /* bout de ruban adhésif (ornement du bloc héroïque) */
+  --forme-ruban: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 28' preserveAspectRatio='none'><path d='M3 6L97 0 95.5 6.5 99 12.5 95.5 18.5 98 23 2 28 5 22 1 16.5 4.5 11Z'/></svg>");
+  /* trait de soulignement à la plume */
+  --forme-trait: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 3.6C18 2.4 33 4.2 52 3S88 2.2 119 3.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/></svg>");
+}
+
+/* ------------------------------------------------------------ typographie : titres à la main */
+[data-apparence="carnet"] :is(h1, h2, .card-h h2, .view-h h1, .couv h1, .top-t b) { font-variation-settings: var(--main-axes); letter-spacing: 0; }
+[data-apparence="carnet"] .top-t b { font-family: var(--police-titre); font-weight: 600; }
+[data-apparence="carnet"] :is(.view-h h1, .couv h1) { font-weight: 600; }
+[data-apparence="carnet"][data-ecritures="sobres"] { --police-titre: var(--police-sobre); --titre-graisse: 700; }
+[data-apparence="carnet"][data-ecritures="sobres"] :is(h1, h2, .card-h h2, .view-h h1, .couv h1, .top-t b) { font-variation-settings: normal; font-weight: 700; }
+/* icônes d'interface au trait fin, comme à la plume */
+[data-apparence="carnet"] .ic { stroke-width: 1.6; }
+/* noms savants, citations : l'italique d'Ysabeau */
+[data-apparence="carnet"] :is(.wk-summary, .couv-cit p) { font-style: italic; }
+
+/* ------------------------------------------------------------ traitements de bloc (contrat commun : traitements.css)
+   Héros : une fiche de spécimen (papier clair, trait d'encre repassé à la main, un bout de ruban en tête : l'ornement du
+   héros, matière 2 et 3). Section : pas de boîte, un titre manuscrit sur un trait d'encre. Accessoire : un cadre tracé au
+   crayon (tirets), sans fond. Portrait généré : une étiquette de spécimen, lavis de la couleur du joueur derrière les
+   initiales manuscrites. */
+[data-apparence="carnet"] {
+  --heros-fond: var(--surface);
+  --heros-bord: 1.5px solid var(--trait);
+  --heros-rayon: var(--r-1);
+  --heros-ombre: var(--elev-1);
+  --heros-chiffre-graisse: 600;
+  --heros-ornement: var(--forme-ruban);
+  --heros-ornement-couleur: var(--ruban);
+  --heros-ornement-opacite: 1;
+  --heros-ornement-taille: 104px 26px;
+  --heros-ornement-position: center top -4px;
+  --section-filet: 1.5px solid var(--trait);
+  --section-filet-ecart: var(--esp-1);
+  --accessoire-fond: transparent;
+  --accessoire-bord: 1px dashed var(--bord-2);
+  --accessoire-rayon: var(--r-1);
+  --bande-sep: 1px dashed var(--bord-2);
+  --portrait-forme: var(--r-1);
+  --portrait-trait: inset 0 0 0 1px var(--trait);
+  --portrait-ornement: var(--forme-lavis);
+  --portrait-ornement-opacite: .9;
+  --portrait-police: var(--police-titre);
+  --portrait-graisse: 600;
+  --portrait-emb-couleur: var(--texte-2);
+}
+/* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
+[data-apparence="carnet"] .pt-genere { --portrait-fond: var(--surface); --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis)); }
+[data-apparence="carnet"] .card { border-color: var(--trait); }
+/* la fiche de spécimen : un second trait d'encre, repassé à la main et un peu de travers, dans le bloc héroïque */
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head) { position: relative; }
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head)::before {
+  content: ""; position: absolute; inset: 3px 2px 2px 3px; border: 1px solid var(--trait); border-radius: 3px 2px 4px 2px;
+  pointer-events: none; transform: rotate(-.15deg);
+}
+/* matière 3 : le papier quadrillé passe aussi sous les blocs héroïques */
+[data-apparence="carnet"][data-matiere="3"] .card.heros {
+  background-image: linear-gradient(var(--quadrillage) 1px, #0000 1px), linear-gradient(90deg, var(--quadrillage) 1px, #0000 1px);
+  background-size: 19px 19px; background-position: -1px -1px;
+}
+
+/* ------------------------------------------------------------ carnet de notes : papier quadrillé (5 mm) */
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.esp-note, .esp-composer) {
+  background-image: linear-gradient(var(--quadrillage) 1px, #0000 1px), linear-gradient(90deg, var(--quadrillage) 1px, #0000 1px);
+  background-size: 19px 19px; background-position: -1px -1px;
+}
+
+/* ------------------------------------------------------------ lavis d'aquarelle : derrière les pictogrammes et portraits */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.vis-thumb:not(.vis-img), .wk-portrait.wk-noimg) {
+  position: relative; isolation: isolate; overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--texte);
+}
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.vis-thumb:not(.vis-img), .wk-portrait.wk-noimg)::before {
+  content: ""; position: absolute; inset: -8%; z-index: -1; pointer-events: none; background: var(--lavis);
+  mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
+}
+/* le portrait du personnage (en-tête de la fiche) : une fiche de spécimen scotchée, posée de travers sur une tache de
+   lavis, comme une planche de naturaliste (les personnes restent rondes partout ailleurs) */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt { isolation: isolate; }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt:not(:has(.pt-genere))::before {
+  content: ""; position: absolute; inset: -20% -34% -6% -22%; z-index: -1; pointer-events: none; background: var(--lavis);
+  mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
+}
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt .pt { border-radius: var(--r-1); transform: rotate(-2.5deg); --pt-e: 6px; --pt-metal: var(--surface); }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt .pt::before { box-shadow: inset 0 0 0 1px var(--trait), var(--elev-1); }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt::after {
+  content: ""; position: absolute; top: -10px; left: 50%; width: 46px; height: 14px; margin-left: -23px; z-index: 2; pointer-events: none;
+  background: var(--ruban); box-shadow: 0 0 0 1px var(--ruban-bord); transform: rotate(4deg);
+}
+/* images épinglées (portrait d'une entrée, image d'un visuel) : deux coins de ruban adhésif */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img)) { position: relative; overflow: visible; box-shadow: var(--elev-1); }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::before,
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::after {
+  content: ""; position: absolute; top: -6px; width: 40px; height: 14px; pointer-events: none; z-index: 1;
+  background: var(--ruban); box-shadow: 0 0 0 1px var(--ruban-bord);
+}
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::before { left: -12px; transform: rotate(-38deg); }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.wk-portrait.lg:not(.wk-noimg), .vis-frame:has(img))::after { right: -12px; transform: rotate(38deg); }
+/* créature découverte : sa fiche (statistiques visibles : révélées par le MJ, ou toujours visibles) s'épingle d'un bout de
+   ruban, dans les Règles comme dans le bestiaire du wiki, où elle se pose à l'ouverture ; cachée (cadenas), pas de ruban */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock)) { position: relative; overflow: visible; }
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-srd-stats:has(.ou-statblock) {
+  box-sizing: border-box; margin-top: var(--esp-3); padding: var(--esp-5) var(--esp-4) var(--esp-4); border: 1.5px solid var(--trait); border-radius: var(--r-2);
+  background: var(--surface); box-shadow: var(--elev-1); animation: carnet-epingle var(--dur-3) var(--courbe-sortie) both;
+}
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock))::after {
+  content: ""; position: absolute; top: -11px; left: 50%; width: 96px; height: 24px; margin-left: -48px; z-index: 2; pointer-events: none;
+  background: color-mix(in oklab, var(--ruban) 78%, var(--marque)); transform: rotate(-3deg);
+  mask: var(--forme-ruban) center / 100% 100% no-repeat; -webkit-mask: var(--forme-ruban) center / 100% 100% no-repeat;
+}
+@keyframes carnet-epingle { from { transform: translateY(-8px) rotate(-1.5deg); opacity: .4; } to { transform: none; opacity: 1; } }
+/* étiquette de spécimen : la ligne d'auteur et de date sous le titre d'une entrée */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-head .wk-by {
+  display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--esp-2); margin-top: var(--esp-2); padding: 2px var(--esp-3) 2px var(--esp-5);
+  border: 1px solid var(--trait); border-radius: var(--r-1); background: var(--surface); color: var(--texte-2); font-size: var(--t-xs);
+  background-image: radial-gradient(circle at var(--esp-3) 50%, var(--fond) 0 3px, var(--trait) 3.5px 4px, #0000 4.5px);
+}
+
+/* ------------------------------------------------------------ onglets : marque-pages de carton */
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.stab.on, .ptab[aria-selected="true"]) {
+  background: var(--surface); border-radius: var(--r-onglet) var(--r-onglet) 0 0; box-shadow: inset 1px 1px 0 var(--trait), inset -1px 0 0 var(--trait);
+}
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.stab.on, .ptab[aria-selected="true"])::after { left: var(--esp-2); right: var(--esp-2); height: 2px; background: var(--marque); }
+/* titre d'écran : un trait de plume sous le titre (matière 1 et plus) */
+[data-apparence="carnet"]:not([data-matiere="0"]) .view-h h1::after {
+  content: ""; display: block; width: min(160px, 60%); height: 6px; margin-top: var(--esp-1); background: var(--marque);
+  mask: var(--forme-trait) left center / 100% 100% no-repeat; -webkit-mask: var(--forme-trait) left center / 100% 100% no-repeat;
+}
+
+/* ------------------------------------------------------------ papier (matière 2 et 3) : grain d'aquarelle le jour, taches de lumière du sous-bois la nuit */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--sous-bois), var(--papier), var(--fond); background-size: auto, 300px 300px, auto; }
+/* couverture de l'accueil : trois frondes de fougère à l'encre, en haut à droite, derrière le texte (matière 2 et 3) */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .couv-fond::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
+  mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat;
+}
+/* titres de page : la main est plus large qu'une capitale d'imprimerie : un cran plus petit au téléphone, coupés en syllabes */
+[data-apparence="carnet"] { --t-titre-page: var(--t-2xl); }
+@media (min-width: 900px) { [data-apparence="carnet"] { --t-titre-page: var(--t-3xl); } }
+[data-apparence="carnet"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
+
+/* ------------------------------------------------------------ gestes signature */
+/* « se pose » : le résultat des dés se pose, et reste à peine de travers */
+[data-apparence="carnet"] .dz-card.dz-landed { animation: carnet-pose var(--dur-3) var(--courbe-sortie) both; }
+@keyframes carnet-pose { from { transform: translateY(-10px) rotate(calc(-2 * var(--pose-angle))); opacity: .3; } to { transform: rotate(var(--pose-angle)); opacity: 1; } }
+/* critique : une tache de couleur fleurit derrière le résultat */
+[data-apparence="carnet"] .dz-card.dz-crit { position: relative; isolation: isolate; border-color: var(--marque); box-shadow: 0 0 0 2px var(--marque), var(--elev-3); }
+[data-apparence="carnet"] .dz-card.dz-crit::before {
+  content: ""; position: absolute; inset: -12% -6%; z-index: -1; pointer-events: none; background: var(--tache);
+  mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
+  animation: carnet-fleurit 700ms var(--courbe-sortie) var(--dur-2) both;
+}
+@keyframes carnet-fleurit { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* écran Dés : derrière le chiffre d'un critique, la tache de couleur a fleuri ; un échec critique a fait baver l'encre */
+[data-apparence="carnet"] .so-result.crit .so-total { position: relative; isolation: isolate; }
+[data-apparence="carnet"] .so-result.crit .so-total::before {
+  content: ""; position: absolute; inset: -28% -42%; z-index: -1; pointer-events: none; background: var(--tache);
+  mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
+}
+[data-apparence="carnet"] .so-result.fumble .so-total { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); }
+/* contrat commun : le grand chiffre du résultat (Dés, fiche, carte animée) */
+[data-apparence="carnet"] [data-geste="critique"].geste-joue .geste-chiffre { animation: carnet-encre-fleurit 700ms var(--courbe-sortie) both; }
+@keyframes carnet-encre-fleurit { from { text-shadow: 0 0 0 #0000; } 50% { text-shadow: 0 0 14px var(--tache), 0 0 4px var(--tache); } to { text-shadow: 0 0 8px var(--tache); } }
+[data-apparence="carnet"] [data-geste="echec"].geste-joue .geste-chiffre { animation: carnet-bave 900ms ease-out both; }
+/* échec : l'encre bave autour du chiffre */
+[data-apparence="carnet"] .dz-card.dz-fumble { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), var(--elev-3); }
+[data-apparence="carnet"] .dz-card.dz-fumble .dz-num { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); animation: carnet-bave 900ms ease-out var(--dur-2) both; }
+@keyframes carnet-bave { from { text-shadow: 0 0 0 #0000, 0 0 0 #0000; } to { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); } }
+/* horloge : une fougère qui se déroule, segment par segment (vert de sous-bois, trait d'encre) */
+[data-apparence="carnet"] .clk .clk-on { fill: var(--pv); stroke: var(--surface); }
+/* le dernier palier rempli se déroule comme une crosse de fougère */
+[data-apparence="carnet"] .clk .clk-on:not(:has(+ .clk-on)) { transform-box: view-box; transform-origin: 50% 50%; animation: carnet-crosse 900ms var(--courbe-sortie) both; }
+@keyframes carnet-crosse { from { transform: rotate(-60deg) scale(.35); opacity: 0; } to { transform: none; opacity: 1; } }
+[data-apparence="carnet"] .clk .clk-off { fill: var(--surface-2); stroke: var(--trait); }
+[data-apparence="carnet"] .clk .clk-line { stroke: var(--texte); }
+/* mouvement réduit : fondus seulement */
+@media (prefers-reduced-motion: reduce) {
+  [data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats), [data-apparence="carnet"] .dz-card::before { animation: none !important; }
+}
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre, .wk-srd-stats),
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] .dz-card::before { animation: none !important; }

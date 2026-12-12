@@ -123,9 +123,11 @@ PAIRS += [('--texte', '--fond', 7.0), ('--texte', '--surface', 7.0), ('--texte-2
           ('--action-texte', '--surface', TEXT), ('--sur-action', '--action', TEXT), ('--danger', '--surface', TEXT), ('--marque', '--surface', UI)]
 
 
-# 4.0 (apparences-a) : Taille-douce et Codex mesurées de même (chacune posée sur la page, avec ses six couleurs d'action)
+# 4.0 (apparences-a, apparences-b) : Taille-douce, Codex, L'Enseigne et Carnet de rôdeur mesurées de même
 AUTRES = {'taille-douce': ('encre', 'prusse', 'vert-de-gris', 'sepia', 'eveque', 'bistre'),
-          'codex': ('lapis', 'vert-de-gris', 'pourpre', 'sinople', 'azurite', 'bistre')}
+          'codex': ('lapis', 'vert-de-gris', 'pourpre', 'sinople', 'azurite', 'bistre'),
+          'enseigne': ('laiton', 'cuivre', 'etain', 'vert-de-gris', 'bouteille', 'prunelle'),
+          'carnet': ('mousse', 'riviere', 'lichen', 'myrtille', 'ecorce', 'bruyere')}
 
 
 def contrast_failures(p, night=False, liste=None):

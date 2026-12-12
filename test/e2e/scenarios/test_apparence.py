@@ -3,6 +3,10 @@
 - Seules les apparences actives sont proposées (Topo, et depuis apparences-a Taille-douce et Codex) ; les « à venir »
   n'apparaissent pas ; chaque vignette de choix montre déjà les couleurs de son apparence.
 - Choisir Taille-douce puis Codex : attributs, polices, motifs de hachure, accents propres ; gardé après rechargement.
+- L'Enseigne (apparences-b) : cadre de bois aux couleurs de nuit même de jour, ardoises des listes de jeu (quêtes) écrites à
+  la craie, plaque de laiton du nom, affiche en bois pour les titres ; écritures sobres ; aperçus chargés dans les réglages.
+- Carnet de rôdeur (apparences-b) : titres à la main (Shantell Sans), fiches de spécimen au trait d'encre, lavis derrière
+  le portrait, marque-pages ; écritures sobres (Ysabeau Office).
 - Jour, nuit, appareil : data-mode sur <html> suit le choix, et le mode de l'appareil en « Comme l'appareil ».
 - Couleur des actions, matière, densité, contraste : attributs de <html>, couleur d'action effectivement changée.
 - Aperçu vivant : un extrait de fiche et de carte de jour et de nuit, avec les choix.
@@ -36,7 +40,7 @@ def t_apparence_choix(b):
         p.errors.clear()  # le 401 attendu de /api/me avant la connexion
         ouvrir(p)
         noms = p.eval_on_selector_all('.ap-carte-choix input', 'els => els.map((e) => e.value)')
-        assert {'topo', 'taille-douce', 'codex'} <= set(noms), noms
+        assert {'topo', 'taille-douce', 'codex', 'enseigne', 'carnet'} <= set(noms), noms
         assert set(noms) <= {'topo', 'enseigne', 'carnet', 'taille-douce', 'codex'}, noms
         assert noms.count('topo') == 2, 'une carte par apparence, pour le jour et pour la nuit'
         # les vignettes portent les couleurs de leur apparence (feuilles préchargées) : Codex n'a pas le fond de Topo
@@ -176,3 +180,338 @@ def t_apparence_nouvelles(b):
         p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
         p.wait_for_timeout(800)
         ctx.close()
+
+
+def couleur(p, sel, prop='backgroundColor', pseudo=None):
+    return p.evaluate("([s, k, ps]) => { const e = document.querySelector(s); return e ? getComputedStyle(e, ps)[k] : null; }", [sel, prop, pseudo])
+
+
+# une police est servie et chargée (Shantell Sans est déclarée par les deux apparences : une de ses faces suffit)
+CHARGEES = "(fams) => fams.every((f) => [...document.fonts].some((x) => x.family.replace(/[\"']/g, '') === f && x.status === 'loaded'))"
+
+
+def lum(c):
+    """Somme des trois composantes (0 à 765) d'une couleur calculée : rgb(r, g, b) ou color(srgb r g b) (0 à 1)."""
+    if c.startswith('color(srgb'):
+        return sum(float(x) * 255 for x in c[len('color(srgb'):c.index(')')].replace('/', ' ').split()[:3])
+    v = [float(x) for x in c[c.index('(') + 1:c.index(')')].replace('/', ',').split(',')[:3]]
+    return sum(v)
+
+
+@test('apparence : L’Enseigne, cadre de bois et ardoises (jour et nuit), plaques, craie et écritures sobres', real=True)
+def t_apparence_enseigne(b):
+    for w in (390, 1366):
+        ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+        login(p, 'remy')
+        p.errors.clear()  # le 401 attendu de /api/me avant la connexion
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            cid = ouvrir(p)
+            # aperçus : les jetons de chaque apparence sont chargés (vignettes colorées, pas transparentes)
+            p.wait_for_function("() => getComputedStyle(document.querySelector('.ap-vignette[data-apparence=\"enseigne\"]')).backgroundColor !== 'rgba(0, 0, 0, 0)'", timeout=8000)
+            # la balise rouge de Topo ne déteint pas sur les vignettes des autres apparences
+            bal = p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", 'topo')
+            for a in ('enseigne', 'carnet'):
+                assert p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", a) != bal, a
+            p.click('.ap-carte-choix[data-key="ap-jour-enseigne"]'); settle(p, 300)
+            p.click('.ap-carte-choix[data-key="ap-nuit-enseigne"]'); settle(p, 300)
+            p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
+            p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
+            a = attrs(p)
+            assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'laiton' and a['matiere'] == '2', a
+            assert len(p.query_selector_all('.ap-accent input')) == 6
+            # les crans de matière et les aides sont ceux de l'apparence (pas le balisage de Topo)
+            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="1"])').strip() == 'Cadre'
+            aides = p.evaluate("() => [...document.querySelectorAll('.hint')].map((h) => h.textContent).join(' ')")
+            assert 'Clous et chandelles' in aides, aides
+            assert 'balisage' not in p.evaluate("() => [...document.querySelectorAll('.hint, label.check small')].map((h) => h.textContent).join(' ')").lower()
+            assert 'La craie des ardoises' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
+            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000); settle(p, 300)
+            shot(p, f'apparence_enseigne_reglages_{w}')
+            # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
+            assert lum(couleur(p, 'body', 'color')) < 200, 'texte de jour foncé'
+            assert lum(couleur(p, '.top', 'color')) > 500, 'texte du cadre clair (couleurs de nuit)'
+            assert lum(couleur(p, '.top')) < 200, 'cadre en bois sombre'
+            assert 'Bitter' in couleur(p, 'body', 'fontFamily')
+            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000)
+            # quêtes : chaque colonne est une ardoise encadrée de bois, titre à la craie
+            go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 400)
+            assert lum(couleur(p, '.wk-col')) < 200, 'ardoise sombre de jour'
+            assert couleur(p, '.wk-col', 'borderTopWidth') == '8px', 'cadre de l’ardoise'
+            assert 'Shantell Sans' in couleur(p, '.wk-colh', 'fontFamily'), 'titre à la craie'
+            assert 'Holtwood One SC' in couleur(p, '.view-h h1', 'fontFamily'), 'titre de page en affiche'
+            assert 'Holtwood' not in couleur(p, '.btn', 'fontFamily'), 'jamais sur les boutons'
+            no_overflow(p, f'enseigne quêtes {w}')
+            shot(p, f'apparence_enseigne_quetes_{w}')
+            # fiche : le nom sur une plaque de laiton
+            go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 300)
+            assert couleur(p, '.perso-h h1') != 'rgba(0, 0, 0, 0)', 'plaque du nom'
+            # écritures sobres : la craie passe en Bitter ; la nuit, la page entière prend le bois sombre
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit'}); settle(p, 500)
+            go(p, f'#/c/{cid}/quetes'); p.wait_for_selector('.wk-col', timeout=10000); settle(p, 300)
+            assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
+            assert 'Shantell' not in couleur(p, '.wk-colh', 'fontFamily'), 'écritures sobres'
+            assert lum(couleur(p, 'body', 'color')) > 500, 'texte de nuit clair'
+            no_overflow(p, f'enseigne nuit {w}')
+            shot(p, f'apparence_enseigne_nuit_{w}')
+            assert_clean(p, f'enseigne {w}')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(800)
+            ctx.close()
+
+
+@test('apparence : Carnet de rôdeur, titres à la main, fiches de spécimen, lavis du portrait, écritures sobres', real=True)
+def t_apparence_carnet(b):
+    for w in (390, 1366):
+        ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+        login(p, 'remy')
+        p.errors.clear()  # le 401 attendu de /api/me avant la connexion
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            cid = ouvrir(p)
+            p.click('.ap-carte-choix[data-key="ap-jour-carnet"]'); settle(p, 300)
+            p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
+            p.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+            a = attrs(p)
+            assert a['apparence'] == 'carnet' and a['mode'] == 'jour' and a['accent'] == 'mousse', a
+            p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
+            assert len(p.query_selector_all('.ap-accent input')) == 6
+            assert p.inner_text('.seg label:has(> input[name="look-matiere"][value="2"])').strip() == 'Lavis et ruban'
+            assert 'titres écrits à la main' in p.inner_text('label.check:has(input[data-k="ecritures"]) small')
+            settle(p, 300); shot(p, f'apparence_carnet_reglages_{w}')
+            go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
+            assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'
+            assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
+            # fiche de spécimen : le trait d'encre repassé ; lavis derrière le portrait
+            assert couleur(p, '.esp-vitals', 'content', '::before') not in (None, 'none', 'normal'), 'trait d’encre'
+            # (un portrait généré, mécanisme commun des apparences, porte son propre lavis : l'ornement du portrait)
+            gen = p.query_selector('.fss-h-pt .pt-gen') is not None
+            assert (float(couleur(p, '.fss-h-pt .pt-gen', 'opacity', '::before')) > 0) if gen else couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
+            assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'papier clair de jour'
+            no_overflow(p, f'carnet fiche {w}')
+            shot(p, f'apparence_carnet_fiche_{w}')
+            # écritures sobres : titres en Ysabeau Office ; sous-bois la nuit
+            set_prefs(p, look={**p.evaluate("() => window.__GDG.prefs.userPrefs().look"), 'ecritures': False, 'mode': 'nuit', 'nuit': 'carnet'}); settle(p, 500)
+            assert attrs(p)['mode'] == 'nuit' and attrs(p)['ecritures'] == 'sobres', attrs(p)
+            assert 'Shantell' not in couleur(p, '.view-h h1', 'fontFamily'), 'écritures sobres'
+            no_overflow(p, f'carnet nuit {w}')
+            shot(p, f'apparence_carnet_nuit_{w}')
+            assert_clean(p, f'carnet {w}')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(800)
+            ctx.close()
+
+
+@test('apparence : Carnet de rôdeur, la fiche d’une créature découverte s’épingle d’un ruban (Règles, bestiaire) ; cachée, pas de ruban', real=True)
+def t_apparence_carnet_creature(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    savedN = pN.evaluate("() => window.__GDG.prefs.userPrefs()")
+    cR, pR = new_page(b, w=390, h=844, real=True)
+    login(pR, 'remy')
+    pR.errors.clear()
+    savedR = pR.evaluate("() => window.__GDG.prefs.userPrefs()")
+    look = {'jour': 'carnet', 'nuit': 'carnet', 'mode': 'jour', 'matiere': 2}
+    try:
+        # le MJ voit les statistiques : la fiche de la créature est épinglée d'un bout de ruban
+        set_prefs(pN, look=look)
+        pN.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+        go(pN, f'#/c/{cid}/regles/monstre/goblin-warrior'); pN.wait_for_selector('.ou-entry .ou-statblock', timeout=10000); settle(pN, 900)
+        assert 'svg' in couleur(pN, '.card.ou-entry', 'maskImage', '::after') or 'svg' in couleur(pN, '.card.ou-entry', 'webkitMaskImage', '::after'), 'ruban de la fiche'
+        assert couleur(pN, '.card.ou-entry', 'content', '::after') not in (None, 'none', 'normal'), 'ruban posé'
+        no_overflow(pN, 'créature épinglée 1366')
+        pN.evaluate('scrollTo(0, 0)'); shot(pN, 'apparence_carnet_creature_1366')
+        # le joueur : statistiques cachées (après révélation) : pas de ruban
+        set_prefs(pR, look=look)
+        pR.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+        go(pR, f'#/c/{cid}/regles/monstre/goblin-boss'); pR.wait_for_selector('.ou-entry .wk-nostats', timeout=10000); settle(pR, 600)
+        assert couleur(pR, '.card.ou-entry', 'content', '::after') in (None, 'none', 'normal'), 'créature cachée : pas de ruban'
+        no_overflow(pR, 'créature cachée 390')
+        assert_clean(pN, 'créature MJ'); assert_clean(pR, 'créature joueur')
+    finally:
+        pN.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", savedN)
+        pR.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", savedR)
+        pN.wait_for_timeout(800)
+        cN.close(); cR.close()
+
+
+def api(p, method, path, body=None):
+    return p.evaluate("""async ([m, u, b]) => { const r = await fetch(u, { method: m, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Grimoire': '1' }, body: b == null ? undefined : JSON.stringify(b) });
+      let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
+
+
+@test('apparence : L’Enseigne, l’initiative sur l’ardoise (tour souligné à la craie), la nuit et le jour ; écran de table encadré de bois', real=True)
+def t_apparence_enseigne_initiative(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    cb = None
+    try:
+        cur = api(pN, 'GET', f'{B}/combat')['body'].get('current')
+        if cur:
+            api(pN, 'POST', f"{B}/combats/{cur['id']}/ops", {'action': 'end', 'args': {}})
+        cb = api(pN, 'POST', f'{B}/combats', {'name': 'Rixe au comptoir', 'combatants': [
+            {'kind': 'npc', 'name': 'Goblin', 'init': 15, 'hp': 10, 'ac': 15, 'srd': 'goblin-warrior'},
+            {'kind': 'npc', 'name': 'Bandit', 'init': 11, 'hp': 11, 'ac': 12},
+            {'kind': 'npc', 'name': 'Ivrogne', 'init': 6, 'hp': 4, 'ac': 10}]})
+        assert cb['status'] == 201, cb
+        for w in (390, 1366):
+            for mode in ('nuit', 'jour'):
+                ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+                login(p, 'remy')
+                p.errors.clear()
+                saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+                try:
+                    set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': mode}); settle(p, 600)
+                    p.wait_for_function("() => document.documentElement.dataset.apparence === 'enseigne'", timeout=8000)
+                    go(p, f'#/c/{cid}/combat'); p.wait_for_selector('.so-ordercard .so-cb', timeout=10000); settle(p, 600)
+                    assert lum(couleur(p, '.so-ordercard')) < 200, f'ardoise sombre ({mode})'
+                    assert lum(couleur(p, '.so-ordercard', 'color')) > 500, f'craie claire ({mode})'
+                    assert 'Shantell Sans' in couleur(p, '.so-ordercard .card-h h2', 'fontFamily'), 'titre à la craie'
+                    assert couleur(p, '.so-cur .so-cb-n b', 'content', '::after') not in (None, 'none', 'normal'), 'tour souligné à la craie'
+                    no_overflow(p, f'initiative {mode} {w}')
+                    shot(p, f'apparence_enseigne_initiative_{mode}_{w}')
+                    assert_clean(p, f'initiative {mode} {w}')
+                finally:
+                    p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+                    p.wait_for_timeout(600)
+                    ctx.close()
+        # écran de table (ouvert sur l'appareil de Rémy, qui a choisi L'Enseigne) : bord de bois, ordre d'initiative sur l'ardoise
+        tok = api(pN, 'POST', f'{B}/display-tokens', {'label': 'Comptoir'})['body']
+        ctx, p = new_page(b, w=1280, h=720, real=True)
+        login(p, 'remy')
+        p.errors.clear()
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': 'nuit'}); settle(p, 600)
+            go(p, f"#/tv/{tok['token']}"); p.wait_for_selector('.tv .tv-order .tv-row', timeout=12000); settle(p, 800)
+            assert attrs(p)['apparence'] == 'enseigne', attrs(p)
+            assert couleur(p, '.tv', 'borderTopWidth', '::before') == '8px', 'bord de bois de l’écran de table'
+            assert lum(couleur(p, '.tv-order')) < 200 and 'Shantell Sans' in couleur(p, '.tv-order > h2', 'fontFamily'), 'ardoise de l’écran de table'
+            shot(p, 'apparence_enseigne_ecran_table_1280')
+            assert_clean(p, 'écran de table')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(600)
+            ctx.close()
+            api(pN, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
+    finally:
+        if cb and cb.get('status') == 201:
+            api(pN, 'POST', f"{B}/combats/{cb['body']['id']}/ops", {'action': 'end', 'args': {}})
+        cN.close()
+
+
+@test('apparence : horloge montrée à la table, son dernier palier vacille comme une chandelle (L’Enseigne) ou se déroule comme une fougère (Carnet) ; rien avec les animations réduites', real=True)
+def t_apparence_horloge(b):
+    cN, pN = new_page(b, w=1366, h=900, real=True)
+    login(pN, 'noah')
+    pN.errors.clear()
+    cid = pN.evaluate("location.hash.split('/')[2]") if pN.evaluate("location.hash.startsWith('#/c/')") else None
+    if not cid:
+        pN.click('a.ccard >> text=Mages de Toulouse'); pN.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+        cid = pN.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    r = api(pN, 'POST', f'{B}/entries', {'type': 'clock', 'title': 'La garde fait sa ronde', 'body': '', 'data': {'segments': 6, 'filled': 3}, 'visibility': 'group'})
+    assert r['status'] in (200, 201), r
+    eid = (r['body'].get('data') or r['body']).get('id') or r['body'].get('id')
+    try:
+        for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
+            for reduit in (False, True):
+                ctx, p = new_page(b, w=1366, h=900, real=True, reduced=reduit)
+                login(p, 'remy')
+                p.errors.clear()
+                saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+                try:
+                    set_prefs(p, look={'jour': app, 'nuit': app, 'mode': mode}); settle(p, 400)
+                    p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=app, timeout=8000)
+                    go(p, f'#/c/{cid}'); p.wait_for_selector('.clk-card .clk-li', timeout=10000); settle(p, 300)
+                    anims = p.evaluate("() => [...document.querySelectorAll('.clk-card .clk .clk-on')].map((e) => getComputedStyle(e).animationName)")
+                    assert len(anims) == 3, anims
+                    attendu = {'enseigne': 'enseigne-flamme', 'carnet': 'carnet-crosse'}[app]
+                    if reduit:
+                        assert all(a == 'none' for a in anims), anims
+                    else:
+                        assert attendu in anims[-1] and all(attendu not in a for a in anims[:-1]), anims
+                        p.evaluate("document.querySelector('.clk-card')?.scrollIntoView({ block: 'center' })"); settle(p, 1800)
+                        shot(p, f'apparence_{app}_horloge_1366')
+                    assert_clean(p, f'horloge {app}')
+                finally:
+                    p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+                    p.wait_for_timeout(600)
+                    ctx.close()
+    finally:
+        if eid:
+            api(pN, 'DELETE', f'{B}/entries/{eid}')
+        cN.close()
+
+
+def geste(p, nom, animation, reduit):
+    """Contrat des gestes (mécanisme commun, chantier apparences-a) : quand le résultat porte le geste, son chiffre joue
+    l'animation de l'apparence, et aucune avec les animations réduites. Sans le contrat (ce chantier seul), rien à vérifier."""
+    if not p.query_selector(f'.so-result[data-geste="{nom}"]'):
+        return
+    p.wait_for_selector(f'.so-result[data-geste="{nom}"].geste-joue .geste-chiffre', state='attached', timeout=8000)
+    anim = p.evaluate(f"""getComputedStyle(document.querySelector('.so-result[data-geste="{nom}"].geste-joue .geste-chiffre')).animationName""")
+    assert (anim == 'none') if reduit else (animation in anim), f'geste {nom} : {anim}'
+
+
+@test('apparence : jet de dés dans L’Enseigne et le Carnet de rôdeur (critique marqué, échec critique, rien ne déborde)', real=True)
+def t_apparence_des(b):
+    for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
+        for w in (390, 1366):
+            # au téléphone, animations réduites (aucun geste) ; à l'ordinateur, les gestes se jouent
+            reduit = w < 900
+            ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True, reduced=reduit)
+            login(p, 'remy')
+            p.errors.clear()
+            saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+            try:
+                cid = p.evaluate("location.hash.split('/')[2]")
+                set_prefs(p, look={'jour': app, 'nuit': app, 'mode': mode}, dice='physical'); settle(p, 500)
+                p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=app, timeout=8000)
+                go(p, f'#/c/{cid}/des'); p.wait_for_selector('.so-roller', timeout=10000); settle(p, 300)
+                p.click('.so-roller label:has(input[name="ds-vis"][value="private"])'); settle(p, 200)
+
+                def donne(n):
+                    p.wait_for_selector('dialog.sheet[open].sv-given input[name="g0"]', timeout=5000)
+                    p.fill('dialog.sheet[open] input[name="g0"]', str(n))
+                    p.click('dialog.sheet[open] [data-ok]')
+
+                # 20 naturel d'une attaque : critique, marqué par l'apparence (anneau de laiton et lueur ; tache qui a fleuri)
+                p.fill('#ds-label', 'Coup de chope')
+                p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(20)
+                p.wait_for_selector('.so-result.crit', timeout=8000)
+                geste(p, 'critique', {'enseigne': 'enseigne-eclat-chiffre', 'carnet': 'carnet-encre-fleurit'}[app], reduit)
+                settle(p, 3200)  # le grand moment (titre en surimpression) est passé
+                if app == 'enseigne':
+                    assert couleur(p, '.so-result.crit .so-total', 'textShadow') != 'none', 'lueur du critique'
+                else:
+                    assert couleur(p, '.so-result.crit .so-total', 'content', '::before') not in (None, 'none', 'normal'), 'tache du critique'
+                no_overflow(p, f'dés {app} {w}')
+                p.evaluate("document.querySelector('.so-result')?.scrollIntoView({ block: 'center' })"); settle(p, 200)
+                shot(p, f'apparence_{app}_des_critique_{w}')
+                # 1 naturel : échec critique ; le chiffre reste lisible (traînée d'éponge ou encre qui bave)
+                p.fill('#ds-label', 'Esquive')
+                p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(1)
+                p.wait_for_selector('.so-result.fumble', timeout=8000)
+                geste(p, 'echec', {'enseigne': 'enseigne-eponge', 'carnet': 'carnet-bave'}[app], reduit)
+                settle(p, 900)
+                assert couleur(p, '.so-result.fumble .so-total', 'textShadow') != 'none', 'trace de l’échec'
+                no_overflow(p, f'dés échec {app} {w}')
+                assert_clean(p, f'dés {app} {w}')
+            finally:
+                p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto', dice: s.dice || 'app' })", saved)
+                p.wait_for_timeout(800)
+                ctx.close()

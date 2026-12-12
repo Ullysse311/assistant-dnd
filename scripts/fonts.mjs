@@ -36,6 +36,17 @@ export const POLICES = {
     Texturina: [[500, 600, 700]],
     Alegreya: [[400, 600, 700], [400]],
   },
+  // 4.0 (apparences-b) : L'Enseigne (taverne) et Carnet de rôdeur (forêt) ; Shantell Sans variable (paquet
+  // @fontsource-variable, « full » : l'informalité INFM et le rebond BNCE, réglés par font-variation-settings)
+  enseigne: {
+    Bitter: [[400, 600, 700], [400]], // texte et chiffres (tnum) : slab d'écran, robuste dans la pénombre
+    'Holtwood One SC': [[400]], // affiche en bois : titres de page et noms seulement
+    'Shantell Sans': { variable: 'full', graisses: '300 800' }, // craie : seulement sur les ardoises
+  },
+  carnet: {
+    'Ysabeau Office': [[400, 600, 700], [400]], // texte et chiffres (égaux par défaut)
+    'Shantell Sans': { variable: 'full', graisses: '300 800' }, // titres manuscrits du carnet
+  },
 };
 export const FONTS = Object.assign({}, ...Object.values(POLICES));
 const SOUS_ENSEMBLES = {
@@ -94,5 +105,6 @@ for (const [app, familles] of Object.entries(POLICES)) {
   fs.writeFileSync(path.join(OUT, app === PREMIERE ? 'fonts.css' : `fonts-${app}.css`), css);
 }
 
-fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.join('\n') + '\n');
+// une famille commune à deux apparences (Shantell Sans) : une seule ligne
+fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.filter((l, i) => !l.startsWith('- ') || lic.indexOf(l) === i).join('\n') + '\n');
 console.log(`${n} fichiers de police (${Math.round(bytes / 1024)} Ko) et fonts.css écrits dans web/fonts/`);
