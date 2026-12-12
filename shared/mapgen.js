@@ -6,6 +6,7 @@
 import { SQ, HEX, FEAT, featChar, featMask, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V, LIMITS, cellAt } from './mapdata.js';
 import { carryDetails } from './rooms.js';
 import { nomLieu } from './cartographie.js';
+import { genererEtage, fusionnerPlan } from './lieux.js';
 
 // ------------------------------------------------------------ hasard reproductible
 /** Empreinte 32 bits d'une chaîne (xmur3). */
@@ -612,6 +613,8 @@ function nomCourt(R, genre, pris) {
  * fogOn, labels, symbols, rooms, notes, width, height, gen }.
  */
 export function generate(o = {}) {
+  // 4.0 (lieux-batiments) : un niveau d'un bâtiment (taverne, boutique, maison, temple), tiré par shared/lieux.js
+  if (o.type === 'building') return genererEtage(o);
   const type = GEN_TYPES.includes(o.type) ? o.type : 'dungeon';
   const size = GEN_SIZES[type].m;
   const terre = type === 'hex' || type === 'world';
@@ -679,7 +682,11 @@ export function handmade(cur) {
 export function regenMerge(cur, next, keep = 'items') {
   const out = { ...next, fogOn: cur.fogOn, rev: (cur.fogOn ? 'h' : 'r').repeat(next.n), image: null };
   const kept = { labels: 0, symbols: 0, notes: 0, cells: 0 };
-  if (keep === 'none') return { m: out, kept };
+  if (keep === 'none') {
+    // les passages restent reliés aux autres niveaux du bâtiment, même en repartant de zéro
+    if (next.plan && cur.plan) out.plan = fusionnerPlan(cur.plan, null, next.plan, { seulementLiens: true }).plan;
+    return { m: out, kept };
+  }
   const prev = previousGen(cur);
   const genIds = new Set(prev ? [...prev.labels, ...prev.symbols].map((x) => x.id) : []);
   const same = next.n === cur.n && next.kind === cur.kind && next.cols === cur.cols && next.cell === cur.cell && next.orient === cur.orient;
@@ -710,6 +717,13 @@ export function regenMerge(cur, next, keep = 'items') {
   }
   // fiches des salles (2.5, M6) : une salle recalculée à l'identique garde son nom, ses textes, sa rencontre, son trésor
   if (same) out.rooms = carryDetails(cur.rooms, out.rooms);
+  // 4.0 (lieux-batiments) : plan d'un bâtiment (mobilier et lumières ajoutés, passages reliés ; murs et sols retouchés)
+  if (next.plan && cur.plan) {
+    const f = fusionnerPlan(cur.plan, prev?.plan || null, next.plan, { cells: keep === 'cells' && same, cols: next.cols, rows: next.rows });
+    out.plan = f.plan;
+    kept.items = f.items;
+    kept.cells += f.edges;
+  }
   return { m: out, kept };
 }
 
