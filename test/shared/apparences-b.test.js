@@ -1,11 +1,11 @@
 // 4.0 (chantier apparences-b) : L'Enseigne (taverne) et le Carnet de rôdeur (forêt). Registre (actives, accents, polices,
 // mode par défaut), couleurs propres et couples contrôlés (cadre de bois, ardoises, laiton), cadre et ardoises aux couleurs
-// de nuit en plein jour (bloc généré), identifiants « <apparence>-jour|nuit », feuilles de personnalité sur les seuls
+// de nuit en plein jour (bloc généré), feuilles de personnalité sur les seuls
 // jetons, écritures sobres, polices servies.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { apparence, apparencesActives, accentsDe, rolesDe, controler, depuisAncienTheme, nettoyerLook, resoudre, ARDOISES } from '../../shared/apparences.js';
+import { apparence, apparencesActives, accentsDe, rolesDe, controler, nettoyerLook, resoudre, ARDOISES } from '../../shared/apparences.js';
 import { mesurer } from '../../shared/couleurs.js';
 import { couleursCss } from '../../scripts/apparences.mjs';
 
@@ -60,14 +60,7 @@ test('bloc généré : le cadre et les ardoises de L’Enseigne prennent les cou
   for (const s of app.scopesNuit) assert.ok(t.includes(s), `pont des anciens noms : ${s}`);
 });
 
-test('identifiants « <apparence>-jour » et « <apparence>-nuit » (banc visuel, aperçus) ; préférences et résolution', () => {
-  assert.deepEqual(depuisAncienTheme('enseigne-nuit'), { apparence: 'enseigne', mode: 'nuit', accent: 'laiton', embleme: 'sceau' });
-  assert.deepEqual(depuisAncienTheme('carnet-jour'), { apparence: 'carnet', mode: 'jour', accent: 'mousse', embleme: 'sceau' });
-  assert.equal(depuisAncienTheme('carnet').mode, 'systeme');
-  assert.equal(depuisAncienTheme('codex-nuit'), null, 'apparence à venir : inconnue');
-  assert.equal(depuisAncienTheme('registre-nuit').apparence, 'topo', 'les anciens thèmes ne changent pas');
-  assert.equal(resoudre({ theme: 'enseigne-nuit' }).apparence, 'enseigne');
-  assert.equal(resoudre({ theme: 'enseigne-nuit' }).mode, 'nuit');
+test('préférences et résolution : une apparence de jour, une autre de nuit, accent inconnu de l’une', () => {
   const l = nettoyerLook({ jour: 'carnet', nuit: 'enseigne', accent: 'myrtille' });
   assert.equal(l.jour, 'carnet'); assert.equal(l.nuit, 'enseigne'); assert.equal(l.accent, 'myrtille');
   const r = resoudre({ look: l }, null, { sombre: true });
@@ -89,8 +82,12 @@ test('feuilles des deux apparences : jetons seulement (aucune couleur écrite ho
   }
   // L'Enseigne : l'affiche en bois seulement pour les titres de page et les noms, la craie seulement sur les ardoises
   const e = sansUrl(css('enseigne-perso.css'));
-  const affiche = [...e.matchAll(/([^{}]+)\{[^}]*var\(--police-affiche\)/g)].map((m) => m[1].trim());
-  for (const sel of affiche) assert.match(sel, /\.view-h h1|\.couv h1/, `affiche hors des titres et des noms : ${sel}`);
+  // (les initiales du portrait généré sont un nom : --portrait-police, posée sur l'apparence)
+  const affiche = [...e.matchAll(/([^{}]+)\{([^}]*)var\(--police-affiche\)/g)].map((m) => [m[1].trim(), m[2]]);
+  for (const [sel, avant] of affiche) {
+    if (/--portrait-police:\s*$/.test(avant)) continue;
+    assert.match(sel, /\.view-h h1|\.couv h1/, `affiche hors des titres et des noms : ${sel}`);
+  }
   const craie = [...e.matchAll(/([^{}]+)\{[^}]*var\(--police-craie\)/g)].map((m) => m[1].trim());
   assert.ok(craie.length >= 1);
   for (const sel of craie) assert.match(sel, /so-ordercard|so-live|wk-colh|couv-next|ardoise/, `craie hors des ardoises : ${sel}`);

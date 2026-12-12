@@ -68,8 +68,7 @@ export const preloadThemes = () => Promise.resolve();
 export function resolve(prefs = {}, character = null) {
   if (prefs.themeFollowsCharacter && character?.theme && isTheme(character.theme)) return character.theme;
   const t = prefs.theme || 'auto';
-  // 4.0 (apparences-b) : un identifiant d'apparence (« enseigne », « carnet-nuit »…) vaut aussi (banc visuel, aperçus)
-  if (t === 'auto' || (!isTheme(t) && !depuisAncienTheme(t))) return mq?.matches ? AUTO.dark : AUTO.light;
+  if (t === 'auto' || !isTheme(t)) return mq?.matches ? AUTO.dark : AUTO.light;
   return t;
 }
 const polices = new Set();

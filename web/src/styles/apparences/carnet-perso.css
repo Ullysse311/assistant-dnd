@@ -17,6 +17,7 @@
   /* feuille pressée (séparateur) */
   --forme-feuille: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 16'><path d='M2 8C6 2 15 1 22 8 15 15 6 14 2 8Z' fill='%23000' fill-opacity='.8'/><path d='M1 8h21M8 8l3-3M8 8l3 3M13 8l3-3M13 8l3 3' fill='none' stroke='%23000' stroke-width='.9' stroke-opacity='1'/></svg>");
   /* trait de soulignement à la plume */
+  --forme-ruban: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 28' preserveAspectRatio='none'><path d='M3 3L97 1 95 7.5 99 14 95.5 20.5 98 27 2 26.5 5 20 1 13.5 5 7Z'/></svg>");
   --forme-trait: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 6' preserveAspectRatio='none'><path d='M1 3.6C18 2.4 33 4.2 52 3S88 2.2 119 3.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'/></svg>");
 }
 
@@ -31,18 +32,44 @@
 /* noms savants, citations : l'italique d'Ysabeau */
 [data-apparence="carnet"] :is(.wk-summary, .couv-cit p) { font-style: italic; }
 
-/* ------------------------------------------------------------ fiches de spécimen : un trait d'encre repassé à la main */
-[data-apparence="carnet"] :root .card, :root[data-apparence="carnet"] .card { border-color: var(--trait); }
-[data-apparence="carnet"]:not([data-matiere="0"]) .card:not(.inner, .flat, .accessoire, .empty) { position: relative; }
-[data-apparence="carnet"]:not([data-matiere="0"]) .card:not(.inner, .flat, .accessoire, .empty)::after {
-  content: ""; position: absolute; inset: 2px -2px -1px 1px; border: 1px solid var(--trait); border-radius: 3px 2px 4px 2px;
-  pointer-events: none; transform: rotate(-.12deg);
+/* ------------------------------------------------------------ traitements de bloc (contrat commun : traitements.css)
+   Héros : une fiche de spécimen (papier clair, trait d'encre repassé à la main, un bout de ruban en tête : l'ornement du
+   héros, matière 2 et 3). Section : pas de boîte, un titre manuscrit sur un trait d'encre. Accessoire : un cadre tracé au
+   crayon (tirets), sans fond. Portrait généré : une étiquette de spécimen, lavis de la couleur du joueur derrière les
+   initiales manuscrites. */
+[data-apparence="carnet"] {
+  --heros-fond: var(--surface);
+  --heros-bord: 1.5px solid var(--trait);
+  --heros-rayon: var(--r-1);
+  --heros-ombre: var(--elev-1);
+  --heros-chiffre-graisse: 600;
+  --heros-ornement: var(--forme-ruban);
+  --heros-ornement-couleur: var(--ruban);
+  --heros-ornement-opacite: 1;
+  --heros-ornement-taille: 104px 26px;
+  --heros-ornement-position: center top -4px;
+  --section-filet: 1.5px solid var(--trait);
+  --section-filet-ecart: var(--esp-1);
+  --accessoire-fond: transparent;
+  --accessoire-bord: 1px dashed var(--bord-2);
+  --accessoire-rayon: var(--r-1);
+  --bande-sep: 1px dashed var(--bord-2);
+  --portrait-forme: var(--r-1);
+  --portrait-trait: inset 0 0 0 1px var(--trait);
+  --portrait-ornement: var(--forme-lavis);
+  --portrait-ornement-opacite: .9;
+  --portrait-police: var(--police-titre);
+  --portrait-graisse: 600;
+  --portrait-emb-couleur: var(--texte-2);
 }
-/* le bloc héroïque : la fiche est épinglée par deux bouts de ruban (matière 2 et plus) */
-[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .card.heros { position: relative; }
-[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .card.heros::before {
-  content: ""; position: absolute; top: -7px; left: 50%; width: 64px; height: 16px; margin-left: -32px; pointer-events: none;
-  background: var(--ruban); box-shadow: 0 0 0 1px var(--ruban-bord); transform: rotate(-2deg); z-index: 1;
+/* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
+[data-apparence="carnet"] .pt-genere { --portrait-fond: var(--surface); --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis)); }
+[data-apparence="carnet"] .card { border-color: var(--trait); }
+/* la fiche de spécimen : un second trait d'encre, repassé à la main et un peu de travers, dans le bloc héroïque */
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head) { position: relative; }
+[data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head)::before {
+  content: ""; position: absolute; inset: 3px 2px 2px 3px; border: 1px solid var(--trait); border-radius: 3px 2px 4px 2px;
+  pointer-events: none; transform: rotate(-.15deg);
 }
 /* matière 3 : le papier quadrillé passe aussi sous les blocs héroïques */
 [data-apparence="carnet"][data-matiere="3"] .card.heros {
@@ -128,14 +155,24 @@
   animation: carnet-fleurit 700ms var(--courbe-sortie) var(--dur-2) both;
 }
 @keyframes carnet-fleurit { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* contrat commun : le grand chiffre du résultat (Dés, fiche, carte animée) */
+[data-apparence="carnet"] [data-geste="critique"].geste-joue .geste-chiffre { animation: carnet-encre-fleurit 700ms var(--courbe-sortie) both; }
+@keyframes carnet-encre-fleurit { from { text-shadow: 0 0 0 #0000; } 50% { text-shadow: 0 0 14px var(--tache), 0 0 4px var(--tache); } to { text-shadow: 0 0 8px var(--tache); } }
+[data-apparence="carnet"] [data-geste="echec"].geste-joue .geste-chiffre { animation: carnet-bave 900ms ease-out both; }
 /* échec : l'encre bave autour du chiffre */
 [data-apparence="carnet"] .dz-card.dz-fumble { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), var(--elev-3); }
 [data-apparence="carnet"] .dz-card.dz-fumble .dz-num { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); animation: carnet-bave 900ms ease-out var(--dur-2) both; }
 @keyframes carnet-bave { from { text-shadow: 0 0 0 #0000, 0 0 0 #0000; } to { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); } }
 /* horloge : une fougère qui se déroule, segment par segment (vert de sous-bois, trait d'encre) */
 [data-apparence="carnet"] .clk .clk-on { fill: var(--pv); stroke: var(--surface); }
+/* le dernier palier rempli se déroule comme une crosse de fougère */
+[data-apparence="carnet"] .clk .clk-on:not(:has(+ .clk-on)) { transform-box: view-box; transform-origin: 50% 50%; animation: carnet-crosse 900ms var(--courbe-sortie) both; }
+@keyframes carnet-crosse { from { transform: rotate(-60deg) scale(.35); opacity: 0; } to { transform: none; opacity: 1; } }
 [data-apparence="carnet"] .clk .clk-off { fill: var(--surface-2); stroke: var(--trait); }
 [data-apparence="carnet"] .clk .clk-line { stroke: var(--texte); }
 /* mouvement réduit : fondus seulement */
-@media (prefers-reduced-motion: reduce) { [data-apparence="carnet"] :is(.dz-card, .dz-card::before, .dz-num) { animation: none !important; } }
-:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] :is(.dz-card, .dz-card::before, .dz-num) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  [data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre), [data-apparence="carnet"] .dz-card::before { animation: none !important; }
+}
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] :is(.dz-card, .dz-num, .clk-on, .geste-chiffre),
+:root:is([data-motion="reduced"], [data-motion="none"])[data-apparence="carnet"] .dz-card::before { animation: none !important; }

@@ -265,9 +265,6 @@ export function accentPourTeinte(h) {
 export function depuisAncienTheme(id) {
   if (!id || id === 'auto') return { apparence: APPARENCE_DEFAUT, mode: 'systeme', accent: 'glace', embleme: 'sceau' };
   if (PAR_ID.has(id)) return { apparence: apparence(id).id, mode: 'systeme', accent: accentsDe(id)[0].id, embleme: 'sceau' };
-  // 4.0 (apparences-b) : « <apparence>-jour » et « <apparence>-nuit » (banc visuel, aperçus) : l'apparence dans un mode
-  const m = /^([a-z-]+)-(jour|nuit)$/.exec(String(id));
-  if (m && estActive(m[1])) return { apparence: m[1], mode: /** @type {'jour'|'nuit'} */ (m[2]), accent: accentsDe(m[1])[0].id, embleme: 'sceau' };
   const t = Object.prototype.hasOwnProperty.call(ANCIENS_THEMES, id) ? ANCIENS_THEMES[id] : null;
   if (!t) return null;
   return { apparence: APPARENCE_DEFAUT, mode: t.sombre ? 'nuit' : 'jour', accent: accentPourTeinte(t.teinte), embleme: t.embleme };

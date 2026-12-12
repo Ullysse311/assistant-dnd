@@ -210,7 +210,7 @@ def t_apparence_carnet(b):
             assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'
             assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
             # fiche de spécimen : le trait d'encre repassé ; lavis derrière le portrait
-            assert couleur(p, '.card.esp-vitals', 'content', '::after') not in (None, 'none', 'normal'), 'trait d’encre'
+            assert couleur(p, '.esp-vitals', 'content', '::before') not in (None, 'none', 'normal'), 'trait d’encre'
             assert couleur(p, '.fss-h-pt', 'content', '::before') not in (None, 'none', 'normal'), 'lavis du portrait'
             assert lum(couleur(p, 'body')) > 600 or lum(couleur(p, 'html')) > 600, 'papier clair de jour'
             no_overflow(p, f'carnet fiche {w}')
