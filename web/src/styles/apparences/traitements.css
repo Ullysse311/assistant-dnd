@@ -23,6 +23,12 @@
       - horloge : svg.clk[data-paliers][data-rempli][data-plein] et style="--paliers;--rempli" ; chaque secteur
         path[data-i="1..n"] (.clk-on rempli, .clk-off vide) ;
       - initiative : la ligne du combattant actif porte aria-current="true" (.so-cb, .tv-row) ;
+      - créature découverte (finitions-c) : la fiche d'un monstre dont les statistiques se voient (.card.ou-entry des
+        Règles, .wk-srd-stats du bestiaire du wiki) porte data-geste="decouverte" ; elle prend .geste-joue le temps du
+        geste (3 s) quand elles viennent d'être révélées sous les yeux du membre : un joueur qui les voyait cachées
+        (cadenas) les voit paraître, le MJ vient de cocher « Révéler » (views/_wikilib.js suiviDecouvertes). Une
+        apparence pose son geste sur [data-geste="decouverte"].geste-joue (et son ::after), en remplissage « backwards »
+        (rien ne reste posé après le geste) ;
       - mouvement réduit (réglage « Animations » ou appareil) : aucune animation de geste (coupées ici, pour toutes).
    5. MATIÈRE : data-matiere 0..3 (2 par défaut, shared/apparences.js MATIERE_DEFAUT) ; une apparence lit
       :not([data-matiere="0"]) pour ses repères et [data-matiere="2"], [data-matiere="3"] pour ses filigranes. */
@@ -242,10 +248,14 @@
 :root #view [data-geste="critique"] .geste-chiffre, :root [data-geste="critique"] .geste-chiffre { color: var(--geste-critique-couleur, var(--marque-texte)); }
 
 /* ------------------------------------------------------------ gestes signature : mouvement réduit */
+/* (finitions-c) les pseudo-éléments s'écrivent hors de :is(), qui ne les accepte pas, et ceux des descendants aussi
+   (l'éboulis de Topo, la tache du Codex, le ruban du Carnet sont des ::after) */
 @media (prefers-reduced-motion: reduce) {
-  .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
+  .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .geste-joue *::before, .geste-joue *::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
 }
-:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *) { animation: none !important; }
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .clk *),
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *)::before,
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *)::after { animation: none !important; }
 
 /* ------------------------------------------------------------ motifs SVG partagés (core/theme.js : posés une fois, invisibles) */
 .gdg-motifs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }

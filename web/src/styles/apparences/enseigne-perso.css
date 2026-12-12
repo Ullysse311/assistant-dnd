@@ -209,6 +209,9 @@
 [data-apparence="enseigne"] .dz-card.dz-fumble { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), var(--elev-3); }
 [data-apparence="enseigne"] .dz-card.dz-fumble .dz-num { display: inline-block; animation: enseigne-eponge 700ms ease-in-out var(--dur-2) both; }
 @keyframes enseigne-eponge { 0% { filter: none; transform: none; } 35% { filter: blur(3px); transform: translateX(6px) scaleX(1.08); opacity: .45; } 70% { filter: blur(1px); transform: translateX(-2px); opacity: .8; } 100% { filter: none; transform: none; opacity: 1; } }
+/* créature découverte : la fiche s'écrit à la craie sur l'ardoise (elle sort d'un voile de poussière) */
+[data-apparence="enseigne"] [data-geste="decouverte"].geste-joue { animation: enseigne-craie 600ms ease-out backwards; }
+@keyframes enseigne-craie { from { opacity: .15; filter: blur(2px); } to { opacity: 1; filter: none; } }
 /* horloge : une chandelle qui se consume par segments (cire claire, segments brûlés en braise) */
 [data-apparence="enseigne"] .clk .clk-on { fill: var(--avert-plein); stroke: var(--surface); }
 /* la chandelle se consume : le dernier palier rempli vacille deux fois comme une flamme, puis se tient */

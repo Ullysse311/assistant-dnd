@@ -154,6 +154,9 @@
 }
 [data-apparence="codex"] [data-geste="echec"].geste-joue .geste-chiffre::after { animation: cx-tache .5s var(--courbe-sortie) both; }
 @keyframes cx-tache { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* créature découverte : la fiche est rubriquée, un filet vermillon la cerne puis se retire (l'or reste à la lettrine) */
+[data-apparence="codex"] [data-geste="decouverte"].geste-joue { animation: cx-decouverte 900ms var(--courbe-sortie) backwards; }
+@keyframes cx-decouverte { 0% { outline: 2px solid #0000; outline-offset: 2px; } 35% { outline: 2px solid var(--marque-plein); outline-offset: 6px; } 100% { outline: 2px solid #0000; outline-offset: 10px; } }
 /* horloge : secteurs vermillon, cadran à l'encre */
 [data-apparence="codex"] .clk .clk-on { fill: var(--marque-plein); stroke: var(--texte); stroke-width: 1.5; }
 [data-apparence="codex"] .clk .clk-off { fill: var(--surface); stroke: var(--texte); stroke-width: 1.25; }

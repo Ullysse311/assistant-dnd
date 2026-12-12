@@ -140,3 +140,97 @@ def t_reglages_td_codex(b):
     set_prefs(p, look={'jour': 'topo', 'nuit': 'topo', 'mode': 'jour'})
     assert_clean(p, 'réglages Taille-douce et Codex')
     ctx.close()
+
+
+GESTE = """(sel) => { const el = document.querySelector(sel); if (!el) return null; const cs = getComputedStyle(el), ap = getComputedStyle(el, '::after');
+  return { geste: el.dataset.geste || '', joue: el.classList.contains('geste-joue'), anim: cs.animationName, ruban: ap.content, rubanAnim: ap.animationName }; }"""
+
+
+@test('finitions-c : créature découverte, le geste se joue quand le MJ révèle les statistiques (Règles, bestiaire du wiki), propre à chaque apparence, rien avec les animations réduites', real=True)
+def t_creature_decouverte(b):
+    cN, g = new_page(b, w=1366, h=900, real=True, reduced=False)
+    login(g, 'noah')
+    g.errors.clear()
+    if not g.evaluate("location.hash.startsWith('#/c/')"):
+        g.click('a.ccard >> text=Mages de Toulouse'); g.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000)
+    cid = g.evaluate("location.hash.split('/')[2]")
+    cR, p = new_page(b, w=390, h=844, real=True, reduced=False)
+    login(p, 'remy')
+    p.errors.clear()
+    savedN = g.evaluate("() => window.__GDG.prefs.userPrefs()")
+    savedR = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+    B = f'/api/campaigns/{cid}'
+    crees = []
+    mode0 = api(g, 'GET', B)['body']['settings'].get('srdStats')
+    try:
+        if mode0 not in (None, 'revealed'):
+            assert api(g, 'PATCH', B, {'settings': {'srdStats': 'revealed'}})['status'] < 300
+        # trois créatures notées par le joueur (publiées au groupe), liées à des monstres que la table n'a pas encore vus
+        for titre, mid in (('Ogre du gué', 'ogre'), ('Ours-hibou des ronces', 'owlbear'), ('Gobelours du moulin', 'bugbear-warrior')):
+            r = api(p, 'POST', f'{B}/entries', {'type': 'creature', 'title': titre, 'visibility': 'group', 'data': {'srd': {'kind': 'monstre', 'id': mid}}})
+            assert r['status'] == 201, r
+            crees.append((r['body']['id'], mid))
+        (e1, m1), (e2, m2), (e3, m3) = crees
+        set_prefs(p, look={'jour': 'carnet', 'nuit': 'carnet', 'mode': 'jour', 'matiere': 2})
+        p.wait_for_function("() => document.documentElement.dataset.apparence === 'carnet'", timeout=8000)
+        set_prefs(g, look={'jour': 'topo', 'nuit': 'topo', 'mode': 'jour'})
+        g.wait_for_function("() => document.documentElement.dataset.apparence === 'topo'", timeout=8000)
+
+        def reveler(eid):
+            g.evaluate(f"location.hash = '#/c/{cid}/wiki/{eid}'")
+            g.wait_for_selector('.wk-srd [data-a="wk-srd-reveal"]', timeout=10000); settle(g, 300)
+            if g.locator('.wk-srd [data-a="wk-srd-show"][aria-expanded="false"]').count():
+                g.click('.wk-srd [data-a="wk-srd-show"]')
+            g.wait_for_selector('.wk-srd-stats .ou-statblock', timeout=10000); settle(g, 300)
+            avant = g.evaluate(GESTE, '.wk-srd-stats')
+            assert avant['geste'] == 'decouverte' and not avant['joue'], f'MJ, fiche ouverte avant de révéler : {avant}'
+            g.check('.wk-srd [data-a="wk-srd-reveal"]')
+            g.wait_for_selector('.wk-srd-stats.geste-joue[data-geste="decouverte"]', timeout=3000)
+            m = g.evaluate(GESTE, '.wk-srd-stats')
+            assert m['anim'] == 'topo-decouverte', f'MJ (Topo) : geste de sa fiche ouverte : {m}'
+
+        # 1. Règles : le joueur regarde la fiche de l'ogre, cachée (cadenas, pas de ruban) ; le MJ la révèle : elle paraît et s'épingle
+        go(p, f'#/c/{cid}/regles/monstre/{m1}'); p.wait_for_selector('.ou-entry .wk-nostats', timeout=10000); settle(p, 500)
+        m = p.evaluate(GESTE, '.card.ou-entry')
+        assert m['geste'] == '' and not m['joue'] and m['ruban'] in ('none', 'normal'), f'cachée : ni geste ni ruban : {m}'
+        reveler(e1)
+        p.wait_for_selector('.card.ou-entry.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
+        m = p.evaluate(GESTE, '.card.ou-entry')
+        assert m['anim'] == 'carnet-epingle' and m['rubanAnim'] == 'carnet-ruban' and m['ruban'] not in ('none', 'normal'), f'Règles (Carnet) : {m}'
+        shot(p, 'finitions_c_decouverte_regles_390')
+        # le geste ne se joue qu'une fois : passé son temps, un nouveau rendu ne le garde pas
+        p.wait_for_timeout(3300); go(p, f'#/c/{cid}/regles'); go(p, f'#/c/{cid}/regles/monstre/{m1}')
+        p.wait_for_selector('.card.ou-entry .ou-statblock', timeout=10000); settle(p, 300)
+        m = p.evaluate(GESTE, '.card.ou-entry')
+        assert m['geste'] == 'decouverte' and not m['joue'] and m['ruban'] not in ('none', 'normal'), f'déjà découverte : ruban sans geste : {m}'
+
+        # 2. Bestiaire du wiki : la fiche de l'ours-hibou, cachée ; révélée, le joueur l'affiche : la fiche épinglée joue le geste
+        go(p, f'#/c/{cid}/wiki/{e2}'); p.wait_for_selector('.wk-srd .wk-nostats', timeout=10000); settle(p, 500)
+        reveler(e2)
+        p.wait_for_selector('.wk-srd [data-a="wk-srd-show"]', timeout=10000)
+        p.click('.wk-srd [data-a="wk-srd-show"]')
+        p.wait_for_selector('.wk-srd-stats.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
+        m = p.evaluate(GESTE, '.wk-srd-stats')
+        assert m['anim'] == 'carnet-epingle' and m['rubanAnim'] == 'carnet-ruban' and m['ruban'] not in ('none', 'normal'), f'bestiaire (Carnet) : {m}'
+        p.evaluate("document.querySelector('.wk-srd-stats').scrollIntoView({ block: 'center' })")
+        shot(p, 'finitions_c_decouverte_bestiaire_390')
+        no_overflow(p, 'bestiaire, créature découverte 390')
+
+        # 3. animations réduites : le crochet est posé, aucun geste ne bouge
+        set_prefs(p, motion='reduced')
+        p.wait_for_function("() => document.documentElement.dataset.motion === 'reduced'", timeout=8000)
+        go(p, f'#/c/{cid}/regles/monstre/{m3}'); p.wait_for_selector('.ou-entry .wk-nostats', timeout=10000); settle(p, 500)
+        reveler(e3)
+        p.wait_for_selector('.card.ou-entry.geste-joue[data-geste="decouverte"] .ou-statblock', timeout=10000)
+        m = p.evaluate(GESTE, '.card.ou-entry')
+        assert m['anim'] == 'none' and m['rubanAnim'] == 'none', f'animations réduites : {m}'
+        assert_clean(p, 'créature découverte (joueur)'); assert_clean(g, 'créature découverte (MJ)')
+    finally:
+        for eid, _ in crees:
+            api(p, 'DELETE', f'{B}/entries/{eid}')
+        if mode0 not in (None, 'revealed'):
+            api(g, 'PATCH', B, {'settings': {'srdStats': mode0}})
+        g.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", savedN)
+        p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto', motion: s.motion || 'normal' })", savedR)
+        p.wait_for_timeout(800)
+        cN.close(); cR.close()

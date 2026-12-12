@@ -132,6 +132,9 @@
 [data-apparence="taille-douce"] [data-geste="echec"] .geste-chiffre { text-shadow: 3px 2px 0 color-mix(in oklab, var(--texte) 35%, #0000); }
 [data-apparence="taille-douce"] [data-geste="echec"].geste-joue .geste-chiffre { animation: td-epreuve 320ms var(--courbe) both; }
 @keyframes td-epreuve { 0% { transform: translateX(-3px); } 50% { transform: translateX(2px); } 100% { transform: translateX(0); } }
+/* créature découverte : la fiche sort de la presse, tirée de haut en bas comme une épreuve */
+[data-apparence="taille-douce"] [data-geste="decouverte"].geste-joue { animation: td-tirage 480ms var(--courbe) backwards; }
+@keyframes td-tirage { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 /* horloge : cadran gravé, secteurs remplis de hachures, cercle d'encre */
 [data-apparence="taille-douce"] .clk .clk-on { fill: url(#gdg-hachure); stroke: var(--texte); stroke-width: 2; }
 [data-apparence="taille-douce"] .clk .clk-off { fill: var(--surface); stroke: var(--texte); stroke-width: 1.5; }

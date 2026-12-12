@@ -120,6 +120,9 @@
 [data-apparence="topo"] .clk[data-plein] .clk-line { stroke: var(--marque-plein); stroke-width: 4; }
 /* initiative : la ligne active porte le balisage sur son bord gauche */
 [data-apparence="topo"] :is(.so-cb, .tv-row)[aria-current="true"] { box-shadow: inset 6px 0 0 var(--marque-plein), inset 9px 0 0 var(--surface), inset 12px 0 0 var(--marque-plein); }
+/* créature découverte : la fiche est balisée d'un trait de la marque qui se resserre sur elle, puis s'efface */
+[data-apparence="topo"] [data-geste="decouverte"].geste-joue { animation: topo-decouverte 800ms var(--courbe-sortie) backwards; }
+@keyframes topo-decouverte { 0% { outline: 3px solid var(--marque-plein); outline-offset: 12px; } 55% { outline: 3px solid var(--marque-plein); outline-offset: 0; } 100% { outline: 3px solid #0000; outline-offset: 0; } }
 
 /* ------------------------------------------------------------ plaquettes d'état : petites plaques de refuge (bande et cadre) */
 [data-apparence="topo"] .pill { border-radius: 2px; box-shadow: inset 0 0 0 1px var(--bord-2); }

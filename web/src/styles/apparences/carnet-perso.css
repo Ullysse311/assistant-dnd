@@ -121,14 +121,19 @@
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock)) { position: relative; overflow: visible; }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-srd-stats:has(.ou-statblock) {
   box-sizing: border-box; margin-top: var(--esp-3); padding: var(--esp-5) var(--esp-4) var(--esp-4); border: 1.5px solid var(--trait); border-radius: var(--r-2);
-  background: var(--surface); box-shadow: var(--elev-1); animation: carnet-epingle var(--dur-3) var(--courbe-sortie) both;
+  background: var(--surface); box-shadow: var(--elev-1);
 }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock))::after {
   content: ""; position: absolute; top: -11px; left: 50%; width: 96px; height: 24px; margin-left: -48px; z-index: 2; pointer-events: none;
   background: color-mix(in oklab, var(--ruban) 78%, var(--marque)); transform: rotate(-3deg);
   mask: var(--forme-ruban) center / 100% 100% no-repeat; -webkit-mask: var(--forme-ruban) center / 100% 100% no-repeat;
 }
-@keyframes carnet-epingle { from { transform: translateY(-8px) rotate(-1.5deg); opacity: .4; } to { transform: none; opacity: 1; } }
+/* geste « créature découverte » (contrat : traitements.css § 4) : la fiche se pose de travers puis se redresse, et son
+   ruban vient l'épingler (Règles et bestiaire du wiki) */
+[data-apparence="carnet"] [data-geste="decouverte"].geste-joue { animation: carnet-epingle 650ms var(--courbe-sortie) backwards; }
+[data-apparence="carnet"] [data-geste="decouverte"].geste-joue::after { animation: carnet-ruban 450ms var(--courbe-sortie) 300ms backwards; }
+@keyframes carnet-epingle { from { transform: translateY(-10px) rotate(-2deg); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes carnet-ruban { from { transform: translateY(-16px) rotate(-14deg) scale(1.15); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
 /* étiquette de spécimen : la ligne d'auteur et de date sous le titre d'une entrée */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-head .wk-by {
   display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--esp-2); margin-top: var(--esp-2); padding: 2px var(--esp-3) 2px var(--esp-5);

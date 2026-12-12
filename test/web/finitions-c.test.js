@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { POLICES, titulaire, droitsWoff2 } from '../../scripts/fonts.mjs';
+import { suiviDecouvertes } from '../../web/src/views/_wikilib.js';
+import { APPARENCES } from '../../shared/apparences.js';
 
 const lire = (rel) => fs.readFileSync(new URL('../../' + rel, import.meta.url), 'utf8');
 
@@ -46,4 +48,42 @@ test('polices : une famille commune à deux apparences n\'est copiée qu\'une fo
   }
   const src = lire('scripts/fonts.mjs');
   assert.match(src, /faites\.has\(family\)/, 'la seconde apparence reprend les règles sans recopier les fichiers');
+});
+
+test('créature découverte : le geste se joue une fois, quand un monstre vu caché devient visible ou que le MJ le révèle', () => {
+  const d = suiviDecouvertes({ duree: 3000 });
+  // jamais vu caché : visible d'emblée, pas de découverte
+  d.vu('c:ogre', true); assert.equal(d.joue('c:ogre', 1000), false);
+  // vu caché avant que le réglage et les révélations ne soient chargés : ne compte pas
+  d.vu('c:ogre', false, false); assert.equal(d.joue('c:ogre', 1000), false);
+  // vu caché (chargé), puis visible : le geste dure 3 s, que les nouveaux rendus gardent, puis plus jamais
+  d.vu('c:ogre', false); assert.equal(d.joue('c:ogre', 5000), true);
+  assert.equal(d.joue('c:ogre', 7000), true, 'un rendu pendant le geste le garde');
+  assert.equal(d.joue('c:ogre', 8100), false, 'passé son temps, plus de geste');
+  assert.equal(d.joue('c:ogre', 8200), false);
+  // le MJ coche « Révéler » : sa fiche ouverte joue le geste
+  d.revele('c:ours', 100); assert.equal(d.joue('c:ours', 200), true); assert.equal(d.joue('c:ours', 3200), false);
+  // caché de nouveau (le MJ décoche), puis révélé : nouvelle découverte
+  d.vu('c:ogre', false); assert.equal(d.joue('c:ogre', 9000), true);
+});
+
+test('créature découverte : chaque apparence a son geste, les animations réduites coupent aussi les pseudo-éléments', () => {
+  const ids = APPARENCES.filter((a) => a.etat === 'active').map((a) => a.id);
+  for (const id of ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']) assert.ok(ids.includes(id), id);
+  for (const id of ids) {
+    const css = lire(`web/src/styles/apparences/${id}-perso.css`);
+    const re = new RegExp(`\\[data-apparence="${id}"\\] \\[data-geste="decouverte"\\]\\.geste-joue \\{ animation: ([a-z-]+) `);
+    const m = css.match(re);
+    assert.ok(m, `${id} : un geste « créature découverte »`);
+    assert.ok(css.includes(`@keyframes ${m[1]} `), `${id} : images clés ${m[1]}`);
+  }
+  assert.match(lire('web/src/styles/apparences/carnet-perso.css'), /\[data-geste="decouverte"\]\.geste-joue::after \{ animation: carnet-ruban/);
+  const t = lire('web/src/styles/apparences/traitements.css');
+  assert.ok(t.includes('data-geste="decouverte"'), 'contrat des gestes : créature découverte');
+  assert.ok(t.includes(':root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *)::after'), 'réglage « Animations » : pseudo-éléments coupés');
+  assert.ok(t.includes('.geste-joue *::after'), 'appareil : pseudo-éléments des descendants coupés');
+  assert.ok(!/:is\([^)]*::(before|after)/.test(t.replace(/\/\*[\s\S]*?\*\//g, '')), 'aucun pseudo-élément dans :is() (ignoré par le navigateur)');
+  // les deux fiches portent le crochet
+  assert.match(lire('web/src/views/regles.js'), /data-geste="decouverte"/);
+  assert.match(lire('web/src/views/wiki.js'), /wk-srd-stats\$\{rule\.decouverte\(id\) \? ' geste-joue' : ''\}" data-key="srd-stats" data-geste="decouverte"/);
 });
