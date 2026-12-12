@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { poisson, isolignes, chaikin, ecoulement, placerEtiquettes, chevauche, pngAlpha, nomLieu, bruit2, aire, base64 } from '../../shared/cartographie.js';
-import { generate, hashSeed, modelToData, regenMerge, handmade, GEN_ALGO } from '../../shared/mapgen.js';
+import { generate, hashSeed, modelToData, regenMerge, handmade, GEN_ALGO, COINS_HABILLAGE } from '../../shared/mapgen.js';
 import { decodeMap, encodeMap, validateMapData, SQ, SYMBOLS, neighbors } from '../../shared/mapdata.js';
 
 test('Poisson (Bridson) : aucun couple plus proche que r, zone permise respectée, reproductible', () => {
@@ -65,18 +65,55 @@ test('PNG maison (relief ombré) : signature, taille, base 64 ; noms de lieux re
 });
 
 const sig = (m) => hashSeed(m.cells + '|' + m.feat + '|' + JSON.stringify(m.symbols.map((s) => [s.i, s.s])) + JSON.stringify(m.labels.map((l) => [l.text, l.x, l.y, l.k || ''])));
+// 4.0 (cartes-v4-2) : la génération 2 reste figée (algo: 2 explicite) ; la génération 3 est la courante
 test('génération 2 : même graine → même carte (empreintes figées) ; gen.algo enregistré', () => {
-  assert.equal(GEN_ALGO, 2);
   const golden = { dungeon: 2868446539, cave: 2957861462, hex: 4114066061 };
   const vus = {};
   for (const type of ['dungeon', 'cave', 'hex']) {
-    const a = generate({ type, seed: 'marches-1', density: 0.5 });
-    assert.deepEqual(a, generate({ type, seed: 'marches-1', density: 0.5 }), `${type} reproductible`);
+    const a = generate({ type, seed: 'marches-1', density: 0.5, algo: 2 });
+    assert.deepEqual(a, generate({ type, seed: 'marches-1', density: 0.5, algo: 2 }), `${type} reproductible`);
     assert.equal(a.gen.algo, 2);
     vus[type] = sig(a);
     if (golden[type]) assert.equal(sig(a), golden[type], `${type} : empreinte de la génération 2`);
   }
   assert.ok(vus.dungeon && vus.cave && vus.hex);
+});
+
+test('génération 3 (courante) : même graine → même carte (empreintes figées) ; grottes et régions inchangées', () => {
+  assert.equal(GEN_ALGO, 3);
+  const golden = { dungeon: 3527180747, cave: 2957861462, hex: 4114066061 };
+  for (const type of ['dungeon', 'cave', 'hex']) {
+    const a = generate({ type, seed: 'marches-1', density: 0.5 });
+    assert.deepEqual(a, generate({ type, seed: 'marches-1', density: 0.5 }), `${type} reproductible`);
+    assert.equal(a.gen.algo, 3);
+    assert.equal(sig(a), golden[type], `${type} : empreinte de la génération 3`);
+  }
+});
+
+test('génération 3 : salles de formes variées, tout relié, coins de l’habillage libres, numéros jamais sur un meuble', () => {
+  let formes = 0;
+  for (const seed of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+    const m = generate({ type: 'dungeon', cols: 60, rows: 45, seed });
+    // formes : une salle (rectangle du MJ) qui contient de la roche n'est plus rectangulaire
+    for (const r of m.rooms) { let roche = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (m.cells[y * m.cols + x] === SQ.rock) roche++; if (roche) formes++; }
+    const walk = (ch) => ch !== SQ.rock && ch !== SQ.empty;
+    const start = m.cells.indexOf(SQ.stairs);
+    const seen = new Set([start]); const q = [start];
+    for (let k = 0; k < q.length; k++) for (const j of neighbors(m, q[k])) if (!seen.has(j) && walk(m.cells[j])) { seen.add(j); q.push(j); }
+    assert.equal(seen.size, [...m.cells].filter(walk).length, `${seed} : tout est relié`);
+    for (const [a, b, c, d] of COINS_HABILLAGE) for (const r of m.rooms) {
+      const x0 = Math.floor(a * m.cols), y0 = Math.floor(b * m.rows), x1 = Math.ceil(c * m.cols), y1 = Math.ceil(d * m.rows);
+      assert.ok(!(r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0), `${seed} : salle dans un coin de l’habillage`);
+    }
+    const meubles = new Set(m.symbols.map((s) => s.i));
+    for (const l of m.labels) {
+      const i = Math.floor(l.y / m.cell) * m.cols + Math.floor(l.x / m.cell);
+      assert.equal(m.cells[i], SQ.floor, `${seed} : numéro ${l.text} sur le sol`);
+      assert.ok(!meubles.has(i), `${seed} : numéro ${l.text} sur un meuble`);
+    }
+    assert.doesNotThrow(() => validateMapData(modelToData(m)));
+  }
+  assert.ok(formes >= 8, `salles de formes variées : ${formes}`);
 });
 
 test('génération 2 : portes verrouillées et secrètes (tout reste accessible), noms des villages et des zones', () => {

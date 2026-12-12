@@ -119,10 +119,12 @@ function cartoucheSvg(e, titre, sous, w, h) {
   let deco = '';
   if (st === 'balise') deco = `<rect class="c4-cacc" x="1" y="1" width="${f(h * 0.14)}" height="${f(h - 2)}"/>`;
   else if (st === 'grave' || st === 'enlumine') deco = `<rect class="c4-cart2${st === 'enlumine' ? ' or' : ''}" x="5" y="5" width="${f(w - 10)}" height="${f(h - 10)}" fill="none" stroke-width="1"/>`;
-  else if (st === 'ardoise') deco = `<rect class="c4-cacc" x="1" y="1" width="${f(w - 2)}" height="${f(h - 2)}" rx="4" fill="none" stroke-width="5" stroke-opacity=".9"/>`;
+  else if (st === 'ardoise') deco = `<rect class="c4-cacc-l" x="2.5" y="2.5" width="${f(w - 5)}" height="${f(h - 5)}" rx="4" stroke-width="5" stroke-opacity=".9"/>`;
   else if (st === 'etiquette') deco = `<path class="c4-ruban" d="M${f(w * 0.08)} -4l${f(w * 0.12)} 0l-4 12l${f(-w * 0.12)} 0z"/>`;
   const x0 = st === 'balise' ? h * 0.3 : h * 0.28;
-  return `${box}${deco}<text class="c4-ctit" x="${f(x0)}" y="${f(h * 0.46)}" font-size="${f(fs)}">${esc(titre)}</text><text class="c4-csous" x="${f(x0)}" y="${f(h * 0.78)}" font-size="${f(fs * 0.62)}">${esc(sous)}</text>`;
+  // 4.0 (cartes-v4-2) : lettrine rubriquée au vermillon (codex)
+  const tit = st === 'enlumine' && titre ? `<tspan class="c42-lettrine" font-size="${f(fs * 1.45)}">${esc(titre.slice(0, 1))}</tspan>${esc(titre.slice(1))}` : esc(titre);
+  return `${box}${deco}<text class="c4-ctit" x="${f(x0)}" y="${f(h * 0.46)}" font-size="${f(fs)}">${tit}</text><text class="c4-csous" x="${f(x0)}" y="${f(h * 0.78)}" font-size="${f(fs * 0.62)}">${esc(sous)}</text>`;
 }
 
 /** Sous-titre du cartouche (genre de la carte et taille). */
@@ -187,6 +189,8 @@ export const HABILLAGE_RULES = `
 .c4-cart{fill:var(--ct-cart);stroke:var(--ct-cartline)}
 .c4-cart2{stroke:var(--ct-cartline)}.c4-cart2.or{stroke:var(--ct-cartacc)}
 .c4-cacc{fill:var(--ct-cartacc);stroke:var(--ct-cartacc)}
+.c4-cacc-l{fill:none;stroke:var(--ct-cartacc)}
+.c42-lettrine{fill:var(--ct-num)}
 .c4-ruban{fill:var(--ct-cartacc);fill-opacity:.55}
 .c4-ctit{fill:var(--ct-cartline);font-family:var(--ct-font-title);font-weight:700}
 .c4-csous{fill:var(--ct-cartline);fill-opacity:.8;font-family:var(--ct-font)}

@@ -7,6 +7,7 @@
 import { SQ, UNKNOWN, isWalk, cellAt, cellCenter, cellCorners, neighbors } from '../../../shared/mapdata.js';
 import { isolignes, chaikin, bruiter, cheminD, poisson, bruit2, h01, graine, aire } from '../../../shared/cartographie.js';
 import { esc } from '../core/util.js';
+import partsV42 from '../i18n/parts/cartes-v4-2.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const isW = (ch) => ch != null && isWalk(ch);
@@ -150,6 +151,62 @@ function hachuresPlume(m, C, e, sd) {
   }
   return d;
 }
+/**
+ * 4.0 (cartes-v4-2) : griffonnages de craie ou de fusain (zigzags rapides dans la bande autour des murs, en tous sens),
+ * comme on hachure vite une ardoise. Jamais sur le sol.
+ */
+function griffonnes(m, C, e, sd) {
+  const S = C.S, bande = S * e.hachures.bande;
+  const r = (S * 0.52) / Math.max(0.5, e.hachures.densite);
+  const pts = poisson(m.width, m.height, r, sd + 17, { accept: (x, y) => { const d = C.at(x, y); return d > S * 0.18 && d < bande * 0.92; } });
+  const R = (k, n) => h01((sd ^ Math.imul(k + 1, 2654435761) ^ Math.imul(n + 7, 40503)) | 0);
+  let d = '';
+  pts.forEach(([x, y], k) => {
+    const ang = R(k, 3) * Math.PI, ux = Math.cos(ang), uy = Math.sin(ang), px = -uy, py = ux;
+    const n = 4 + Math.floor(R(k, 4) * 3), step = S * 0.085;
+    for (let essai = 0; essai < 2; essai++) {
+      const amp = S * (0.2 + 0.12 * R(k, 5)) * (essai ? 0.5 : 1);
+      let seg = '', ok = true;
+      for (let i = 0; i <= n; i++) {
+        const off = (i - n / 2) * step, cote = i % 2 ? 1 : -1;
+        const qx = x + px * off + ux * amp * cote * (0.75 + 0.5 * R(k, 10 + i)), qy = y + py * off + uy * amp * cote * (0.75 + 0.5 * R(k, 10 + i));
+        if (C.at(qx, qy) < S * 0.07) { ok = false; break; }
+        seg += `${i ? 'L' : 'M'}${f(qx)} ${f(qy)}`;
+      }
+      if (ok) { d += seg; break; }
+    }
+  });
+  return d;
+}
+/** 4.0 (cartes-v4-2) : peigne de relevé (petits traits perpendiculaires au mur, côté roche, longs et courts alternés). */
+function peigne(C, e, sd) {
+  const S = C.S;
+  const anneaux = niveauDistance(C, S * 0.08, sd + 23, 0);
+  const pas = S * 0.19, e1 = S * 0.1;
+  let d = '';
+  for (const c of anneaux) {
+    const P = c.pts, n = P.length;
+    let reste = 0, k = 0;
+    for (let i = 0; i < (c.ferme ? n : n - 1); i++) {
+      const a = P[i], b = P[(i + 1) % n];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let t = reste;
+      while (t < L) {
+        const x = a[0] + ((b[0] - a[0]) * t) / L, y = a[1] + ((b[1] - a[1]) * t) / L;
+        let gx = C.at(x + e1, y) - C.at(x - e1, y), gy = C.at(x, y + e1) - C.at(x, y - e1);
+        const gl = Math.hypot(gx, gy);
+        if (gl > 1e-6) {
+          gx /= gl; gy /= gl;
+          const l = S * (k % 2 ? 0.16 : 0.3) * (0.85 + 0.3 * h01(sd + k * 7));
+          d += `M${f(x)} ${f(y)}l${f(gx * l)} ${f(gy * l)}`;
+        }
+        k++; t += pas;
+      }
+      reste = t - L;
+    }
+  }
+  return d;
+}
 /** Anneaux du champ de distance à un niveau (région « distance ≤ niveau »), lissés. */
 function niveauDistance(C, niveau, sd, amp = 0) {
   if (!C.neg) { C.neg = new Float32Array(C.dist.length); for (let k = 0; k < C.neg.length; k++) C.neg[k] = -C.dist[k]; }
@@ -181,11 +238,18 @@ function rocheEtHachures(m, C, e, sd, S) {
     const h = hachuresDyson(m, C, { hachures: { ...e.hachures, densite: 0.45, style: 'dyson' } }, sd + 4);
     if (h) out.push(`<path class="c4-hach" stroke-opacity=".55" stroke-width="${f(S * 0.022)}" d="${h}"/>`);
   } else if (st === 'plume') {
-    out.push(`<path class="c4-roche" fill-rule="evenodd" d="${fond}"/>`);
+    // codex : lavis de sépia léger, hachures parallèles à la plume
+    out.push(`<path class="c4-lavis" fill-rule="evenodd" fill-opacity=".16" d="${fond}"/>`);
     out.push(`<path class="c4-hach" stroke-width="${f(S * 0.03)}" d="${hachuresPlume(m, C, e, sd)}"/>`);
   } else if (st === 'craie') {
-    out.push(`<path class="c4-roche" fill-rule="evenodd" fill-opacity=".55" d="${fond}"/>`);
-    out.push(`<path class="c4-hach c4-craie" stroke-opacity=".75" stroke-width="${f(S * 0.045)}" d="${hachuresDyson(m, C, e, sd)}"/>`);
+    // 4.0 (cartes-v4-2) : craie (nuit) ou fusain (jour) : estompe le long des murs, puis griffonnages
+    const fusain = e.dessin?.mur === 'fusain';
+    const est = anneauxD(niveauDistance(C, bande * 0.62, sd + 6, S * 0.16));
+    if (est) out.push(`<path class="c4-lavis c42-estompe" fill-rule="evenodd" fill-opacity="${fusain ? '.2' : '.09'}" d="${est}"/>`);
+    out.push(`<path class="c4-hach${fusain ? '' : ' c4-craie'}" stroke-opacity="${fusain ? '.8' : '.72'}" stroke-width="${f(S * (fusain ? 0.04 : 0.042))}" d="${griffonnes(m, C, e, sd)}"/>`);
+  } else if (st === 'peigne') {
+    // carnet : relevé au crayon, petits traits perpendiculaires au mur côté roche (hachures de talus)
+    out.push(`<path class="c4-hach" stroke-width="${f(S * 0.026)}" d="${peigne(C, e, sd)}"/>`);
   } else {
     out.push(`<path class="c4-roche" fill-rule="evenodd" d="${fond}"/>`);
     out.push(`<path class="c4-hach" stroke-width="${f(S * 0.034)}" d="${hachuresDyson(m, C, e, sd)}"/>`);
@@ -195,7 +259,7 @@ function rocheEtHachures(m, C, e, sd, S) {
 
 // ------------------------------------------------------------ sols par matière
 /** Motifs des sols (tuile) à l'encre : dalles, roche (grotte), quadrillage de relevé. */
-function motifs(key, e, S, sd = 1) {
+function motifs(key, e, S, sd = 1, o = {}) {
   const id = (n) => `${key}-c4-${n}`;
   const lw = f(S * 0.03);
   // dalles irrégulières (2 × 2 cases) au trait fin
@@ -214,7 +278,12 @@ function motifs(key, e, S, sd = 1) {
       cailloux += d + 'Z';
     } else grains += `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
   });
-  return `<pattern id="${id('dalles')}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="c4-salle" width="${f(T)}" height="${f(T)}"/><path class="c4-joint" stroke-width="${lw}" d="${dalles}"/></pattern>`
+  // 4.0 (cartes-v4-2) : quadrillage discret en points (codex) ou en petites croix (craie, fusain) aux intersections
+  const ox = o.ox || 0, oy = o.oy || 0, h = S / 2;
+  const rp = S * 0.045, cx = S * 0.09;
+  const grilleP = `<pattern id="${id('gpts')}" x="${f(ox - h)}" y="${f(oy - h)}" width="${f(S)}" height="${f(S)}" patternUnits="userSpaceOnUse"><path class="c42-gpt" d="M${f(h - rp)} ${f(h)}a${f(rp)} ${f(rp)} 0 1 0 ${f(2 * rp)} 0a${f(rp)} ${f(rp)} 0 1 0 ${f(-2 * rp)} 0"/></pattern>`
+    + `<pattern id="${id('gcroix')}" x="${f(ox - h)}" y="${f(oy - h)}" width="${f(S)}" height="${f(S)}" patternUnits="userSpaceOnUse"><path class="c42-gcx" stroke-width="${f(S * 0.035)}" d="M${f(h - cx)} ${f(h)}h${f(2 * cx)}M${f(h)} ${f(h - cx)}v${f(2 * cx)}"/></pattern>`;
+  return grilleP + `<pattern id="${id('dalles')}" width="${f(T)}" height="${f(T)}" patternUnits="userSpaceOnUse"><rect class="c4-salle" width="${f(T)}" height="${f(T)}"/><path class="c4-joint" stroke-width="${lw}" d="${dalles}"/></pattern>`
     + `<pattern id="${id('roche')}" width="${f(U)}" height="${f(U)}" patternUnits="userSpaceOnUse"><rect class="c4-grotte" width="${f(U)}" height="${f(U)}"/><path class="c4-grain" d="${grains}"/><path class="c4-caillou" stroke-width="${f(S * 0.022)}" d="${cailloux}"/></pattern>`;
 }
 
@@ -240,14 +309,19 @@ export const SYM4 = {
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9.5H5zM12 14.5v2.5',
   secret: 'M16.5 7.2C15.6 5.9 14 5 12 5 9.4 5 7.5 6.5 7.5 8.6c0 4.6 9 2.6 9 7.4 0 2.1-2 3.5-4.6 3.5-2.1 0-3.9-.9-4.9-2.4',
 };
-/** Escalier vu de dessus : cadre, marches qui rétrécissent, flèche de descente. */
+/**
+ * 4.0 (cartes-v4-2) : escalier vu de dessus, dessiné comme sur un plan : volée en perspective (les côtés se resserrent
+ * vers le bas), six marches, flèche de descente. Renvoie { fond, marches, fleche }.
+ */
 function escalier(x, y, S, ang) {
   const c = Math.cos(ang), s = Math.sin(ang);
   const P = (u, v) => `${f(x + u * c - v * s)} ${f(y + u * s + v * c)}`;
-  const w = S * 0.36, h = S * 0.4;
-  let d = `M${P(-w, -h)}L${P(w, -h)}L${P(w, h)}L${P(-w, h)}Z`;
-  for (let k = 1; k < 5; k++) { const v = -h + (2 * h * k) / 5, ww = w * (1 - k * 0.09); d += `M${P(-ww, v)}L${P(ww, v)}`; }
-  return d;
+  const h = S * 0.47, w = S * 0.44, k2 = 0.5;
+  const fond = `M${P(-w, -h)}L${P(w, -h)}L${P(w * k2, h)}L${P(-w * k2, h)}Z`;
+  let marches = '';
+  for (let k = 1; k < 7; k++) { const v = -h + (2 * h * k) / 7, ww = w * (1 - ((1 - k2) * k) / 7); marches += `M${P(-ww, v)}L${P(ww, v)}`; }
+  const fleche = `M${P(0, -h * 0.55)}L${P(0, h * 0.45)}M${P(-w * 0.22, h * 0.2)}L${P(0, h * 0.45)}L${P(w * 0.22, h * 0.2)}`;
+  return { fond, marches, fleche };
 }
 
 // ------------------------------------------------------------ portes
@@ -269,7 +343,7 @@ function portes(m, e, S, view, syms) {
     if (secret && ch === SQ.rock && nb.length < 2) continue;
     const c = Math.cos(ang), s = Math.sin(ang);
     const P = (u, v) => `${f(x + u * c - v * s)} ${f(y + u * s + v * c)}`;
-    const w = cell * 0.15, h = cell * 0.47; // u : le long du passage, v : en travers
+    const w = cell * 0.2, h = cell * 0.52; // u : le long du passage, v : en travers (4.0 cartes-v4-2 : plus grandes)
     const rect = `M${P(-w, -h)}L${P(w, -h)}L${P(w, h)}L${P(-w, h)}Z`;
     if (secret) {
       if (view === 'player') continue;
@@ -287,7 +361,7 @@ const CACHE = new Map();
  */
 export function souterrainSvg(m, e, o = {}) {
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
-  const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${o.view}|${o.showGm}|${m.gen?.seed || ''}|${m.gen?.type || ''}|${JSON.stringify(m.symbols || [])}|${JSON.stringify(m.labels || [])}|${JSON.stringify(m.rooms || [])}`;
+  const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${o.view}|${o.showGm}|${o.lang || ''}|${m.gen?.seed || ''}|${m.gen?.type || ''}|${JSON.stringify(m.symbols || [])}|${JSON.stringify(m.labels || [])}|${JSON.stringify(m.rooms || [])}`;
   const hit = CACHE.get(key);
   if (hit && hit.sig === sig && hit.cells === m.cells) return hit.res;
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
@@ -297,39 +371,177 @@ export function souterrainSvg(m, e, o = {}) {
   const C = champ(m, solPt);
   const dessous = [], dessus = [];
   dessous.push(rocheEtHachures(m, C, e, sd, S));
+  // 4.0 (cartes-v4-2) : sol, lavis et quadrillage selon l'encre
+  const D = e.dessin || {};
+  const solOp = D.sol === 'lavis' ? 0 : D.sol === 'frotte' ? 0.55 : D.sol === 'velin' ? 0.7 : 1;
+  const lavis = D.sol === 'lavis' ? lavisSol(C, sd, S) : '';
   if (G) {
     const solD = G.anneaux.map((p) => cheminD(p, true)).join('');
-    dessous.push(`<path class="c4-solg" fill-rule="evenodd" style="fill:url(#${key}-c4-roche)" d="${solD}"/>`);
+    dessous.push(`<path class="c4-solg" fill-rule="evenodd" style="fill:url(#${key}-c4-roche)"${solOp < 1 ? ` fill-opacity="${solOp}"` : ''} d="${solD}"/>`);
+    if (lavis) dessous.push(lavis);
     if (G.eau.length) dessous.push(`<path class="c4-eau" fill-rule="evenodd" stroke-width="${f(S * 0.035)}" d="${G.eau.map((p) => cheminD(p, true)).join('')}"/>`);
-    dessus.push(`<path class="c4-paroi" fill-rule="evenodd" stroke-width="${f(S * e.trait.mur)}" d="${solD}"/>`);
-    if (e.hachures.style === 'craie') dessus.push(`<path class="c4-paroi c4-craie" fill="none" stroke-opacity=".45" transform="translate(${f(S * 0.04)} ${f(-S * 0.03)})" stroke-width="${f(S * e.trait.mur * 0.45)}" d="${solD}"/>`);
+    dessus.push(...mursStyle(D.mur, `fill-rule="evenodd" d="${solD}"`, S * e.trait.mur, S, 'c4-paroi'));
   }
   // symboles posés sur les portes (verrou, secret) : lus pour le dessin des portes, pas dessinés à part
   const syms = new Map();
   const showGm = o.showGm !== false && o.view !== 'player';
   for (const s of m.symbols || []) if ((s.s === 'lock' || s.s === 'secret') && (showGm || !s.gm)) syms.set(s.i, s.s);
   const P = portes(m, e, S, showGm ? 'full' : 'player', syms);
-  const sw = f(S * 0.055);
+  const sw = f(S * 0.07);
   if (P.simple.length) dessus.push(`<path class="c4-porte" stroke-width="${sw}" d="${P.simple.join('')}"/>`);
   if (P.verrou.length) dessus.push(`<path class="c4-porte c4-verrou" stroke-width="${sw}" d="${P.verrou.join('')}"/><path class="c4-cle" stroke-width="${f(S * 0.05)}" d="${P.cle.join('')}"/>`);
   for (const s of P.secret) dessus.push(`<path class="c4-secret-l" stroke-width="${f(S * 0.05)}" stroke-dasharray="${f(S * 0.08)} ${f(S * 0.06)}" d="${s.d}"/><text class="c4-secret" x="${f(s.x)}" y="${f(s.y)}" font-size="${f(S * 0.62)}" stroke-width="${f(S * 0.12)}">S</text>`);
   // escaliers
-  let esc = '';
+  let escF = '', escM = '', escA = '';
   for (let i = 0; i < m.n; i++) if (m.cells[i] === SQ.stairs) {
     const [x, y] = cellCenter(m, i);
+    // la volée descend vers la roche (cul-de-sac) ; sinon le long de l'axe du passage
     const nb = neighbors(m, i).filter((j) => m.cells[j] === SQ.rock);
-    let ang = 0;
-    if (nb.length) { const [bx, by] = cellCenter(m, nb[0]); ang = Math.atan2(by - y, bx - x) + Math.PI / 2; }
-    esc += escalier(x, y, S, ang);
+    const ws = neighbors(m, i).filter((j) => isW(m.cells[j]) && m.cells[j] !== UNKNOWN);
+    let ang = Math.PI / 2;
+    if (ws.length === 1) { const [bx, by] = cellCenter(m, ws[0]); ang = Math.atan2(y - by, x - bx) - Math.PI / 2; } else if (nb.length) { const [bx, by] = cellCenter(m, nb[0]); ang = Math.atan2(by - y, bx - x) - Math.PI / 2; }
+    const E = escalier(x, y, S, ang);
+    escF += E.fond; escM += E.marches; escA += E.fleche;
   }
-  if (esc) dessus.push(`<path class="c4-esc" stroke-width="${f(S * 0.04)}" d="${esc}"/>`);
+  if (escF) dessus.push(`<path class="c4-esc" stroke-width="${f(S * 0.05)}" d="${escF}"/><path class="c4-escm" stroke-width="${f(S * 0.035)}" d="${escM}"/><path class="c4-escf" stroke-width="${f(S * 0.04)}" d="${escA}"/>`);
   // relevé spéléologique (topo, grotte) : cheminement de stations reliées, cotes de profondeur
   if (G && e.id === 'topo') dessus.push(releve(m, S, sd));
-  const res = { dessous: dessous.join(''), dessus: dessus.join(''), defs: motifs(key, e, S, sd), grotte: !!G, clip: G ? G.anneaux.map((p) => cheminD(p, true)).join('') : '' };
+  // cotes (relevé technique, topo) ; annotations en marge (carnet)
+  if (!G && m.kind === 'square' && D.cotes === 'oui') dessus.push(cotesSalles(m, S, o.lang));
+  if (m.kind === 'square' && D.marge === 'oui') dessus.push(annotations(m, C, S, sd, { lang: o.lang, t: o.t, showGm }));
+  // quadrillage en points ou en croix : motif posé sur le sol (cases praticables ; grotte : son contour lissé)
+  let grille = '';
+  if (D.grille === 'points' || D.grille === 'croix') {
+    const pat = `url(#${key}-c4-${D.grille === 'points' ? 'gpts' : 'gcroix'})`;
+    const dSol = G ? G.anneaux.map((p) => cheminD(p, true)).join('') : solCases(m);
+    if (dSol && m.kind === 'square') grille = `<path class="c42-grille" fill-rule="evenodd" fill="${pat}" d="${dSol}"/>`;
+  }
+  const res = { dessous: dessous.join(''), dessus: dessus.join(''), defs: motifs(key, e, S, sd, { ox: m.ox, oy: m.oy }), grotte: !!G, clip: G ? G.anneaux.map((p) => cheminD(p, true)).join('') : '', lavis: G ? '' : lavis + bassins(m, S, sd), grille, solOp };
   CACHE.delete(key);
   CACHE.set(key, { sig, cells: m.cells, res });
   if (CACHE.size > 10) CACHE.delete(CACHE.keys().next().value);
   return res;
+}
+
+/**
+ * 4.0 (cartes-v4-2) : bassins d'un donjon aux bords arrondis (indicatrice des cases d'eau lissée, isoligne, Chaikin) et
+ * quelques rides ; à la place des cases bleues. Renvoie '' sans eau.
+ */
+function bassins(m, S, sd) {
+  if (!m.cells.includes(SQ.water)) return '';
+  const h = S / 2, nx = Math.ceil(m.width / h) + 1, ny = Math.ceil(m.height / h) + 1;
+  const oui = new Uint8Array(m.n);
+  for (let c = 0; c < m.n; c++) oui[c] = m.cells[c] === SQ.water ? 1 : 0;
+  const ou = m.kind === 'square'
+    ? (x, y) => { const c = Math.floor((x - m.ox) / m.cell), r = Math.floor((y - m.oy) / m.cell); return c < 0 || r < 0 || c >= m.cols || r >= m.rows ? 0 : oui[r * m.cols + c]; }
+    : (x, y) => { const c = cellAt(m, x, y); return c >= 0 ? oui[c] : 0; };
+  const OFF = [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4], [0.28, 0.28], [-0.28, -0.28], [0.28, -0.28], [-0.28, 0.28]];
+  const v = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let s = 0; for (const [dx, dy] of OFF) s += ou(i * h + dx * S, j * h + dy * S); v[j * nx + i] = s / OFF.length; }
+  const anneaux = isolignes(v, nx, ny, 0.45, { pas: h, bord: 0 }).filter((c) => c.ferme && c.pts.length > 4).map((c) => chaikin(bruiter(c.pts, S * 0.035, sd + 41, S * 0.6, true), 3, true));
+  if (!anneaux.length) return '';
+  const d = anneaux.map((p) => cheminD(p, true)).join('');
+  // rides : deux ou trois petites vagues au milieu de chaque bassin
+  let rides = '';
+  anneaux.forEach((p, k) => {
+    let sx = 0, sy = 0; for (const [x, y] of p) { sx += x; sy += y; }
+    sx /= p.length; sy /= p.length;
+    for (const [dx, dy] of [[-0.5, -0.3], [0.35, 0.25], [-0.2, 0.6]].slice(0, 2 + (k % 2))) rides += `M${f(sx + dx * S - S * 0.3)} ${f(sy + dy * S)}q${f(S * 0.15)} ${f(-S * 0.14)} ${f(S * 0.3)} 0t${f(S * 0.3)} 0`;
+  });
+  return `<path class="c4-eau" fill-rule="evenodd" stroke-width="${f(S * 0.04)}" d="${d}"/><path class="c4-eau c42-rive" fill="none" stroke-width="${f(S * 0.025)}" transform="translate(0 ${f(S * 0.06)})" d="${d}"/><path class="ct-wave" stroke-width="${f(S * 0.035)}" d="${rides}"/>`;
+}
+/** 4.0 (cartes-v4-2) : lavis d'aquarelle sur le sol (bord humide : le pigment se concentre au bord, qui déborde un peu). */
+function lavisSol(C, sd, S) {
+  const d = anneauxD(niveauDistance(C, S * 0.05, sd + 31, S * 0.09));
+  if (!d) return '';
+  return `<path class="c42-lavis" fill-rule="evenodd" d="${d}"/><path class="c42-lavis-bord" fill-rule="evenodd" stroke-width="${f(S * 0.07)}" d="${d}"/>`;
+}
+/**
+ * 4.0 (cartes-v4-2) : passes d'un mur selon l'encre (attrs : géométrie déjà écrite ; w : épaisseur ; cls : classe du
+ * trait). Fusain : estompe large sous le trait ; craie : poussière, trait cassé, seconde passe décalée ; crayon :
+ * seconde passe légère décalée ; plume, gravure, trait net : une passe.
+ */
+export function mursStyle(st, attrs, w, S, cls = 'ct-wall') {
+  const out = [];
+  if (st === 'fusain') out.push(`<path class="${cls} c42-fusain" fill="none" stroke-width="${f(w * 2.8)}" ${attrs}/>`);
+  if (st === 'craie') out.push(`<path class="${cls} c42-poussiere" fill="none" stroke-width="${f(w * 2.4)}" ${attrs}/>`);
+  out.push(`<path class="${cls}${st === 'craie' ? ' c4-craie' : ''}" fill="none" stroke-width="${f(w)}" ${attrs}/>`);
+  if (st === 'craie' || st === 'fusain') out.push(`<path class="${cls}${st === 'craie' ? ' c4-craie' : ''}" fill="none" stroke-opacity=".45" transform="translate(${f(S * 0.04)} ${f(-S * 0.03)})" stroke-width="${f(w * 0.45)}" ${attrs}/>`);
+  if (st === 'crayon') out.push(`<path class="${cls}" fill="none" stroke-opacity=".4" transform="translate(${f(S * 0.03)} ${f(S * 0.025)})" stroke-width="${f(w * 0.55)}" ${attrs}/>`);
+  return out;
+}
+/** 4.0 (cartes-v4-2) : cotes d'un relevé technique (longueur des salles, au-dessus de leur mur nord, dans la roche). */
+function cotesSalles(m, S, lang) {
+  const at = (c, r) => (c < 0 || r < 0 || c >= m.cols || r >= m.rows ? SQ.rock : m.cells[r * m.cols + c]);
+  let d = '', txt = '';
+  const fs = S * 0.4;
+  for (const r of m.rooms || []) {
+    if (!r || r.w < 4 || r.y < 2) continue;
+    let libre = true;
+    for (let c = r.x - 1; c <= r.x + r.w && libre; c++) if (at(c, r.y - 1) !== SQ.rock || at(c, r.y - 2) !== SQ.rock) libre = false;
+    if (!libre) continue;
+    const y = m.oy + (r.y - 0.55) * S, x0 = m.ox + r.x * S, x1 = m.ox + (r.x + r.w) * S, t = S * 0.14;
+    d += `M${f(x0)} ${f(y)}H${f(x1)}M${f(x0 - t)} ${f(y + t)}L${f(x0 + t)} ${f(y - t)}M${f(x1 - t)} ${f(y + t)}L${f(x1 + t)} ${f(y - t)}M${f(x0)} ${f(y - S * 0.2)}V${f(y + S * 0.42)}M${f(x1)} ${f(y - S * 0.2)}V${f(y + S * 0.42)}`;
+    const val = lang === 'en' ? `${r.w * 5} ft` : `${String(Math.round(r.w * 15) / 10).replace('.', ',')} m`;
+    txt += `<text class="c42-cote" x="${f((x0 + x1) / 2)}" y="${f(y - S * 0.06)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.3)}">${esc(val)}</text>`;
+  }
+  return d ? `<g class="c42-cotes"><path class="c42-cotel" stroke-width="${f(S * 0.025)}" d="${d}"/>${txt}</g>` : '';
+}
+/** Textes des annotations en marge (carnet), par langue. */
+const trNote = (o, k) => (o.t ? o.t('c42.note.' + k) : partsV42[o.lang === 'en' ? 'en' : 'fr']['c42.note.' + k]);
+/**
+ * 4.0 (cartes-v4-2) : annotations au crayon dans la roche, reliées à ce qu'elles décrivent par un trait (carnet de relevé).
+ * Une par sorte de chose, posées là où il y a de la place (jamais sur le sol), au plus six.
+ */
+function annotations(m, C, S, sd, { lang = 'fr', t = null, showGm = true } = {}) {
+  const T = new Proxy({}, { get: (_, k) => trNote({ lang, t }, String(k)) });
+  const cibles = [];
+  const vu = new Set();
+  const ajoute = (k, i) => { if (vu.has(k) || i < 0) return; vu.add(k); cibles.push([k, i]); };
+  for (let i = 0; i < m.n && cibles.length < 6; i++) {
+    const ch = m.cells[i];
+    if (ch === SQ.stairs) ajoute('esc', i);
+    else if (ch === SQ.water) ajoute('eau', i);
+    else if (ch === SQ.rough) ajoute('eboulis', i);
+  }
+  for (const s of m.symbols || []) {
+    if (cibles.length >= 6) break;
+    if (s.s === 'trap' && s.gm && showGm) ajoute('trap', s.i);
+    else if (s.s === 'lock' && (showGm || !s.gm)) ajoute('lock', s.i);
+    else if (s.s === 'chest' && (showGm || !s.gm)) ajoute('chest', s.i);
+  }
+  const fs = S * 0.42;
+  const pris = [];
+  let traits = '', txt = '';
+  cibles.forEach(([k, i], n) => {
+    const [cx, cy] = cellCenter(m, i);
+    const texte = T[k];
+    const w = texte.length * fs * 0.5, h = fs * 1.1;
+    let best = null;
+    for (const rr of [2.2, 3, 3.8, 4.8]) {
+      for (let a = 0; a < 16 && !best; a++) {
+        const g = ((a + (sd % 16) + n * 5) / 16) * Math.PI * 2;
+        const x = cx + Math.cos(g) * rr * S, y = cy + Math.sin(g) * rr * S;
+        const bx = x - w / 2, by = y - h / 2;
+        if (bx < S * 0.6 || by < S * 0.6 || bx + w > m.width - S * 0.6 || by + h > m.height - S * 0.6) continue;
+        let ok = true;
+        for (const [px, py] of [[bx, by], [bx + w, by], [bx, by + h], [bx + w, by + h], [x, y], [bx + w / 2, by], [bx + w / 2, by + h], [bx + w / 4, y], [bx + (3 * w) / 4, y]]) if (C.at(px, py) < S * 0.45) { ok = false; break; }
+        if (ok && pris.some((b) => bx < b.x + b.w + S * 0.3 && bx + w + S * 0.3 > b.x && by < b.y + b.h + S * 0.3 && by + h + S * 0.3 > b.y)) ok = false;
+        if (ok) best = { x, y, bx, by };
+      }
+      if (best) break;
+    }
+    if (!best) return;
+    pris.push({ x: best.bx, y: best.by, w, h });
+    // trait de rappel : du bord du texte vers la chose, arrêté juste avant, petit point au bout
+    const ax = best.x + Math.sign(cx - best.x) * Math.min(w / 2, Math.abs(cx - best.x)), ay = best.y + (cy > best.y ? h / 2 : -h / 2) * 0.6;
+    const dx = cx - ax, dy = cy - ay, L = Math.hypot(dx, dy) || 1;
+    const ex = cx - (dx / L) * S * 0.42, ey = cy - (dy / L) * S * 0.42;
+    traits += `M${f(ax)} ${f(ay)}Q${f((ax + ex) / 2 + dy * 0.12)} ${f((ay + ey) / 2 - dx * 0.12)} ${f(ex)} ${f(ey)}`;
+    traits += `M${f(ex - S * 0.05)} ${f(ey)}a${f(S * 0.05)} ${f(S * 0.05)} 0 1 0 ${f(S * 0.1)} 0a${f(S * 0.05)} ${f(S * 0.05)} 0 1 0 ${f(-S * 0.1)} 0`;
+    txt += `<text class="c42-note${k === 'trap' ? ' gm' : ''}" x="${f(best.x)}" y="${f(best.y)}" font-size="${f(fs)}" transform="rotate(${f(-3 + 6 * h01(sd + n))} ${f(best.x)} ${f(best.y)})">${esc(texte)}</text>`;
+  });
+  return traits ? `<g class="c42-notes"><path class="c42-rappel" stroke-width="${f(S * 0.03)}" d="${traits}"/>${txt}</g>` : '';
 }
 
 /** Cheminement topographique d'une grotte : stations tous les 6 pas le long du plus long chemin, cotes en mètres. */
@@ -383,6 +595,27 @@ export const DESSIN_RULES = `
 .c4-secret,.c4-prof{fill:var(--ct-secret);stroke:var(--ct-symbg);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:800;text-anchor:middle;dominant-baseline:central}
 .c4-prof{fill:var(--ct-label);stroke:var(--ct-halo);font-family:var(--ct-font);font-weight:600;text-anchor:start;font-variant-numeric:tabular-nums}
 .c4-esc{fill:var(--ct-symbg);stroke:var(--ct-ink);stroke-linejoin:round}
+.c4-escm{fill:none;stroke:var(--ct-ink);stroke-linecap:round}
+.c4-escf{fill:none;stroke:var(--ct-accent);stroke-linecap:round;stroke-linejoin:round}
+.c42-estompe{stroke:none}
+.c42-rive{stroke-opacity:.35}
+.c42-fusain{stroke-opacity:.16}
+.c42-poussiere{stroke-opacity:.1}
+.c42-lavis{fill:var(--ct-wash);fill-opacity:.3;stroke:none}
+.c42-lavis-bord{fill:none;stroke:var(--ct-wash);stroke-opacity:.55;stroke-linejoin:round}
+.c42-gpt{fill:var(--ct-grid)}
+.c42-gcx{fill:none;stroke:var(--ct-grid);stroke-linecap:round}
+.c42-grille{stroke:none}
+.c42-cotel{fill:none;stroke:var(--ct-ink);stroke-linecap:square}
+.c42-cote{fill:var(--ct-ink);stroke:var(--ct-paper);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font);font-weight:600;text-anchor:middle;font-variant-numeric:tabular-nums}
+.c42-rappel{fill:none;stroke:var(--ct-ink);stroke-opacity:.7;stroke-linecap:round}
+.c42-note{fill:var(--ct-ink);font-family:var(--ct-font-title);font-weight:500;text-anchor:middle;dominant-baseline:central}
+.c42-note.gm{fill:var(--ct-gm)}
+.c42-rub{stroke:var(--ct-numbg);paint-order:stroke;stroke-linejoin:round;font-weight:800}
+.c42-rubl{fill:none;stroke:var(--ct-num);stroke-linecap:round}
+.c42-numc{fill:none;stroke:var(--ct-num);stroke-linecap:round;stroke-linejoin:round}
+.c42-numct{fill:var(--ct-num)}
+.c4-sym.c42-tresor{stroke:var(--ct-treasure)}
 .c4-chem{fill:none;stroke:var(--ct-accent)}
 .c4-station{fill:var(--ct-symbg);stroke:var(--ct-accent);stroke-linejoin:round}
 .c4-sym{fill:none;stroke:var(--ct-sym);stroke-linecap:round;stroke-linejoin:round}
@@ -407,23 +640,66 @@ export function symbolesSvg(m, e, { showGm = true } = {}) {
     if ((s.s === 'lock' || s.s === 'secret') && (m.cells[s.i] === SQ.door || m.cells[s.i] === SQ.rock)) continue;
     const [x, y] = cellCenter(m, s.i);
     const tr = `translate(${f(x - sz / 2)} ${f(y - sz / 2)}) scale(${sc})`;
-    out += `<g transform="${tr}"><path class="c4-sym-h" stroke-width="${f(sw * 2.6)}" d="${SYM4[s.s]}"/><path class="c4-sym${s.gm ? ' gm' : ''}" stroke-width="${f(sw)}" d="${SYM4[s.s]}"/></g>`;
+    const tres = s.s === 'chest' || s.s === 'star' ? ' c42-tresor' : '';
+    out += `<g transform="${tr}"><path class="c4-sym-h" stroke-width="${f(sw * 2.6)}" d="${SYM4[s.s]}"/><path class="c4-sym${s.gm ? ' gm' : tres}" stroke-width="${f(sw)}" d="${SYM4[s.s]}"/></g>`;
   }
   return out;
 }
 
-/** Numéros de salle encadrés (étiquettes numériques du MJ, posées par le générateur). Renvoie { svg, ids }. */
+/**
+ * 4.0 (cartes-v4-2) : place d'un numéro de salle qui ne tombe ni sur un meuble ni sur un escalier, une porte ou l'eau :
+ * la case libre la plus proche (même salle si possible), sinon la place d'origine.
+ */
+export function placeNumero(m, l, occupe) {
+  if (m.kind !== 'square') return [l.x, l.y];
+  const ci = cellAt(m, l.x, l.y);
+  const libre = (i) => i >= 0 && m.cells[i] === SQ.floor && !occupe.has(i);
+  if (ci < 0 || libre(ci)) return [l.x, l.y];
+  const c0 = ci % m.cols, r0 = (ci - c0) / m.cols;
+  const salle = (m.rooms || []).find((r) => r && c0 >= r.x && c0 < r.x + r.w && r0 >= r.y && r0 < r.y + r.h);
+  let best = -1, bd = Infinity;
+  for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) {
+    const c = c0 + dc, r = r0 + dr;
+    if (c < 0 || r < 0 || c >= m.cols || r >= m.rows) continue;
+    if (salle && (c < salle.x || c >= salle.x + salle.w || r < salle.y || r >= salle.y + salle.h)) continue;
+    const i = r * m.cols + c, d = dc * dc + dr * dr;
+    if (libre(i) && d < bd) { bd = d; best = i; }
+  }
+  if (best < 0) return [l.x, l.y];
+  const [x, y] = cellCenter(m, best);
+  return [x, y + m.cell * 0.04];
+}
+
+/** Numéros de salle (étiquettes numériques du MJ) au style de l'encre, jamais sur un meuble. Renvoie { svg, ids }. */
 export function numerosSvg(m, e, { showGm = true } = {}) {
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
+  const st = e.dessin?.numero || 'cadre';
   const ids = new Set();
+  const occupe = new Set((m.symbols || []).filter((s) => showGm || !s.gm).map((s) => s.i));
   let out = '';
   for (const l of m.labels || []) {
     if (!/^\d{1,3}$/.test(String(l.text)) || (l.gm && !showGm)) continue;
     const ci = cellAt(m, l.x, l.y);
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     ids.add(l.id);
-    const fs = S * 0.5, w = fs * (0.62 * String(l.text).length + 0.7), h = fs * 1.3;
-    out += `<rect class="c4-num" x="${f(l.x - w / 2)}" y="${f(l.y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(e.id === 'enseigne' || e.id === 'carnet' ? h * 0.3 : 0)}" stroke-width="${f(S * 0.04)}"/><text class="ct-label${l.gm ? ' gm' : ''} c4-numt" x="${f(l.x)}" y="${f(l.y + fs * 0.04)}" font-size="${f(fs)}">${esc(String(l.text))}</text>`;
+    const [x, y] = placeNumero(m, l, occupe);
+    const n = String(l.text), gm = l.gm ? ' gm' : '';
+    if (st === 'rubrique') {
+      // codex : numéro rubriqué au vermillon, sans cadre, petit trait de plume dessous
+      const fs = S * 0.66;
+      out += `<text class="ct-label${gm} c4-numt c42-rub" x="${f(x)}" y="${f(y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.28)}">${esc(n)}</text><path class="c42-rubl" stroke-width="${f(S * 0.035)}" d="M${f(x - fs * 0.32 * n.length)} ${f(y + fs * 0.5)}q${f(fs * 0.32 * n.length)} ${f(fs * 0.12)} ${f(fs * 0.64 * n.length)} 0"/>`;
+    } else if (st === 'craie' || st === 'cercle') {
+      // craie : cercle griffonné de couleur ; carnet : numéro cerclé au crayon
+      const fs = S * 0.5, r = fs * (0.62 + 0.18 * (n.length - 1));
+      const k = Number(n) || 1, a = (k * 1.7) % 6.283;
+      const P = (g, rr) => `${f(x + Math.cos(g) * rr)} ${f(y + Math.sin(g) * rr * 0.92)}`;
+      let d = `M${P(a, r)}`;
+      for (let t = 1; t <= 14; t++) d += `L${P(a + (t / 12) * 6.283, r * (1 + 0.06 * Math.sin(t * 1.9 + k)))}`;
+      out += `<path class="c42-numc${st === 'craie' ? ' c4-craie' : ''}" stroke-width="${f(S * (st === 'craie' ? 0.06 : 0.035))}" d="${d}"/><text class="ct-label${gm} c4-numt c42-numct" x="${f(x)}" y="${f(y + fs * 0.04)}" font-size="${f(fs)}">${esc(n)}</text>`;
+    } else {
+      const fs = S * 0.5, w = fs * (0.62 * n.length + 0.7), h = fs * 1.3;
+      out += `<rect class="c4-num" x="${f(x - w / 2)}" y="${f(y - h / 2)}" width="${f(w)}" height="${f(h)}" stroke-width="${f(S * 0.04)}"/><text class="ct-label${gm} c4-numt" x="${f(x)}" y="${f(y + fs * 0.04)}" font-size="${f(fs)}">${esc(n)}</text>`;
+    }
   }
   return { svg: out, ids };
 }
@@ -455,6 +731,18 @@ export function solCases(m) {
 export function sallesD(m) {
   if (m.kind !== 'square') return '';
   const S = m.cell;
-  return (m.rooms || []).filter((r) => r && r.w > 0 && r.h > 0).map((r) => `M${f(m.ox + r.x * S)} ${f(m.oy + r.y * S)}h${f(r.w * S)}v${f(r.h * S)}h${f(-r.w * S)}z`).join('');
+  // 4.0 (cartes-v4-2) : seulement les cases praticables du rectangle (salle ronde, octogonale, à piliers…)
+  const ok = (c, r) => { const ch = m.cells[r * m.cols + c]; return isW(ch) && ch !== UNKNOWN; };
+  let d = '';
+  for (const o of m.rooms || []) {
+    if (!o || !(o.w > 0 && o.h > 0)) continue;
+    for (let r = Math.max(0, o.y); r < Math.min(m.rows, o.y + o.h); r++) for (let c = Math.max(0, o.x); c < Math.min(m.cols, o.x + o.w);) {
+      if (!ok(c, r)) { c++; continue; }
+      let e = c; while (e < Math.min(m.cols, o.x + o.w) && ok(e, r)) e++;
+      d += `M${f(m.ox + c * S)} ${f(m.oy + r * S)}h${f((e - c) * S)}v${f(S)}h${f(-(e - c) * S)}z`;
+      c = e;
+    }
+  }
+  return d;
 }
 export { cellCorners };

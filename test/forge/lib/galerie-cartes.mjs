@@ -33,7 +33,7 @@ const PAR_SALLE = [
  * mobilier et une lumière. Rend les données d'entrée « map » (avec data.plan).
  */
 export function planDeLieu(graine) {
-  const m = generate({ type: 'dungeon', grid: 'square', cols: 30, rows: 22, density: 0.45, seed: graine });
+  const m = generate({ type: 'dungeon', grid: 'square', cols: 30, rows: 22, density: 0.45, seed: graine, algo: 2 }); // salles rectangulaires : le plan les ferme de murs
   const R = rng(`plan|${graine}`);
   const g = { cols: m.cols, rows: m.rows, n: m.n };
   const pl = emptyPlan(g);

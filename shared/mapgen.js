@@ -55,26 +55,37 @@ let uid = 0;
 const mkId = (r, p) => `${p}${(++uid).toString(36)}${Math.floor(r() * 1e8).toString(36)}`.slice(0, 20);
 
 // ------------------------------------------------------------ donjon
-function dungeon(R, cols, rows, density, geo) {
+/**
+ * 4.0 (cartes-v4-2, génération 3) : coins de la feuille laissés à l'habillage (cartouche en haut à gauche, rose en haut
+ * à droite, légende en bas à droite, échelle en bas à gauche) : aucune salle n'y est posée, leurs numéros restent visibles.
+ * En fractions de la carte : [x0, y0, x1, y1].
+ */
+export const COINS_HABILLAGE = Object.freeze([[0, 0, 0.34, 0.14], [0.88, 0, 1, 0.17], [0.78, 0.64, 1, 1], [0, 0.92, 0.3, 1]]);
+function dungeon(R, cols, rows, density, geo, algo = 2) {
   const n = cols * rows;
   const c = new Array(n).fill(SQ.rock);
   const at = (x, y) => y * cols + x;
   const target = clamp(Math.round(((cols * rows) / 95) * (0.55 + density * 0.9)), 4, 90);
   const rooms = [];
+  const v3 = algo >= 3;
+  // génération 3 : les coins de l'habillage restent libres (une salle peut les frôler, pas y entrer)
+  const coins = v3 ? COINS_HABILLAGE.map(([a, b, cc, d]) => [Math.floor(a * cols), Math.floor(b * rows), Math.ceil(cc * cols), Math.ceil(d * rows)]) : [];
   for (let k = 0; k < target * 40 && rooms.length < target; k++) {
     const w = 3 + R.int(4 + R.int(5)), h = 3 + R.int(3 + R.int(4));
     if (w + 3 > cols || h + 3 > rows) continue;
     const x = 1 + R.int(cols - w - 2), y = 1 + R.int(rows - h - 2);
     if (rooms.some((o) => x < o.x + o.w + 3 && x + w + 3 > o.x && y < o.y + o.h + 3 && y + h + 3 > o.y)) continue;
+    if (v3 && coins.some(([a, b, cc, d]) => x < cc && x + w > a && y < d && y + h > b)) continue;
     rooms.push({ x, y, w, h });
   }
   for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) c[at(x, y)] = SQ.floor;
   const cx = (r) => r.x + Math.floor(r.w / 2), cy = (r) => r.y + Math.floor(r.h / 2);
   const dist = (a, b) => Math.abs(cx(a) - cx(b)) + Math.abs(cy(a) - cy(b));
+  const couloir = new Uint8Array(n); // génération 3 : cases traversées par un couloir (jamais rebouchées)
   const carve = (x0, y0, x1, y1, hFirst) => {
     const line = (ax, ay, bx, by) => {
       const dx = Math.sign(bx - ax), dy = Math.sign(by - ay);
-      for (let x = ax, y = ay; ; x += dx, y += dy) { if (c[at(x, y)] === SQ.rock) c[at(x, y)] = SQ.floor; if (x === bx && y === by) break; }
+      for (let x = ax, y = ay; ; x += dx, y += dy) { if (c[at(x, y)] === SQ.rock) c[at(x, y)] = SQ.floor; couloir[at(x, y)] = 1; if (x === bx && y === by) break; }
     };
     if (hFirst) { line(x0, y0, x1, y0); line(x1, y0, x1, y1); } else { line(x0, y0, x0, y1); line(x0, y1, x1, y1); }
   };
@@ -95,6 +106,7 @@ function dungeon(R, cols, rows, density, geo) {
     }
     for (const l of [...links].sort()) { const [i, j] = l.split('-').map(Number); carve(cx(rooms[i]), cy(rooms[i]), cx(rooms[j]), cy(rooms[j]), R() < 0.5); }
   }
+  if (v3) formesSalles(R, c, rooms, cols, rows, couloir);
   // portes : un couloir qui entre dans une salle entre deux murs
   for (const r of rooms) {
     const ring = [];
@@ -112,7 +124,7 @@ function dungeon(R, cols, rows, density, geo) {
       const rx = (r.w - 2) / 2, ry = (r.h - 2) / 2, mx = r.x + r.w / 2 - 0.5, my = r.y + r.h / 2 - 0.5;
       for (let y = r.y + 1; y < r.y + r.h - 1; y++) for (let x = r.x + 1; x < r.x + r.w - 1; x++) {
         const dx = (x - mx) / rx, dy = (y - my) / ry;
-        if (dx * dx + dy * dy <= 0.8) c[at(x, y)] = SQ.water;
+        if (dx * dx + dy * dy <= 0.8 && (!v3 || c[at(x, y)] === SQ.floor)) c[at(x, y)] = SQ.water;
       }
     }
   }
@@ -123,6 +135,24 @@ function dungeon(R, cols, rows, density, geo) {
   const symbols = [], labels = [];
   const furniture = ['chest', 'statue', 'altar', 'pillar', 'fire', 'skull', 'well'];
   rooms.forEach((r, k) => {
+    if (v3) {
+      // génération 3 : le meuble d'abord, puis le numéro sur la première case libre en partant du coin nord-ouest
+      // (ni meuble, ni escalier, ni eau, ni porte, ni pilier) : jamais l'un sur l'autre
+      let meuble = -1;
+      if (R() < 0.35) {
+        const x = r.x + 1 + R.int(Math.max(1, r.w - 2)), y = r.y + 1 + R.int(Math.max(1, r.h - 2));
+        if (c[at(x, y)] === SQ.floor) { meuble = at(x, y); symbols.push({ id: mkId(R, 's'), i: meuble, s: furniture[R.int(furniture.length)] }); }
+      }
+      let place = -1;
+      for (let s = 0; s < r.w + r.h && place < 0; s++) for (let dy = 0; dy <= s && place < 0; dy++) {
+        const x = r.x + s - dy, y = r.y + dy;
+        if (x < r.x + r.w && y < r.y + r.h && c[at(x, y)] === SQ.floor && at(x, y) !== meuble) place = at(x, y);
+      }
+      if (place < 0) place = at(r.x, r.y);
+      const [lx, ly] = geo && geo.kind === 'hex' ? cellCenter(geo, place) : [((place % cols) + 0.5) * CELL.square, (Math.floor(place / cols) + 0.55) * CELL.square];
+      labels.push({ id: mkId(R, 'l'), x: Math.round(lx * 10) / 10, y: Math.round(ly * 10) / 10, text: String(k + 1), size: 1, gm: true });
+      return;
+    }
     // numéro de salle (MJ) dans sa première case ; hexagones : au centre de cette case
     const [lx, ly] = geo && geo.kind === 'hex' ? cellCenter(geo, at(r.x, r.y)) : [(r.x + 0.5) * CELL.square, (r.y + 0.6) * CELL.square];
     labels.push({ id: mkId(R, 'l'), x: Math.round(lx * 10) / 10, y: Math.round(ly * 10) / 10, text: String(k + 1), size: 1, gm: true });
@@ -135,6 +165,63 @@ function dungeon(R, cols, rows, density, geo) {
   for (let i = 0; i < n; i++) if (c[i] === SQ.floor && !rooms.some((r) => { const x = i % cols, y = (i - x) / cols; return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h; })) corridor.push(i);
   for (let k = 0; k < Math.round(rooms.length / 4) && corridor.length; k++) symbols.push({ id: mkId(R, 's'), i: corridor[R.int(corridor.length)], s: 'trap', gm: true });
   return { cells: c.join(''), rooms, symbols, labels };
+}
+
+/**
+ * 4.0 (cartes-v4-2, génération 3) : salles de formes variées, taillées dans leur rectangle (qui reste la salle du MJ) :
+ * rondes (ellipse), octogonales (coins coupés), à piliers (colonnade à une case des murs), cavernes ouvertes (bord
+ * rongé, irrégulier). Une case de couloir n'est jamais rebouchée ; si une forme coupait le donjon, la salle reste
+ * rectangulaire (tout reste relié). Seules opérations : + − × ÷, comparaisons (aucun sinus : même carte partout).
+ */
+function formesSalles(R, c, rooms, cols, rows, couloir) {
+  const at = (x, y) => y * cols + x;
+  const centre = (r) => at(r.x + Math.floor(r.w / 2), r.y + Math.floor(r.h / 2));
+  const relie = () => {
+    const start = centre(rooms[0]);
+    const seen = new Uint8Array(c.length); seen[start] = 1; const q = [start];
+    for (let k = 0; k < q.length; k++) {
+      const x = q[k] % cols, y = (q[k] - x) / cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const xx = x + dx, yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue;
+        const j = at(xx, yy);
+        if (!seen[j] && c[j] !== SQ.rock) { seen[j] = 1; q.push(j); }
+      }
+    }
+    return rooms.every((r) => seen[centre(r)]);
+  };
+  for (const r of rooms) {
+    const p = R();
+    if (r.w < 5 || r.h < 5) continue;
+    const grande = r.w >= 6 && r.h >= 6;
+    const forme = p < 0.24 ? 'ronde' : p < 0.46 ? 'octo' : p < 0.62 ? (grande ? 'piliers' : 'octo') : p < 0.8 ? 'caverne' : '';
+    if (!forme) continue;
+    // rayons de la caverne : un par huitième de tour (multiplicateurs tirés une fois)
+    const oct = [0, 1, 2, 3, 4, 5, 6, 7].map(() => 0.8 + R() * 0.42);
+    const pas = r.w >= 8 ? 3 : 2;
+    const k = Math.max(1, Math.floor(Math.min(r.w, r.h) / 3));
+    const cx = r.x + (r.w - 1) / 2, cy = r.y + (r.h - 1) / 2, ctr = centre(r);
+    const avant = [];
+    for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
+      const i = at(x, y);
+      if (couloir[i] || i === ctr || c[i] !== SQ.floor) continue;
+      const dx = (x - cx) / (r.w / 2), dy = (y - cy) / (r.h / 2), d2 = dx * dx + dy * dy;
+      let roche = false;
+      if (forme === 'ronde') roche = d2 > 1.08;
+      else if (forme === 'octo') roche = Math.min(x - r.x, r.x + r.w - 1 - x) + Math.min(y - r.y, r.y + r.h - 1 - y) < k;
+      else if (forme === 'piliers') {
+        const px = x - r.x - 1, py = y - r.y - 1;
+        roche = (y === r.y + 1 || y === r.y + r.h - 2) && x > r.x && x < r.x + r.w - 1 && px % pas === 0 && px <= r.w - 3 && py >= 0;
+      } else {
+        // octant (sans trigonométrie) : signes de dx, dy et comparaison de |dx| et |dy|
+        const ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy;
+        const o = (dx >= 0 ? 0 : 4) + (dy >= 0 ? 0 : 2) + (ax >= ay ? 0 : 1);
+        roche = d2 > oct[o] * oct[o];
+      }
+      if (roche) { avant.push(i); c[i] = SQ.rock; }
+    }
+    if (avant.length && !relie()) for (const i of avant) c[i] = SQ.floor;
+  }
 }
 
 // ------------------------------------------------------------ grotte (automate cellulaire)
@@ -324,8 +411,10 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
 }
 
 // ------------------------------------------------------------ 4.0 (cartes-v4) : finitions de la génération 2
+/** Génération demandée (1 à GEN_ALGO) ; défaut : la courante. */
+const algoDe = (a) => (Number.isInteger(a) && a >= 1 && a <= GEN_ALGO ? a : GEN_ALGO);
 /** Version courante des générateurs (gen.algo) ; une carte sans gen.algo vient de la génération 1 (avant la 4.0). */
-export const GEN_ALGO = 2;
+export const GEN_ALGO = 3;
 /**
  * Donjon, génération 2 : portes verrouillées (symbole « lock », vu des joueurs) et portes secrètes (la porte devient
  * mur, symbole « secret » du MJ ; seulement sur une boucle : tout reste accessible). Tirage à part (rng « portes »),
@@ -439,10 +528,10 @@ export function generate(o = {}) {
   let res = null;
   for (let attempt = 0; !res && attempt < 8; attempt++) {
     const R = rng(`${type}|${cols}x${rows}|${density}|${seed}${attempt ? '#' + attempt : ''}`);
-    res = type === 'dungeon' ? dungeon(R, cols, rows, density, g) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null) : hexRegion(R, cols, rows, density, orient, kind);
+    res = type === 'dungeon' ? dungeon(R, cols, rows, density, g, algoDe(o.algo)) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null) : hexRegion(R, cols, rows, density, orient, kind);
   }
   if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
-  const algo = o.algo === 1 ? 1 : GEN_ALGO;
+  const algo = algoDe(o.algo);
   if (algo >= 2 && type === 'dungeon') res = finitionsDonjon(res, cols, rows, seed);
   if (algo >= 2 && type === 'hex') res = finitionsRegion(res, g, seed);
   const ext = gridExtent(g);
