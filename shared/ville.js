@@ -996,12 +996,20 @@ export function genererVille(o = {}) {
       const sel = pts.filter((p) => { const d = Math.abs(secteur(p) - t); return Math.min(d, 1 - d) < 0.09; });
       return sel.length >= 3 ? centre(sel) : centre(pts);
     };
+    // nom du château : devant sa porte si elle regarde le nord ou le sud ; sinon au-dessus ou au-dessous de l'enceinte,
+    // côté ville (un nom horizontal devant une porte à l'est ou à l'ouest traverserait la courtine)
+    const nomChateau = () => {
+      const { c, n, t, d, f } = chateau;
+      if (Math.abs(n[1]) >= Math.abs(n[0])) return [c[0] - n[0] * (d / 2 + 2.6), c[1] - n[1] * (d / 2 + 2.6)];
+      const e = (Math.abs(t[1]) * f + Math.abs(n[1]) * d) / 2 + 2.6; // demi-hauteur de l'enceinte tournée, tours comprises
+      return [c[0], c[1] + (C[1] >= c[1] ? e : -e)];
+    };
     let k = 0;
     for (const g of ['marche', 'temple', 'artisans', 'port', 'beaux', 'chateau']) {
       const pts = parQ[g];
       if (!pts || pts.length < (g === 'chateau' ? 1 : 6)) continue;
       // le château : nom posé devant sa porte, côté ville (jamais sur le donjon ni le logis)
-      const c = g === 'chateau' && chateau ? [chateau.c[0] - chateau.n[0] * (chateau.d / 2 + 2.6), chateau.c[1] - chateau.n[1] * (chateau.d / 2 + 2.6)] : g === 'artisans' || g === 'beaux' || g === 'port' ? coeur(pts) : centre(pts);
+      const c = g === 'chateau' && chateau ? nomChateau() : g === 'artisans' || g === 'beaux' || g === 'port' ? coeur(pts) : centre(pts);
       lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, g), 2, 'q', { q: g });
     }
     for (const [r, pts] of faubDest) if (pts.length >= 4) { const c = centre(pts); lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, 'faubourg', r?.dest || ''), 2, 'q', { q: 'faubourg' }); }
@@ -1089,13 +1097,18 @@ export function genererVille(o = {}) {
   const ruesV = rues.map((r) => ({ r, pts: rogner(r) })).filter((x) => x.pts);
   const gardees = new Set(ruesV.map((x) => x.r.id));
   for (let k = labels.length - 1; k >= 0; k--) if (labels[k].k === 'r' && !gardees.has(labels[k].r)) labels.splice(k, 1);
+  // tours qui se chevauchent (angle du château contre la muraille, bouts de deux morceaux) : une seule, la plus noble
+  const toursV = [];
+  for (const tr of [...tours.filter((x) => x.chateau), ...tours.filter((x) => x.porte && !x.chateau), ...tours.filter((x) => !x.porte && !x.chateau)]) {
+    if (!toursV.some((o) => lg([o.p[0] - tr.p[0], o.p[1] - tr.p[1]]) < (o.r + tr.r) * 0.85)) toursV.push(tr);
+  }
   const ville = {
     v: 1, t: taille, e: eau, m: enceinte,
     rues: ruesV.map(({ r, pts }) => ({ id: r.id, k: r.k, w: I(r.w), p: plat(pts) })),
     places: [{ k: 'marche', p: plat(marche) }, ...(temple?.parvis ? [{ k: 'parvis', p: plat(temple.parvis) }] : []), ...(chateau ? [{ k: 'cour', p: plat(rect(chateau.a, chateau.t, chateau.n, chateau.f, chateau.d)) }] : [])],
     bat: ordreB.map((i) => bats[i]).map((b) => ({ p: plat(b.poly), ...(b.type ? { t: b.type } : {}), ...(b.q ? { q: QCODE[b.q] } : {}) })),
     murs: murs.map((m) => ({ k: m.k, p: plat(m.pts) })),
-    tours: tours.map((t) => ({ x: I(t.p[0]), y: I(t.p[1]), r: I(t.r), ...(t.porte ? { g: 1 } : {}) })),
+    tours: toursV.map((t) => ({ x: I(t.p[0]), y: I(t.p[1]), r: I(t.r), ...(t.porte ? { g: 1 } : {}) })),
     portes: portesV.map((g) => ({ x: I(g.p[0]), y: I(g.p[1]), dx: Math.round(g.t[0] * 100), dy: Math.round(g.t[1] * 100), w: I(g.w) })),
     ponts: ponts.map((b) => ({ p: plat([b.a, b.b]), w: I(wP + 0.6) })),
     quais: quais.map((pts) => ({ p: plat(pts) })),
