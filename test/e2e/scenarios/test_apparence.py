@@ -358,11 +358,23 @@ def t_apparence_enseigne_initiative(b):
         cN.close()
 
 
+def geste(p, nom, animation, reduit):
+    """Contrat des gestes (mécanisme commun, chantier apparences-a) : quand le résultat porte le geste, son chiffre joue
+    l'animation de l'apparence, et aucune avec les animations réduites. Sans le contrat (ce chantier seul), rien à vérifier."""
+    if not p.query_selector(f'.so-result[data-geste="{nom}"]'):
+        return
+    p.wait_for_selector(f'.so-result[data-geste="{nom}"].geste-joue .geste-chiffre', state='attached', timeout=8000)
+    anim = p.evaluate(f"""getComputedStyle(document.querySelector('.so-result[data-geste="{nom}"].geste-joue .geste-chiffre')).animationName""")
+    assert (anim == 'none') if reduit else (animation in anim), f'geste {nom} : {anim}'
+
+
 @test('apparence : jet de dés dans L’Enseigne et le Carnet de rôdeur (critique marqué, échec critique, rien ne déborde)', real=True)
 def t_apparence_des(b):
     for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
         for w in (390, 1366):
-            ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+            # au téléphone, animations réduites (aucun geste) ; à l'ordinateur, les gestes se jouent
+            reduit = w < 900
+            ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True, reduced=reduit)
             login(p, 'remy')
             p.errors.clear()
             saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
@@ -381,7 +393,9 @@ def t_apparence_des(b):
                 # 20 naturel d'une attaque : critique, marqué par l'apparence (anneau de laiton et lueur ; tache qui a fleuri)
                 p.fill('#ds-label', 'Coup de chope')
                 p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(20)
-                p.wait_for_selector('.so-result.crit', timeout=8000); settle(p, 3200)  # le grand moment (titre en surimpression) est passé
+                p.wait_for_selector('.so-result.crit', timeout=8000)
+                geste(p, 'critique', {'enseigne': 'enseigne-eclat-chiffre', 'carnet': 'carnet-encre-fleurit'}[app], reduit)
+                settle(p, 3200)  # le grand moment (titre en surimpression) est passé
                 if app == 'enseigne':
                     assert couleur(p, '.so-result.crit .so-total', 'textShadow') != 'none', 'lueur du critique'
                 else:
@@ -392,7 +406,9 @@ def t_apparence_des(b):
                 # 1 naturel : échec critique ; le chiffre reste lisible (traînée d'éponge ou encre qui bave)
                 p.fill('#ds-label', 'Esquive')
                 p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(1)
-                p.wait_for_selector('.so-result.fumble', timeout=8000); settle(p, 900)
+                p.wait_for_selector('.so-result.fumble', timeout=8000)
+                geste(p, 'echec', {'enseigne': 'enseigne-eponge', 'carnet': 'carnet-bave'}[app], reduit)
+                settle(p, 900)
                 assert couleur(p, '.so-result.fumble .so-total', 'textShadow') != 'none', 'trace de l’échec'
                 no_overflow(p, f'dés échec {app} {w}')
                 assert_clean(p, f'dés {app} {w}')
