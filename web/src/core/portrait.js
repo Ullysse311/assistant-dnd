@@ -1,5 +1,7 @@
-/* Portraits des personnages (3.1, lot 5, chantier fiche-sac-sorts, VP3) : plus d'initiales.
-   - Portrait par défaut GÉNÉRÉ : silhouette de l'espèce en buste, aux couleurs du joueur (la même que son jeton, son
+/* Portraits des personnages (3.1, lot 5, chantier fiche-sac-sorts, VP3 ; 4.0, chantier apparences-a).
+   - 4.0 : portrait par défaut GÉNÉRÉ = initiales et emblème de classe dans le cadre de l'apparence (portraitGenere, plus
+     bas) ; le dessin 3.1 qui suit reste servi par l'option `dessin` (jetons de carte).
+   - 3.1 : dessin GÉNÉRÉ : silhouette de l'espèce en buste, aux couleurs du joueur (la même que son jeton, son
      curseur et sa place dans la barre de présence : shared/board-couleurs.js), emblème de sa classe principale dans un
      médaillon ; un détail (col, fond) varie d'un personnage à l'autre, toujours le même pour un même personnage.
      Dessins originaux : core/portrait-dessins.js.
@@ -18,10 +20,11 @@
        taille : 'xs' (28 px) | 's' (36) | 'm' (52, défaut) | 'l' (64) | 'xl' (112) ;
        cadre  : true (selon le niveau, défaut) | false (aucun) | 'bronze' | 'argent' | 'or' | 'enlumine' ;
        cid    : campagne de l'image si perso.campaignId manque ; alt : nom lu par les lecteurs d'écran (sinon décoratif) ;
-       cls    : classes en plus (ex. « esp-plg ») ; src : adresse de la photo quand elle ne vient pas de la campagne (écran
+       cls    : classes en plus (ex. « esp-plg ») ; dessin : true pour la silhouette 3.1 au lieu des initiales ; src : adresse de la photo quand elle ne vient pas de la campagne (écran
                 de table : fichiers lus par son jeton). */
 import { esc } from './util.js';
 import { graineDe, couleurJoueur, lookDe } from '../../../shared/portrait.js';
+import { COLORS, PLAYER_COLORS, playerColor, initials } from '../../../shared/board-couleurs.js';
 import { SILHOUETTES, COLS, EMBLEMES } from './portrait-dessins.js';
 
 export { graineDe, lookDe };
@@ -152,13 +155,39 @@ export function touche(look, key) {
   }
 }
 
+// ------------------------------------------------------------ portrait généré (4.0, chantier apparences-a)
+/* Sans photo, un personnage a un portrait généré : ses initiales (deux lettres au plus, dans la police de titre de
+   l'apparence) et l'emblème de sa classe principale, posés dans le cadre que dessine l'apparence (variables --portrait-*
+   de styles/apparences/traitements.css, habillées par chaque <id>-perso.css). La teinte vient des couleurs de joueurs
+   de l'apparence (--joueur-1..8, toujours lisibles) : data-joueur suit la couleur du jeton du joueur (board-couleurs).
+   Le dessin de l'espèce (3.1) reste disponible par l'option `dessin` (jetons de carte). */
+const RANG_JOUEUR = { slate: 1, orange: 2, gold: 3, green: 4, teal: 5, blue: 6, purple: 7, pink: 8 };
+/** Rang (1 à 8) de la couleur de joueur d'un personnage : celle du jeton de son joueur (ou la couleur #rrggbb reçue). */
+export function rangJoueur(perso) {
+  const c = String(perso?.couleur || '').toLowerCase();
+  const parCouleur = Object.keys(COLORS).find((k) => COLORS[k] === c);
+  const cle = parCouleur && PLAYER_COLORS.includes(parCouleur) ? parCouleur : perso?.ownerId ? playerColor(perso.ownerId) : PLAYER_COLORS[graineDe(perso?.id || perso?.name || '') % PLAYER_COLORS.length];
+  return RANG_JOUEUR[cle] || 1;
+}
+/** Initiales d'un personnage (« Tobin « Lefty » Sinistrel » → TL ; un seul mot : deux lettres ; sans nom : vide). */
+export const initialesDe = (perso) => { const n = String(perso?.name ?? perso?.sheet?.name ?? '').trim(); return n ? initials(n) : ''; };
+const genereAttrs = (perso) => { const k = classKey(classesDe(perso)); return ` data-joueur="${rangJoueur(perso)}"${k ? ` data-classe="${esc(k)}"` : ''}`; };
+/** Intérieur du portrait généré : initiales, ou l'emblème seul (en grand) quand le personnage n'a pas de nom. */
+export function portraitGenere(perso) {
+  const ini = initialesDe(perso);
+  const k = classKey(classesDe(perso));
+  const emb = k ? emblemeSvg(k, 'pt-gen-emb') : '';
+  if (!ini) return `<span class="pt-in pt-gen pt-gen-seul">${emb || emblemeSvg('autre', 'pt-gen-emb')}</span>`;
+  return `<span class="pt-in pt-gen"><span class="pt-ini" data-n="${ini.length}">${esc(ini)}</span>${emb}</span>`;
+}
+
 // ------------------------------------------------------------ HTML
 const assetPath = (cid, id) => `/api/campaigns/${encodeURIComponent(cid)}/assets/${encodeURIComponent(id)}`;
 /**
  * Portrait d'un personnage (voir l'en-tête du fichier). Garde la classe historique « portrait » (styles et scénarios
  * existants) ; data-cadre, data-espece et data-classe décrivent ce qui est montré.
  */
-export function portraitHtml(perso, { taille = 'm', cadre = true, cid = '', alt = '', cls = '', src = '' } = {}) {
+export function portraitHtml(perso, { taille = 'm', cadre = true, cid = '', alt = '', cls = '', src = '', dessin = false } = {}) {
   const t = TAILLES.includes(taille) ? taille : 'm';
   const niv = niveauDe(perso);
   const fr = cadre === false ? '' : CADRES.includes(cadre) ? cadre : niv ? cadreDuNiveau(niv) : '';
@@ -170,7 +199,9 @@ export function portraitHtml(perso, { taille = 'm', cadre = true, cid = '', alt 
     const look = lookDe(perso?.portraitLook ?? perso?.sheet?.portraitLook);
     return `<span ${attrs}><span class="pt-in"><img class="pt-img esp-portrait" src="${esc(src || assetPath(camp, img))}" alt="" loading="lazy" decoding="async" style="${lookStyle(look)}"${look.style ? ` data-grave="${look.style}"` : ''}></span></span>`;
   }
-  // écran de table : couleur et graine calculées par le serveur (shared/portrait.js), sans identifiant de compte ni de personnage
+  // 4.0 (apparences-a, critique C1 § 4) : portrait généré, initiales et emblème de classe dans le cadre de l'apparence
+  if (!dessin) return `<span ${attrs.replace(/^class="portrait pt /, 'class="portrait pt pt-genere ')}${genereAttrs(perso)}>${portraitGenere(perso)}</span>`;
+  // dessin (3.1) : silhouette de l'espèce ; écran de table : couleur et graine calculées par le serveur (shared/portrait.js)
   const svg = portraitSvg({ espece: speciesKey(perso?.sheet?.species ?? perso?.species), classe: classKey(classesDe(perso)), couleur: perso?.couleur || perso?.ownerId || '', graine: Number.isInteger(perso?.graine) ? perso.graine : perso?.id || perso?.name || '' });
   return `<span ${attrs}><span class="pt-in">${svg}</span></span>`;
 }

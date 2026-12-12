@@ -111,7 +111,7 @@ function hpBlock(ctx, c, d, { big = true } = {}) {
   const own = ownSheet(ctx, c);
   return `<div class="esp-hpblock" data-key="hp"${hpAttrs(c.id, hp.current)}>
     <div class="hp"><div><span class="hp-n esp-hp-n">${odometerHtml(hp.current, { places: digitsOf(hp.max) })}</span> <span class="hp-m">/ ${hp.max} ${th('w.perso.hp')}${hp.temp ? ` · <b class="esp-temp">+${hp.temp}</b> ${th('w.perso.temp')}` : ''}</span></div>
-      ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : ''}</div>
+      ${d.dead ? `<span class="pill bad">${icon('skull')}${th('espace.hp.dead')}</span>` : d.dying ? `<span class="pill bad">${th('espace.hp.dying')}</span>` : d.stable ? `<span class="pill warn">${ctx.term('Stable', 'Stabilisé')}</span>` : hp.current * 2 <= hp.max ? `<span class="pill warn">${ctx.term('Bloodied', 'En péril')}</span>` : `<span class="hp-etat">${th(hp.current >= hp.max ? 'aa.pv.indemne' : 'aa.pv.blesse')}</span>`}</div>
     <div class="bar ${tone}" role="meter" aria-label="${th('w.perso.hp')}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.current}">${bleedHtml(pct)}<i style="width:${Math.max(0, Math.min(100, pct))}%"></i></div>
     ${own && d.dead ? deadBlock(ctx, c) : ''}${own && !d.dead ? `<form class="esp-hpform tb-hpform" data-form="f-hp" data-key="hpform" data-hppad>
       <label class="sr" for="hp-amt">${th('w.perso.amount')}</label>

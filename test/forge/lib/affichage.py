@@ -335,8 +335,15 @@ def ouvrir(b, visite, user, w, lang, theme):
     p.reload()
     p.wait_for_selector('body.ready', timeout=20000)
     p.evaluate(f"window.__GDG.i18n.setLang('{lang}')")
-    p.evaluate("(t) => window.__GDG.prefs.setUserPrefs({ theme: t })", theme)
-    p.wait_for_function("(t) => document.documentElement.classList.contains('theme-' + t)", arg=theme, timeout=10000)
+    if '@' in theme:
+        # 4.0 (apparences-a) : une apparence et son mode (« taille-douce@nuit ») : prefs.look, matière par défaut
+        app, mode = theme.split('@', 1)
+        p.evaluate("([a, m]) => window.__GDG.prefs.setUserPrefs({ look: { jour: a, nuit: a, mode: m } })", [app, mode])
+        p.wait_for_function("([a, m]) => document.documentElement.dataset.apparence === a && document.documentElement.dataset.mode === m", arg=[app, mode], timeout=15000)
+        p.wait_for_function("() => document.fonts.status === 'loaded'", timeout=10000)
+    else:
+        p.evaluate("(t) => window.__GDG.prefs.setUserPrefs({ theme: t })", theme)
+        p.wait_for_function("(t) => document.documentElement.classList.contains('theme-' + t)", arg=theme, timeout=10000)
     p.add_style_tag(content=FIGER)
     lib.settle(p, 400)
     return ctx, p, cid

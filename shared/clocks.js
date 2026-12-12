@@ -30,10 +30,11 @@ export function clockSvg(segments, filled, { size = 56, label = '' } = {}) {
   const pt = (i) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [(c + r * Math.cos(a)).toFixed(2), (c + r * Math.sin(a)).toFixed(2)]; };
   const wedges = Array.from({ length: n }, (_, i) => {
     const [x1, y1] = pt(i), [x2, y2] = pt(i + 1);
-    return `<path class="${i < k ? 'clk-on' : 'clk-off'}" d="M${c} ${c}L${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}Z"/>`;
+    return `<path class="${i < k ? 'clk-on' : 'clk-off'}" data-i="${i + 1}" d="M${c} ${c}L${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}Z"/>`;
   }).join('');
   const esc = (x) => String(x).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  return `<svg class="clk" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(label)}" focusable="false">${wedges}<circle class="clk-line" cx="${c}" cy="${c}" r="${r}"/></svg>`;
+  // 4.0 (apparences-a) : paliers exposés pour les gestes des apparences (data-paliers, data-rempli, --rempli/--paliers)
+  return `<svg class="clk" viewBox="0 0 100 100" width="${size}" height="${size}" role="img" aria-label="${esc(label)}" focusable="false" data-paliers="${n}" data-rempli="${k}"${k >= n ? ' data-plein=""' : ''} style="--paliers:${n};--rempli:${k}">${wedges}<circle class="clk-line" cx="${c}" cy="${c}" r="${r}"/></svg>`;
 }
 
 /** Événements programmés d'une liste d'entrées « reminder » (ceux qui ont un instant de jeu). */

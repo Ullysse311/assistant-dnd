@@ -1,0 +1,216 @@
+/* Mécanismes communs des apparences 4.0 (chantier apparences-a ; critique du directeur artistique C1, design/critique-c1.md).
+   Assemblé à la fin d'app.css, après composants.css et ecrans.css (scripts/build.mjs) : mêmes dessins dans toutes les
+   apparences, chaque apparence ne fait que poser des VARIABLES (dans <id>.css ou <id>-perso.css, sur
+   [data-apparence="<id>"]) et, au besoin, un ornement de plus sur les crochets nommés ici. Rien n'est écrit en dur :
+   seulement les jetons du contrat (design/systeme-v4.md § 2) et ceux, plus bas, qui les étendent.
+
+   1. TROIS TRAITEMENTS DE BLOC (une apparence décide pour chacun du fond, de la bordure, du titre et de l'ornement) :
+      - héroïque  : .bloc-heros (et ses alias : .card.heros, .esp-vitals, .couv, .so-result, .so-live, .so-turn, .wk-head)
+      - section   : .bloc-section (et : toute carte titrée de l'écran, #view .card:has(> .card-h) ; .wk-article)
+      - accessoire: .bloc-accessoire (et : .card.inner, .card.flat, .card.accessoire, les cases .kv > div)
+      Variables : --heros-*, --section-*, --accessoire-* (liste complète dans le premier bloc ci-dessous).
+   2. HÉROS : chiffres des PV (.esp-hp-n), du résultat des dés (.so-total, .roll-n), titres de page (.view-h h1) dans la
+      police de titre, en haut de l'échelle (--t-heros, --t-heros-xl, --t-titre-page) ; caractéristiques en bande compacte.
+   3. PORTRAIT GÉNÉRÉ (core/portrait.js portraitGenere) : .pt-genere[data-joueur="1..8"] > .pt-gen > .pt-ini (initiales)
+      + .pt-gen-emb (emblème de classe) ; cadre par --portrait-* (forme, fond, trait, police, ornement).
+   4. GESTES SIGNATURE (contrat) :
+      - jet de dés : l'élément du résultat (.so-result, .esp-roll, .dz-card) porte data-geste="critique|echec|normal" et
+        la classe .geste-joue quand le résultat est posé (dés 3D posés, carte animée finie ; tout de suite sinon) ; son
+        grand chiffre .geste-chiffre est recréé à chaque jet : une animation posée sur
+        [data-geste="…"].geste-joue .geste-chiffre (ou sur l'élément lui-même) ne se joue qu'une fois ;
+      - horloge : svg.clk[data-paliers][data-rempli][data-plein] et style="--paliers;--rempli" ; chaque secteur
+        path[data-i="1..n"] (.clk-on rempli, .clk-off vide) ;
+      - initiative : la ligne du combattant actif porte aria-current="true" (.so-cb, .tv-row) ;
+      - mouvement réduit (réglage « Animations » ou appareil) : aucune animation de geste (coupées ici, pour toutes).
+   5. MATIÈRE : data-matiere 0..3 (2 par défaut, shared/apparences.js MATIERE_DEFAUT) ; une apparence lit
+      :not([data-matiere="0"]) pour ses repères et [data-matiere="2"], [data-matiere="3"] pour ses filigranes. */
+
+/* ------------------------------------------------------------ jetons étendus (communs) */
+:root {
+  /* héros : chiffres de 40 à 64 px (PV, titres de héros) et de 48 à 72 px (résultat des dés) ; rapport ≤ 2,5 (zoom 200 %) */
+  --t-heros: clamp(2.5rem, 1.5rem + 3vw, 4rem);
+  --t-heros-xl: clamp(3rem, 2rem + 3vw, 4.5rem);
+  /* titres de page : 34 px au téléphone, 41 à l'ordinateur (le haut de l'échelle du contrat) */
+  --t-titre-page: var(--t-3xl);
+}
+@media (min-width: 900px) { :root { --t-titre-page: var(--t-4xl); } }
+
+/* ------------------------------------------------------------ valeurs par défaut des traitements
+   Posées sur tout porteur d'apparence (la page, un aperçu des Réglages) : chaque apparence les remplace sur
+   [data-apparence="<id>"]. Par défaut : le héros est une plaque teintée, la section un titre sur un filet (sans boîte),
+   l'accessoire un aplat discret. */
+:root, [data-apparence] {
+  --heros-fond: color-mix(in oklab, var(--action-doux) 55%, var(--surface));
+  --heros-bord: 1px solid var(--bord-2);
+  --heros-rayon: var(--r-3);
+  --heros-ombre: var(--elev-1);
+  --heros-pad: var(--esp-5);
+  --heros-titre-police: var(--police-titre);
+  --heros-titre-taille: var(--t-xl);
+  --heros-titre-graisse: var(--titre-graisse, 700);
+  --heros-titre-couleur: var(--texte);
+  --heros-chiffre-police: var(--police-titre);
+  --heros-chiffre-graisse: var(--titre-graisse, 700);
+  --heros-chiffre-couleur: var(--texte);
+  /* ornement du héros : un masque (url, dégradé) coloré par --heros-ornement-couleur, posé en haut à droite */
+  --heros-ornement: none;
+  --heros-ornement-couleur: var(--bord-2);
+  --heros-ornement-opacite: 0; /* sans ornement, rien : une apparence qui en pose un donne aussi son opacité */
+  --heros-ornement-taille: min(520px, 75%) 260px;
+  --heros-ornement-position: right -40px top -24px;
+
+  --section-fond: transparent;
+  --section-bord: 0 solid transparent;
+  --section-rayon: 0;
+  --section-ombre: none;
+  --section-pad: 0;
+  --section-ecart: var(--esp-5);
+  --section-titre-police: var(--police-titre);
+  --section-titre-taille: var(--t-l);
+  --section-titre-graisse: var(--titre-graisse, 700);
+  --section-titre-couleur: var(--texte);
+  --section-titre-approche: var(--titre-approche-app, 0);
+  --section-titre-icone: var(--texte-2);
+  /* filet sous la ligne du titre ; repère avant le titre (une image ou un dégradé, ou none) */
+  --section-filet: 2px solid var(--texte);
+  --section-filet-ecart: var(--esp-2);
+  /* marque posée sur le filet (dégradé ou image en fond de la ligne du titre : un tronçon de balisage, un fleuron…) */
+  --section-filet-marque: none;
+  --section-repere: none;
+  --section-repere-l: 0;
+  --section-repere-h: 0;
+
+  --accessoire-fond: var(--surface-2);
+  --accessoire-bord: 0 solid transparent;
+  --accessoire-rayon: var(--r-2);
+  --accessoire-ombre: none;
+  --accessoire-pad: var(--esp-3);
+
+  /* bande des caractéristiques */
+  --bande-sep: 1px solid var(--bord);
+  --bande-chiffre-police: var(--police-titre);
+
+  /* portrait généré */
+  --portrait-forme: var(--r-plein);
+  --portrait-fond: color-mix(in oklab, var(--pt-teinte) 18%, var(--surface));
+  --portrait-encre: var(--texte);
+  --portrait-trait: inset 0 0 0 2px var(--pt-teinte);
+  --portrait-police: var(--police-titre);
+  --portrait-graisse: var(--titre-graisse, 700);
+  --portrait-ornement: none;
+  --portrait-ornement-couleur: var(--pt-teinte);
+  --portrait-ornement-opacite: 0;
+  --portrait-emb-couleur: var(--texte-2);
+}
+
+/* ------------------------------------------------------------ 1. héroïque */
+:root :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) {
+  position: relative; isolation: isolate;
+  background: var(--heros-fond); border: var(--heros-bord); border-radius: var(--heros-rayon); box-shadow: var(--heros-ombre);
+}
+:root :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head) { padding: var(--heros-pad); }
+:root .wk-head { margin-bottom: var(--esp-4); }
+:root :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn) > .card-h :is(h2, h3) {
+  font-family: var(--heros-titre-police); font-size: var(--heros-titre-taille); font-weight: var(--heros-titre-graisse); color: var(--heros-titre-couleur);
+}
+/* ornement du héros (matière 2 et 3) : derrière le contenu, jamais sous le texte courant (masque pâle, en haut à droite) */
+:root:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head),
+[data-apparence]:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros) { overflow: hidden; }
+:root:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head)::after,
+[data-apparence]:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros)::after {
+  content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: var(--heros-ornement-couleur); opacity: var(--heros-ornement-opacite);
+  -webkit-mask: var(--heros-ornement) var(--heros-ornement-position) / var(--heros-ornement-taille) no-repeat;
+  mask: var(--heros-ornement) var(--heros-ornement-position) / var(--heros-ornement-taille) no-repeat;
+}
+
+/* ------------------------------------------------------------ 2. section : un titre sur un filet, sans boîte par défaut */
+:root :is(.bloc-section, #view .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty), .wk-article) {
+  background: var(--section-fond); border: var(--section-bord); border-radius: var(--section-rayon); box-shadow: var(--section-ombre);
+  padding: var(--section-pad);
+}
+:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h {
+  align-items: center; padding-bottom: var(--section-filet-ecart); margin-bottom: var(--esp-3); border-bottom: var(--section-filet);
+  background: var(--section-filet-marque);
+}
+:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) {
+  display: flex; align-items: center; gap: var(--esp-2);
+  font-family: var(--section-titre-police); font-size: var(--section-titre-taille); font-weight: var(--section-titre-graisse);
+  color: var(--section-titre-couleur); letter-spacing: var(--section-titre-approche);
+}
+:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) > .ic { color: var(--section-titre-icone); }
+/* repère avant le titre (balise, pied-de-mouche, manicule…) : dessiné par l'apparence, absent si « écritures sobres » ou matière 0 */
+:root:not([data-matiere="0"]):not([data-ecritures="sobres"]) #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3)::before {
+  content: ""; flex: none; width: var(--section-repere-l, 0); height: var(--section-repere-h, 0); background: var(--section-repere); background-size: 100% 100%;
+}
+/* les sections d'une colonne respirent entre elles (plus de bordure pour les séparer) */
+:root #view :is(.esp-grid, .fd-col, .fd-cols, .so-grid) { row-gap: var(--section-ecart); }
+
+/* ------------------------------------------------------------ 3. accessoire */
+:root :is(.bloc-accessoire, .card.inner, .card.flat, .card.accessoire) {
+  background: var(--accessoire-fond); border: var(--accessoire-bord); border-radius: var(--accessoire-rayon); box-shadow: var(--accessoire-ombre);
+}
+:root .bloc-accessoire { padding: var(--accessoire-pad); }
+:root #view .kv > div, :root #view .kv > .g1-kv { background: var(--accessoire-fond); border: var(--accessoire-bord); border-radius: var(--accessoire-rayon); box-shadow: var(--accessoire-ombre); }
+
+/* ------------------------------------------------------------ héros : les chiffres qui parlent fort */
+/* PV : grand chiffre dans la police de titre, jauge large, état dit en mot */
+:root .esp-hpblock .hp { align-items: flex-end; }
+:root #view .esp-hpblock .esp-hp-n, :root #view .esp-vitals .esp-hp-n, :root .esp-hpblock .esp-hp-n {
+  font-family: var(--heros-chiffre-police); font-weight: var(--heros-chiffre-graisse); font-size: var(--t-heros); line-height: .9;
+  color: var(--heros-chiffre-couleur); letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums;
+}
+:root .esp-hpblock .hp-m { font-size: var(--t-m); color: var(--texte-2); }
+:root .esp-hpblock .bar { height: 14px; border-radius: var(--r-1); margin: var(--esp-3) 0 var(--esp-2); }
+:root .esp-hpblock .hp-etat { font-family: var(--police-titre); font-size: var(--t-l); font-weight: 700; color: var(--texte); }
+/* résultat des dés : très grand */
+:root #view .so-result .so-total, :root .so-result .so-total { font-family: var(--heros-chiffre-police); font-weight: var(--heros-chiffre-graisse); font-size: var(--t-heros-xl); line-height: .9; color: var(--heros-chiffre-couleur); letter-spacing: -.02em; }
+:root .so-result { padding: var(--esp-5); gap: var(--esp-5); }
+:root #view .esp-roll .roll-n, :root .esp-roll .roll-n { font-family: var(--heros-chiffre-police); font-size: var(--t-heros); line-height: .9; letter-spacing: -.02em; }
+/* titres de page : le haut de l'échelle, dans la police de titre */
+:root .view-h h1, :root .wk-head h1 { font-family: var(--police-titre); font-size: var(--t-titre-page); font-weight: var(--titre-graisse, 700); line-height: 1.05; }
+/* caractéristiques : une bande compacte (six colonnes séparées d'un filet), plus de tuiles encadrées */
+:root .esp-abils, :root .fd-col .esp-abils, :root .esp-grid .esp-abils { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
+:root .esp-abil { gap: 0; padding: 0 var(--esp-1); }
+:root .esp-abil + .esp-abil { border-left: var(--bande-sep); }
+:root .esp-abil-b { min-height: 0; padding: var(--esp-1) 0; border: 0; border-radius: var(--r-1); background: transparent; box-shadow: none; }
+:root .esp-abil-b:hover { background: var(--surface-2); }
+:root .esp-abil-b small { font-size: var(--t-xs); font-weight: 600; color: var(--texte-2); letter-spacing: 0; }
+:root .esp-abil-b b { font-family: var(--bande-chiffre-police); font-size: var(--t-2xl); font-weight: 700; line-height: 1.05; }
+:root .esp-abil-b span:not(.sr) { font-size: var(--t-xs); color: var(--texte-2); }
+:root .esp-save { min-height: var(--h-ctrl); border: 0; background: transparent; font-size: var(--t-xs); font-weight: 600; color: var(--texte-2); padding: 0; white-space: nowrap; }
+:root .esp-save.prof { color: var(--texte); }
+:root .esp-save:hover { background: var(--surface-2); color: var(--texte); }
+@media (max-width: 380px) { :root .esp-abil-b b { font-size: var(--t-xl); } }
+
+/* ------------------------------------------------------------ portrait généré (initiales et emblème de classe) */
+.pt-genere { --pt-teinte: var(--joueur-6); }
+.pt-genere[data-joueur="1"] { --pt-teinte: var(--joueur-1); } .pt-genere[data-joueur="2"] { --pt-teinte: var(--joueur-2); }
+.pt-genere[data-joueur="3"] { --pt-teinte: var(--joueur-3); } .pt-genere[data-joueur="4"] { --pt-teinte: var(--joueur-4); }
+.pt-genere[data-joueur="5"] { --pt-teinte: var(--joueur-5); } .pt-genere[data-joueur="7"] { --pt-teinte: var(--joueur-7); }
+.pt-genere[data-joueur="8"] { --pt-teinte: var(--joueur-8); }
+:root .pt.pt-genere { border-radius: var(--portrait-forme); }
+:root .pt.pt-genere::before { display: none; } /* le cadre de métal (3.1) cède la place au cadre de l'apparence */
+:root .pt-gen {
+  position: relative; display: grid; place-items: center; container-type: size; isolation: isolate;
+  border-radius: inherit; background: var(--portrait-fond); color: var(--portrait-encre); box-shadow: var(--portrait-trait);
+}
+:root .pt-gen::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: var(--portrait-ornement-couleur); opacity: var(--portrait-ornement-opacite);
+  -webkit-mask: var(--portrait-ornement) center / cover no-repeat; mask: var(--portrait-ornement) center / cover no-repeat;
+}
+:root .pt-ini {
+  font-family: var(--portrait-police); font-weight: var(--portrait-graisse); font-size: 42cqw; line-height: 1; letter-spacing: -.02em;
+  font-variant-numeric: lining-nums; text-transform: uppercase; translate: 0 -4%;
+}
+:root .pt-ini[data-n="1"] { font-size: 56cqw; }
+:root .pt-gen-emb { position: absolute; right: 6%; bottom: 6%; width: 30%; height: 30%; color: var(--portrait-emb-couleur); }
+:root .pt-gen-seul .pt-gen-emb { position: static; width: 56%; height: 56%; color: var(--portrait-encre); }
+:root :is(.pt-xs, .pt-s) .pt-gen-emb { display: none; }
+
+/* ------------------------------------------------------------ gestes signature : mouvement réduit */
+@media (prefers-reduced-motion: reduce) {
+  .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
+}
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *) { animation: none !important; }

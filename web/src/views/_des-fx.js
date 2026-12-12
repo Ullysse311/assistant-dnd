@@ -173,10 +173,10 @@ export function cardHtml(roll, { mini = false, who: withWho = false } = {}) {
     + (roll.more ? `<span class="dz-more">${th('dz.more', { n: roll.more })}</span>` : '');
   const badges = badgesOf(roll).map((b) => `<span class="dz-badge dz-b-${b}">${BADGE[b]()}</span>`).join('');
   const cls = ['dz-card', mini ? 'dz-mini' : 'tvd-card', roll.crit ? 'dz-crit' : '', roll.fumble ? 'dz-fumble' : '', who.gm ? 'dz-isgm' : ''].filter(Boolean).join(' ');
-  return `<article class="${cls}" data-id="${esc(roll.id)}" style="${lookStyle(look)}">`
+  return `<article class="${cls}" data-id="${esc(roll.id)}" data-geste="${roll.crit ? 'critique' : roll.fumble ? 'echec' : 'normal'}" style="${lookStyle(look)}">`
     + (mini && !withWho ? '' : `<header class="dz-who"><span class="dz-name">${esc(title)}</span>${sub ? `<span class="dz-player">${esc(sub)}</span>` : ''}${who.gm ? `<span class="dz-gm">${th('dz.gm')}</span>` : ''}</header>`)
     + `<p class="dz-what" aria-hidden="true"><span class="dz-nature">${natureHtml(roll.nature)}</span>${label ? `<span class="dz-label">${esc(label)}</span>` : ''}</p>`
-    + `<div class="dz-row" aria-hidden="true">${dice ? `<div class="dz-dice">${dice}</div>` : ''}<div class="dz-total"><span class="dz-num num">${esc(roll.total ?? '—')}</span></div></div>`
+    + `<div class="dz-row" aria-hidden="true">${dice ? `<div class="dz-dice">${dice}</div>` : ''}<div class="dz-total"><span class="dz-num num geste-chiffre">${esc(roll.total ?? '—')}</span></div></div>`
     + (badges ? `<div class="dz-badges" aria-hidden="true">${badges}</div>` : '')
     + `<p class="sr">${esc(cardSummary(roll))}</p></article>`;
 }
@@ -193,7 +193,7 @@ export const diceMotion = () => (typeof matchMedia === 'function' && matchMedia(
  */
 export function animateCard(el, { ms = 1000, motion = diceMotion() } = {}) {
   if (!el) return Promise.resolve();
-  if (motion !== 'normal') { el.dataset.motion = 'reduced'; el.classList.add('dz-still', 'dz-landed'); return Promise.resolve(); }
+  if (motion !== 'normal') { el.dataset.motion = 'reduced'; el.classList.add('dz-still', 'dz-landed', 'geste-joue'); return Promise.resolve(); }
   el.dataset.motion = 'normal';
   el.classList.add('dz-rolling');
   const dice = [...el.querySelectorAll('.dz-die')];
@@ -206,7 +206,7 @@ export function animateCard(el, { ms = 1000, motion = diceMotion() } = {}) {
       clearInterval(tick);
       dice.forEach((d, i) => { if (texts[i]) texts[i].textContent = d.dataset.v; });
       el.classList.remove('dz-rolling');
-      el.classList.add('dz-landed');
+      el.classList.add('dz-landed', 'geste-joue');
       resolve();
     }, ms);
   });
@@ -243,7 +243,7 @@ export function showMyRoll(card, { ms, landed = false, who = false } = {}) {
   mineEl.replaceChildren(el);
   const motion = diceMotion();
   // après les dés 3D : la carte se pose directement (les dés ont déjà roulé)
-  if (landed && motion === 'normal') { el.dataset.motion = 'normal'; el.classList.add('dz-landed'); } else animateCard(el, { ms: 650, motion });
+  if (landed && motion === 'normal') { el.dataset.motion = 'normal'; el.classList.add('dz-landed', 'geste-joue'); } else animateCard(el, { ms: 650, motion });
   const stay = ms || ((card.crit || card.fumble) ? 3600 : 2600) + (motion === 'normal' ? 650 : 0);
   mineTimer = setTimeout(() => {
     el.classList.add('dz-out');
@@ -496,7 +496,7 @@ export function createTvLayer() {
       el.classList.remove('dz-await', 'dz-rolling');
       if (!pt) { animateCard(el, { ms: 1000 }).then(after); return; }
       el.dataset.motion = 'normal';
-      el.classList.add('dz-landed');
+      el.classList.add('dz-landed', 'geste-joue');
       if (el.isConnected) stage(roll, { look, point: pt, prefs: {}, sr: false });
     });
   }
