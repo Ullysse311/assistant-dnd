@@ -116,13 +116,14 @@ test('thèmes : Registre et Registre de nuit déclarés, choisis par « Automati
   assert.match(src, /id: 'registre', group: 'neutre', motif: 'sceau', dark: false/);
   assert.match(src, /id: 'registre-nuit', group: 'neutre', motif: 'sceau', dark: true/);
   assert.match(src, /AUTO = \{ light: 'registre', dark: 'registre-nuit' \}/);
-  // 4.0 (socle-v4) : plus de feuille par thème ; le pont du socle relie chaque ancienne primitive à un rôle de l'apparence
-  const css = ['socle.css', 'topo.css'].map((f) => fs.readFileSync(new URL('../../web/src/styles/apparences/' + f, import.meta.url), 'utf8')).join('\n');
-  for (const v of ['--bg', '--surface', '--ink', '--muted', '--brand', '--brand-ink', '--header-bg', '--tab-on', '--nav-bg', '--focus', '--font-title', '--font-body']) assert.ok(css.includes(v + ':'), `socle.css, topo.css : ${v}`);
-  // polices de Topo auto-hébergées (licence libre citée)
+  // 4.0 (socle-v4) : plus de feuille par thème ; 4.0 premium (premium-socle) : la couche de correspondance relie chaque
+  // ancienne primitive à un rôle du contrat (correspondance.css), les rôles viennent de la feuille de l'apparence (topo.css)
+  const css = ['socle.css', 'topo.css', 'correspondance.css'].map((f) => fs.readFileSync(new URL('../../web/src/styles/apparences/' + f, import.meta.url), 'utf8')).join('\n');
+  for (const v of ['--bg', '--surface', '--ink', '--muted', '--brand', '--brand-ink', '--header-bg', '--tab-on', '--nav-bg', '--focus', '--font-title', '--font-body']) assert.ok(css.includes(v + ':'), `socle.css, topo.css, correspondance.css : ${v}`);
+  // polices de l'outil et d'Atlas auto-hébergées (licence libre citée)
   const fonts = fs.readFileSync(new URL('../../web/fonts/fonts.css', import.meta.url), 'utf8');
-  assert.match(fonts, /Source Sans 3/);
-  assert.match(fonts, /Pathway Extreme/);
+  assert.match(fonts, /Instrument Sans/);
+  assert.match(fonts, /Literata/);
   const lic = fs.readFileSync(new URL('../../web/fonts/LICENCES.md', import.meta.url), 'utf8');
-  assert.match(lic, /Source Sans 3 — OFL-1\.1/);
+  assert.match(lic, /Instrument Sans \(variable\) — OFL-1\.1/);
 });

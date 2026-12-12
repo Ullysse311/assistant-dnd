@@ -3,8 +3,9 @@
 // icônes citées par shared/visuels.js, prêtes à être teintées par le thème (fond noir retiré, aucune couleur : la forme
 // prend `currentColor` via <use href="/icones/<nom>.svg#i">), et écrit web/icones/credits.json (icône → dossier de
 // l'auteur). Outil de développement : le résultat est versionné, le serveur ne lit jamais le dépôt d'origine.
-//   node scripts/icones.mjs [--source=/chemin/game-icons] [--verifier]
-// --verifier : ne copie rien, sort en erreur si une icône citée manque dans web/icones/ ou dans credits.json.
+//   node scripts/icones.mjs [--source=/chemin/game-icons] [--verifier] [--lucide]
+// --verifier : ne copie rien, sort en erreur si une icône citée manque dans web/icones/ ou dans credits.json, ou si le
+// sprite Lucide n'est pas à jour ; --lucide : écrit seulement le sprite des icônes d'outil (web/icons/lucide.svg).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -24,27 +25,63 @@ export function teintable(svg) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}"><g id="i">${paths.map((d) => `<path d="${d}"/>`).join('')}</g></svg>\n`;
 }
 
+// ------------------------------------------------------------ icônes d'outil : Lucide (4.0 premium, chantier premium-socle)
+// Les icônes d'interface du prototype premium (design/premium/prototype) viennent de Lucide (licence ISC, paquet de
+// développement lucide-static, jamais livré au client) : réunies dans un seul sprite web/icons/lucide.svg, un <symbol
+// id="i-<nom>"> par icône, au trait de 1,75 (contrat § 2), teinté par currentColor ; core/icons.js lucide() pose
+// <use href="/icons/lucide.svg#i-<nom>">. Ajouter une icône : son nom ici, puis node scripts/icones.mjs --lucide.
+export const LUCIDE = ['bell', 'book-open', 'check', 'chevron-down', 'chevron-right', 'chevrons-up-down', 'coffee', 'database', 'dices',
+  'ellipsis', 'eye-off', 'feather', 'flame', 'footprints', 'gem', 'heart', 'info', 'key-round', 'lock', 'map', 'minus', 'moon',
+  'moon-star', 'music', 'palette', 'plus', 'quote', 'search', 'settings', 'shield', 'skull', 'sparkles', 'sun', 'sun-moon',
+  'undo-2', 'user', 'user-round', 'users', 'vote', 'wand-sparkles', 'zap'];
+export const TRAIT_LUCIDE = 1.75;
+const LUCIDE_SRC = path.join(ROOT, 'node_modules', 'lucide-static');
+/** Sprite des icônes Lucide (texte du fichier web/icons/lucide.svg). */
+export function spriteLucide(src = LUCIDE_SRC) {
+  const version = JSON.parse(fs.readFileSync(path.join(src, 'package.json'), 'utf8')).version;
+  const symboles = LUCIDE.map((n) => {
+    const svg = fs.readFileSync(path.join(src, 'icons', `${n}.svg`), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const corps = /<svg\b[^>]*>([\s\S]*)<\/svg>/.exec(svg)?.[1];
+    if (!corps) throw new Error(`lucide : ${n} illisible`);
+    // le trait est posé sur chaque symbole : <use> ne reprend pas les attributs de la racine du fichier
+    return `<symbol id="i-${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${TRAIT_LUCIDE}" stroke-linecap="round" stroke-linejoin="round">${corps.replace(/\s*\n\s*/g, '').replace(/\s*\/>/g, '/>')}</symbol>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg"><!-- Lucide ${version} (https://lucide.dev), licence ISC : écrit par scripts/icones.mjs -->${symboles.join('')}</svg>\n`;
+}
+const SPRITE = path.join(ROOT, 'web', 'icons', 'lucide.svg');
+const principal = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (principal && (process.argv.includes('--lucide') || verifier)) {
+  const attendu = spriteLucide();
+  const actuel = fs.existsSync(SPRITE) ? fs.readFileSync(SPRITE, 'utf8') : '';
+  if (verifier && actuel !== attendu) { console.error('web/icons/lucide.svg n\'est pas à jour (node scripts/icones.mjs --lucide)'); process.exit(1); }
+  if (!verifier) { fs.writeFileSync(SPRITE, attendu); console.log(`${LUCIDE.length} icônes Lucide dans web/icons/lucide.svg`); process.exit(0); }
+}
+
 const noms = iconesCitees();
-if (verifier) {
+if (!principal) { /* importé (tests) : rien à faire */ } else if (verifier) {
   const credits = JSON.parse(fs.readFileSync(path.join(OUT, 'credits.json'), 'utf8'));
   const manque = noms.filter((n) => !fs.existsSync(path.join(OUT, `${n}.svg`)) || !credits[n]);
   if (manque.length) { console.error(`icônes manquantes : ${manque.join(', ')}`); process.exit(1); }
   console.log(`${noms.length} icônes présentes`);
   process.exit(0);
 }
-if (!fs.existsSync(SOURCE)) { console.error(`dépôt game-icons introuvable : ${SOURCE} (--source=…)`); process.exit(1); }
-const auteurs = fs.readdirSync(SOURCE, { withFileTypes: true }).filter((d) => d.isDirectory() && AUTEURS[d.name]).map((d) => d.name).sort((a, b) => (a === 'lorc' ? -1 : b === 'lorc' ? 1 : a === 'delapouite' ? -1 : b === 'delapouite' ? 1 : a.localeCompare(b)));
-fs.mkdirSync(OUT, { recursive: true });
-const credits = {};
-const manque = [];
-for (const n of noms) {
-  const a = auteurs.find((x) => fs.existsSync(path.join(SOURCE, x, `${n}.svg`)));
-  if (!a) { manque.push(n); continue; }
-  fs.writeFileSync(path.join(OUT, `${n}.svg`), teintable(fs.readFileSync(path.join(SOURCE, a, `${n}.svg`), 'utf8')));
-  credits[n] = a;
+if (principal) copierGameIcons();
+/** Copie les icônes de game-icons citées par shared/visuels.js depuis le dépôt d'origine. */
+function copierGameIcons() {
+  if (!fs.existsSync(SOURCE)) { console.error(`dépôt game-icons introuvable : ${SOURCE} (--source=…)`); process.exit(1); }
+  const auteurs = fs.readdirSync(SOURCE, { withFileTypes: true }).filter((d) => d.isDirectory() && AUTEURS[d.name]).map((d) => d.name).sort((a, b) => (a === 'lorc' ? -1 : b === 'lorc' ? 1 : a === 'delapouite' ? -1 : b === 'delapouite' ? 1 : a.localeCompare(b)));
+  fs.mkdirSync(OUT, { recursive: true });
+  const credits = {};
+  const manque = [];
+  for (const n of noms) {
+    const a = auteurs.find((x) => fs.existsSync(path.join(SOURCE, x, `${n}.svg`)));
+    if (!a) { manque.push(n); continue; }
+    fs.writeFileSync(path.join(OUT, `${n}.svg`), teintable(fs.readFileSync(path.join(SOURCE, a, `${n}.svg`), 'utf8')));
+    credits[n] = a;
 }
-// icônes qui ne sont plus citées : retirées (seules les icônes utiles sont livrées)
-for (const f of fs.readdirSync(OUT)) if (f.endsWith('.svg') && !credits[f.slice(0, -4)]) fs.unlinkSync(path.join(OUT, f));
-fs.writeFileSync(path.join(OUT, 'credits.json'), `${JSON.stringify(Object.fromEntries(Object.entries(credits).sort()), null, 0)}\n`);
-if (manque.length) { console.error(`introuvables dans ${SOURCE} : ${manque.join(', ')}`); process.exit(1); }
-console.log(`${noms.length} icônes copiées dans web/icones/`);
+  // icônes qui ne sont plus citées : retirées (seules les icônes utiles sont livrées ; le sprite Lucide est dans web/icons/)
+  for (const f of fs.readdirSync(OUT)) if (f.endsWith('.svg') && !credits[f.slice(0, -4)]) fs.unlinkSync(path.join(OUT, f));
+  fs.writeFileSync(path.join(OUT, 'credits.json'), `${JSON.stringify(Object.fromEntries(Object.entries(credits).sort()), null, 0)}\n`);
+  if (manque.length) { console.error(`introuvables dans ${SOURCE} : ${manque.join(', ')}`); process.exit(1); }
+  console.log(`${noms.length} icônes copiées dans web/icones/`);
+}
