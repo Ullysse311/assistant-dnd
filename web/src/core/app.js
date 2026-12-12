@@ -527,7 +527,7 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   const device = ls.get('gdg.device', {}) || {};
   applyDisplay(device);
   applyAmbient();
-  applyTheme({ theme: device.theme || 'auto' });
+  applyTheme({ theme: device.theme || 'auto', look: device.look || undefined });
 
   // session existante ? (demandée tout de suite, en même temps que le dictionnaire : pas de cascade)
   // 3.0 (VP11) : dès la réponse, la campagne affichée part aussi (en même temps que le noyau)

@@ -16,6 +16,7 @@
 // - les thèmes : un fichier par thème (ou par famille de thèmes : chaque fichier de src/themes déclare ses classes
 //   .theme-<id>), chargé selon le thème actif ; le thème de web/index.html (le premier affiché) reste dans app.css.
 import path from 'node:path';
+import { ANCIENS_THEMES } from '../shared/apparences.js';
 
 /** Zone d'un fichier source : 'socle', 'noyau' ou l'identifiant d'une vue à la demande. */
 export const SOCLE = 'socle';
@@ -337,6 +338,8 @@ const RUNES_CSS = '.booting[data-runes] .skel{display:none}'
   + '.gdg-cit small{display:block;font-style:normal;margin-top:4px}'
   + '@media (prefers-reduced-motion:reduce){.gdg-runes path{animation:none!important;stroke-dashoffset:0!important}}';
 
+/** Anciens thèmes sombres (3.x) : l'amorce les pose en mode nuit avant que l'appli ne traduise le thème. */
+const SOMBRES = Object.entries(ANCIENS_THEMES).filter(([, t]) => t.sombre).map(([id]) => id);
 export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   const N = { js: noyau.js || [], css: noyau.css || [], textes: noyau.textes || {} };
   const publics = (noyau.publics || []).map((id) => id.replace(/[^\w-]/g, '')).filter(Boolean);
@@ -352,6 +355,23 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   var w = window, d = document, T = ${JSON.stringify(textesSocle)}, N = ${JSON.stringify(N)}, TH = ${JSON.stringify(TH)}, l = null, i, s, ls, h, sess = false;
   if (w.__gdgBoot || w.__gdgAmorce) return;
   try { theme(); } catch (e) { /* l'appli posera le thème */ }
+  try { apparence(); } catch (e) { /* l'appli posera l'apparence */ }
+  // 4.0 (socle-v4) : mode jour ou nuit, accent, matière, densité et contraste de l'appareil posés avant le premier affichage
+  // (core/theme.js les reprend ensuite d'après les préférences du compte) ; anciens thèmes sombres : nuit
+  function apparence() {
+    var dv = null, lk, root = d.documentElement, m, sombre = !!(w.matchMedia && w.matchMedia('(prefers-color-scheme: dark)').matches), h = new Date().getHours();
+    try { dv = JSON.parse(localStorage.getItem('gdg.device')); } catch (x) { /* stockage indisponible */ }
+    if (w.__gdgTheme) return;
+    lk = dv && dv.look && typeof dv.look === 'object' ? dv.look : null;
+    m = lk ? lk.mode : (dv && dv.theme && dv.theme !== 'auto' ? (${JSON.stringify(SOMBRES)}.indexOf(dv.theme) >= 0 ? 'nuit' : 'jour') : 'systeme');
+    if (m === 'horaire') m = lk && lk.heures && (lk.heures[0] > lk.heures[1] ? (h >= lk.heures[0] || h < lk.heures[1]) : (h >= lk.heures[0] && h < lk.heures[1])) ? 'nuit' : 'jour';
+    if (m !== 'jour' && m !== 'nuit') m = sombre ? 'nuit' : 'jour';
+    root.setAttribute('data-mode', m);
+    if (lk && /^[a-z-]+$/.test(lk.accent || '')) root.setAttribute('data-accent', lk.accent);
+    if (lk && lk.matiere >= 0 && lk.matiere <= 3) root.setAttribute('data-matiere', String(lk.matiere));
+    if (lk && /^(compacte|normale|aeree)$/.test(lk.densite || '')) root.setAttribute('data-densite', lk.densite);
+    if (lk && lk.contraste === 'fort') root.setAttribute('data-contraste', 'fort');
+  }
   function theme() {
     var dv = null, id, fs, reste, root = d.documentElement, ancre, k, e, connu = false;
     try { dv = JSON.parse(localStorage.getItem('gdg.device')); connu = !!JSON.parse(localStorage.getItem('gdg.session')); } catch (x) { /* stockage indisponible */ }

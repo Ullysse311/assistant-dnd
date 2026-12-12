@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Polices des thèmes hébergées par le Grimoire lui-même (pas d'appel à Google Fonts : vie privée, CSP stricte, hors ligne).
-// Source : paquets npm @fontsource/* (licence SIL OFL 1.1). Sous-ensemble « latin » (couvre tout le français, œ et €).
+// Source : paquets npm @fontsource/* (licence SIL OFL 1.1). Sous-ensembles « latin » et « latin-ext » (français complet, Ÿ).
 // Usage : npm i -D @fontsource/<famille>… puis node scripts/fonts.mjs  → web/fonts/*.woff2 + web/fonts/fonts.css
 // FONTSOURCE_EXTRA (facultatif) : dossiers supplémentaires (séparés par « : ») où chercher un paquet @fontsource absent de
 // node_modules (paquet téléchargé à part avec « npm pack », le temps de l'ajouter aux devDependencies).
@@ -16,47 +16,56 @@ const EXTRA = String(process.env.FONTSOURCE_EXTRA || '').split(':').filter(Boole
 const pkgDir = (s) => [NM, ...EXTRA].map((d) => path.join(d, s)).find((d) => fs.existsSync(path.join(d, 'files'))) || path.join(NM, s);
 
 // famille : [graisses normales], [graisses italiques]
-// 3.0 (VP16) : seulement les polices de la charte (docs/DIRECTION_ARTISTIQUE.md § Typographie), deux par famille de thèmes
-// au plus, et les graisses réellement utilisées. Les paquets @fontsource des anciennes polices peuvent quitter les
-// devDependencies.
-export const FONTS = {
-  // Registre et Nuit (défaut) : Atkinson Hyperlegible Next (Braille Institute, SIL OFL 1.1) + Bitter (titres et chiffres)
-  'Atkinson Hyperlegible Next': [[400, 600, 700], [400]], Bitter: [[400, 600], [400]],
-  Cinzel: [[700]], 'EB Garamond': [[400, 600], [400]], // Parchemin enluminé
-  'Marcellus SC': [[400]], Spectral: [[400, 600], [400]], // Atlas
-  Metamorphous: [[400]], 'Alegreya Sans': [[400, 700], [400]], // Forge (et Taverne pour le texte)
-  'Cormorant SC': [[700]], Mulish: [[400, 700], [400]], // Nuit féerique
-  'Fredericka the Great': [[400]], // Taverne
-  'Almendra SC': [[400]], 'Crimson Pro': [[400, 600], [400]], // Antre du MJ
+// 4.0 (socle-v4, docs/DIRECTION_ARTISTIQUE.md § Typographie) : deux familles par apparence, rangées par apparence
+// (shared/apparences.js). Celles de l'apparence par défaut vont dans fonts.css (lié par web/index.html) ; celles d'une
+// autre apparence dans fonts-<id>.css, posé par core/theme.js quand l'apparence est choisie (chargement à la demande).
+// Le navigateur ne télécharge d'un @font-face que ce qu'une page affiche. Sous-ensembles latin + latin-ext (Ÿ, ŒœŸ…).
+export const POLICES = {
+  topo: {
+    'Source Sans 3': [[400, 600, 700], [400]], // texte, chiffres (égaux par défaut)
+    'Pathway Extreme': [[600, 700]], // titres : signalétique de refuge
+  },
 };
-const RANGE = 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD';
+export const FONTS = Object.assign({}, ...Object.values(POLICES));
+const SOUS_ENSEMBLES = {
+  latin: 'U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD',
+  'latin-ext': 'U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF',
+};
 const slug = (f) => f.toLowerCase().replace(/\s+/g, '-');
 
 fs.mkdirSync(OUT, { recursive: true });
-let css = '/* Généré par scripts/fonts.mjs — polices SIL OFL 1.1 (voir LICENCES.md) */\n';
+for (const f of fs.readdirSync(OUT)) if (f.endsWith('.woff2') || /^fonts(-[\w-]+)?\.css$/.test(f)) fs.rmSync(path.join(OUT, f));
+const tete = '/* Généré par scripts/fonts.mjs — polices SIL OFL 1.1 (voir LICENCES.md) */\n';
 const lic = ['# Polices', '', 'Toutes les polices de ce dossier sont sous licence SIL Open Font License 1.1 (https://openfontlicense.org), distribuées par Fontsource (https://fontsource.org).', ''];
 let n = 0, bytes = 0;
-for (const [family, [normal = [], italic = []]] of Object.entries(FONTS)) {
-  const s = slug(family);
-  const dir = path.join(pkgDir(s), 'files');
-  if (!fs.existsSync(dir)) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
-  for (const [style, weights] of [['normal', normal], ['italic', italic]]) {
-    for (const w of weights) {
-      const file = `${s}-latin-${w}-${style}.woff2`;
-      const src = path.join(dir, file);
-      if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src}`);
-      fs.copyFileSync(src, path.join(OUT, file));
-      bytes += fs.statSync(src).size; n++;
-      css += `@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${RANGE}}\n`;
+const PREMIERE = Object.keys(POLICES)[0];
+for (const [app, familles] of Object.entries(POLICES)) {
+  let css = tete;
+  for (const [family, [normal = [], italic = []]] of Object.entries(familles)) {
+    const s = slug(family);
+    const dir = path.join(pkgDir(s), 'files');
+    if (!fs.existsSync(dir)) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
+    for (const [style, weights] of [['normal', normal], ['italic', italic]]) {
+      for (const w of weights) {
+        for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
+          const file = `${s}-${sub}-${w}-${style}.woff2`;
+          const src = path.join(dir, file);
+          if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src}`);
+          fs.copyFileSync(src, path.join(OUT, file));
+          bytes += fs.statSync(src).size; n++;
+          css += `@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+        }
+      }
     }
+    const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'package.json'), 'utf8'));
+    // titulaire des droits : métadonnées Fontsource (attribution de la licence) quand elles existent, sinon l'auteur du paquet
+    let meta = null;
+    try { meta = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'metadata.json'), 'utf8')); } catch (e) { meta = null; }
+    const holder = String(meta?.license?.attribution || '').split(/\s+\S+\.ttf:/)[0].trim() || pkg.author?.name || pkg.author || '';
+    lic.push(`- ${family} — ${meta?.license?.type || pkg.license || 'OFL-1.1'} — ${holder}`.trim());
   }
-  const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'package.json'), 'utf8'));
-  // titulaire des droits : métadonnées Fontsource (attribution de la licence) quand elles existent, sinon l'auteur du paquet
-  let meta = null;
-  try { meta = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'metadata.json'), 'utf8')); } catch (e) { meta = null; }
-  const holder = String(meta?.license?.attribution || '').split(/\s+\S+\.ttf:/)[0].trim() || pkg.author?.name || pkg.author || '';
-  lic.push(`- ${family} — ${meta?.license?.type || pkg.license || 'OFL-1.1'} — ${holder}`.trim());
+  fs.writeFileSync(path.join(OUT, app === PREMIERE ? 'fonts.css' : `fonts-${app}.css`), css);
 }
-fs.writeFileSync(path.join(OUT, 'fonts.css'), css);
+
 fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.join('\n') + '\n');
 console.log(`${n} fichiers de police (${Math.round(bytes / 1024)} Ko) et fonts.css écrits dans web/fonts/`);

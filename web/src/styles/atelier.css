@@ -4,7 +4,7 @@
 .at-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }
 .at-tools .hint { flex: 1 1 100%; margin: 0; }
 .at-pick select { min-width: 14ch; }
-.at-comp { margin-top: var(--esp-8); }
+.at-comp { margin-top: var(--esp-6); }
 .at-comp > h2 { font-size: var(--fs-4); color: var(--on-ink); }
 .at-comp > .at-desc { color: var(--on-muted); margin: var(--esp-1) 0 var(--esp-3); max-width: 70ch; }
 .at-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--esp-3); }

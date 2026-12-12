@@ -1,14 +1,15 @@
-/* Thèmes : classe theme-<id> sur <html>, mode « auto » (clair/sombre selon l'appareil),
-   thème qui suit le personnage actif (option). Les couleurs vivent dans src/themes/<id>.css ;
-   ici seulement les métadonnées (groupe, emblème) et l'application. 3.0 (UX13) : chaque thème (ou famille) a sa feuille,
-   chargée à la demande (core/paquets.js) ; le changement de classe attend qu'elle soit appliquée : jamais d'écran aux
-   couleurs d'aucun thème. */
-import { chargerTheme, themePret, chargerTousLesThemes } from './paquets.js';
+/* Apparences (4.0, chantier socle-v4 ; contrat design/systeme-v4.md § 3, docs/DIRECTION_ARTISTIQUE.md) :
+   <html data-apparence data-mode data-accent data-matiere data-densite data-contraste>, calculés par shared/apparences.js
+   (resoudre) depuis les préférences (user.prefs.look, ou l'ancien `theme` traduit), le personnage dont on suit le thème,
+   le mode de l'appareil et l'heure. Les feuilles d'une apparence (jetons d'une autre apparence que celle par défaut,
+   personnalité <id>-perso.css) et ses polices sont chargées à la demande (core/paquets.js, manifeste « apparences »).
+   Les anciens thèmes (3.x) restent des identifiants valides : préférence `theme`, thème d'un personnage (colonne
+   characters.theme) ; chacun se traduit en (apparence, mode, accent, emblème) sans rien réécrire en base. La classe
+   theme-<ancien id> reste posée sur <html> (repère des écrans qui la lisent encore : lumière, fond vivant). */
+import { chargerApparence, apparencePrete } from './paquets.js';
+import { resoudre, APPARENCE_DEFAUT, depuisAncienTheme } from '../../../shared/apparences.js';
 
-/** Les thèmes : Registre et Registre de nuit (2.0, par défaut), puis les 18 de la 1.x (14 de la planche Claude Design,
-    John, l'antre du MJ, clair et sombre). group : neutre | serieux | decale | perso (2.x, gardé). motif : emblème (icons.js).
-    famille (3.0, docs/DIRECTION_ARTISTIQUE.md) : chaque thème est une famille + une couleur d'accent ; la famille porte le
-    nom de son thème chef de file, qui est aussi le nom de son fichier de styles (src/themes/<famille>.css). */
+/** Les 21 anciens thèmes (identifiants gardés : préférences et personnages). motif : emblème (icons.js) ; dark : sombre. */
 export const THEMES = [
   { id: 'registre', group: 'neutre', motif: 'sceau', dark: false, famille: 'registre' },
   { id: 'registre-nuit', group: 'neutre', motif: 'sceau', dark: true, famille: 'registre-nuit' },
@@ -32,75 +33,89 @@ export const THEMES = [
   { id: 'john', group: 'perso', motif: 'feuille', dark: false, famille: 'antre-mj' },
   { id: 'ren', group: 'perso', motif: 'epi', dark: true, famille: 'forge' },
 ];
-/** Les huit familles (3.0), dans l'ordre du choix du thème : claires puis sombres. */
+/** Familles de la 3.x (gardées pour la lecture des anciens réglages). */
 export const FAMILLES = ['registre', 'grimoire', 'atlas', 'antre-mj', 'registre-nuit', 'feerique', 'forge', 'taverne'];
 export const GROUPS = ['neutre', 'serieux', 'decale', 'perso'];
 const BY_ID = new Map(THEMES.map((x) => [x.id, x]));
 export const themeInfo = (id) => BY_ID.get(id) || BY_ID.get('registre');
-/** Thèmes du mode « Automatique » (2.0) : Registre le jour, Registre de nuit quand l'appareil est en mode sombre. */
+/** Thèmes du mode « Automatique » de la 3.x (lus par l'assemblage) : le jour et la nuit de l'apparence par défaut. */
 export const AUTO = { light: 'registre', dark: 'registre-nuit' };
 export const isTheme = (id) => BY_ID.has(id);
-/** Famille d'un thème (3.0) ; thème inconnu : Registre. */
 export const familleOf = (id) => themeInfo(id).famille;
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
 let current = null;
-let preview = null; // thème imposé temporairement (aperçu à l'inscription)
-let lastWanted = { theme: 'auto' };
+let currentLook = null;
+let preview = null; // apparence imposée temporairement (aperçu)
+let lastWanted = { prefs: { theme: 'auto' }, character: null };
 const listeners = new Set();
-let pendingTheme = null;
-/** Thème voulu d'après les dernières préférences (pour appliquer celui qui arrive après le chargement de sa feuille). */
-const wanted = () => resolve(lastWanted.prefs || { theme: 'auto' }, lastWanted.character);
-/** Promesse tenue quand le thème voulu est appliqué (démarrage : attendu avec le dictionnaire, au plus quelques secondes). */
+const heure = () => new Date().getHours();
+/** Apparence effective (shared/apparences.js resoudre) d'après des préférences et un personnage. */
+export const lookDe = (prefs = {}, character = null) => resoudre(prefs, character, { sombre: !!mq?.matches, heure: heure() });
+/** Promesse tenue quand l'apparence voulue est appliquée (ses feuilles chargées). */
 export function themeReady() {
-  const id = preview || wanted();
-  return themePret(id) ? Promise.resolve(true) : chargerTheme(id).then(() => { apply(id); return true; });
+  const l = lookDe(lastWanted.prefs, lastWanted.character);
+  return apparencePrete(l.apparence) ? Promise.resolve(true) : chargerApparence(l.apparence).then(() => true);
 }
-/** Aperçus de tous les thèmes (grille des thèmes) : leurs feuilles, en arrière-plan. */
-export const preloadThemes = () => chargerTousLesThemes();
+/** 3.x : aperçus de tous les thèmes ; 4.0 : rien à précharger (les aperçus sont des jetons). */
+export const preloadThemes = () => Promise.resolve();
 
-/**
- * Thème effectif. prefs : { theme: 'auto'|<id>, themeFollowsCharacter: bool } ; character : { theme } actif.
- */
+/** Ancien identifiant de thème effectif (préférence, ou thème du personnage suivi) : repère des écrans (emblème). */
 export function resolve(prefs = {}, character = null) {
   if (prefs.themeFollowsCharacter && character?.theme && isTheme(character.theme)) return character.theme;
   const t = prefs.theme || 'auto';
   if (t === 'auto' || !isTheme(t)) return mq?.matches ? AUTO.dark : AUTO.light;
   return t;
 }
+const polices = new Set();
+/** Polices d'une apparence autre que celle par défaut (web/fonts/fonts-<id>.css, scripts/fonts.mjs). */
+function chargerPolices(id) {
+  if (id === APPARENCE_DEFAUT || polices.has(id) || typeof document === 'undefined') return;
+  polices.add(id);
+  const l = document.createElement('link');
+  l.rel = 'stylesheet'; l.href = `/fonts/fonts-${id}.css`;
+  document.head.appendChild(l);
+}
+/** Pose une apparence sur un élément (la page, ou un aperçu) : attributs data-*. */
+export function poserLook(el, l) {
+  el.dataset.apparence = l.apparence; el.dataset.mode = l.mode; el.dataset.accent = l.accent;
+  el.dataset.matiere = String(l.matiere); el.dataset.densite = l.densite; el.dataset.contraste = l.contraste;
+  if (l.ecritures === false) el.dataset.ecritures = 'sobres'; else delete el.dataset.ecritures;
+}
 
-/** Applique un thème (id exact, ou préférences + personnage). Renvoie l'id appliqué. */
+/** Applique l'apparence (préférences + personnage, ou ancien id exact). Renvoie l'ancien id de thème retenu. */
 export function apply(prefsOrId, character = null) {
   if (typeof prefsOrId === 'object' && prefsOrId) lastWanted = { prefs: prefsOrId, character };
-  const id = preview ? preview : typeof prefsOrId === 'string' ? (prefsOrId === 'auto' ? resolve({ theme: 'auto' }) : (isTheme(prefsOrId) ? prefsOrId : AUTO.light)) : resolve(prefsOrId || {}, character);
-  if (id === current) return id;
-  // feuille du thème pas encore là : on la charge, et le thème s'applique quand elle l'est (le précédent reste d'ici là)
-  if (!themePret(id)) {
-    pendingTheme = id;
-    chargerTheme(id).then(() => { if (pendingTheme === id) { pendingTheme = null; apply(id); } });
-    return current || id;
+  const prefs = typeof prefsOrId === 'string' ? { theme: prefsOrId } : (prefsOrId || lastWanted.prefs || {});
+  const ch = typeof prefsOrId === 'string' ? null : character;
+  const id = resolve(prefs, ch);
+  const l = preview ? { ...lookDe(prefs, ch), ...preview } : lookDe(prefs, ch);
+  const cle = JSON.stringify(l) + id;
+  if (cle === currentLook && id === current) return id;
+  // feuilles de l'apparence pas encore là : chargées, puis l'apparence se pose (la précédente reste d'ici là)
+  if (!apparencePrete(l.apparence)) {
+    chargerApparence(l.apparence).then(() => { currentLook = null; apply(lastWanted.prefs, lastWanted.character); });
+    if (l.apparence !== APPARENCE_DEFAUT) return current || id;
   }
-  pendingTheme = null;
-  // l'amorce (scripts/decoupage.mjs) ne pose plus le thème de l'appareil une fois que l'appli a choisi le sien
+  chargerPolices(l.apparence);
   if (typeof window !== 'undefined') window.__gdgTheme = id;
   const root = document.documentElement;
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);
   root.classList.add('theme-' + id);
-  root.dataset.dark = themeInfo(id).dark ? '1' : '0';
-  root.dataset.famille = themeInfo(id).famille;
-  current = id;
+  poserLook(root, l);
+  root.dataset.dark = l.mode === 'nuit' ? '1' : '0';
+  root.dataset.famille = l.apparence;
+  current = id; currentLook = cle; lookCourant = l;
   syncChrome();
-  syncIcon(themeInfo(id).famille);
   for (const fn of listeners) fn(id);
   return id;
 }
-/** Icône de l'onglet aux couleurs de la famille (3.0, VP16 : web/icons/famille-<id>.svg). L'appli installée garde l'icône
-    commune du manifeste (le manifeste est le même pour tous). */
-function syncIcon(f) {
-  const link = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
-  if (link && FAMILLES.includes(f)) link.setAttribute('href', `icons/famille-${f}.svg`);
-}
-/** Couleur de la barre du navigateur (meta theme-color) : celle du thème, assombrie par l'ambiance de nuit. */
+let lookCourant = null;
+/** Apparence posée sur la page ({ apparence, mode, accent, embleme, matiere, densite, contraste }). */
+export const currentLookDe = () => lookCourant;
+/** Ancien identifiant (préférence, personnage) → apparence, mode, accent, emblème (shared/apparences.js). */
+export { depuisAncienTheme };
+/** Couleur de la barre du navigateur (meta theme-color) : celle de l'apparence, assombrie par l'ambiance de nuit. */
 function syncChrome() {
   const root = document.documentElement;
   const night = root.dataset.ambient === 'night';
@@ -109,9 +124,7 @@ function syncChrome() {
   if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
   if (chrome) meta.content = chrome;
 }
-/** Couleur calculée d'une variable (color-mix et OKLCH compris) en « rgb(r, g, b) », ou '' si le navigateur ne sait pas :
-    le navigateur la résout sur une sonde, puis la dessine sur un canevas d'un pixel pour la ramener en sRGB (3.0 : les
-    thèmes sont en OKLCH et la barre du navigateur veut une couleur simple). */
+/** Couleur calculée d'une variable (color-mix et OKLCH compris) en « rgb(r, g, b) », ou '' si le navigateur ne sait pas. */
 function resolveColor(name) {
   try {
     const probe = document.createElement('i');
@@ -129,8 +142,12 @@ function resolveColor(name) {
   } catch (e) { return ''; }
 }
 export const currentTheme = () => current;
-/** Aperçu : impose un thème tant qu'il est défini (null pour revenir aux préférences). */
-export function setPreview(id) { preview = id && isTheme(id) ? id : null; if (!preview) current = null; apply(preview || lastWanted.prefs || { theme: 'auto' }, lastWanted.character); }
+/** Aperçu : impose une apparence ({ apparence, mode, accent… } ou un ancien id) tant qu'elle est définie (null : préférences). */
+export function setPreview(p) {
+  preview = !p ? null : typeof p === 'string' ? (depuisAncienTheme(p) ? lookDe({ theme: p }) : null) : p;
+  currentLook = null;
+  apply(lastWanted.prefs || { theme: 'auto' }, lastWanted.character);
+}
 export const onTheme = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 
 /** Taille du texte (s|m|l|xl), densité (comfy|compact) et animations (normal|reduced|none) sur <html>. */
@@ -169,5 +186,7 @@ export function applyAmbient() {
 }
 
 mq?.addEventListener?.('change', () => {
-  if (lastWanted.prefs) { current = null; apply(lastWanted.prefs, lastWanted.character); }
+  if (lastWanted.prefs) { currentLook = null; apply(lastWanted.prefs, lastWanted.character); }
 });
+// mode « horaire » : revu toutes les dix minutes
+if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(() => { if (lastWanted.prefs?.look?.mode === 'horaire') { currentLook = null; apply(lastWanted.prefs, lastWanted.character); } }, 600000);

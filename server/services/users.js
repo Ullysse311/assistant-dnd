@@ -9,6 +9,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { cleanLook, validColor, cleanBox, activeSet } from '../../shared/dicelook.js';
 import { cleanPanneau } from '../../shared/panneau.js';
 import { cleanTopics } from '../../shared/notifs.js'; // 3.2 (UX8) : réglage des notifications par sujet
+import { nettoyerLook } from '../../shared/apparences.js'; // 4.0 (socle-v4) : Réglages → Apparence
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
@@ -75,6 +76,8 @@ function cleanPrefs(p, patch = {}) {
   // 3.2 (lot 10, UX9) : cibles de 56 px, couleurs doublées de motifs (daltonisme) ; UX14 : commandes vocales (coupées
   // par défaut). Des booléens : toute autre valeur vaut « non »
   for (const k of ['bigTargets', 'colorblind', 'voiceCommands']) if (p[k] !== undefined) p[k] = p[k] === true;
+  // 4.0 (socle-v4) : apparence (Réglages → Apparence) : forme fixe, apparences actives et valeurs connues seulement
+  if (p.look !== undefined) p.look = p.look === null ? null : nettoyerLook(p.look);
   // 3.0 (lot 3, UX17) : panneau latéral (onglets, largeur, ouvert) : forme fixe, valeur illisible remise à vide
   if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
   // 3.2 (lot 10, UX8) : canal de chaque sujet de notification (dans l'appli, par courriel, coupé) : forme fixe

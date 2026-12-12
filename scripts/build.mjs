@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
 import { ecrire as ecrireVuesMcp } from './mcp-apps.mjs';
+import { APPARENCE_DEFAUT } from '../shared/apparences.js';
 import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -179,8 +180,15 @@ async function buildCss({ sources, zones, vues }) {
   const communes = new Set(files.filter((f) => aDesReglesCommunes(lire(dir, f))));
   const commun = (f) => !parDefaut || communes.has(f) || themesFichier.get(f).includes(parDefaut);
   const mini = async (css) => (DEV ? css : (await esbuild.transform(css, { loader: 'css', minify: true, target: ['chrome100', 'safari15.4', 'firefox110'] })).code);
+  // 4.0 (socle-v4) : apparences (styles/apparences) : les jetons communs (socle.css) et ceux de l'apparence par défaut vont
+  // dans app.css juste après base.css ; chaque autre fichier (jetons d'une autre apparence, feuilles de personnalité
+  // <id>-perso.css) est un morceau à empreinte, posé par core/theme.js avec son apparence (manifeste « apparences »)
+  const adir = path.join(sdir, 'apparences');
+  const afichiers = fs.existsSync(adir) ? fs.readdirSync(adir).filter((f) => f.endsWith('.css') && !f.startsWith('_')).sort() : [];
+  const dansApp = ['socle.css', `${APPARENCE_DEFAUT}.css`].filter((f) => afichiers.includes(f));
   const parts = [
     `/* base.css */\n${base}`,
+    ...dansApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),
     ...styles.filter((f) => zoneStyle.get(f) === SOCLE).map((f) => `/* styles/${f} */\n` + lire(sdir, f)),
     ...files.filter(commun).map((f) => `/* ${f} */\n` + lire(dir, f)),
   ];
@@ -206,11 +214,19 @@ async function buildCss({ sources, zones, vues }) {
     rangs[rel] = rang.get(f);
     for (const id of ids) (themes[id] ??= []).push(rel);
   }
-  const autres = [...Object.values(zonesCss), ...new Set(Object.values(themes).flat())];
+  const apparences = {};
+  let ra = 100000;
+  for (const f of afichiers.filter((x) => !dansApp.includes(x))) {
+    const id = f.replace(/-perso\.css$|\.css$/, '');
+    const rel = ecrireMorceau(`apparence-${f.replace(/\.css$/, '')}`, 'css', await mini(`/* styles/apparences/${f} */\n` + lire(adir, f)));
+    rangs[rel] = f.endsWith('-perso.css') ? ra + 1000 : ra; ra++;
+    (apparences[id] ??= []).push(rel);
+  }
+  const autres = [...Object.values(zonesCss), ...new Set(Object.values(themes).flat()), ...Object.values(apparences).flat()];
   let octetsAutres = 0;
   for (const f of autres) octetsAutres += fs.statSync(path.join(DIST, f)).size;
   return {
-    themes: files.filter((f) => !commun(f)).length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, fichiers: autres,
+    themes: files.filter((f) => !commun(f)).length, bytes: out.length, zones: zonesCss, rangs, themesCss: themes, apparences, fichiers: autres,
     feuilles: { socle: styles.filter((f) => zoneStyle.get(f) === SOCLE).length, ailleurs: styles.length - styles.filter((f) => zoneStyle.get(f) === SOCLE).length },
     octetsAutres,
   };
@@ -300,6 +316,7 @@ async function buildAll() {
     noyau: pk.noyau ? { js: pk.noyau.files, css: css.zones[Z_NOYAU] ? [css.zones[Z_NOYAU]] : [] } : null,
     vues: Object.fromEntries(pk.lazy.map((l) => [l.id, { js: [l.file, ...l.files.filter((f) => f !== l.file)], css: lazyCss(l.id) }])),
     themes: css.themesCss,
+    apparences: css.apparences,
     rangs: css.rangs,
     textes: tx.textes,
   };

@@ -2,7 +2,7 @@
    État vide = illustration (celle de l'espace, --empty-art, ou celle du sujet, data-sujet) + une phrase + un exemple
    (.c-vide-ex) + une action. Erreur = cause (ce qui s'est passé) + remède (ce que tu peux faire) + action. Écrits par
    views/_vide.js (videHtml, erreurHtml) et core/erreurs-aide.js. */
-.c-vide { display: grid; justify-items: center; gap: var(--esp-2); padding: var(--esp-6) var(--esp-4); }
+.c-vide { display: grid; justify-items: center; gap: var(--esp-2); padding: var(--esp-5) var(--esp-4); }
 .c-vide > p { margin: 0; max-width: 46ch; }
 .c-vide .c-vide-t { color: var(--ink); font-weight: 700; font-size: var(--fs-2); }
 .c-vide .c-vide-ex { color: var(--muted); font-size: var(--fs-1); font-style: italic; }

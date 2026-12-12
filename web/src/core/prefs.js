@@ -6,7 +6,9 @@
      railWide (rail du PC déplié), tour20 (visite des nouveautés de la 2.0 vue), units (auto|ft|m : distances selon la
      langue, en pieds ou en mètres ; core/units.js), seenVersion (dernière version dont les nouveautés ont été
      proposées : views/_aide.js), oneHand (3.0, UX15 : mode « une main », bouton d'action flottant et en-tête compact ;
-     core/pouce.js), oneHandSide (right|left : côté du bouton), beginner (3.1, JO6 : mode débutant, core/debutant.js) ;
+     core/pouce.js), oneHandSide (right|left : côté du bouton), beginner (3.1, JO6 : mode débutant, core/debutant.js),
+     look (4.0 : apparence de jour et de nuit, mode, accent, matière, densité, contraste, écritures, heures ;
+     shared/apparences.js nettoyerLook ; absente : l'ancien `theme` est traduit) ;
    - du membre dans une campagne (GET/PATCH /api/campaigns/:cid/prefs) : dashboard, activeCharacter, firstSteps
      ('hidden' : liste « Premiers pas » rangée, views/_aide.js).
    Chaque écriture garde une copie locale (localStorage) : repli hors ligne, la version la plus récente (_at) gagne. */
@@ -43,7 +45,7 @@ export function setUserPrefs(patch) {
   ls.set(uKey(), next);
   if (me) { me = { ...me, prefs: next }; api.patch('/api/me', { prefs: next }, { label: 'prefs', collapse: true }).catch(() => {}); }
   // l'écran de connexion reprend le dernier thème et l'affichage de l'appareil
-  ls.set('gdg.device', { theme: next.theme, textSize: next.textSize, density: next.density, motion: next.motion, bigTargets: next.bigTargets, colorblind: next.colorblind });
+  ls.set('gdg.device', { theme: next.theme, look: next.look, textSize: next.textSize, density: next.density, motion: next.motion, bigTargets: next.bigTargets, colorblind: next.colorblind });
   emit();
   return next;
 }
