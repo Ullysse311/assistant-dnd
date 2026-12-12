@@ -53,7 +53,8 @@ export const featChar = (mask) => String.fromCharCode(97 + (mask & 3));
 export const featMask = (ch) => Math.max(0, (ch || 'a').charCodeAt(0) - 97) & 3;
 export const REV_CODES = 'hr';
 /** Symboles posables (dessins originaux, voir _carte-render.js). */
-export const SYMBOLS = ['star', 'chest', 'altar', 'statue', 'trap', 'pillar', 'fire', 'skull', 'well', 'tree', 'tower', 'ruin', 'cave', 'camp', 'castle', 'boat'];
+// 4.0 (cartes-v4) : « lock » (porte verrouillée, posé sur une porte) et « secret » (porte secrète, posé par le MJ sur le mur)
+export const SYMBOLS = ['star', 'chest', 'altar', 'statue', 'trap', 'pillar', 'fire', 'skull', 'well', 'tree', 'tower', 'ruin', 'cave', 'camp', 'castle', 'boat', 'lock', 'secret'];
 export const WALKABLE = '.+~%>';
 export const isWalk = (ch) => WALKABLE.includes(ch);
 

@@ -322,9 +322,49 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
   return { cells: cells.join(''), feat: feat.map(featChar).join(''), rooms: [], symbols, labels: [] };
 }
 
+// ------------------------------------------------------------ 4.0 (cartes-v4) : finitions de la génération 2
+/** Version courante des générateurs (gen.algo) ; une carte sans gen.algo vient de la génération 1 (avant la 4.0). */
+export const GEN_ALGO = 2;
+/**
+ * Donjon, génération 2 : portes verrouillées (symbole « lock », vu des joueurs) et portes secrètes (la porte devient
+ * mur, symbole « secret » du MJ ; seulement sur une boucle : tout reste accessible). Tirage à part (rng « portes »),
+ * après le reste : les identifiants de la génération 1 ne bougent pas.
+ */
+function finitionsDonjon(res, cols, rows, seed) {
+  const R = rng(`portes|${cols}x${rows}|${seed}`);
+  const c = res.cells.split('');
+  const n = cols * rows;
+  const doors = [];
+  for (let i = 0; i < n; i++) if (c[i] === SQ.door) doors.push(i);
+  const walk = (ch) => ch !== SQ.rock && ch !== SQ.empty;
+  const reach = () => {
+    const start = c.findIndex((ch) => ch === SQ.stairs);
+    if (start < 0) return 0;
+    const seen = new Uint8Array(n); seen[start] = 1; const q = [start];
+    for (let k = 0; k < q.length; k++) {
+      const x = q[k] % cols, y = (q[k] - x) / cols;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= cols || yy >= rows) continue; const j = yy * cols + xx; if (!seen[j] && walk(c[j])) { seen[j] = 1; q.push(j); } }
+    }
+    return q.length;
+  };
+  const total = reach();
+  const symbols = [...res.symbols];
+  let secrets = 0;
+  for (const i of doors) {
+    const r = R();
+    if (r < 0.1 && secrets < Math.max(1, Math.round(doors.length / 8))) {
+      c[i] = SQ.rock;
+      if (reach() === total - 1) { secrets++; symbols.push({ id: mkId(R, 's'), i, s: 'secret', gm: true }); continue; }
+      c[i] = SQ.door;
+    } else if (r > 0.82) symbols.push({ id: mkId(R, 's'), i, s: 'lock' });
+  }
+  return { ...res, cells: c.join(''), symbols };
+}
+
 /**
  * Génère une carte. o : { type: 'dungeon'|'cave'|'hex' (région), grid: 'square'|'hex' (défaut selon le type), cols, rows,
- * density (0..1), seed, orient ('flat'|'pointy') }.
+ * density (0..1), seed, orient ('flat'|'pointy'), algo (1 : génération d'avant la 4.0, pour les cartes qui l'ont ;
+ * défaut : GEN_ALGO) }.
  * Renvoie le modèle de travail (couches en clair) : { kind, cols, rows, n, cell, orient, ox, oy, cells, feat, rev,
  * fogOn, labels, symbols, rooms, notes, width, height, gen }.
  */
@@ -346,6 +386,8 @@ export function generate(o = {}) {
     res = type === 'dungeon' ? dungeon(R, cols, rows, density, g) : type === 'cave' ? cave(R, cols, rows, density, kind === 'hex' ? g : null) : hexRegion(R, cols, rows, density, orient, kind);
   }
   if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
+  const algo = o.algo === 1 ? 1 : GEN_ALGO;
+  if (algo >= 2 && type === 'dungeon') res = finitionsDonjon(res, cols, rows, seed);
   const ext = gridExtent(g);
   const terrain = type === 'hex';
   const pal = terrain ? 'terrain' : 'dungeon';
@@ -354,7 +396,7 @@ export function generate(o = {}) {
     cells: res.cells, feat: res.feat || (kind === 'hex' ? 'a'.repeat(g.n) : ''), rev: 'h'.repeat(g.n), fogOn: true,
     labels: res.labels, symbols: res.symbols, rooms: res.rooms, notes: {},
     width: Math.round(ext.w), height: Math.round(ext.h),
-    gen: { type, seed, density, cols, rows, orient, v: MAP_V, ...(kind !== defaultGrid(type) ? { grid: kind } : {}) },
+    gen: { type, seed, density, cols, rows, orient, v: MAP_V, ...(kind !== defaultGrid(type) ? { grid: kind } : {}), ...(algo > 1 ? { algo } : {}) },
   };
 }
 
@@ -365,7 +407,7 @@ export const genGrid = (gen) => (gen && (gen.grid === 'hex' || gen.grid === 'squ
 function previousGen(cur) {
   if (!cur?.gen || cur.gen.conv) return null;
   try {
-    const g0 = generate({ ...cur.gen, grid: genGrid(cur.gen) });
+    const g0 = generate({ ...cur.gen, grid: genGrid(cur.gen), algo: cur.gen.algo || 1 });
     return g0.n === cur.n && g0.kind === cur.kind ? g0 : null;
   } catch { return null; }
 }
