@@ -120,10 +120,10 @@ a:hover { text-decoration-color: currentColor; }
 @media (max-width: 899px) {
   :root .chip { min-height: 44px; border-block: 6px solid transparent; background-clip: padding-box; }
 }
-/* onglets de page (role=tablist) : segmentés au PC (piste --surface-3, actif --surface + --e-1) ; pilules au téléphone,
-   l'active en --text plein */
+/* onglets de page (role=tablist) : segmentés au PC (piste --surface-3, actif --surface + --e-1 ; 36 px de haut, comme le
+   petit bouton : cible du PC) ; pilules au téléphone, l'active en --text plein */
 :root .ptabs { display: flex; gap: 2px; padding: 3px; border: 0; border-radius: var(--r-3); background: var(--surface-3); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-:root .ptab { position: relative; min-height: 30px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-2); font-size: var(--t-14); font-weight: 500; box-shadow: none; white-space: nowrap; transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease); }
+:root .ptab { position: relative; min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-2); font-size: var(--t-14); font-weight: 500; box-shadow: none; white-space: nowrap; transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease); }
 :root .ptab:hover { color: var(--text); background: transparent; }
 :root .ptab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
 :root .ptab[aria-selected="true"]::after { display: none; }

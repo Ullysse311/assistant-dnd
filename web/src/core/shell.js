@@ -18,6 +18,7 @@ import { cleanIdList, LIMITS } from '../../../shared/listes.js';
 import { offViewIds, typeCampagne } from './modules.js';
 import { noticeHtml } from './notices.js';
 import { disposition, ICONES_ESPACES } from './coquille.js';
+import { TIER_SETTLE_MS } from './mise-en-page.js';
 
 let lastCtx = null;
 /**
@@ -153,7 +154,25 @@ function archivedBanner(ctx) {
 const mq = (q) => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(q) : null);
 const MQ_PC = mq('(min-width: 900px)');
 const MQ_LARGE = mq('(min-width: 1000px)');
-for (const m of [MQ_PC, MQ_LARGE]) m?.addEventListener?.('change', () => lastCtx?.render?.());
+/** Disposition du dernier rendu de la coquille. */
+let dispoRendue = null;
+let dispoAttente = 0;
+/**
+ * Fenêtre qui passe un palier de la coquille (900 ou 1000 px) : on redessine une fois la largeur stable, et seulement si
+ * la disposition a vraiment changé (une capture pleine page passe un instant par 1 × 1 px ; une fenêtre qu'on
+ * redimensionne revient souvent au même palier), comme core/mise-en-page.js watchTier. Un formulaire de l'écran en
+ * cours de saisie (data-saisie) n'est pas redessiné : seule la coquille l'est, ses listes et ses cases gardent la saisie.
+ */
+const surPalier = () => {
+  clearTimeout(dispoAttente);
+  dispoAttente = setTimeout(() => {
+    const ctx = lastCtx;
+    if (!ctx || navDisposition(ctx.prefs) === dispoRendue) return;
+    if (document.querySelector('#view form[data-saisie]')) render(ctx);
+    else ctx.render?.();
+  }, TIER_SETTLE_MS);
+};
+for (const m of [MQ_PC, MQ_LARGE]) m?.addEventListener?.('change', surPalier);
 /** Disposition de la coquille pour ces préférences et la fenêtre : 'tel', 'compacte' (rail de 72 px) ou 'ouverte' (256 px). */
 export const navDisposition = (prefs) => disposition(prefs, !!MQ_PC?.matches, !!MQ_LARGE?.matches);
 const spaceIcon = (s) => (ICONES_ESPACES[s.id] ? lucide(ICONES_ESPACES[s.id]) : icon(s.icon));
@@ -178,6 +197,7 @@ export function render(ctx) {
   const mem = spaceMemory(ctx.cid);
   const dispo = navDisposition(ctx.prefs);
   const tel = dispo === 'tel', ouverte = dispo === 'ouverte';
+  dispoRendue = dispo;
   // points d'extension des écrans : bandeau de tour, combat en cours, bandeau du personnage (lectures suivies)
   const ext = store.track(() => {
     let banner = '', live = false, hud = '', notice = '', pills = '', table = '', moi = null, enJeu = false;
