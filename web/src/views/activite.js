@@ -49,8 +49,9 @@ export function actItem(ctx, a, { compact = false } = {}) {
   return `<li data-key="a-${esc(a.id)}">${link ? `<a class="wk-act" href="${esc(link)}">${inner}</a>` : `<span class="wk-act">${inner}</span>`}</li>`;
 }
 
+export const lazy = { id: 'activite', title: 'nav.activite', icon: 'wkPulse', nav: true, order: 30 };
 export default {
-  id: 'activite', title: 'nav.activite', icon: 'wkPulse', nav: true, order: 30,
+  ...lazy,
   // en quittant l'écran, la prochaine arrivée capturera de nouveau la date de la visite précédente
   onLeave() { seen.clear(); },
   render(ctx) {

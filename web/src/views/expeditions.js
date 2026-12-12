@@ -146,8 +146,9 @@ async function proposeForm(ctx) {
 
 const findExp = (ctx, id) => (ctx.store.get(listKey(ctx))?.items || []).find((x) => x.id === id);
 
+export const lazy = { id: 'expeditions', title: 'nav.expeditions', icon: 'mjCompass', nav: true, order: 32 };
 export default {
-  id: 'expeditions', title: 'nav.expeditions', icon: 'mjCompass', nav: true, order: 32,
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(listKey(ctx));

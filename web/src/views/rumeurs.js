@@ -32,8 +32,9 @@ function card(ctx, e, det, open) {
   </article>`;
 }
 
+export const lazy = { id: 'rumeurs', title: 'nav.rumeurs', icon: 'chat', nav: true, order: 40 };
 export default {
-  id: 'rumeurs', title: 'nav.rumeurs', icon: 'chat', nav: true, order: 40,
+  ...lazy,
   render(ctx) {
     const { th, esc, icon, t } = ctx;
     const q = ctx.use(rumorKey(ctx));

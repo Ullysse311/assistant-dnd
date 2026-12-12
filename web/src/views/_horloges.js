@@ -17,7 +17,7 @@ import { CLOCK_SIZES, CLOCK_LIMITS, clockState, stepClock, clockSvg, splitEvents
 import { DAY, gameNow, hasGameTime, usesCalendar, settingsCal, dateOfDay, absDay } from '../../../shared/gametime.js';
 import { describe as calDescribe, fromMonthDay } from '../../../shared/calendar.js';
 import { fmtTime, fmtSpan } from './_temps-logic.js';
-import { gameDateText } from './chronologie.js';
+import { gameDateText } from './_date-jeu.js'; // 4.0 (poids-3) : l'écran Chronologie est à la demande
 import { createEntry, refreshEntries, remember } from './_espace.js';
 import { clockLinksText, editClockLinks, pendantGmHtml, pendantActions } from './_pendant.js'; // 3.1 (lot 6, MJ4)
 

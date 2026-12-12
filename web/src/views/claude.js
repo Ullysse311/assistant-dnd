@@ -9,7 +9,6 @@
    s'applique sans le geste du membre (runCommand, comme une commande tapée : moteur, serveur, « Annuler »). */
 import { app } from '../core/app.js';
 import { streamAI, aiErrorText, skel, dictate, canDictate, richMd } from './_outils.js';
-import './_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
 import { commandPreview, runCommand } from './_espace.js';
 import { suggestionView } from './_commande-ia-logic.js';
 import { ecranNettoye, extrairePropositions, MODES_ECRAN } from '../../../shared/ecran-claude.js';
@@ -166,8 +165,9 @@ function translatePicker(ctx) {
   return `<div class="field" data-key="tr-pick"><label for="ou-trq">${th('outils.ai.tr.pick')}</label><input id="ou-trq" type="search" data-bind="trq" value="${esc(q)}" placeholder="${th('outils.ai.tr.ph')}" autocomplete="off" data-keep="1"></div>${list}<p class="hint">${th('outils.ai.tr.orText')}</p>`;
 }
 
+export const lazy = { id: 'claude', scope: 'campaign', title: 'nav.claude', icon: 'spark', nav: true, order: 60, roles: ['gm', 'player'] };
 export default {
-  id: 'claude', scope: 'campaign', title: 'nav.claude', icon: 'spark', nav: true, order: 60, roles: ['gm', 'player'],
+  ...lazy,
   onEnter(ctx) {
     const m = ctx.route.params.get('mode');
     if (m && MODES.includes(m)) ctx.ui.mode = m;

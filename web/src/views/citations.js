@@ -22,8 +22,9 @@ function quoteCard(ctx, e, det, { featured = false } = {}) {
   </figure>`;
 }
 
+export const lazy = { id: 'citations', title: 'nav.citations', icon: 'wkQuote', nav: true, order: 42 };
 export default {
-  id: 'citations', title: 'nav.citations', icon: 'wkQuote', nav: true, order: 42,
+  ...lazy,
   render(ctx) {
     const { th, esc, icon, t } = ctx;
     const q = ctx.use(quoteKey(ctx));

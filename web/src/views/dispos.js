@@ -114,8 +114,9 @@ function slackText(ctx, e, sessionTitle) {
 }
 const findPoll = (ctx, id) => (ctx.store.get(listKey(ctx))?.items || []).find((x) => x.id === id);
 
+export const lazy = { id: 'dispos', title: 'nav.dispos', icon: 'calendar', nav: true, order: 33 };
 export default {
-  id: 'dispos', title: 'nav.dispos', icon: 'calendar', nav: true, order: 33,
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(listKey(ctx));

@@ -461,14 +461,17 @@ async function openSheet(el) {
   const res = await fetchRef(ref.kind, ref.id);
   if (!res?.item) { s.setBody(`<p class="bad">${th('outils.srd.notFound')}</p>`); return; }
   s.setTitle(`${icon('book')} ${srdTerm(res.item)}`);
-  const body = bodyOf ? bodyOf(ctx, ref.kind, ref.id, res.item) : `<div class="prose" lang="en">${ctx.md(res.item.d || '')}</div>`;
+  // 4.0 (poids-3) : body peut rendre une promesse (écran Règles chargé à la demande) ; à défaut, le texte brut de la fiche
+  let body = null;
+  try { body = bodyOf ? await bodyOf(ctx, ref.kind, ref.id, res.item) : null; } catch (e) { body = null; }
+  if (typeof body !== 'string') body = `<div class="prose" lang="en">${ctx.md(res.item.d || '')}</div>`;
   s.setBody(`<div class="ou-entry peek-entry" data-key="peek-${esc(ref.kind)}-${esc(ref.id)}"><p class="ou-kind">${th('outils.srd.k.' + ref.kind)}</p>${body}
     ${res.homebrew ? `<p class="ou-attrib hb-src">${th('hb.source')}</p>` : attributionHtml()}</div>`);
 }
 
-// ------------------------------------------------------------ installation (une fois, par regles.js)
+// ------------------------------------------------------------ installation (une fois, par src/noyau.js ; 4.0, poids-3)
 let installed = false;
-/** Branche les info-bulles : body(ctx, genre, id, fiche) → HTML du corps d'une fiche (regles.js). */
+/** Branche les info-bulles : body(ctx, genre, id, fiche) → HTML du corps d'une fiche (ou sa promesse : peekBody de regles.js). */
 export function installPeek({ body } = {}) {
   if (body) bodyOf = body;
   setRefResolver(resolveRule);

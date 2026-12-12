@@ -176,8 +176,9 @@ function sansSoiree(ctx, extra = {}) {
   go(href({ cid: ctx.cid, view: 'recherche' }, ctx.ui.q ? { q: ctx.ui.q } : {}));
 }
 
+export const lazy = { id: 'recherche', title: 'nav.recherche', icon: 'search', nav: true, order: 28 };
 export default {
-  id: 'recherche', title: 'nav.recherche', icon: 'search', nav: true, order: 28,
+  ...lazy,
   onEnter() { setTimeout(() => document.getElementById('wk-sq')?.focus(), 60); },
   render(ctx) {
     const { th, esc, icon } = ctx;

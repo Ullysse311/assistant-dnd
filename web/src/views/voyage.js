@@ -142,8 +142,9 @@ const saveTravel = (ctx, patch) => {
   S.memo.set(ctx, 'travel', { ...S.memo.get(ctx, 'travel', {}), ...next });
 };
 
+export const lazy = { id: 'voyage', scope: 'campaign', title: 'nav.voyage', icon: 'map', nav: true, order: 60 };
 export default {
-  id: 'voyage', scope: 'campaign', title: 'nav.voyage', icon: 'map', nav: true, order: 60,
+  ...lazy,
 
   render(ctx) {
     const { th, icon } = ctx;

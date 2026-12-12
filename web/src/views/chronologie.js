@@ -2,28 +2,18 @@
    présents, résumé (corps de l'entrée « session »), fil de la session dépliable, butin de la session ;
    « Précédemment… » en tête : le résumé de la dernière session. Depuis la 2.11, le résumé et les lignes du fil se
    corrigent sur place (_notes-seance.js) ; ?corriger=<id> ouvre le résumé de cette soirée à corriger. */
-import { describe as calDescribe, DEFAULT as CAL } from '../../../shared/calendar.js';
 import { split, totalCp } from '../../../shared/loot.js';
 import { t } from '../core/i18n.js';
 import * as W from './_wiki.js';
-import { sortSessions, sessionDate, gameDateParts } from './_wikilib.js';
+import { sortSessions, sessionDate } from './_wikilib.js';
 import * as NS from './_notes-seance.js';
+import { gameDateText } from './_date-jeu.js';
 
 export const sessKey = (ctx) => ctx.path('/entries?type=session&limit=300&full=1');
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
 const FEED_ICON = { note: 'note', loot: 'coin', kill: 'sword', quote: 'wkQuote', clue: 'search', npc: 'user', place: 'pin', death: 'flame', level: 'star', rest: 'moon', other: 'more' };
 
-/** Date en jeu lisible, sans texte figé dans une langue (les noms de mois viennent du calendrier du MJ). */
-export function gameDateText(ctx, gd) {
-  const cal = ctx.campaign?.settings?.calendar;
-  const custom = cal && Array.isArray(cal.months) && cal.months.length;
-  const p = gameDateParts(gd, custom ? cal : CAL, calDescribe);
-  if (!p) return '';
-  const era = custom && cal.era ? ` ${cal.era}` : '';
-  if (p.kind === 'text') return p.text;
-  if (p.kind === 'festival') return t('wiki.cal.festival', { name: p.name, day: p.day, year: p.year }) + era;
-  return t('wiki.cal.date', { day: p.day, month: custom ? p.monthName : t('wiki.cal.month', { n: p.month + 1 }), year: p.year }) + era;
-}
+export { gameDateText }; // 4.0 (poids-3) : views/_date-jeu.js (module « Chronologie » du tableau de bord)
 /** Résumé d'une session : son corps (corrigé, 2.11), sinon le résumé validé en fin de soirée (données d'avant la 2.11). */
 export const recapOf = (s) => String(s?.body || s?.data?.recap || '').trim();
 /** Sessions lisibles, de la plus ancienne à la plus récente. */
@@ -88,8 +78,9 @@ function sessionCard(ctx, s, loots, { open }) {
     </article></li>`;
 }
 
+export const lazy = { id: 'chronologie', title: 'nav.chronologie', icon: 'calendar', nav: true, order: 24 };
 export default {
-  id: 'chronologie', title: 'nav.chronologie', icon: 'calendar', nav: true, order: 24,
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(sessKey(ctx));

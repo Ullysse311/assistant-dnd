@@ -14,7 +14,6 @@ import { srdItemArgs } from './_g1-logic.js';
 import { srdApi, currentRuleset, homebrewOnly, hiddenRefs, isRefHidden } from '../core/ruleset.js';
 import { texte, langue, vfOf, sousListe } from '../core/srd-vf.js';
 import { applyHidden } from './_masquer-logic.js';
-import { installPeek } from './_peek.js';
 import { scaleTools, scaleActions } from './_echelle.js';
 import { FACET_KINDS, FACET_FILE, FACETS, facetMap, facetOptions, facetLabel, cleanCriteria, applyFacets } from './_regles-filtres-logic.js';
 import { crText } from './_mj-scale.js';
@@ -148,7 +147,6 @@ export function peekBody(ctx, kind, id, x) {
   if (kind === 'classe') return classBody(ctx, x);
   return genericBody(ctx, kind, x);
 }
-installPeek({ body: peekBody });
 
 /** Fiche masquée par le MJ, ouverte par un joueur (lien d'un texte, favori, liste) : explication, sans requête. */
 function hiddenDetail(ctx, back) {
@@ -376,8 +374,11 @@ export function commandsHtml(ctx) {
     <tbody>${helpFor(ctx.lang).map(([ex, desc], i) => `<tr data-key="c-${i}"><td><code>${esc(ex)}</code></td><td>${esc(desc)}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
+export const lazy = { id: 'regles', scope: 'campaign', title: 'nav.regles', icon: 'book', nav: true, order: 65 };
 export default {
-  id: 'regles', scope: 'campaign', title: 'nav.regles', icon: 'book', nav: true, order: 65,
+  ...lazy,
+  // 4.0 (poids-3) : corps des fiches complètes des aperçus (_peek.js), demandé par src/noyau.js une fois l'écran chargé
+  peekBody,
   onEnter(ctx) {
     const tab = ctx.route.params.get('tab');
     if (tab === 'lexique' || tab === 'commandes' || tab === 'credits') ctx.ui.tab = tab;

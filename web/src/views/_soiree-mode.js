@@ -6,7 +6,7 @@
    - Avant : prochaine sortie, quoi de neuf, à faire. Après : la dernière soirée, l'XP reçue, le butin à partager.
    Le tableau de bord personnalisable reste à un toucher (« Tableau de bord »). Fichier « _ » : pas une vue. */
 import * as S from './_soiree.js';
-import { feedKey, feedItem, joinSession } from './session.js';
+import { feedKey, feedItem, joinSession } from './_session-fil.js'; // 4.0 (poids-3) : l'écran Session est à la demande
 import { chuchoCardHtml } from './_soiree-chuchotements.js'; // 3.0 (JO4) : chuchotements à la table
 import { myTurnHtml, effectsHtml, bilanPromptHtml } from './_soiree-tour.js';
 import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } from './_soiree-logic.js';

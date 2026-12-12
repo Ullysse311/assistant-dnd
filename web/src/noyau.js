@@ -28,6 +28,9 @@ import { installerGuideBac } from './views/_bac.js';
 // 3.2 (lot 10, UX9) : annonces du combat pour les lecteurs d'écran (région polie), à chaque rendu d'un écran de campagne
 import { installerAnnoncesCombat } from './views/_combat-annonces.js';
 import { useCombat } from './views/_soiree.js';
+// 4.0 (poids-3) : écrans ordinaires à la demande (Règles, Claude…) : ce qu'ils posaient en arrivant est posé ici
+import { installPeek } from './views/_peek.js';
+import './views/_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
@@ -38,6 +41,9 @@ installerPortes();
 installerLumiere();
 installerGuideBac();
 installerAnnoncesCombat(useCombat);
+// aperçus des règles partout (info-bulles, fiche complète au téléphone) ; le corps détaillé d'une fiche vient de l'écran
+// Règles (views/regles.js, à la demande), chargé à la première fiche complète ouverte (sinon le texte de la fiche)
+installPeek({ body: async (ctx, kind, id, x) => (await loadView('regles'))?.peekBody?.(ctx, kind, id, x) });
 // 3.1 (lot 5, heros-prestige, JO6) : mode débutant, son écran (views/debutant.js, code, styles et textes) chargé à la
 // demande quand la préférence du compte est active ; une fois là, il suit lui-même les réglages (et la coupure)
 const debutant = () => { if (userPrefs().beginner) loadView('debutant').then((v) => v?.sync?.()).catch(console.error); };

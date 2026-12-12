@@ -61,8 +61,9 @@ function counters(ctx, items) {
     : `<div class="card empty" data-key="cnone"><p>${icon('tally')}</p><p>${th('espace.counter.none')}</p></div>`}`;
 }
 
+export const lazy = { id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15, roles: ['gm', 'player'] };
 export default {
-  id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15, roles: ['gm', 'player'],
+  ...lazy,
   onEnter(ctx) { const p = ctx.route?.params?.get('tab'); if (TABS.includes(p)) ctx.ui.tab = p; },
   render(ctx) {
     const { th, esc, icon } = ctx;

@@ -9,12 +9,11 @@ import { physicalDice, setPhysicalDice, askGiven } from './_soiree-des.js';
 import { afterRoll, myLook, inlineDiceHtml, lookStyle, dieSvg, looksKey, revoir, d3Possible } from './_des-fx.js';
 import { rollMarks } from '../../../shared/dicelook.js';
 import { savedRollsHtml, savedRollFor } from './_jets-enreg.js';
-import { registerGlobalActions } from '../core/actions.js';
+import { momentsKey } from './_des-ralenti.js'; // 3.0 (VP36) : « Revoir au ralenti » (action globale, aussi au fil de Ce soir)
 
 const DICE = ['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100'];
 const MODES = ['normal', 'adv', 'dis'];
 const histKey = (ctx, mine) => ctx.path(`/dice?limit=30${mine ? '&mine=1' : ''}`);
-const momentsKey = (ctx) => ctx.path('/dice/moments');
 const statsKey = (ctx) => ctx.path('/dice/stats');
 
 function sheetInfo(ctx) {
@@ -193,8 +192,9 @@ function savedHtml(ctx) {
   return savedRollsHtml(ctx, c, { key: 'ds-saved' });
 }
 
+export const lazy = { id: 'des', scope: 'campaign', title: 'nav.des', icon: 'dice', nav: true, order: 30 };
 export default {
-  id: 'des', scope: 'campaign', title: 'nav.des', icon: 'dice', nav: true, order: 30,
+  ...lazy,
 
   render(ctx) {
     const { th } = ctx;
@@ -259,18 +259,3 @@ export default {
     },
   },
 };
-
-// 3.0 (VP36) : « Revoir au ralenti » — action globale : boutons de la carte « Ralenti du soir » et des lignes du fil de
-// la soirée (session.js). Le jet est cherché dans les jets déjà chargés, sinon dans les moments du soir puis l'historique.
-registerGlobalActions({
-  'd3-ralenti': async (el, ctx) => {
-    const id = el.dataset.id;
-    const find = (d) => [...(d?.chosen || []), ...(d?.proposed || []), ...(d?.items || [])].find((x) => x && x.id === id);
-    const base = ctx.path('/dice');
-    let it = null;
-    for (const k of ctx.store.keys()) if (!it && String(k).startsWith(base)) it = find(ctx.store.get(k));
-    if (!it) { try { it = find(await ctx.api.get(momentsKey(ctx))) || find(await ctx.api.get(ctx.path('/dice?limit=100'))); } catch (e) { it = null; } }
-    if (!it) { ctx.toast(ctx.t('d3.replay.missing'), { type: 'warn' }); return; }
-    if (!(await revoir(it, { ralenti: true }))) ctx.toast(ctx.t('d3.replay.none'));
-  },
-});

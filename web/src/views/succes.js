@@ -13,8 +13,9 @@ export function achCard(ctx, a, { small = false } = {}) {
         : a.progress ? `<div class="bar" role="progressbar" aria-label="${esc(a.title)}" aria-valuemin="0" aria-valuemax="${a.progress.max}" aria-valuenow="${a.progress.value}"><i style="width:${p}%"></i></div><div class="xsmall muted num">${ctx.fmtNum(a.progress.value)} / ${ctx.fmtNum(a.progress.max)}</div>` : `<div class="small muted">${th('mj.ach.locked')}</div>`}</div></li>`;
 }
 
+export const lazy = { id: 'succes', title: 'nav.succes', icon: 'mjTrophy', nav: true, order: 74 };
 export default {
-  id: 'succes', title: 'nav.succes', icon: 'mjTrophy', nav: true, order: 74,
+  ...lazy,
   render(ctx) {
     const q = ctx.use(achKey(ctx));
     if (q.loading) return `${head(ctx, 'nav.succes', 'mj.ach.intro')}${skel(3)}`;

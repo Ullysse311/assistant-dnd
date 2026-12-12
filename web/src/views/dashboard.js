@@ -14,7 +14,7 @@ import { feedbackAskHtml } from './_securite.js';
 import { readyCardHtml } from './_pret.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7) : horloges montrées à la table
 import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « Pendant ce temps… » publié par le MJ
-import { postFeed } from './session.js';
+import { postFeed } from './_session-fil.js'; // 4.0 (poids-3) : l'écran Session est à la demande
 import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { widgetOn } from '../core/modules.js';
