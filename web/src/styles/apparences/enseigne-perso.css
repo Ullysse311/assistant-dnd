@@ -25,10 +25,10 @@
 [data-apparence="enseigne"] .couv h1 { font-size: var(--t-2xl); }
 @media (min-width: 900px) { [data-apparence="enseigne"] .couv h1 { font-size: var(--t-3xl); } }
 /* titres des ardoises : à la craie (Shantell Sans, informalité et rebond pleins) */
-[data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .ardoise h2) {
-  font-family: var(--police-craie); font-variation-settings: var(--craie-axes); font-weight: 600; letter-spacing: .01em; color: var(--craie);
+[data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .tv-order > h2, .ardoise h2) {
+  font-family: var(--police-craie); font-variation-settings: var(--craie-axes); font-weight: 600; letter-spacing: .01em; text-transform: none; color: var(--craie);
 }
-[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .ardoise h2) { font-family: var(--police-texte); font-variation-settings: normal; font-weight: 700; }
+[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .tv-order > h2, .ardoise h2) { font-family: var(--police-texte); font-variation-settings: normal; font-weight: 700; }
 /* icônes d'interface au trait épais : lisibles à la chandelle */
 [data-apparence="enseigne"] .ic { stroke-width: 2.3; }
 
@@ -47,6 +47,14 @@
 [data-apparence="enseigne"] .rail-i:hover, [data-apparence="enseigne"] .top .iconbtn:hover { background: var(--cadre-2); }
 /* le personnage dans l'en-tête : sa plaque (PV) en bois plus clair */
 [data-apparence="enseigne"] .top :is(.hud-hp, .hud-stat) { background: var(--cadre-2); box-shadow: inset 0 1px 0 oklch(1 0 0 / .06); }
+
+/* ------------------------------------------------------------ écran de table : le bord de l'écran est un cadre de bois */
+[data-apparence="enseigne"]:not([data-matiere="0"]) .tv::before {
+  content: ""; position: fixed; inset: 0; z-index: 30; pointer-events: none;
+  border: var(--esp-2) solid var(--bois-cadre); box-shadow: inset 0 0 0 1px oklch(1 0 0 / .08), inset 0 0 0 3px var(--cadre-2);
+}
+/* (le combat de l'écran de table teinte ses panneaux : l'ardoise passe devant) */
+[data-apparence="enseigne"] .tv .tv-panel.tv-order { background: var(--ardoise-fond); border: var(--ardoise-bord); box-shadow: var(--ardoise-ombre); color: var(--texte); }
 
 /* ------------------------------------------------------------ lumière des chandelles (matière 2 et plus) */
 [data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--lumiere), var(--fond); }
@@ -119,7 +127,7 @@
     var(--poussiere-craie) padding-box, linear-gradient(var(--ardoise), var(--ardoise)) padding-box,
     var(--veinage) 0 0 / 640px 120px border-box, var(--bois-cadre);
 }
-[data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   background: var(--ardoise-fond); border: var(--ardoise-bord); border-radius: var(--r-2); box-shadow: var(--ardoise-ombre); color: var(--texte);
   --section-fond: var(--ardoise-fond); --section-bord: var(--ardoise-bord); --section-rayon: var(--r-2); --section-ombre: var(--ardoise-ombre);
   --section-pad: var(--esp-4); --section-titre-police: var(--police-craie); --section-titre-couleur: var(--craie);
@@ -127,7 +135,7 @@
   --heros-fond: var(--ardoise-fond); --heros-bord: var(--ardoise-bord); --heros-rayon: var(--r-2); --heros-ombre: var(--ardoise-ombre);
   --heros-titre-police: var(--police-craie); --heros-titre-couleur: var(--craie); --heros-chiffre-couleur: var(--craie); --heros-ornement-opacite: 0;
 }
-[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) { --section-titre-police: var(--police-texte); --heros-titre-police: var(--police-texte); }
+[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) { --section-titre-police: var(--police-texte); --heros-titre-police: var(--police-texte); }
 /* sur l'ardoise : des lignes tirées à la craie, pas de cartes */
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard) { background: transparent; border: 0; border-bottom: 1px dashed var(--bord-2); border-radius: 0; box-shadow: none; }
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard):last-child { border-bottom: 0; }

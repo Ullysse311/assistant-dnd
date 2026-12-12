@@ -53,7 +53,7 @@
   --eclat: oklch(.92 .15 88 / .7);
 }
 /* le cadre et les ardoises gardent les couleurs de nuit : les anciens noms (3.x) y suivent les rôles de nuit */
-[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --bg: var(--fond); --surface2: var(--surface-2); --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
   --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque); --bad: var(--danger); --ok: var(--succes);
   --warn: var(--avert); --good: var(--pv); --brand-soft: var(--action-doux); --chip: var(--surface-2); --chip-ink: var(--texte);
@@ -291,7 +291,7 @@
   --action-texte: #d7cdff;
   --focus: #b9a8f0;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --fond: #241a13;
   --fond-2: #22170b;
   --surface: #33251b;
@@ -356,7 +356,7 @@
   --laiton-clair: #e8c878;
   --sur-laiton: #1a120c;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --action: #ecab86;
   --action-survol: #ffbf9a;
   --action-doux: #2e241e;
@@ -365,7 +365,7 @@
   --action-texte: #ffc8a9;
   --focus: #ecab86;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --action: #b9c4cf;
   --action-survol: #ccd7e3;
   --action-doux: #252728;
@@ -374,7 +374,7 @@
   --action-texte: #cbd6e1;
   --focus: #b9c4cf;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --action: #7fc8b4;
   --action-survol: #92dcc7;
   --action-doux: #1f2926;
@@ -383,7 +383,7 @@
   --action-texte: #98e2ce;
   --focus: #7fc8b4;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --action: #8fcf9a;
   --action-survol: #a2e3ad;
   --action-doux: #202921;
@@ -392,7 +392,7 @@
   --action-texte: #a2e3ad;
   --focus: #8fcf9a;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .tv-order, .ardoise) {
   --action: #b9a8f0;
   --action-survol: #ccbcff;
   --action-doux: #272530;

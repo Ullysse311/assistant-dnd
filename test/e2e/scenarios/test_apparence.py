@@ -136,6 +136,9 @@ CHARGEES = "(fams) => fams.every((f) => [...document.fonts].some((x) => x.family
 
 
 def lum(c):
+    """Somme des trois composantes (0 à 765) d'une couleur calculée : rgb(r, g, b) ou color(srgb r g b) (0 à 1)."""
+    if c.startswith('color(srgb'):
+        return sum(float(x) * 255 for x in c[len('color(srgb'):c.index(')')].replace('/', ' ').split()[:3])
     v = [float(x) for x in c[c.index('(') + 1:c.index(')')].replace('/', ',').split(',')[:3]]
     return sum(v)
 
@@ -249,7 +252,7 @@ def api(p, method, path, body=None):
       let j = null; try { j = await r.json(); } catch (e) { /* */ } return { status: r.status, body: j }; }""", [method, path, body])
 
 
-@test('apparence : L’Enseigne, l’initiative sur l’ardoise (tour souligné à la craie), la nuit et le jour', real=True)
+@test('apparence : L’Enseigne, l’initiative sur l’ardoise (tour souligné à la craie), la nuit et le jour ; écran de table encadré de bois', real=True)
 def t_apparence_enseigne_initiative(b):
     cN, pN = new_page(b, w=1366, h=900, real=True)
     login(pN, 'noah')
@@ -290,6 +293,25 @@ def t_apparence_enseigne_initiative(b):
                     p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
                     p.wait_for_timeout(600)
                     ctx.close()
+        # écran de table (ouvert sur l'appareil de Rémy, qui a choisi L'Enseigne) : bord de bois, ordre d'initiative sur l'ardoise
+        tok = api(pN, 'POST', f'{B}/display-tokens', {'label': 'Comptoir'})['body']
+        ctx, p = new_page(b, w=1280, h=720, real=True)
+        login(p, 'remy')
+        p.errors.clear()
+        saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+        try:
+            set_prefs(p, look={'jour': 'enseigne', 'nuit': 'enseigne', 'mode': 'nuit'}); settle(p, 600)
+            go(p, f"#/tv/{tok['token']}"); p.wait_for_selector('.tv .tv-order .tv-row', timeout=12000); settle(p, 800)
+            assert attrs(p)['apparence'] == 'enseigne', attrs(p)
+            assert couleur(p, '.tv', 'borderTopWidth', '::before') == '8px', 'bord de bois de l’écran de table'
+            assert lum(couleur(p, '.tv-order')) < 200 and 'Shantell Sans' in couleur(p, '.tv-order > h2', 'fontFamily'), 'ardoise de l’écran de table'
+            shot(p, 'apparence_enseigne_ecran_table_1280')
+            assert_clean(p, 'écran de table')
+        finally:
+            p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto' })", saved)
+            p.wait_for_timeout(600)
+            ctx.close()
+            api(pN, 'DELETE', f"{B}/display-tokens/{tok['ref']}")
     finally:
         if cb and cb.get('status') == 201:
             api(pN, 'POST', f"{B}/combats/{cb['body']['id']}/ops", {'action': 'end', 'args': {}})

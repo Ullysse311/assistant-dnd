@@ -55,7 +55,7 @@ const ACCENTS_CARNET = [
   { id: 'bruyere', noms: { fr: 'Bruyère', en: 'Heather' }, graines: { jour: '#73407f', nuit: '#d3a8e6' } },
 ];
 /** Sélecteurs des ardoises de L'Enseigne (listes de jeu) : couleurs de nuit sur l'ardoise, de jour comme de nuit. */
-export const ARDOISES = ['.so-ordercard', '.wk-col', '.so-live', '.couv-next', '.ardoise'];
+export const ARDOISES = ['.so-ordercard', '.wk-col', '.so-live', '.couv-next', '.tv-order', '.ardoise'];
 
 /** @type {Apparence[]} */
 export const APPARENCES = [
