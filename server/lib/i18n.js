@@ -573,6 +573,12 @@ const EXACT = {
   'Image introuvable.': 'Image not found.',
   'Un invité ne modifie pas les personnages de la table.': 'A guest cannot edit the table’s characters.',
   'Seul celui qui a déclaré cette XP (ou un organisateur) la retire.': 'Only whoever declared this XP (or an organizer) can remove it.',
+  // 4.0 (table-joueurs-2) : après la session (repérage des noms, création en lot, journal)
+  'Réservé aux membres qui écrivent dans la campagne.': 'Only members who write in the campaign can do this.',
+  'Liste de pages attendue.': 'A list of pages is expected.',
+  'Rien à créer ni à ajouter au journal.': 'Nothing to create or to add to the journal.',
+  'Tu ne peux pas écrire dans le journal de cette session.': 'You cannot write in this session’s journal.',
+  'Cette session est en cours : termine-la d’abord (son résumé remplace le journal).': 'This session is live: end it first (its summary replaces the journal).',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {
@@ -709,6 +715,9 @@ const PATTERNS = [
   [/^Fiche invalide : (.+) — (.+)\.$/s, (m) => `Invalid character sheet: ${m[1]} — ${raisonEn(m[2])}.`],
   // régie de l'écran de table (3.0, lot 4, MJ1)
   [/^La file de la régie garde (\d+) éléments au plus\.$/, (m) => `The control room queue holds at most ${m[1]} items.`],
+  // 4.0 (table-joueurs-2) : après la session
+  [/^Type inconnu : (.{1,20})\.$/s, (m) => `Unknown kind: ${m[1]}.`],
+  [/^Au plus (\d+) pages à la fois\.$/, (m) => `At most ${m[1]} pages at a time.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

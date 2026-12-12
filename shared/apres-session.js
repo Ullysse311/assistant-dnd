@@ -59,7 +59,7 @@ const INDICES = {
     helm necklace talisman orb`),
   quest: liste('quete mission contrat quest mission contract bounty'),
 };
-/** Mots juste avant un nom qui en font un lieu (« vers Port-Lys », « in Waterdeep ») ; « à » seulement après un verbe
+/** Mots juste avant un nom qui en font un lieu (« vers Port-Lys », « in Saltmere ») ; « à » seulement après un verbe
  * de déplacement (« arrivons à Phandalin », mais « vend une potion à Grimbold »). */
 const PREPOS_LIEU = liste('au aux vers depuis jusqu en in near towards toward into');
 const DEPLACEMENT = /^(arriv|part|all|vont|va|rend|retourn|rentr|voyag|fil|march|rejoign|mont|descend|entr|sort|fuy|fui|arrive|went|go|travel|head|return|ride|rode|sail)/;
