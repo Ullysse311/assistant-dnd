@@ -281,6 +281,30 @@ test('zonesDesFichiers (4.0, finitions-b) : un morceau chargé par import() et i
   assert.equal(zoneRetenue(z.get('web/src/views/_perso-creation.js')), NOYAU);
 });
 
+test('zonesDesFichiers (4.0, poids-2) : un morceau chargé par import() depuis une vue seulement compte pour cette vue', () => {
+  const dist = path.join(ROOT, 'web', 'dist');
+  const meta = { outputs: {
+    'web/dist/app.js': { inputs: { 'web/src/main.js': {} }, imports: [{ path: 'web/dist/chunks/carte-C.js', kind: 'dynamic-import' }, { path: 'web/dist/chunks/palette-P.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/noyau-N.js': { inputs: { 'web/src/views/_soir-heros.js': {} }, imports: [{ path: 'web/dist/chunks/_carte-moteur-M.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/carte-C.js': { inputs: { 'web/src/views/carte.js': {} }, imports: [{ path: 'web/dist/chunks/chunk-R.js', kind: 'import-statement' }, { path: 'web/dist/chunks/_carte-edit-E.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/_carte-edit-E.js': { inputs: { 'web/src/views/_carte-edit.js': {} }, imports: [{ path: 'web/dist/chunks/chunk-G.js', kind: 'import-statement' }, { path: 'web/dist/chunks/chunk-R.js', kind: 'import-statement' }, { path: 'web/dist/chunks/_carte-lieu-L.js', kind: 'dynamic-import' }] },
+    'web/dist/chunks/chunk-G.js': { inputs: { 'shared/mapgen.js': {} }, imports: [] },
+    'web/dist/chunks/_carte-lieu-L.js': { inputs: { 'web/src/views/_carte-lieu.js': {} }, imports: [] },
+    'web/dist/chunks/_carte-moteur-M.js': { inputs: { 'web/src/views/_carte-moteur.js': {} }, imports: [{ path: 'web/dist/chunks/chunk-R.js', kind: 'import-statement' }] },
+    'web/dist/chunks/chunk-R.js': { inputs: { 'web/src/views/_carte-render.js': {} }, imports: [] },
+    'web/dist/chunks/palette-P.js': { inputs: { 'web/src/core/palette.js': {} }, imports: [] },
+  } };
+  const pk = { entry: 'app.js', preload: [], noyau: { files: ['chunks/noyau-N.js'] },
+    lazy: [{ id: 'carte', file: 'chunks/carte-C.js', files: ['chunks/carte-C.js', 'chunks/chunk-R.js'] }] };
+  const z = zonesDesFichiers(meta, { dist, root: ROOT, pk });
+  assert.deepEqual([...z.get('web/src/views/_carte-edit.js')], ['carte'], 'éditeur chargé au geste par la vue : avec la vue');
+  assert.deepEqual([...z.get('shared/mapgen.js')], ['carte'], 'ses imports directs aussi');
+  assert.deepEqual([...z.get('web/src/views/_carte-lieu.js')], ['carte'], 'chargé par un morceau de la vue : avec la vue');
+  assert.equal(zoneRetenue(z.get('web/src/views/_carte-render.js')), NOYAU, 'chargé aussi par le noyau : au noyau');
+  assert.deepEqual([...z.get('web/src/views/_carte-moteur.js')], [NOYAU]);
+  assert.deepEqual([...z.get('web/src/core/palette.js')], [NOYAU], 'chargé par le socle : au noyau, comme avant');
+});
+
 test('client réel : les textes de chaque zone réunis redonnent tout le dictionnaire ; connexion et coquille dans le socle', async () => {
   const dist = process.env.GDG_DIST ? path.resolve(process.env.GDG_DIST) : path.join(ROOT, 'web', 'dist');
   const htmlFile = path.join(dist, 'index.html');

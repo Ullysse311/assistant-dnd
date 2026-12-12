@@ -25,7 +25,8 @@ export const NOYAU = 'noyau';
 /**
  * Zones des fichiers sources d'après la carte d'esbuild et l'analyse des paquets (analyser() de paquets.mjs).
  * Rend Map(fichier source relatif à root, séparateur « / ») → Set de zones. Un morceau chargé par import() depuis le
- * code (montée de niveau, création guidée…) compte pour le noyau : c'est le noyau qui le demande.
+ * code (montée de niveau, création guidée…) compte pour le noyau : c'est le noyau qui le demande ; 4.0 (poids-2) : s'il
+ * n'est chargé que par des vues à la demande, il compte pour elles.
  */
 export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
   const rel = (k) => path.relative(dist, path.resolve(root, k)).split(path.sep).join('/');
@@ -40,25 +41,41 @@ export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
   // 4.0 (finitions-b) : un morceau chargé par import() (création guidée, montée de niveau ouvertes depuis la fiche) compte
   // aussi pour le noyau, même quand une vue l'importe directement (Mes sorts) ; ses imports directs aussi. Sinon ses textes
   // n'arrivaient qu'avec cette vue, et la feuille ouverte avant gardait une clé brute (titre « g2.cr.title » sur téléphone).
+  // 4.0 (poids-2) : un morceau que seules des vues à la demande chargent par import() (éditeur de la carte, ouvert au
+  // geste) compte pour ces vues, pas pour le noyau : ses textes et ses feuilles arrivent avec la vue (avant son premier
+  // affichage, donc avant le geste), et le noyau ne les porte plus. Chargé (aussi) depuis le socle, le noyau ou un morceau
+  // du noyau : il compte pour le noyau, comme avant.
   const vues = new Set((pk.lazy || []).map((l) => l.file));
-  const charges = new Set();
-  const pile = [];
-  for (const v of Object.values(metafile.outputs)) {
-    for (const im of v.imports || []) if (im.kind === 'dynamic-import' && !im.external && !vues.has(rel(im.path))) pile.push(rel(im.path));
-  }
   const parRel = new Map(Object.entries(metafile.outputs).map(([k, v]) => [rel(k), v]));
-  while (pile.length) {
-    const r = pile.pop();
-    if (charges.has(r) || vues.has(r)) continue;
-    charges.add(r);
-    for (const im of parRel.get(r)?.imports || []) if (im.kind === 'import-statement' && !im.external) pile.push(rel(im.path));
+  const aretes = []; // [morceau qui importe, morceau chargé par import()]
+  for (const [k, v] of Object.entries(metafile.outputs)) {
+    for (const im of v.imports || []) if (im.kind === 'dynamic-import' && !im.external && !vues.has(rel(im.path))) aretes.push([rel(k), rel(im.path)]);
+  }
+  const dyn = new Map(); // morceau chargé par import() (et ses imports directs) → zones de ceux qui le chargent
+  const proprietaires = (r) => (socle.has(r) || noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r), ...(dyn.get(r) || [])] : [...(dyn.get(r) || [])]);
+  for (let change = true; change;) {
+    change = false;
+    for (const [de, vers] of aretes) {
+      const z = proprietaires(de);
+      const pile = [vers];
+      const vus = new Set();
+      while (pile.length) {
+        const r = pile.pop();
+        if (vus.has(r) || socle.has(r) || noyau.has(r) || (r !== vers && vues.has(r))) continue;
+        vus.add(r);
+        if (!dyn.has(r)) dyn.set(r, new Set());
+        for (const x of z) if (!dyn.get(r).has(x)) { dyn.get(r).add(x); change = true; }
+        for (const im of parRel.get(r)?.imports || []) if (im.kind === 'import-statement' && !im.external) pile.push(rel(im.path));
+      }
+    }
   }
   const zones = new Map();
   const add = (f, z) => { if (!zones.has(f)) zones.set(f, new Set()); zones.get(f).add(z); };
   for (const [k, v] of Object.entries(metafile.outputs)) {
     if (k.endsWith('.map')) continue;
     const r = rel(k);
-    const z = socle.has(r) ? [SOCLE] : noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r), ...(charges.has(r) ? [NOYAU] : [])] : [NOYAU];
+    const d = dyn.get(r)?.size ? [...dyn.get(r)] : null;
+    const z = socle.has(r) ? [SOCLE] : noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r), ...(d || [])] : d || [NOYAU];
     for (const input of Object.keys(v.inputs || {})) for (const x of z) add(src(input), x);
   }
   return zones;
