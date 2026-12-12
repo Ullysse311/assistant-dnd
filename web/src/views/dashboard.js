@@ -81,7 +81,7 @@ function renderWidget(ctx, w, i, count, editing) {
       out = { body: `<p class="wd-err">${ctx.th('dash.widgetError')}</p>` };
     }
   }
-  return widgetFrame({ w, def: allowed, out, editing, index: i, count, note: off ? ctx.t('mod.off.widget') : '' });
+  return widgetFrame({ w, def: allowed, out, editing, index: i, count, note: off ? ctx.t(ctx.campaign?.tenue?.joueurs ? 'tj2.mod.offWidget' : 'mod.off.widget') : '' });
 }
 
 export default {

@@ -16,6 +16,7 @@ import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, e
 import { usePresence, typingHtml, screenLabel } from './_presence.js'; // 2.13 (BK1) : qui est en ligne, « … écrit »
 import { reactionsHtml } from './_soiree-reactions.js'; // 3.0 (JO4) : réactions sur les lignes du fil
 import { chuchoCardHtml } from './_soiree-chuchotements.js'; // 3.0 (JO4) : chuchotements à la table
+import { apresHtml, apresLien, APRES_ACTIONS, APRES_FORMS } from './_apres-session.js'; // 4.0 (table-joueurs-2) : après la session
 
 const feedKey = (ctx, sid) => ctx.path(`/sessions/${sid}/feed`);
 /** Butins enregistrés pour la session (lisibles par moi) : pour proposer « Voir le butin » plutôt qu'un doublon. */
@@ -28,9 +29,10 @@ function canEnd(ctx, s) { return !S.isGuest(ctx) && (S.isGm(ctx) || s.ownerId ==
 const charNames = (ctx) => Object.fromEntries(S.useChars(ctx).list.map((c) => [c.id, c.name]));
 const memberNames = (ctx) => Object.fromEntries((ctx.campaign?.members || []).map((m) => [m.id, m.displayName || m.username]));
 
-function tabs(ctx, brief) {
-  const a = (id, key, on) => `<a class="ptab" data-key="st-${id}" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'session', id: id === 'now' ? null : id }))}"${on ? ' aria-current="page"' : ''}>${ctx.th(key)}</a>`;
-  return `<nav class="ptabs so-tabs" aria-label="${ctx.th('soiree.session.tabs')}" data-key="stabs">${a('now', 'soiree.session.tabNow', !brief)}${a('brief', 'soiree.brief.title', brief)}</nav>`;
+function tabs(ctx, tab) {
+  const a = (id, key) => `<a class="ptab" data-key="st-${id}" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'session', id: id === 'now' ? null : id }))}"${tab === id ? ' aria-current="page"' : ''}>${ctx.th(key)}</a>`;
+  // 4.0 (table-joueurs-2) : « Après la session » (rien pour un invité, qui n'écrit pas)
+  return `<nav class="ptabs so-tabs" aria-label="${ctx.th('soiree.session.tabs')}" data-key="stabs">${a('now', 'soiree.session.tabNow')}${a('brief', 'soiree.brief.title')}${S.isGuest(ctx) ? '' : a('apres', 'ap.tab')}</nav>`;
 }
 
 // ------------------------------------------------------------ session en cours
@@ -156,7 +158,7 @@ function liveHtml(ctx, s) {
   const since = s.data?.startedAt || s.createdAt;
   return `<section class="card so-live" data-key="live" aria-labelledby="so-live-h">
       <div class="card-h"><h2 id="so-live-h">${icon('campfire')}<span>${esc(s.title)}</span></h2>${pauseOf(s) ? `<span class="pill warn so-livepill">${th('soir.mode.paused', { t: ctx.fmtDate(pauseOf(s).at, 'time') })}</span>` : `<span class="pill ok so-livepill">${th('soiree.session.liveSince', { t: ctx.fmtDate(since, 'time') })}</span>`}</div>
-      ${presentHtml(ctx, s)}${joinHtml(ctx, s)}
+      ${ctx.campaign?.tenue?.mjHors ? `<p class="small muted" data-key="mjhors">${icon('user')} ${th('tj.mjHors.line', { name: ctx.campaign.tenue.mjHors })}</p>` : ''}${presentHtml(ctx, s)}${joinHtml(ctx, s)}
       ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div>` : ''}${!S.isGm(ctx) && commeMj(ctx, 'session.pause') ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button></div>` : ''}
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
@@ -229,7 +231,7 @@ function doneHtml(ctx) {
     <div class="row">${share}${discordButton(ctx, s)}${ctx.ui.slackSent ? `<span class="pill ok">${icon('check')}${th('soiree.slack.sentPill')}</span>` : ''}</div>
     ${S.isGm(ctx) ? `<div class="banner ok rc-donebar" data-key="rc-done">${icon('rcLaurel')}<div class="grow"><p><b>${th('recap.mo.gm')}</b></p><p class="hint">${th('recap.mo.gmHint')}</p><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div></div>` : ''}
     ${inspiReminder(ctx, true)}
-    <div class="row end"><a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}">${icon('book')}<span>${th('soiree.brief.title')}</span></a><button type="button" class="btn ghost" data-a="so-done-close">${th('ui.close')}</button></div>
+    <div class="row end">${apresLien(ctx, s.id)}<a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}">${icon('book')}<span>${th('soiree.brief.title')}</span></a><button type="button" class="btn ghost" data-a="so-done-close">${th('ui.close')}</button></div>
   </section>`;
 }
 
@@ -250,7 +252,7 @@ function briefHtml(ctx) {
   const npcs = nq.data?.items || [];
   const link = (e) => esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: e.id }));
   const lastHtml = sq.loading ? S.skel(4) : sq.error ? S.errBox(ctx, sq.error) : last
-    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>${fixLink(ctx, last)}${recapLink(ctx, last.id)}`
+    ? `<h3>${esc(last.title)}</h3><p class="hint">${th('soiree.brief.endedOn', { date: ctx.fmtDate(last.data?.endedAt || last.updatedAt, 'medium') })}</p><div class="prose">${last.body ? ctx.md(last.body) : `<p class="muted">${th('soiree.done.empty')}</p>`}</div>${fixLink(ctx, last)}${recapLink(ctx, last.id)}<p>${apresLien(ctx, last.id, 'btn ghost sm')}</p>`
     : `<div class="empty"><p>${th('soiree.brief.noSession')}</p></div>`;
   const busy = !!ctx.ui.briefBusy;
   const aiCard = ai.available ? `<section class="card so-briefai" data-key="bai" aria-labelledby="so-bai-h"><div class="card-h"><h2 id="so-bai-h">${icon('spark')}<span>${th('soiree.brief.ai')}</span></h2>
@@ -348,10 +350,12 @@ const view = {
   render(ctx) {
     const { th, icon, esc } = ctx;
     const brief = ctx.route.id === 'brief';
+    const apres = ctx.route.id === 'apres' && !S.isGuest(ctx);
     const live = S.useLive(ctx);
     const s = live.session;
-    const sub = brief ? th('soiree.brief.sub') : s ? th('soiree.session.subLive') : th('soiree.session.sub');
-    const head = `<header class="view-h" data-key="head"><div><h1>${th(brief ? 'soiree.brief.title' : 'soiree.session.title')}</h1><p>${sub}</p></div>${S.headTools(ctx)}</header>${tabs(ctx, brief)}`;
+    const sub = apres ? th('ap.sub') : brief ? th('soiree.brief.sub') : s ? th('soiree.session.subLive') : th('soiree.session.sub');
+    const head = `<header class="view-h" data-key="head"><div><h1>${th(apres ? 'ap.tab' : brief ? 'soiree.brief.title' : 'soiree.session.title')}</h1><p>${sub}</p></div>${S.headTools(ctx)}</header>${tabs(ctx, apres ? 'apres' : brief ? 'brief' : 'now')}`;
+    if (apres) return head + apresHtml(ctx);
     if (brief) return head + briefHtml(ctx);
     if (ctx.ui.ended) return head + doneHtml(ctx);
     if (live.loading) return `${head}<section class="card" data-key="load">${S.skel(4)}</section>`;
@@ -392,6 +396,7 @@ const view = {
     'so-vis': (el, ctx) => { ctx.set({ vis: el.value }); },
     'so-feed-all': (el, ctx) => ctx.set({ feedAll: true }),
     ...NS.ACTIONS,
+    ...APRES_ACTIONS,
     'so-feed-del': async (el, ctx) => {
       const s = S.useLive(ctx).session; if (!s) return;
       const id = el.dataset.id;
@@ -417,7 +422,7 @@ const view = {
       const lang = S.contentLang(ctx);
       try { await loadLang(lang); } catch (e) { /* hors ligne : textes déjà là, sinon ceux de l'interface */ }
       const fmtDate = (d) => { try { return new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(d)); } catch (e) { return String(d).slice(0, 10); } };
-      const text = recapTemplate({ session: s, feed, t: S.tIn(lang), fmtDate, names: memberNames(ctx), chars: charNames(ctx), digest });
+      const text = recapTemplate({ session: s, feed, t: S.tIn(lang), fmtDate, names: memberNames(ctx), chars: charNames(ctx), digest, mjHors: ctx.campaign?.tenue?.mjHors || '' });
       ctx.set({ ending: s.id, endText: text, endBase: text, endLang: lang, aiError: '' });
       setTimeout(() => { const ta = document.getElementById('so-sum'); if (ta) { ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: 'center' }); } }, 60);
     },
@@ -488,6 +493,7 @@ const view = {
 
   forms: {
     ...NS.FORMS,
+    ...APRES_FORMS,
     'so-feed': (form, ctx, values) => postFeed(ctx, form, values),
     'so-end': async (form, ctx, values) => {
       const s = S.useLive(ctx).session; if (!s) return;
