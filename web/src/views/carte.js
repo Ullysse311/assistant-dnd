@@ -1311,7 +1311,8 @@ export default {
       await patchData(ctx, p, (d) => ({ ...d, revealed: false }), { extra: { visibility: 'gm' } });
     },
     'map-pin-del': async (el, ctx) => { const p = findPin(ctx, el.dataset.id); if (p) await deletePin(ctx, p); },
-    // 4.0 (lieux-ville) : entrer dans un lieu notable (sa fiche, créée au besoin ; plus tard son plan : _lieu-entrer.js)
+    // 4.0 (lieux-ville, lieux-chateau) : entrer dans un lieu notable (taverne, boutique, maison, temple, château : la
+    // feuille « Générer un lieu » réglée sur lui ; sinon sa fiche, créée au besoin : _lieu-entrer.js)
     'lv-entrer': async (el, ctx) => {
       const p = findPin(ctx, el.dataset.id);
       if (!p) return;

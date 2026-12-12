@@ -665,21 +665,27 @@ function dessiner(m, e, o) {
     const c = Math.floor((l.x - m.ox) / S), r = Math.floor((l.y - m.oy) / S);
     if (c >= 0 && r >= 0 && c < m.cols && r < m.rows && !A.vu(r * m.cols + c)) continue;
     const txt = G.nom === 'caps' ? String(l.text).toLocaleUpperCase(o.lang === 'en' ? 'en' : 'fr') : String(l.text);
-    // taille : la place libre (l.lw × l.lh cases) et la longueur du texte ; sur deux lignes s'il le faut et si la place
-    // a deux cases de haut ; jamais plus grand que le gabarit de la taille
+    // taille : la place libre (l.lw × l.lh cases) et la longueur du texte ; sur deux lignes s'il le faut, quand c'est
+    // plus grand (une case de haut suffit à deux lignes serrées : « Chambre 4 » d'une petite chambre d'auberge) ; jamais
+    // plus grand que le gabarit de la taille
     const largeurLettre = { topo: 0.72, 'taille-douce': 0.5, enseigne: 0.9, carnet: 0.6, codex: 0.52 }[G.id] || 0.6;
     const max = S * (l.size === 2 ? 0.56 : 0.42), min = S * 0.27;
     const place = (Number(l.lw) || 99) * S * 0.94;
     const taille = (t) => Math.min(max, place / Math.max(1, t.length * largeurLettre));
     let lignes = [txt];
     const mots = txt.split(' ');
-    if (taille(txt) < S * 0.34 && mots.length > 1 && (Number(l.lh) || 1) >= 2) {
+    const deuxMax = ((Number(l.lh) || 1) * S * 0.95) / 2.1; // deux lignes dans la hauteur libre
+    if (taille(txt) < S * 0.34 && mots.length > 1) {
       // coupe au mot qui équilibre le mieux les deux lignes
       let best = null;
       for (let k = 1; k < mots.length; k++) { const a = mots.slice(0, k).join(' '), b = mots.slice(k).join(' '); const lg = Math.max(a.length, b.length); if (!best || lg < best[2]) best = [a, b, lg]; }
-      lignes = [best[0], best[1]];
+      if (Math.min(taille(best[0]), taille(best[1]), deuxMax) > taille(txt)) lignes = [best[0], best[1]];
     }
-    const fs = Math.max(min, Math.min(...lignes.map(taille)));
+    let fs = Math.min(...lignes.map(taille), lignes.length > 1 ? deuxMax : max);
+    // pièce numérotée trop étroite (« Chambre 4 ») : abrégée (« Ch. 4 »), comme sur un plan de jeu
+    const num = fs < S * 0.34 && /^(\p{L}{3,})\s+(\d+)$/u.exec(txt);
+    if (num) { const ab = `${num[1].slice(0, 2)}. ${num[2]}`; if (taille(ab) > fs) { lignes = [ab]; fs = taille(ab); } }
+    fs = Math.max(min, fs);
     // vue des joueurs : un nom ne s'écrit que si toute sa place est levée (jamais coupé par le brouillard)
     const demi = (Math.max(...lignes.map((t) => t.length)) * fs * largeurLettre) / 2, haut = (lignes.length * fs * 1.05) / 2;
     let cache = false;
