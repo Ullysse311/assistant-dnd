@@ -18,7 +18,7 @@ const bloc = (sel, r) => `${sel} {\n${Object.entries(r).map(([k, v]) => `  ${k}:
 export function couleursCss(app) {
   const sel = `[data-apparence="${app.id}"]`;
   const out = [];
-  for (const mode of ['jour', 'nuit']) {
+  for (const mode of /** @type {const} */ (['jour', 'nuit'])) {
     const base = rolesDe(app.id, mode, app.accents[0].id);
     out.push(bloc(mode === 'jour' ? `:where(:root), ${sel}` : `${sel}[data-mode="nuit"]`, base));
     for (const ac of app.accents.slice(1)) {

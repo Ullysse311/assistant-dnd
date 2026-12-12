@@ -221,3 +221,21 @@
   background: var(--surface); color: var(--action-texte); border: 1px solid var(--action); box-shadow: none;
 }
 :root :is(.card.empty, .c-vide, .empty) .btn.primary:hover { background: var(--action-doux); }
+
+/* ------------------------------------------------------------ dés : le résultat est le héros, les dés sont dessinés */
+:root .so-result { min-height: 128px; border-radius: var(--r-3); background: var(--fond-2); border: 1px solid var(--bord); padding: var(--esp-4); }
+:root .so-result .so-total { font-family: var(--police-chiffres); font-size: var(--t-4xl); line-height: 1; font-variant-numeric: tabular-nums; }
+:root .so-result-empty { color: var(--texte-2); font-size: var(--t-s); }
+:root .so-die { flex-direction: column; gap: var(--esp-1); min-height: 64px; padding: var(--esp-2) var(--esp-1); font-variant-numeric: tabular-nums; }
+:root .so-die::before {
+  content: ""; width: 26px; height: 26px; background: var(--texte-2);
+  -webkit-mask: var(--de, none) center / contain no-repeat; mask: var(--de, none) center / contain no-repeat;
+}
+:root .so-die:hover::before { background: var(--action); }
+:root .so-die[data-e="1d4"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 3 21 20H3Z'/><path d='M12 3v17'/></svg>"); }
+:root .so-die[data-e="1d6"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M4 4h16v16H4Z'/><circle cx='12' cy='12' r='1.2' fill='%23000'/></svg>"); }
+:root .so-die[data-e="1d8"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 12 12 22 3 12Z'/><path d='M3 12h18'/></svg>"); }
+:root .so-die[data-e="1d10"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 10 12 22 3 10Z'/><path d='M3 10l9 4 9-4M12 14v8'/></svg>"); }
+:root .so-die[data-e="1d12"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21.5 9 18 20.5H6L2.5 9Z'/><path d='M12 7l4.5 3.3-1.7 5.2H9.2L7.5 10.3Z'/></svg>"); }
+:root .so-die[data-e="1d20"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M12 2 21 7v10l-9 5-9-5V7Z'/><path d='M12 7l5 9H7Z'/></svg>"); }
+:root .so-die[data-e="1d100"] { --de: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'><path d='M7 3l5 5-5 13-5-13Z'/><path d='M17 3l5 5-5 13-5-13Z'/></svg>"); }
