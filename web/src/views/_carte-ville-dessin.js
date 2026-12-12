@@ -507,13 +507,13 @@ function etiquettesVille(m, e, { key, showGm, rues, kf }) {
     const fs = S * (k === 'q' ? 0.95 + 0.42 * kf : k === 'w' ? 0.9 + 0.35 * kf : k === 'pl' ? 0.72 + 0.2 * kf : k === 'pt' ? 0.6 + 0.12 * kf : k === 'dest' ? 0.68 + 0.14 * kf : 0.55 * (l.size === 3 ? 2.3 : l.size === 1 ? 1 : 1.55));
     const txt = zone ? String(l.text).toUpperCase() : String(l.text);
     const w = largeurTexte(txt, fs, zone ? 1.55 : 1), h = fs * 1.25;
-    const cands = k === 'pt' ? [[0, -h * 1.3], [0, h * 1.3], [w * 0.6, 0], [-w * 0.6, 0]] : k ? [[0, 0], [0, -h * 0.9], [0, h * 0.9], [w * 0.35, 0], [-w * 0.35, 0], [0, -h * 1.8], [0, h * 1.8]] : [[0, 0]];
+    const cands = k === 'pt' ? [[0, -h * 1.3], [0, h * 1.3], [w * 0.6, 0], [-w * 0.6, 0]] : k ? [[0, 0], [0, -h * 0.9], [0, h * 0.9], [w * 0.35, 0], [-w * 0.35, 0], [0, -h * 1.8], [0, h * 1.8], ...(zone ? [[w * 0.6, 0], [-w * 0.6, 0], [0, -h * 2.7], [0, h * 2.7]] : [])] : [[0, 0]];
     let pose = null;
     for (const [dx, dy] of cands) {
       const x = Math.max(w / 2 + S * 0.3, Math.min(m.width - w / 2 - S * 0.3, l.x + dx)), y = Math.max(h / 2, Math.min(m.height - h / 2, l.y + dy));
       const b = { x: x - w / 2, y: y - h / 2, w, h };
       // deux noms de quartier jamais collés : sinon ils se lisent comme un seul nom sur deux lignes
-      if (!k || (libre(b) && !(zone && zones.some((z) => chevauche(b, z, h * 0.9))))) { pose = { x, y, b }; break; }
+      if (!k || (libre(b) && !(zone && zones.some((z) => chevauche(b, z, h * 1.6))))) { pose = { x, y, b }; break; }
     }
     ids.add(l.id);
     if (!pose) continue;
