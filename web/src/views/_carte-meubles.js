@@ -67,6 +67,15 @@ export function meuble(t, W, H, S) {
     case 'mannequin': c = circ(0, 0, r * 0.3); d = ln(-r * 0.8, 0, r * 0.8, 0) + circ(0, 0, r * 0.7); break;
     case 'banniere': c = circ(-w * 0.3, 0, S * 0.08); d = `M${f(-w * 0.3)} 0H${f(w * 0.35)}L${f(w * 0.25)} ${f(h * 0.12)}H${f(-w * 0.3)}`; break;
     case 'piano': c = `M${f(x)} ${f(y)}H${f(x + w * 0.55)}C${f(x + w)} ${f(y)} ${f(x + w)} ${f(y + h * 0.5)} ${f(x + w * 0.8)} ${f(y + h * 0.75)}L${f(x + w * 0.65)} ${f(y + h)}H${f(x)}Z`; d = ln(x + w * 0.1, y, x + w * 0.1, y + h) + ln(x + w * 0.2, y + h * 0.2, x + w * 0.7, y + h * 0.65); break;
+    // 4.0 (chantier lieux-chateau) : château et fort
+    case 'ratelier': { c = rect(x, y + h * 0.04, w, h * 0.34); const n = Math.max(3, Math.round(w / (S * 0.26))); for (let k = 0; k < n; k++) { const xx = x + (w * (k + 0.5)) / n; d += ln(xx, y + h * 0.38, xx, y + h * 0.96) + `M${f(xx - w * 0.04)} ${f(y + h * 0.5)}L${f(xx)} ${f(y + h * 0.3)}L${f(xx + w * 0.04)} ${f(y + h * 0.5)}`; } break; }
+    case 'baliste': c = circ(0, h * 0.12, r * 0.42) + rect(-w * 0.07, y + h * 0.02, w * 0.14, h * 0.9); d = `M${f(x + w * 0.04)} ${f(y + h * 0.36)}Q0 ${f(y - h * 0.06)} ${f(x + w * 0.96)} ${f(y + h * 0.36)}` + ln(x + w * 0.04, y + h * 0.36, 0, y + h * 0.62) + ln(x + w * 0.96, y + h * 0.36, 0, y + h * 0.62) + ln(0, y + h * 0.04, 0, y + h * 0.5); break;
+    case 'herse': { plat = true; c = rect(x, -h * 0.14, w, h * 0.28); const n = Math.max(4, Math.round(w / (S * 0.2))); for (let k = 0; k <= n; k++) d += rect(x + (w * k) / n - S * 0.04, -h * 0.2, S * 0.08, h * 0.4); break; }
+    case 'pont-levis': { plat = true; c = rect(x, y, w, h); const n = Math.max(4, Math.round(h / (S * 0.32))); for (let k = 1; k < n; k++) d += ln(x, y + (h * k) / n, x + w, y + (h * k) / n); d += ln(x + w * 0.12, y, x + w * 0.12, y + h * 0.35) + ln(x + w * 0.88, y, x + w * 0.88, y + h * 0.35); break; }
+    case 'treuil': c = rect(x + w * 0.16, y + h * 0.2, w * 0.68, h * 0.6) + circ(x + w * 0.1, 0, h * 0.34) + circ(x + w * 0.9, 0, h * 0.34); d = ln(x + w * 0.16, 0, x + w * 0.84, 0) + ln(x + w * 0.1, -h * 0.34, x + w * 0.1, h * 0.34) + ln(x + w * 0.9, -h * 0.34, x + w * 0.9, h * 0.34); break;
+    case 'chaines': plat = true; c = circ(-w * 0.2, y + h * 0.2, r * 0.22) + circ(w * 0.2, y + h * 0.2, r * 0.22); d = `M${f(-w * 0.2)} ${f(y + h * 0.4)}Q0 ${f(y + h * 0.95)} ${f(w * 0.2)} ${f(y + h * 0.4)}`; break;
+    case 'cible': c = circ(0, 0, r * 0.82); d = circ(0, 0, r * 0.55) + circ(0, 0, r * 0.26); break;
+    case 'potager': { plat = true; c = rect(x, y + h * 0.08, w, h * 0.84); const n = Math.max(3, Math.round(w / (S * 0.3))); for (let k = 0; k < n; k++) { const xx = x + (w * (k + 0.5)) / n; d += ln(xx, -h * 0.05, xx - w * 0.05, -h * 0.28) + ln(xx, -h * 0.05, xx + w * 0.05, -h * 0.28) + ln(xx, h * 0.25, xx - w * 0.05, h * 0.02) + ln(xx, h * 0.25, xx + w * 0.05, h * 0.02); } break; }
     default: c = rect(x, y, w, h); d = ln(x, y, x + w, y + h);
   }
   return { c, d, plat };

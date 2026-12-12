@@ -13,7 +13,8 @@
      genererEtage(gen) → model       le modèle d'un seul niveau (gen.n) : c'est ce qu'appelle generate({ type:
                                       'building', … }) de shared/mapgen.js (nouvelle génération qui garde les retouches)
      relierEtages(niveaux, ids)      pose `to` (carte de l'étage relié) sur les escaliers, échelles et trappes : ids =
-                                      { [niveau]: identifiant de la carte } ; un passage se nomme `vers<niveau>` (vers-1…)
+                                      { [niveau]: identifiant de la carte } ; un passage se nomme `vers<niveau>` (vers-1…),
+                                      suivi d'une lettre quand plusieurs mènent au même niveau (château : vers1a, vers1b…)
    Paramètres : type ∈ TYPES_BATIMENT ; variante ∈ VARIANTES[type] ; taille ∈ 's' | 'm' | 'l' ; options : { cave (sous-sol ;
    crypte pour un temple), etage (étage : chambres d'une auberge, logement d'une boutique, chambres d'une maison), cour
    (cour, écurie ou jardin) } ; b : identifiant du bâtiment (commun à ses étages, plan.etage.b) ; lang : langue des noms
@@ -29,18 +30,23 @@
 import { rng, hashSeed, GEN_ALGO } from './mapgen.js';
 import { MAP_V, gridExtent, gridInfo } from './mapdata.js';
 import { MOBILIER, PLAN_LIMITS, edgeBlocksMove } from './plan.js';
+import { planChateau, cadreChateau, optionsChateau, VARIANTES_CHATEAU } from './lieux-chateau.js';
 
-export const TYPES_BATIMENT = Object.freeze(['taverne', 'boutique', 'maison', 'temple']);
+export const TYPES_BATIMENT = Object.freeze(['taverne', 'boutique', 'maison', 'temple', 'chateau']);
 export const VARIANTES = Object.freeze({
   taverne: Object.freeze(['taverne', 'auberge']),
   boutique: Object.freeze(['general', 'forge', 'apothicaire', 'curiosites', 'armurier', 'libraire']),
   maison: Object.freeze(['modeste', 'aisee']),
   temple: Object.freeze(['sanctuaire', 'temple']),
+  // 4.0 (chantier lieux-chateau) : manoir fortifié, château, fort ou citadelle (shared/lieux-chateau.js)
+  chateau: VARIANTES_CHATEAU,
 });
 export const TAILLES = Object.freeze(['s', 'm', 'l']);
 /** Options proposées par type (et leur valeur par défaut selon la variante et la taille). */
-export const OPTIONS_TYPE = Object.freeze({ taverne: ['cave', 'etage', 'cour'], boutique: ['etage', 'cave', 'cour'], maison: ['etage', 'cave', 'cour'], temple: ['cave', 'cour'] });
+export const OPTIONS_TYPE = Object.freeze({ taverne: ['cave', 'etage', 'cour'], boutique: ['etage', 'cave', 'cour'], maison: ['etage', 'cave', 'cour'], temple: ['cave', 'cour'], chateau: ['cave', 'etage', 'cour'] });
+/** Château : cave = souterrains, etage = étages (chemin de ronde, sommet du donjon), cour = douves et pont-levis. */
 export function optionsParDefaut(type, variante, taille) {
+  if (type === 'chateau') return optionsChateau(variante, taille);
   if (type === 'taverne') return { cave: true, etage: variante === 'auberge', cour: variante === 'auberge' || taille === 'l' };
   if (type === 'boutique') return { etage: taille !== 's', cave: false, cour: variante === 'forge' };
   if (type === 'maison') return { etage: variante === 'aisee', cave: variante === 'aisee', cour: taille !== 's' };
@@ -48,6 +54,8 @@ export function optionsParDefaut(type, variante, taille) {
 }
 /** Durée maximale visée d'une génération complète (tous les niveaux), en millisecondes (testée). */
 export const DUREE_MAX_MS = 50;
+/** Château (plans plus grands, quatre niveaux) : durée maximale visée du plus grand (testée). */
+export const DUREE_MAX_CHATEAU_MS = 200;
 export const CELL_BATIMENT = 32;
 
 // ------------------------------------------------------------ textes des pièces (langue du MJ à la génération)
@@ -551,6 +559,7 @@ function decouper(total, parts, min = 2) {
 const miroirX = (F, x, w, m) => (m ? F.x + F.w - (x - F.x) - w : x);
 
 function cadre(type, variante, taille, opt) {
+  if (type === 'chateau') return cadreChateau(variante, taille, opt);
   const [w, h] = emprise(type, variante, taille);
   const ml = taille === 's' ? 2 : 3;
   const mr = ml + (opt.cour && type === 'taverne' ? 5 : opt.cour && type === 'boutique' && variante === 'forge' ? 3 : 0);
@@ -610,7 +619,7 @@ export function genDe(res, n) {
 export function relierEtages(niveaux, ids) {
   for (const nv of niveaux || []) {
     for (const it of nv.model?.plan?.items || []) {
-      const m = /^vers(-?\d+)$/.exec(String(it.id || ''));
+      const m = /^vers(-?\d+)[a-z]?$/.exec(String(it.id || ''));
       if (m && ids && ids[m[1]]) it.to = ids[m[1]];
     }
   }
@@ -1179,7 +1188,12 @@ function crypte(ctx, trappe) {
   for (const p of L.pieces) etiqueter(L, p, ctx.cell, p.nom);
 }
 
-const PLANS = { taverne: planTaverne, boutique: planBoutique, maison: planMaison, temple: planTemple };
+/**
+ * Outils de construction d'un niveau, prêtés au générateur de château (shared/lieux-chateau.js) : mêmes pièces, murs,
+ * portes, fenêtres, mobilier, passages et étiquettes que les autres bâtiments.
+ */
+const OUTILS = Object.freeze({ niveau, idx, dedans, hK, vK, arete, lireArete, ecrireArete, piece, casesDe, ouvrir, murer, murCommun, garderAutour, porte, fenetres, boite, toutAtteignable, assurerAcces, poser, contreMur, leLong, ordreBord, longueur, tablee, tablees, passage, garderPied, etiqueter, chemin, decouper, lanterne, depart, garnir, SOL });
+const PLANS = { taverne: planTaverne, boutique: planBoutique, maison: planMaison, temple: planTemple, chateau: (ctx) => planChateau(ctx, OUTILS) };
 
 // ------------------------------------------------------------ vérifications (tests et aperçu)
 /**
@@ -1266,8 +1280,12 @@ export function casesEntree(model, entree, n) {
  */
 export function caseRepere(model, entree) {
   const g = model, S = g.cell || CELL_BATIMENT, ox = g.ox || 0, oy = g.oy || 0;
-  const ci = entree?.c, ri = entree?.r - 2;
-  const salle = (g.rooms || []).find((x) => ci >= x.x && ci < x.x + x.w && ri >= x.y && ri < x.y + x.h);
+  const ci = entree?.c;
+  let ri = entree?.r - 2;
+  const dans = (x, r) => ci >= x.x && ci < x.x + x.w && r >= x.y && r < x.y + x.h;
+  let salle = (g.rooms || []).find((x) => dans(x, ri));
+  // château : la porte est plus loin (pont, lice) : première pièce en remontant la colonne de l'entrée
+  for (let r = ri - 1; !salle && r >= 0; r--) { salle = (g.rooms || []).find((x) => dans(x, r)); if (salle) ri = r; }
   if (!salle) return -1;
   const pris = new Set();
   for (const it of g.plan?.items || []) {
@@ -1301,14 +1319,14 @@ export function caseRepere(model, entree) {
  */
 export function fusionnerPlan(cur, prev, next, o = {}) {
   const out = { ...next, items: (next.items || []).map((it) => ({ ...it })), lights: (next.lights || []).slice() };
-  const liens = new Map((cur?.items || []).filter((it) => it.to && /^vers-?\d+$/.test(String(it.id))).map((it) => [it.id, it.to]));
+  const liens = new Map((cur?.items || []).filter((it) => it.to && /^vers-?\d+[a-z]?$/.test(String(it.id))).map((it) => [it.id, it.to]));
   for (const it of out.items) if (liens.has(it.id)) it.to = liens.get(it.id);
   if (cur?.etage && next.etage) out.etage = { ...next.etage, b: cur.etage.b || next.etage.b, ...(cur.etage.nom ? { nom: cur.etage.nom } : {}) };
   if (o.seulementLiens || !cur) return { plan: out, items: 0, edges: 0 };
   const sig = (it) => JSON.stringify([it.t, it.c, it.r, it.w || 0, it.h || 0, it.rot || 0, it.nom || '', !!it.gm, !!it.off]);
   const generes = new Set((prev?.items || []).map(sig));
   const cols = o.cols ?? Infinity, rows = o.rows ?? Infinity;
-  const ajoutes = (cur.items || []).filter((it) => !generes.has(sig(it)) && !/^vers-?\d+$/.test(String(it.id)) && it.c < cols && it.r < rows);
+  const ajoutes = (cur.items || []).filter((it) => !generes.has(sig(it)) && !/^vers-?\d+[a-z]?$/.test(String(it.id)) && it.c < cols && it.r < rows);
   if (ajoutes.length) {
     const prises = new Set();
     for (const it of ajoutes) { if (MOBILIER[it.t]?.forme === 'flat') continue; const b = boite(it); for (let y = b.r; y < b.r + b.h; y++) for (let x = b.c; x < b.c + b.w; x++) prises.add(`${x},${y}`); }

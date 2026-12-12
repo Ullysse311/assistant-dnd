@@ -161,7 +161,9 @@ test('lieux : le repère du lieu se pose dans la pièce d’entrée, sur une cas
     const dit = `${p.type}/${p.variante}/${p.taille}`;
     assert.ok(i >= 0, `${dit} : une case`);
     const c = i % m.cols, r = (i - c) / m.cols;
-    const salle = m.rooms.find((x) => res.entree.c >= x.x && res.entree.c < x.x + x.w && res.entree.r - 2 >= x.y && res.entree.r - 2 < x.y + x.h);
+    // pièce d'entrée : celle qui est deux cases au-dessus de l'entrée ; château (pont, douves) : la première en remontant
+    let salle = null;
+    for (let rr = res.entree.r - 2; !salle && rr >= 0; rr--) salle = m.rooms.find((x) => res.entree.c >= x.x && res.entree.c < x.x + x.w && rr >= x.y && rr < x.y + x.h);
     assert.ok(c >= salle.x && c < salle.x + salle.w && r >= salle.y && r < salle.y + salle.h, `${dit} : dans la pièce d’entrée`);
     assert.ok(!m.plan.items.some((it) => MOBILIER[it.t]?.forme !== 'flat' && c >= boite(it).c && c < boite(it).c + boite(it).w && r >= boite(it).r && r < boite(it).r + boite(it).h), `${dit} : case libre`);
     const nom = m.labels.find((l) => l.k === 'p' && l.text === salle.name);
