@@ -986,12 +986,22 @@ export function genererVille(o = {}) {
     for (const b of bats) { if (!b.q || b.annexe) continue; (parQ[b.q] ||= []).push(centreB(b)); }
     const faubDest = new Map();
     for (const b of bats) if (b.q === 'faubourg') { const r = routeDe(centreB(b)); if (!faubDest.has(r)) faubDest.set(r, []); faubDest.get(r).push(centreB(b)); }
+    // cœur d'un quartier en couronne (artisans, beaux quartiers, port) : sa direction moyenne vue du centre, pas son
+    // barycentre (qui tomberait au milieu de la ville, sur le nom d'un autre quartier)
+    const coeur = (pts) => {
+      let sx = 0, sy = 0;
+      for (const p of pts) { const v = [p[0] - C[0], p[1] - C[1]]; const l = lg(v) || 1; sx += v[0] / l; sy += v[1] / l; }
+      if (Math.hypot(sx, sy) < pts.length * 0.25) return centre(pts);
+      const t = tourDe([sx, sy]);
+      const sel = pts.filter((p) => { const d = Math.abs(secteur(p) - t); return Math.min(d, 1 - d) < 0.09; });
+      return sel.length >= 3 ? centre(sel) : centre(pts);
+    };
     let k = 0;
     for (const g of ['marche', 'temple', 'artisans', 'port', 'beaux', 'chateau']) {
       const pts = parQ[g];
       if (!pts || pts.length < (g === 'chateau' ? 1 : 6)) continue;
       // le château : nom posé devant sa porte, côté ville (jamais sur le donjon ni le logis)
-      const c = g === 'chateau' && chateau ? [chateau.c[0] - chateau.n[0] * (chateau.d / 2 + 2.6), chateau.c[1] - chateau.n[1] * (chateau.d / 2 + 2.6)] : centre(pts);
+      const c = g === 'chateau' && chateau ? [chateau.c[0] - chateau.n[0] * (chateau.d / 2 + 2.6), chateau.c[1] - chateau.n[1] * (chateau.d / 2 + 2.6)] : g === 'artisans' || g === 'beaux' || g === 'port' ? coeur(pts) : centre(pts);
       lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, g), 2, 'q', { q: g });
     }
     for (const [r, pts] of faubDest) if (pts.length >= 4) { const c = centre(pts); lab(`vq${++k}`, c[0], c[1], N.nomQuartier(RN, lang, 'faubourg', r?.dest || ''), 2, 'q', { q: 'faubourg' }); }

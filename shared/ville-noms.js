@@ -26,9 +26,11 @@ const voyelle = (s) => /^[AEIOUYÉÈÊÂÎÔ]/i.test(s);
 export const de = (nom) => (voyelle(nom) ? `d'${nom}` : `de ${nom}`);
 
 /** Village voisin (destination d'une route). */
+/** Deux sons voyelles accolés à la jointure des syllabes (« Sauoumont », « Foneais ») : on garde le second (« Soumont », « Fonais »). */
+const lisse = (n) => n.replace(/(au|ou|eu|oi|ai)(ou|au|eu)/g, '$2').replace(/[eao](ais|oux|enne|ange|ec)/g, '$1').replace(/ou(ec)/g, '$1');
 export function nomVillage(R, lang) {
   if (lang === 'en') return pick(R, EN_DEB) + pick(R, EN_FIN);
-  return nomLieu(Math.floor(R() * 4294967296), 'village');
+  return lisse(nomLieu(Math.floor(R() * 4294967296), 'village'));
 }
 /** Rivière : { nom (sans article), dit (avec l'article ou « the ») }. */
 export function nomRiviere(R, lang) {
@@ -46,7 +48,7 @@ export function nomVille(R, lang, o = {}) {
     if (o.riviere && r < 0.45) return `${base} Bridge`;
     return base;
   }
-  const base = nomLieu(Math.floor(R() * 4294967296), 'village');
+  const base = lisse(nomLieu(Math.floor(R() * 4294967296), 'village'));
   if (o.cote && r < 0.4) return `Port-${base}`;
   if (o.riviere && r < 0.3) return `${base}-sur-${o.riviere.nom}`;
   if (o.riviere && r < 0.45) return `Pont-${base}`;

@@ -463,7 +463,7 @@ function boitesLigne(L, fs) {
 function etiquettesVille(m, e, { key, showGm, rues, kf }) {
   const S = m.cell;
   const ids = new Set();
-  const poses = [];
+  const poses = [], zones = [];
   // coins de l'habillage et plaque de l'échelle : aucun nom dessous
   const obs = COINS_HABILLAGE.map(([a0, b0, a1, b1]) => ({ x: a0 * m.width, y: b0 * m.height, w: (a1 - a0) * m.width, h: (b1 - b0) * m.height }));
   const fe = Math.max(m.cell * 0.42, m.width * 0.011);
@@ -512,11 +512,13 @@ function etiquettesVille(m, e, { key, showGm, rues, kf }) {
     for (const [dx, dy] of cands) {
       const x = Math.max(w / 2 + S * 0.3, Math.min(m.width - w / 2 - S * 0.3, l.x + dx)), y = Math.max(h / 2, Math.min(m.height - h / 2, l.y + dy));
       const b = { x: x - w / 2, y: y - h / 2, w, h };
-      if (!k || libre(b)) { pose = { x, y, b }; break; }
+      // deux noms de quartier jamais collés : sinon ils se lisent comme un seul nom sur deux lignes
+      if (!k || (libre(b) && !(zone && zones.some((z) => chevauche(b, z, h * 0.9))))) { pose = { x, y, b }; break; }
     }
     ids.add(l.id);
     if (!pose) continue;
     poses.push(pose.b);
+    if (zone) zones.push(pose.b);
     const cls = k === 'q' ? 'vl-et quartier' : k === 'w' ? 'vl-et eau' : k === 'pl' ? 'vl-et place' : k === 'pt' ? 'vl-et porte' : k === 'dest' ? 'vl-et dest' : 'vl-et libre';
     svg += `<text class="${cls}${l.gm ? ' gm' : ''}" x="${f(pose.x)}" y="${f(pose.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.3)}"${zone ? ` letter-spacing="${f(fs * 0.16)}"` : ''}>${esc(txt)}</text>`;
   }
