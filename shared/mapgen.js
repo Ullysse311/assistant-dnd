@@ -3,8 +3,9 @@
    chacun en cases carrées OU en hexagones (2.2) : le plan se trace en colonnes et lignes, que la géométrie relie (une
    ligne ou une colonne de cases voisines l'est aussi en hexagones) ; même graine, autre forme : le même plan. Seules opérations utilisées pour décider : + − × ÷, racine carrée, plancher (exactes en IEEE 754 sur tous
    les moteurs) ; aucun sinus ni exponentielle. Rapide : une grande carte se génère en quelques millisecondes. */
-import { SQ, HEX, FEAT, featChar, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V, LIMITS, cellAt } from './mapdata.js';
+import { SQ, HEX, FEAT, featChar, featMask, gridInfo, gridExtent, cellCenter, neighbors, cellDistance, encodeMap, MAP_V, LIMITS, cellAt } from './mapdata.js';
 import { carryDetails } from './rooms.js';
+import { nomLieu } from './cartographie.js';
 
 // ------------------------------------------------------------ hasard reproductible
 /** Empreinte 32 bits d'une chaîne (xmur3). */
@@ -362,6 +363,57 @@ function finitionsDonjon(res, cols, rows, seed) {
 }
 
 /**
+ * Région, génération 2 : frontières de biomes adoucies (une case isolée prend le terrain de la majorité de ses
+ * voisines), noms des villages et des grandes zones (forêts, montagnes, eaux, marais) posés en étiquettes
+ * (k : 'v' village, sinon la lettre du terrain). Tirage à part, après le reste.
+ */
+function finitionsRegion(res, g, seed) {
+  const R = rng(`noms|${g.cols}x${g.rows}|${seed}`);
+  const c = res.cells.split('');
+  const feat = res.feat || '';
+  const diag = g.kind === 'square';
+  const seuil = diag ? 5 : 4;
+  const next = c.slice();
+  for (let i = 0; i < g.n; i++) {
+    if (feat[i] && featMask(feat[i]) & FEAT.village) continue;
+    const cnt = {};
+    for (const j of neighbors(g, i, diag)) cnt[c[j]] = (cnt[c[j]] || 0) + 1;
+    if ((cnt[c[i]] || 0) > 1) continue;
+    let best = null;
+    for (const [t, k] of Object.entries(cnt)) if (k >= seuil && (!best || k > best[1] || (k === best[1] && t < best[0]))) best = [t, k];
+    if (best) next[i] = best[0];
+  }
+  const cells = next.join('');
+  const labels = [...res.labels];
+  const pos = (i) => { const [x, y] = cellCenter(g, i); return { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }; };
+  const pris = new Set();
+  for (let i = 0; i < g.n; i++) if (feat[i] && featMask(feat[i]) & FEAT.village) {
+    const nom = nomCourt(R, 'village', pris);
+    labels.push({ id: mkId(R, 'l'), ...pos(i), text: nom, size: 1, k: 'v' });
+  }
+  // grandes zones : composantes connexes d'un même terrain (au moins 7 cases)
+  const vu = new Uint8Array(g.n);
+  const GENRE = { f: 'foret', m: 'montagne', w: 'eau', s: 'marais' };
+  for (let i = 0; i < g.n; i++) {
+    const t = cells[i];
+    if (vu[i] || !GENRE[t]) continue;
+    const comp = [i]; vu[i] = 1;
+    for (let k = 0; k < comp.length; k++) for (const j of neighbors(g, comp[k])) if (!vu[j] && cells[j] === t) { vu[j] = 1; comp.push(j); }
+    if (comp.length < 7) continue;
+    let sx = 0, sy = 0; for (const j of comp) { const [x, y] = cellCenter(g, j); sx += x; sy += y; }
+    sx /= comp.length; sy /= comp.length;
+    let best = comp[0], bd = Infinity;
+    for (const j of comp) { const [x, y] = cellCenter(g, j); const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = j; } }
+    labels.push({ id: mkId(R, 'l'), ...pos(best), text: nomCourt(R, GENRE[t], pris), size: 2, k: t });
+  }
+  return { ...res, cells, labels: labels.slice(0, LIMITS.labels) };
+}
+function nomCourt(R, genre, pris) {
+  for (let k = 0; k < 6; k++) { const n = nomLieu(Math.floor(R() * 4294967296), genre); if (!pris.has(n) && n.length <= 14) { pris.add(n); return n; } }
+  const n = nomLieu(Math.floor(R() * 4294967296), genre); pris.add(n); return n;
+}
+
+/**
  * Génère une carte. o : { type: 'dungeon'|'cave'|'hex' (région), grid: 'square'|'hex' (défaut selon le type), cols, rows,
  * density (0..1), seed, orient ('flat'|'pointy'), algo (1 : génération d'avant la 4.0, pour les cartes qui l'ont ;
  * défaut : GEN_ALGO) }.
@@ -388,6 +440,7 @@ export function generate(o = {}) {
   if (!res) res = { cells: SQ.floor.repeat(cols * rows), rooms: [], symbols: [], labels: [] };
   const algo = o.algo === 1 ? 1 : GEN_ALGO;
   if (algo >= 2 && type === 'dungeon') res = finitionsDonjon(res, cols, rows, seed);
+  if (algo >= 2 && type === 'hex') res = finitionsRegion(res, g, seed);
   const ext = gridExtent(g);
   const terrain = type === 'hex';
   const pal = terrain ? 'terrain' : 'dungeon';

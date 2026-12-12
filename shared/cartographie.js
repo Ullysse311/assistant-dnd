@@ -345,7 +345,8 @@ export function nomLieu(seed, genre = 'village') {
   const fins = FINS[genre] || FINS.village;
   const fin = fins[Math.floor(R() * fins.length)];
   let nom = d + m + fin;
-  if (genre !== 'village' && R() < 0.5) nom = fin.charAt(0).toUpperCase() + fin.slice(1) + (R() < 0.5 ? '-' : '') + (d.toLowerCase() + m);
+  const tete = d + m;
+  if (genre !== 'village' && R() < 0.45 && tete.length >= 4) nom = fin.charAt(0).toUpperCase() + fin.slice(1) + '-' + tete;
   nom = nom.replace(/([aeiouyê])\1+/g, '$1');
   return nom.charAt(0).toUpperCase() + nom.slice(1);
 }

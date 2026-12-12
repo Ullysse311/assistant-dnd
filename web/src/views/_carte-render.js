@@ -14,6 +14,7 @@ import { encreActive } from './_carte-encre.js';
 import { souterrainSvg, symbolesSvg, numerosSvg, sallesD, DESSIN_RULES, estGrotte } from './_carte-dessin.js';
 import { palOf } from '../../../shared/mapdata.js';
 import { echelleSvg, HABILLAGE_RULES } from './_carte-habillage.js';
+import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessin.js';
 
 // ------------------------------------------------------------ outils
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -75,7 +76,7 @@ export const SVG_RULES = `
 .cv-volute{fill:none;stroke:var(--ct-fog);stroke-linecap:round;stroke-opacity:.8}
 .cv-mur-face{fill:color-mix(in oklch,var(--ct-rock) 55%,var(--ct-ink));stroke:none}
 .cv-mur-haut{fill:var(--ct-rock);stroke:var(--ct-ink);stroke-linejoin:round}
-${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}`;
+${PLAN_RULES}${DESSIN_RULES}${HABILLAGE_RULES}${REGION_RULES}`;
 
 let styled = false;
 /** Injecte les règles du SVG dans la page (une fois). */
@@ -385,7 +386,7 @@ function baseLayers(m, o) {
   // un chemin par couche ET par bande (clé stable) : un coup de pinceau ne change que les chemins de sa bande,
   // le navigateur ne relit et ne redessine que ceux-là
   const parts = [];
-  const skip = new Set(carto === 'grotte' ? ['rockt', 'hatch', 'floor', 'grid', 'water', 'waves', 'stairs', 'walls', 'doors'] : carto ? ['rockt', 'hatch', 'stairs', 'doors'] : []);
+  const skip = new Set(carto === 'grotte' ? ['rockt', 'hatch', 'floor', 'grid', 'water', 'waves', 'stairs', 'walls', 'doors'] : carto === 'region' ? ['gfc', 'gp', 'gf', 'gh', 'gm', 'gw', 'gs', 'roads', 'houses'] : carto ? ['rockt', 'hatch', 'stairs', 'doors'] : []);
   const emit = (name, attrs, alias = name) => { if (skip.has(name)) return; bands.forEach((x, b) => { const d = x.layers[name]; if (d) parts.push(`<path data-key="${alias}${b}" ${attrs} d="${d}"/>`); }); };
   // 3.1 (VP8) : sols texturés (motif du sol choisi, défini par mapSvg), murs épais à l'ombre portée, eau qui ondule
   const pid = String(o.key || 'm').replace(/[^\w-]/g, '');
@@ -395,13 +396,20 @@ function baseLayers(m, o) {
   // terrains (extérieur) : contour de chaque hexagone porté par son chemin ; cases carrées : lignes de grille à part
   const outline = m.kind === 'hex' && (!overlay || o.gridLines !== false);
   const lw = f(m.cell * (overlay ? 0.035 : 0.045));
-  for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}${code === 'p' && !overlay ? ` style="fill:url(#${pid}-herbe)"` : ''}`);
+  if (carto === 'region') { if (m.kind === 'hex') for (const code of TER_CODES) emit('t' + code, `class="c4-hexg" stroke-width="${f(m.cell * 0.035)}"`); } else for (const code of TER_CODES) emit('t' + code, `class="ct-t-${code}${outline ? ' ct-hexl' : ''}"${outline ? ` stroke-width="${lw}"` : ''}${code === 'p' && !overlay ? ` style="fill:url(#${pid}-herbe)"` : ''}`);
   emit('rockt', 'class="ct-rockt"');
   emit('hatch', `class="ct-hatch" stroke-width="${f(S * 0.05)}"`);
   emit('floor', overlay ? 'class="ct-floor"' : carto ? 'class="c4-couloir"' : `class="ct-floor" style="fill:url(#${pid}-sol)"`);
   if (o.apresSol) parts.push(o.apresSol);
   emit('grid', `class="ct-gridl" stroke-width="${f(S * (carto ? 0.022 : 0.03))}"`);
-  emit('gridt', `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
+  emit('gridt', carto === 'region' ? `class="c4-hexg" stroke-width="${f(m.cell * 0.03)}"` : `class="ct-gridl ct-gridt" stroke-width="${f(m.cell * 0.04)}"`);
+  if (carto === 'region' && e) {
+    // routes et villages à l'encre : balisage, double trait gravé, craie, pointillés, trait
+    const st = e.route, rw = R * 0.1;
+    const road = (attrs, alias) => { skip.delete('roads'); emit('roads', attrs, alias); skip.add('roads'); };
+    if (st === 'double') { road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * 1.7)}"`, 'rd1'); road(`class="c4-roads c4-road-in" stroke-width="${f(rw * 0.7)}"`, 'rd2'); } else road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * (st === 'balisage' ? 1 : 0.9))}"${st === 'balisage' ? ` stroke-dasharray="${f(R * 0.3)} ${f(R * 0.14)}"` : st === 'pointilles' ? ` stroke-dasharray="0.1 ${f(R * 0.22)}" stroke-width="${f(rw * 1.3)}"` : st === 'craie' ? ` stroke-dasharray="${f(R * 0.4)} ${f(R * 0.08)}"` : ''}`, 'rd1');
+    skip.delete('houses'); emit('houses', `class="c4-house" stroke-width="${f(R * 0.06)}"`); skip.add('houses');
+  }
   emit('water', carto ? `class="c4-eau" stroke-width="${f(S * 0.03)}"` : 'class="ct-wat"');
   emit('waves', `class="ct-wave cv-houle" style="--cv-houle:${f(S * 0.12)}px" stroke-width="${f(S * 0.045)}"`);
   emit('rough', 'class="ct-rough"');
@@ -541,6 +549,8 @@ export function mapSvg(m, o = {}) {
   const showGm = o.showGm !== false && o.view !== 'player';
   const carto = !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
   const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm }) : null;
+  const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
+  const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
   const parts = [];
   if (o.style) parts.push(`<style>${o.style}</style>`);
   const pat = `${key}-fp`;
@@ -553,7 +563,9 @@ export function mapSvg(m, o = {}) {
   parts.push(`<defs><pattern id="${pat}" width="${f(S * 0.45)}" height="${f(S * 0.45)}" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path class="ct-fogp${o.view === 'player' ? '' : ' ct-fogp-gm'}" stroke-width="${f(S * 0.04)}" d="M0 0V${f(S * 0.45)}"/></pattern>${motifs}${U ? U.defs : ''}${U?.grotte ? `<clipPath id="${key}-c4-clip"><path fill-rule="evenodd" d="${U.clip}"/></clipPath>` : ''}</defs>`);
   if (!o.overlay) parts.push(`<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`);
   if (U) parts.push(U.dessous);
-  parts.push(baseLayers(m, { ...o, encre: e, carto, apresSol }));
+  if (RG) parts.push(RG.fond);
+  parts.push(baseLayers(m, { ...o, encre: e, carto: RG ? 'region' : carto, apresSol }));
+  if (RG) parts.push(RG.dessus);
   if (U?.grotte && m.kind === 'square') {
     let d = '';
     for (let c = 1; c < m.cols; c++) d += `M${f(m.ox + c * S)} ${f(m.oy)}V${f(m.oy + m.rows * S)}`;
@@ -563,11 +575,17 @@ export function mapSvg(m, o = {}) {
   if (U) parts.push(U.dessus);
   // 4.0 (plans-lieux) : plan du bâtiment (o.doors : portes ouvertes ou fermées en jeu, plateau)
   if (m.plan) parts.push(planSvg(m, { key, view: o.view, showGm: o.showGm, doors: o.doors || null, overlay: o.overlay, motif: motifSol, encre: e }));
-  if (!o.overlay) parts.push(reliefHtml(m, key));
+  if (!o.overlay && !RG) parts.push(reliefHtml(m, key));
   if (o.relief && !o.overlay) parts.push(mursRelief(m));
   // symboles et étiquettes
   let numIds = null;
-  if (U) {
+  if (RG) {
+    parts.push(symbolesSvg(m, e, { showGm }));
+    const villages = [];
+    if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
+    parts.push(etiquettesRegion(m, e, { showGm, villages }));
+    numIds = new Set((m.labels || []).map((l) => l.id));
+  } else if (U) {
     parts.push(symbolesSvg(m, e, { showGm }));
     const nums = numerosSvg(m, e, { showGm });
     parts.push(nums.svg);

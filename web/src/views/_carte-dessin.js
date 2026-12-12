@@ -187,7 +187,7 @@ function rocheEtHachures(m, C, e, sd, S) {
 
 // ------------------------------------------------------------ sols par matière
 /** Motifs des sols (tuile) à l'encre : dalles, roche (grotte), quadrillage de relevé. */
-function motifs(key, e, S) {
+function motifs(key, e, S, sd = 1) {
   const id = (n) => `${key}-c4-${n}`;
   const lw = f(S * 0.03);
   // dalles irrégulières (2 × 2 cases) au trait fin
@@ -195,7 +195,7 @@ function motifs(key, e, S) {
   const dalles = `M0 0H${f(T)}M0 ${f(S * 0.66)}H${f(T)}M0 ${f(S * 1.34)}H${f(T)}M${f(S * 0.55)} 0V${f(S * 0.66)}M${f(S * 1.38)} 0V${f(S * 0.66)}M${f(S * 0.2)} ${f(S * 0.66)}V${f(S * 1.34)}M${f(S * 0.98)} ${f(S * 0.66)}V${f(S * 1.34)}M${f(S * 1.7)} ${f(S * 0.66)}V${f(S * 1.34)}M${f(S * 0.62)} ${f(S * 1.34)}V${f(T)}M${f(S * 1.46)} ${f(S * 1.34)}V${f(T)}`;
   // roche de grotte : grains et cailloux (Poisson dans la tuile)
   const U = S * 3;
-  const g = poisson(U, U, S * 0.32, graine(`${key}|grain`));
+  const g = poisson(U, U, S * 0.32, sd ^ 0x5bd1e995);
   let grains = '', cailloux = '';
   g.forEach(([x, y], k) => {
     const r = S * (0.018 + 0.03 * h01(k * 7 + 3));
@@ -317,7 +317,7 @@ export function souterrainSvg(m, e, o = {}) {
   if (esc) dessus.push(`<path class="c4-esc" stroke-width="${f(S * 0.04)}" d="${esc}"/>`);
   // relevé spéléologique (topo, grotte) : cheminement de stations reliées, cotes de profondeur
   if (G && e.id === 'topo') dessus.push(releve(m, S, sd));
-  const res = { dessous: dessous.join(''), dessus: dessus.join(''), defs: motifs(key, e, S), grotte: !!G, clip: G ? G.anneaux.map((p) => cheminD(p, true)).join('') : '' };
+  const res = { dessous: dessous.join(''), dessus: dessus.join(''), defs: motifs(key, e, S, sd), grotte: !!G, clip: G ? G.anneaux.map((p) => cheminD(p, true)).join('') : '' };
   CACHE.delete(key);
   CACHE.set(key, { sig, cells: m.cells, res });
   if (CACHE.size > 10) CACHE.delete(CACHE.keys().next().value);

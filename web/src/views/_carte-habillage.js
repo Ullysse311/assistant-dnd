@@ -159,7 +159,7 @@ export function bandeauExport(m, e, W, o = {}) {
   const u = W / 1000; // unité : millième de la largeur
   const H = 120 * u;
   const titre = String(o.titre || '').slice(0, 60);
-  const cw = 330 * u, ch = 76 * u;
+  const cw = 330 * u;
   const leg = legende(m, { showGm: o.showGm !== false });
   const parCol = 3, colW = 170 * u, lh = 26 * u;
   let legSvg = '';
