@@ -16,7 +16,7 @@ Fichiers de référence :
 
 Trois principes :
 
-1. **La lisibilité d'abord.** Texte courant WCAG ≥ 7:1 et APCA Lc ≥ 75 ; texte secondaire ≥ 4,5:1 et Lc ≥ 60 ; icônes, grands chiffres et bordures utiles ≥ 3:1 et Lc ≥ 45. Chaque couple est calculé à la génération, et un test (`test/shared/apparences.test.js`) échoue si une apparence ne passe pas, de jour comme de nuit, pour chacun de ses accents. Cibles de 44 px au téléphone.
+1. **La lisibilité d'abord.** Texte courant WCAG ≥ 7:1 et APCA Lc ≥ 75 ; texte secondaire ≥ 4,5:1 et Lc ≥ 60 (la nuit, `--texte-2` passe aussi Lc ≥ 75, niveau « courant » : il sert au texte de 16 px des états vides, sommaires et unités) ; icônes, grands chiffres et bordures utiles ≥ 3:1 et Lc ≥ 45. Chaque couple est calculé à la génération, et un test (`test/shared/apparences.test.js`) échoue si une apparence ne passe pas, de jour comme de nuit, pour chacun de ses accents. Cibles de 44 px au téléphone.
 2. **Une personnalité par apparence, une seule structure.** Les écrans, les composants et les espacements sont communs ; une apparence change les couleurs, les polices, les rayons, les ombres, la matière et quelques gestes, jamais la mise en page.
 3. **La décoration encode quelque chose.** Un repère, une bordure, un filigrane disent une information (un état, une hiérarchie, le bloc principal) ; rien n'est posé derrière un titre pour faire joli.
 
