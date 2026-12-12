@@ -167,7 +167,9 @@ def t_ville(b):
         fiche = next(x for x in places if x['title'] == 'Castle e2e')
         fid = fiche['id']
         assert fiche['visibility'] == 'private', fiche['visibility']
-        # un deuxième « Entrer » mène au rez-de-chaussée (aucune feuille, aucune copie)
+        # un deuxième « Entrer » mène au rez-de-chaussée (aucune feuille, aucune copie) ; l'adresse est restée celle du
+        # bourg pendant que l'écran montrait le château : on passe par l'adresse du château pour revenir vraiment au bourg
+        go(pn, f'#/c/{cid}/carte/{rdc_c}')
         go(pn, f'#/c/{cid}/carte/{mid}')
         pn.wait_for_selector(f'.mj-pin[data-id="{cha["id"]}"]', timeout=8000); settle(pn, 400)
         # le repère peut être resté choisi depuis le premier passage : on ne le clique que si son détail n'est pas ouvert

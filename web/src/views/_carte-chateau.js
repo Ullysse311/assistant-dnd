@@ -24,6 +24,7 @@ export const CHATEAU_RULES = `
 .bt-toit{fill:color-mix(in srgb,var(--ct-accent) 26%,color-mix(in srgb,var(--ct-grain) 50%,var(--ct-floor)))}
 .bt-toit.chaume{fill:color-mix(in srgb,var(--ct-gold) 30%,color-mix(in srgb,var(--ct-grain) 45%,var(--ct-floor)))}
 .bt-toit.ardoise{fill:color-mix(in srgb,var(--ct-mountsh) 78%,var(--ct-ink))}
+[data-encre$="-nuit"] .bt-toit.ardoise{fill:color-mix(in srgb,var(--ct-mountsh) 70%,var(--ct-paper))}
 .bt-toit-o{fill:var(--ct-ink)}
 .bt-toit-l{fill:none;stroke:var(--ct-ink);stroke-linecap:butt}
 .bt-voile{fill:var(--ct-paper)}

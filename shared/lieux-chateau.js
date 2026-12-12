@@ -26,7 +26,7 @@ export function optionsChateau(variante, taille) {
 // ------------------------------------------------------------ noms des pièces (langue du MJ à la génération)
 export const NOMS_CHATEAU = {
   fr: {
-    porche: 'Passage de la porte', corpsGarde: 'Garde', tour: 'Tour', tourNO: 'Tour nord-ouest', tourNE: 'Tour nord-est', tourSO: 'Tour sud-ouest', tourSE: 'Tour sud-est',
+    porche: 'Porche', corpsGarde: 'Garde', tour: 'Tour', tourNO: 'Tour nord-ouest', tourNE: 'Tour nord-est', tourSO: 'Tour sud-ouest', tourSE: 'Tour sud-est',
     salleBasse: 'Salle basse', celDonjon: 'Réserve du donjon', grandeSalle: 'Grande salle', cuisine: 'Cuisines', chapelle: 'Chapelle', ecurie: 'Écuries',
     forge: 'Forge', caserne: 'Logis de la garnison', grenier: 'Grenier', magasin: 'Magasin aux vivres', cour: 'Cour', jardin: 'Potager', douves: 'Douves', lice: 'Lice',
     ronde: 'Chemin de ronde', salleArmes: 'Salle d’armes', salleHerse: 'Salle de la herse', chambreSeigneur: 'Chambre du seigneur', cabinet: 'Cabinet du seigneur',
@@ -37,7 +37,7 @@ export const NOMS_CHATEAU = {
     sommetN: 'Sommet', etageN: 'Étage et chemin de ronde', remparts: 'Remparts', porterie: 'Porterie',
   },
   en: {
-    porche: 'Gate passage', corpsGarde: 'Guards', tour: 'Tower', tourNO: 'North-west tower', tourNE: 'North-east tower', tourSO: 'South-west tower', tourSE: 'South-east tower',
+    porche: 'Gateway', corpsGarde: 'Guards', tour: 'Tower', tourNO: 'North-west tower', tourNE: 'North-east tower', tourSO: 'South-west tower', tourSE: 'South-east tower',
     salleBasse: 'Lower hall', celDonjon: 'Keep storeroom', grandeSalle: 'Great hall', cuisine: 'Kitchens', chapelle: 'Chapel', ecurie: 'Stables',
     forge: 'Smithy', caserne: 'Garrison quarters', grenier: 'Granary', magasin: 'Victual store', cour: 'Bailey', jardin: 'Kitchen garden', douves: 'Moat', lice: 'Lists',
     ronde: 'Wall walk', salleArmes: 'Armoury', salleHerse: 'Portcullis chamber', chambreSeigneur: 'Lord’s chamber', cabinet: 'Lord’s study',
