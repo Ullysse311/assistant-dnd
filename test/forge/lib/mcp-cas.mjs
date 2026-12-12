@@ -76,6 +76,8 @@ export const CAS = [
 
   // ============================================================ recherche et lecture
   { outil: 'search', attendu: MEMBRES, args: (C) => ({ q: 'Ren', include_srd: true, campaign: C.id }), rest: (C) => get(`${C.B}/search?q=Ren`), forme: sc('entries') },
+  // 4.0 (table-joueurs-2) : ce qui existe déjà dans la campagne (lecture seule, droits du lecteur ; pas de route REST)
+  { outil: 'campaign_index', attendu: MEMBRES, args: (C) => ({ max: 20, campaign: C.id }), forme: sc('entries') },
   { outil: 'list_entries', attendu: MEMBRES, args: (C) => ({ limit: 100, campaign: C.id }), rest: (C) => get(`${C.B}/entries?limit=100`), forme: sc('items') },
   { outil: 'get_entry', nom: 'pnj du groupe', attendu: MEMBRES, args: (C) => ({ id: C.npc, campaign: C.id }), rest: (C) => get(`${C.B}/entries/${C.npc}`), forme: sc('entry.id') },
   { outil: 'get_entry', nom: 'note privée', attendu: PROPRIO, args: (C) => ({ id: C.notePriv, campaign: C.id }), rest: (C) => get(`${C.B}/entries/${C.notePriv}`) },

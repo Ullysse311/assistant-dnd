@@ -7,7 +7,7 @@
    le journal de la session reçoit « Après la session — Rémy » avec les liens entry:<id>.
 3. Noah (anglais, PC 1366) fait de même en anglais : aucun mot de français dans l'onglet, la page créée est liée.
 4. Campagne tenue par les joueurs (Sarah l'organise, MJ « Max » hors Grimoire) : Rémy, simple joueur, s'en sert aussi ;
-   « Max » n'est pas proposé comme nouveau nom.
+   « Max » n'est pas proposé comme nouveau nom ; Rémy « Rend au butin » l'objet pris par le personnage de Sarah.
 Aucun débordement à 390 px, pas d'erreur de console."""
 import re
 from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean
@@ -168,5 +168,16 @@ def t_apres_session(b):
     assert '### Après la session — Rémy' in j and 'Dame Hélène]]' in j and 'Port-Lys]]' in j, j[-400:]
     no_overflow(pr, 'Après la session, campagne entre joueurs (390)')
     shot(pr, 'apres_session_joueurs_390')
+    # « Rendre au butin » : Rémy (simple joueur) rend l'objet pris par le personnage de Sarah (geste ouvert à tous ici)
+    ys = api(ps, 'POST', f'/api/campaigns/{cj}/characters', {'name': 'Ysolde', 'shareGroup': 'full', 'options': {'class': 'cleric', 'level': 1}})['body']['id']
+    loot = api(ps, 'POST', f'/api/campaigns/{cj}/entries', {'type': 'loot', 'title': 'Coffre du gué', 'visibility': 'group', 'collab': True, 'data': {'items': [{'name': 'Gemme bleue', 'qty': 1}]}})['body']['id']
+    assert api(ps, 'POST', f'/api/campaigns/{cj}/loot/{loot}/take', {'i': 0, 'characterId': ys})['status'] == 200
+    go(pr, f'#/c/{cj}/butin'); pr.wait_for_selector(f'#loot-{loot} [data-a="tj2-untake"]', timeout=8000); settle(pr, 300)
+    pr.click(f'#loot-{loot} [data-a="tj2-untake"]')
+    confirm(pr, 1200)
+    item = api(pr, 'GET', f'/api/campaigns/{cj}/entries/{loot}')['body']['data']['items'][0]
+    assert not item.get('taken'), item
+    pr.wait_for_selector(f'#loot-{loot} [data-a="tj2-untake"]', state='detached', timeout=8000)
+    assert 'Pris par' not in pr.inner_text(f'#loot-{loot}'), pr.inner_text(f'#loot-{loot}')
     clean(pr)
     assert_clean(pr, 'Rémy, campagne entre joueurs (390)')

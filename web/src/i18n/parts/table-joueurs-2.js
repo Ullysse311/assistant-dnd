@@ -45,9 +45,13 @@ const fr = {
   // finitions du mode joueurs (textes « par le MJ » reformulés)
   'tj2.mod.offWidget': 'Ce module est éteint dans cette campagne (Réglages → Modules, réservés aux organisateurs).',
   'tj2.iaOff': 'L’IA dans l’appli est coupée pour cette campagne. Ton connecteur Claude reste utilisable.',
-  'tj2.dt.noShop': 'Aucune boutique n’est ouverte pour l’instant : un joueur peut en noter une.',
+  'tj2.dt.noShop': 'Aucun marchand ouvert pour l’instant.',
   'tj2.couv.next.none': 'Aucune session prévue : n’importe qui peut proposer des créneaux.',
   'tj2.xp.addHint': 'Note ici l’XP annoncée à la table (un nombre négatif corrige une erreur). L’XP du groupe déclarée par un joueur (Compagnie) arrive toute seule.',
+  'tj2.loot.giveBack': 'Rendre au butin',
+  'tj2.loot.giveBackOf': 'Rendre {name} au butin (pris par {who})',
+  'tj2.loot.giveBackQ': 'Rendre « {name} » au butin ? La prise de {who} est effacée et l’objet redevient à prendre ; s’il est déjà dans un sac, retire-le de la fiche.',
+  'tj2.loot.givenBack': '« {name} » est de nouveau à prendre.',
 };
 const en = {
   'ap.tab': 'After the session',
@@ -93,8 +97,12 @@ const en = {
   'ap.guest': 'A guest reads the campaign without writing to it.',
   'tj2.mod.offWidget': 'This module is off in this campaign (Settings → Modules, for the organizers).',
   'tj2.iaOff': 'In-app AI is off for this campaign. Your Claude connector still works.',
-  'tj2.dt.noShop': 'No shop is open yet: any player can write one down.',
+  'tj2.dt.noShop': 'No merchant is open yet.',
   'tj2.couv.next.none': 'No session planned: anyone can propose time slots.',
   'tj2.xp.addHint': 'Record here the XP announced at the table (a negative number fixes a mistake). Group XP declared by a player (Party) arrives on its own.',
+  'tj2.loot.giveBack': 'Return to the loot',
+  'tj2.loot.giveBackOf': 'Return {name} to the loot (taken by {who})',
+  'tj2.loot.giveBackQ': 'Return “{name}” to the loot? {who}’s take is cleared and the item can be taken again; if it is already in a bag, remove it from that sheet.',
+  'tj2.loot.givenBack': '“{name}” can be taken again.',
 };
 export default { fr, en };
