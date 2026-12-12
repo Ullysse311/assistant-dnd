@@ -14,21 +14,8 @@
 .fss-ruban[data-cadre="or"], .fss-ruban[data-cadre="enlumine"] { background: color-mix(in oklch, var(--surface) 62%, var(--or)); }
 .fss-emb { width: 1.15em; height: 1.15em; vertical-align: -.2em; margin-inline-end: .3em; color: inherit; } /* la couleur du texte de la ligne : lisible sur tous les fonds (en-tête sombre de l’antre) */
 
-/* caractéristiques en sceaux de cire : le modificateur dans un cachet à la couleur du thème, la valeur dessous ;
-   la sauvegarde reste un bouton à part (mêmes actions, mêmes cibles de 44 px) */
-.view-fiche .esp-abil-b { position: relative; gap: 2px; padding: 8px 4px 6px; border-color: color-mix(in oklch, var(--or) 35%, var(--line));
-  background: radial-gradient(120% 90% at 50% 0%, color-mix(in oklch, var(--surface) 88%, var(--or)), var(--surface2)); }
-.view-fiche .esp-abil-b b { display: grid; place-items: center; width: 2.3em; height: 2.3em; margin: 2px auto 1px; font-size: 1.15rem;
-  color: var(--on-solid, #fff); border-radius: 50%; position: relative; isolation: isolate;
-  background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--brand) 70%, var(--surface)), var(--brand) 55%, color-mix(in oklch, var(--brand) 78%, var(--ink)));
-  box-shadow: 0 1px 2px color-mix(in oklch, var(--ombre, #000) 40%, transparent), inset 0 0 0 2px color-mix(in oklch, var(--brand) 60%, var(--ink)); }
-/* bord festonné du cachet (cire qui a coulé) : un second disque dentelé derrière */
-.view-fiche .esp-abil-b b::before { content: ""; position: absolute; inset: -3px; z-index: -1; border-radius: 50%;
-  background: repeating-conic-gradient(var(--brand) 0 12deg, color-mix(in oklch, var(--brand) 80%, var(--ink)) 12deg 24deg);
-  -webkit-mask: radial-gradient(circle, #000 64%, transparent 66%), repeating-conic-gradient(#000 0 9deg, transparent 9deg 18deg);
-  -webkit-mask-composite: source-over; mask: radial-gradient(circle, #000 64%, transparent 66%), repeating-conic-gradient(#000 0 9deg, transparent 9deg 18deg); }
-.view-fiche .esp-abil-b small { letter-spacing: .08em; }
-.view-fiche .esp-abil-b:hover b { box-shadow: 0 0 0 2px var(--focus-halo, var(--surface)), 0 0 0 4px var(--brand); }
+/* 4.0 (socle-v4) : les caractéristiques ne sont plus des sceaux de cire : une case compacte (sigle, modificateur, valeur),
+   dessinée par styles/apparences/ecrans.css sur les jetons de l'apparence */
 
 /* rareté des objets (fiche et sac) : un liseré et une pastille de la couleur de la rareté ; le texte garde l'encre */
 .view-fiche li[data-rarity], .view-sac li[data-rarity] { --fss-rar: transparent; box-shadow: inset 4px 0 0 var(--fss-rar); }
