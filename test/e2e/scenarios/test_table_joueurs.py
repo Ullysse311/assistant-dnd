@@ -7,7 +7,7 @@
 2. Rémy ajoute depuis Compagnie (« Personnages hors Grimoire ») le personnage d'un joueur qui ne vient pas sur l'appli.
 3. Sarah (anglais, PC 1366) voit la couverture « Run by the players · GM: … », modifie ce personnage (trace de qui),
    écrit le journal de la session que Rémy a ouverte, déclare l'XP du groupe depuis Compagnie (Rémy en reçoit
-   l'avis « déclarée par Sarah »), fixe la date en jeu et confirme une rumeur.
+   l'avis « déclarée par Sarah »), fixe la date en jeu, confirme une rumeur, met la session en pause puis la reprend.
 4. Rémy passe la direction à Julien (Réglages → Campagne) : Julien devient MJ, rien n'est perdu.
 Aucun débordement à 390 px, pas d'erreur de console."""
 import re
@@ -174,6 +174,16 @@ def t_table_joueurs(b):
     card = ps.locator('.wk-rumor:has-text("The ferryman lies")')
     card.locator('[data-a="wk-r-status"][data-v="confirmed"]').click(); settle(ps, 1200)
     assert 'Confirmed' in card.inner_text(), card.inner_text()
+    # pause de la session (ouverte par Rémy) par un joueur, puis reprise ; appeler l'initiative reste au MJ
+    go(ps, f'#/c/{cid}/session'); settle(ps, 1200)
+    ps.wait_for_selector('[data-key="gmgest"] [data-a="sv-pause"][data-on="1"]', timeout=8000)
+    assert ps.locator('[data-a="sv-callinit"]').count() == 0
+    ps.click('[data-key="gmgest"] [data-a="sv-pause"]'); settle(ps, 1200)
+    live = api(ps, 'GET', f'/api/campaigns/{cid}/sessions/live')['body']['items']
+    assert live and live[0]['data'].get('pause'), live[:1]
+    ps.click('[data-key="gmgest"] [data-a="sv-pause"][data-on="0"]'); settle(ps, 1200)
+    live = api(ps, 'GET', f'/api/campaigns/{cid}/sessions/live')['body']['items']
+    assert not live[0]['data'].get('pause'), live[:1]
     clean(ps)
     assert_clean(ps, 'Sarah (anglais, 1366)')
 
