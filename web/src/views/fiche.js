@@ -194,7 +194,8 @@ function resourcesBlock(ctx, c, d, { only } = {}) {
 function statsRow(ctx, d) {
   const cell = (label, value, title) => `<div${title ? ` title="${ctx.esc(title)}"` : ''}><span>${label}</span><b>${ctx.esc(value)}</b></div>`;
   // G1 : CA, initiative et vitesse ouvrent le détail du calcul (derive().breakdown)
-  const ex = (k, label, value) => `<button type="button" class="g1-kv" data-a="g1-explain" data-k="${k}" aria-label="${ctx.th('g1.ex.tap', { what: explainLabel(k), value })}"><span>${label}</span><b>${ctx.esc(value)}</b></button>`;
+  // 4.0 (socle-v4) : nom accessible = texte visible, puis le geste en texte masqué (axe : label-content-name-mismatch)
+  const ex = (k, label, value) => `<button type="button" class="g1-kv" data-a="g1-explain" data-k="${k}"><span>${label}</span><b>${ctx.esc(value)}</b><span class="sr"> — ${ctx.th('g1.ex.tap', { what: explainLabel(k), value })}</span></button>`;
   return `<div class="kv esp-kv" data-key="kv">${ex('ac', ctx.th('w.perso.ac'), d.ac)}${ex('init', ctx.esc(ctx.termText('Initiative', 'Initiative')), sign(d.init - d.d20malus))}${ex('speed', ctx.th('espace.speed'), ctx.dist(d.speed))}
     ${cell(ctx.th('espace.pb'), sign(d.pb), ctx.termText('Proficiency Bonus', 'Bonus de maîtrise'))}${cell(ctx.th('espace.passive'), d.passive.perception, ctx.termText('Passive Perception', 'Perception passive'))}${cell(ctx.th('w.perso.hitDice'), d.hitDice.map((h) => `${h.available}/${h.max} ${h.die}`).join(' · ') || '—')}</div>`;
 }
