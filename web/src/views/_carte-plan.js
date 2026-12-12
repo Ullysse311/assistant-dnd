@@ -29,7 +29,8 @@ export const PLAN_RULES = `
 .pl-mc{fill:var(--ct-symbg,var(--ct-floor));stroke:var(--ct-sym,var(--ct-ink));stroke-linejoin:round;stroke-linecap:round}
 .pl-md{fill:none;stroke:var(--ct-sym,var(--ct-ink));stroke-linejoin:round;stroke-linecap:round}
 .pl-m.plat .pl-mc{fill:none}
-.pl-m.gm .pl-mc,.pl-m.gm .pl-md{stroke:var(--ct-gm)}
+.pl-m .pl-mc,.pl-m .pl-md{stroke-dasharray:none;stroke-opacity:1}
+.pl-m.gm .pl-mc,.pl-m.gm .pl-md{stroke:var(--ct-gm);stroke-dasharray:5 3}
 .pl-lum{fill:var(--ct-sel);fill-opacity:.85;stroke:var(--ct-ink);stroke-linejoin:round}
 .pl-s-tapis{fill:color-mix(in oklch,var(--ct-accent,var(--ct-gm)) 14%,var(--ct-floor))}
 .pl-s-eau{fill:var(--ct-water)}
@@ -98,7 +99,7 @@ export function planSvg(m, o = {}) {
     const cx = m.ox + (b.c + b.w / 2) * S, cy = m.oy + (b.r + b.h / 2) * S;
     const g = meuble(it.t, d.w * S, d.h * S, S);
     const rot = it.rot ? ` rotate(${it.rot})` : '';
-    parts.push(`<g data-key="pli-${esc(it.id)}" data-pl-item="${esc(it.id)}" class="pl-m${g.plat ? ' plat' : ''}${it.gm ? ' gm' : ''}" transform="translate(${f(cx)} ${f(cy)})${rot}"><path class="pl-mc" stroke-width="${f(S * 0.05)}" d="${g.c}"/><path class="pl-md" stroke-width="${f(S * 0.028)}" d="${g.d}"/></g>`);
+    parts.push(`<g data-key="pli-${esc(it.id)}" data-pl-item="${esc(it.id)}" class="pl-m ${g.plat ? 'plat pl-flat' : 'pl-obj'}${it.gm ? ' gm' : ''}" transform="translate(${f(cx)} ${f(cy)})${rot}"><path class="pl-mc" stroke-width="${f(S * 0.05)}" d="${g.c}"/><path class="pl-md" stroke-width="${f(S * 0.028)}" d="${g.d}"/></g>`);
   }
   // arêtes en vigueur (portes en jeu appliquées)
   // vue d'un joueur (ou « comme les joueurs ») : une porte secrète y est un mur ; ouverte ou montrée en jeu, elle apparaît

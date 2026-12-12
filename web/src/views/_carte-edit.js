@@ -733,15 +733,16 @@ export async function exportPng(m, o = {}) {
     const x = p.x * m.width, y = p.y * m.height, r = Math.max(m.cell * 0.32, longest / 160);
     return `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--ct-gm)" stroke="var(--ct-paper)" stroke-width="${r * 0.35}"/><text class="ct-label" x="${x}" y="${y - r * 2.1}" font-size="${r * 1.6}" stroke-width="${r * 0.35}">${esc(p.title)}</text>`;
   }).join('');
-  let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, encre: e, t: o.t, lang: o.lang, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
-  svg = svg.replace(/<\/svg>\s*$/, `${o.layer || ''}${pinMarks}</svg>`);
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  try { c2.drawImage(await loadImage(url), 0, 0, W, H); } finally { URL.revokeObjectURL(url); }
+  // le bandeau d'abord (sous la carte) ; la carte en dernier
   if (bande) {
     const sb = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${HB}" viewBox="0 0 ${W} ${HB}" style="${varsEncre(e)}"><style>${style}</style>${bande.svg}</svg>`;
     const u2 = URL.createObjectURL(new Blob([sb], { type: 'image/svg+xml' }));
     try { c2.drawImage(await loadImage(u2), 0, H, W, HB); } catch { /* bandeau illisible : la carte seule */ } finally { URL.revokeObjectURL(u2); }
   }
+  let svg = mapSvg(m, { key: 'png', view: o.view || 'full', overlay: !!o.imageUrl, style, encre: e, t: o.t, lang: o.lang, attrs: `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"`, showGm: o.view !== 'player' });
+  svg = svg.replace(/<\/svg>\s*$/, `${o.layer || ''}${pinMarks}</svg>`);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  try { c2.drawImage(await loadImage(url), 0, 0, W, H); } finally { URL.revokeObjectURL(url); }
   return toBlob(cv, 'image/png');
 }
 

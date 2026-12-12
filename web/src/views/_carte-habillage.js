@@ -198,7 +198,7 @@ export const HABILLAGE_RULES = `
 .c4-riv{fill:none;stroke:var(--ct-river);stroke-linecap:round}
 .c4-filet{stroke:var(--ct-ink)}
 .c4-hab{position:absolute;inset:0;pointer-events:none;z-index:3}
-.c4-hab>*{pointer-events:auto}
+.c4-hab>*{pointer-events:none}.c4-hab>.c4-hab-btn{pointer-events:auto}
 .c4-hab-cart{position:absolute;left:8px;top:8px;max-width:calc(100% - 140px);height:auto;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
 .c4-hab-rose{position:absolute;right:8px;top:56px}
 .c4-hab-leg{position:absolute;right:8px;bottom:8px;margin:0}

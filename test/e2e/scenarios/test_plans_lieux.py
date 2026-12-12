@@ -176,7 +176,8 @@ def _plans(b, st):
     assert [it['t'] for it in plan_of(pn, B, mid)['items']] == ['table']
     svg = pn.locator('.ct-pz svg').first
     assert svg.locator('.pl-wall').count() >= 1 and svg.locator('.pl-door').count() == 1 and svg.locator('.pl-obj').count() == 1
-    assert svg.locator('.pl-obj use[href="/icones/table.svg#i"]').count() == 1 or svg.locator('.pl-ico').count() == 1
+    # 4.0 (cartes-v4) : le meuble est dessiné vu de dessus au trait de l'encre (plus d'icône posée dessus)
+    assert svg.locator('.pl-obj use[href="/icones/table.svg#i"]').count() == 1 or svg.locator('.pl-ico').count() == 1 or svg.locator('.pl-obj .pl-mc').count() == 1
     issues = pn.evaluate(A11Y); assert not issues, issues
     no_overflow(pn, 'éditeur plan 1366')
     shot(pn, 'plans_editeur_en_1366')

@@ -65,7 +65,7 @@ function imhof(F, e, W, H) {
   const nuit = e.mode === 'nuit';
   const sh = pngAlpha(nx, ny, nuit ? [0, 0, 0] : hexRgb(e.biomes.montagneOmbre).map((v) => Math.round(v * 0.45)), ombre);
   const li = pngAlpha(nx, ny, nuit ? hexRgb(e.biomes.montagne) : [255, 255, 255], lum);
-  return `<image class="c4-imhof" href="${sh}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none"/><image class="c4-imhof" href="${li}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none" opacity="${nuit ? 0.35 : 0.75}"/>`;
+  return `<image class="c4-imhof cv-ombre" href="${sh}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none"/><image class="c4-imhof cv-clair" href="${li}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none" opacity="${nuit ? 0.35 : 0.75}"/>`;
 }
 /** Courbes de niveau (maîtresse toutes les 5) ; éclairées façon Tanaka la nuit. */
 function courbes(F) {
@@ -209,7 +209,7 @@ export function regionSvg(m, e, o = {}) {
     } else { const g = arbre(e.arbre, x, y, S * (e.arbre === 'points' ? 0.085 : 0.17) * (0.8 + 0.4 * h01(k * 5)), k); tc += g.c; td += g.d; }
   });
   if (dc) dessus.push(`<path class="c4-coll" stroke-width="${f(S * 0.035)}" d="${dc}"/><path class="c4-coll" stroke-width="${f(S * 0.025)}" d="${dcd}"/>`);
-  if (mc) dessus.push(`<path class="c4-mont" stroke-width="${f(S * 0.035)}" d="${mc}"/><path class="c4-mont-o" d="${mo}"/><path class="c4-mont-d" stroke-width="${f(S * 0.022)}" d="${md}"/><path class="c4-mont-l" stroke-width="${f(S * 0.035)}" d="${mc}"/>`);
+  if (mc) dessus.push(`<path class="c4-mont" stroke-width="${f(S * 0.035)}" d="${mc}"/><path class="c4-mont-o cv-ombre" d="${mo}"/><path class="c4-mont-d" stroke-width="${f(S * 0.022)}" d="${md}"/><path class="c4-mont-l" stroke-width="${f(S * 0.035)}" d="${mc}"/>`);
   if (tc || td) dessus.push(`<path class="c4-arbre${e.arbre === 'craie' ? ' craie' : ''}" stroke-width="${f(S * 0.03)}" d="${tc}"/><path class="c4-arbre-d" stroke-width="${f(S * (e.arbre === 'points' ? 0.07 : 0.03))}" d="${td}"/>`);
   const res = { fond: fond.join(''), dessus: dessus.join('') };
   CACHE.delete(key);

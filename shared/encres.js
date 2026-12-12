@@ -42,7 +42,7 @@ const E = {
     jour: {
       nom: { fr: 'Carte suisse', en: 'Swiss survey' },
       papier: { fond: '#F3F6F8', grain: 'neige', grainCouleur: '#9AA8B4', grainForce: 0.05 },
-      trait: { couleur: '#1C2731', mur: 0.17, fin: 0.035, tremble: 0, ombre: false },
+      trait: { couleur: '#1C2731', mur: 0.17, fin: 0.035, tremble: 0, ombre: true },
       hachures: { style: 'courbes', couleur: '#7D8C99', densite: 0.7, bande: 0.9 },
       sols: { salle: '#FFFFFF', couloir: '#FFFFFF', grotte: '#F7F5EF', grain: '#B9B2A2', rocher: '#E4E9ED', eau: '#CFE5F0', eauTrait: '#2A6F90', grille: '#C7D2DA', grilleForte: '#9FB0BD' },
       symboles: { couleur: '#1C2731', fond: '#FFFFFF', accent: '#C8102E', porte: '#1C2731', verrou: '#C8102E', secret: '#C8102E', mj: '#C8102E' },
@@ -59,7 +59,7 @@ const E = {
     nuit: {
       nom: { fr: 'Bivouac', en: 'Bivouac' },
       papier: { fond: '#0E1620', grain: 'neige', grainCouleur: '#3A5266', grainForce: 0.08 },
-      trait: { couleur: '#E4ECF1', mur: 0.16, fin: 0.035, tremble: 0, ombre: false },
+      trait: { couleur: '#E4ECF1', mur: 0.16, fin: 0.035, tremble: 0, ombre: true },
       hachures: { style: 'courbes', couleur: '#5E7A90', densite: 0.7, bande: 0.9 },
       sols: { salle: '#1B2937', couloir: '#1B2937', grotte: '#1E2A33', grain: '#4C6070', rocher: '#121D28', eau: '#173E55', eauTrait: '#7CC3E0', grille: '#2C3F51', grilleForte: '#3E566B' },
       symboles: { couleur: '#E4ECF1', fond: '#1B2937', accent: '#FF8A95', porte: '#E4ECF1', verrou: '#FF8A95', secret: '#FFA3A5', mj: '#FFA3A5' },
@@ -153,7 +153,7 @@ const E = {
     jour: {
       nom: { fr: 'Encre et lavis', en: 'Ink & wash' },
       papier: { fond: '#F1F3EC', grain: 'aquarelle', grainCouleur: '#8E9A80', grainForce: 0.06 },
-      trait: { couleur: '#26301F', mur: 0.15, fin: 0.035, tremble: 0.7, ombre: false },
+      trait: { couleur: '#26301F', mur: 0.15, fin: 0.035, tremble: 0.7, ombre: true },
       hachures: { style: 'lavis', couleur: '#6F7D63', densite: 0.6, bande: 0.75 },
       sols: { salle: '#FBFCF8', couloir: '#F7F9F1', grotte: '#EEF0E4', grain: '#A3A58C', rocher: '#E2E7DA', eau: '#CFE0E8', eauTrait: '#3D6F8E', grille: '#CCDCE0', grilleForte: '#9DB8C0' },
       symboles: { couleur: '#26301F', fond: '#FBFCF8', accent: '#9C2F57', porte: '#26301F', verrou: '#A9741B', secret: '#9C2F57', mj: '#9C2F57' },
@@ -170,7 +170,7 @@ const E = {
     nuit: {
       nom: { fr: 'Sous-bois', en: 'Undergrowth' },
       papier: { fond: '#141B16', grain: 'aquarelle', grainCouleur: '#53624F', grainForce: 0.08 },
-      trait: { couleur: '#E2E8DA', mur: 0.14, fin: 0.035, tremble: 0.7, ombre: false },
+      trait: { couleur: '#E2E8DA', mur: 0.14, fin: 0.035, tremble: 0.7, ombre: true },
       hachures: { style: 'lavis', couleur: '#5C6E58', densite: 0.6, bande: 0.75 },
       sols: { salle: '#1F2922', couloir: '#1D2720', grotte: '#202821', grain: '#5E6E5A', rocher: '#18201A', eau: '#1A3340', eauTrait: '#8FBCD6', grille: '#2B3A33', grilleForte: '#3F5247' },
       symboles: { couleur: '#E2E8DA', fond: '#1F2922', accent: '#F0A0C0', porte: '#E2E8DA', verrou: '#E2BC6A', secret: '#F0A0C0', mj: '#F0A0C0' },
@@ -190,7 +190,7 @@ const E = {
     jour: {
       nom: { fr: 'Mappa mundi', en: 'Mappa mundi' },
       papier: { fond: '#ECEAE2', grain: 'velin', grainCouleur: '#8C7A5E', grainForce: 0.06 },
-      trait: { couleur: '#231C17', mur: 0.18, fin: 0.035, tremble: 0.5, ombre: false },
+      trait: { couleur: '#231C17', mur: 0.18, fin: 0.035, tremble: 0.5, ombre: true },
       hachures: { style: 'plume', couleur: '#5B5047', densite: 0.75, bande: 0.8 },
       sols: { salle: '#F6F5F0', couloir: '#F3F1EA', grotte: '#EFEBE0', grain: '#A0927A', rocher: '#E4E0D4', eau: '#D2DCEE', eauTrait: '#24479A', grille: '#D6D1C4', grilleForte: '#B3AA98' },
       symboles: { couleur: '#231C17', fond: '#F6F5F0', accent: '#B0261C', porte: '#231C17', verrou: '#A87F22', secret: '#B0261C', mj: '#B0261C' },
@@ -207,7 +207,7 @@ const E = {
     nuit: {
       nom: { fr: 'Codex pourpre', en: 'Purple codex' },
       papier: { fond: '#211726', grain: 'velin', grainCouleur: '#7A6585', grainForce: 0.07 },
-      trait: { couleur: '#EEEAF3', mur: 0.17, fin: 0.035, tremble: 0.5, ombre: false },
+      trait: { couleur: '#EEEAF3', mur: 0.17, fin: 0.035, tremble: 0.5, ombre: true },
       hachures: { style: 'plume', couleur: '#8E7F98', densite: 0.7, bande: 0.8 },
       sols: { salle: '#2D2033', couloir: '#2A1E30', grotte: '#2B2031', grain: '#6C5A76', rocher: '#241A29', eau: '#232B4A', eauTrait: '#A9BCF6', grille: '#3D2F44', grilleForte: '#55445E' },
       symboles: { couleur: '#EEEAF3', fond: '#2D2033', accent: '#FF9E90', porte: '#EEEAF3', verrou: '#D8B45C', secret: '#FF9E90', mj: '#FF9E90' },
