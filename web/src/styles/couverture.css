@@ -48,14 +48,15 @@
 .couv-heros-vide::after, .couv-heros-attente::after { content: none; }
 .couv-heros-attente .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
 
-/* repère de la compagnie : bulle (portrait, « La compagnie »), tige, pied à la couleur de la marque */
+/* repère de la compagnie : bulle (portrait, « La compagnie »), tige, pied à la couleur de la marque ; tige de 30 px (14 au
+   prototype) : le moteur écrit le nom du lieu juste au-dessus de son symbole, la bulle passe au-dessus du nom */
 .couv-repere { position: absolute; z-index: 1; left: calc(var(--l) + var(--px, .5) * var(--lw)); top: calc(var(--h) + var(--py, .5) * var(--lh));
   transform: translate(-50%, -100%); display: grid; justify-items: center; gap: 4px; padding-bottom: 1px; }
 .couv-bulle { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: var(--r-plein); background: var(--surface);
   box-shadow: var(--e-2); font-family: var(--sans); font-size: var(--t-13); font-weight: 600; color: var(--text); white-space: nowrap; }
 .couv-bulle:not(:has(.portrait)) { padding-left: 10px; }
 .couv-bulle .portrait { --t: 22px; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; flex: none; }
-.couv-tige { width: 2px; height: 14px; border-radius: 1px; background: var(--surface); box-shadow: var(--e-1); }
+.couv-tige { width: 2px; height: 30px; border-radius: 1px; background: var(--surface); box-shadow: var(--e-1); }
 .couv-pied { width: 10px; height: 10px; margin-top: -4px; border-radius: 50%; background: var(--marque);
   box-shadow: 0 0 0 3px var(--surface), 0 0 0 9px color-mix(in oklch, var(--marque) 25%, transparent); }
 
@@ -140,7 +141,8 @@ h2.couv-next-v[data-rebours] { font-family: var(--sans); font-variation-settings
   /* la carte au-dessus, le panneau en dessous sur la surface (plus de verre : rien à voir au travers) */
   .couv-heros { height: auto; display: grid; border-radius: var(--r-4); }
   .couv-heros::after { content: none; }
-  .couv-fond { position: relative; inset: auto; height: 210px; --fx: .5; --fy: .58; }
+  /* point visé bas (.7) : la bulle de la compagnie (tige de 30 px) passe sous le lien de la carte, en haut à gauche */
+  .couv-fond { position: relative; inset: auto; height: 210px; --fx: .5; --fy: .7; }
   .couv-heros-attente .couv-fond { height: 210px; }
   .couv-heros > .couv-next { position: relative; right: auto; bottom: auto; width: auto; border-radius: 0; padding: var(--s-4) var(--s-4) var(--s-5);
     background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }

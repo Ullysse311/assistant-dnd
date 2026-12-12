@@ -18,6 +18,7 @@ import { prechargerApparences } from '../core/theme.js';
 import { apparencesActives, accentsDe, lookDesPrefs, MODES, DENSITES } from '../../../shared/apparences.js';
 import { decodeMap } from '../../../shared/mapdata.js';
 import { encreDe } from '../../../shared/encres.js';
+import { ABILITIES } from '../../../shared/i18n-terms.js';
 import { mapSvg, SVG_RULES } from './_carte-render.js';
 
 const nomDe = (a, lang) => a.noms[lang === 'en' ? 'en' : 'fr'];
@@ -123,6 +124,10 @@ function choixAccent(ctx, look, mode) {
       <span class="sr">${ctx.esc(nom(x))}</span></label>`).join('')}</div>${choisi ? `<span class="ap-accent-nom" aria-hidden="true">${ctx.esc(nom(choisi))}</span>` : ''}</div>`;
 }
 
+// trois caractéristiques de l'extrait, abrégées dans la langue de l'écran (FOR/SAG en français, STR/WIS en anglais)
+const CARS_APERCU = [['str', '+1'], ['dex', '+4'], ['wis', '+2']];
+const abrev = (k, lang) => ABILITIES.find((a) => a.id === k)?.abbr[lang === 'en' ? 'en' : 'fr'] || k;
+
 /** Aperçu : un extrait de fiche en verre sur la carte, posé dans une apparence et un mode. */
 function apercu(ctx, look, mode) {
   const { th, icon } = ctx;
@@ -135,7 +140,7 @@ function apercu(ctx, look, mode) {
       <div class="ap-tete"><b class="ap-nom">${th('socle.ap.ex.nom')}</b><span class="ap-classe">${th('socle.ap.ex.classe')}</span></div>
       <div class="ap-pv"><span class="ap-pv-n">27</span><span class="ap-pv-m">/ 34 ${th('socle.ap.ex.pv')}</span></div>
       <div class="ap-barre" aria-hidden="true"><i></i></div>
-      <div class="ap-cars"><span><small>FOR</small><b>+1</b></span><span><small>DEX</small><b>+4</b></span><span><small>SAG</small><b>+2</b></span></div>
+      <div class="ap-cars">${CARS_APERCU.map(([k, v]) => `<span><small>${ctx.esc(abrev(k, ctx.lang))}</small><b>${v}</b></span>`).join('')}</div>
       <div class="ap-actes"><span class="btn primary sm">${icon('sword')}<span>${th('socle.ap.ex.attaque')}</span></span><span class="btn sm">${th('socle.ap.ex.sort')}</span><span class="pill ok">${th('socle.ap.ex.etat')}</span></div>
     </div>
   </figure>`;
