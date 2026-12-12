@@ -28,7 +28,7 @@ function pickHtml(ctx) {
   if (!items.length) return `${head}${emptyBox(ctx, 'chr.pick.none')}`;
   return `${head}<ul class="list chr-pick" data-key="pick">${items.map((c) => {
     const open = c.access !== 'name';
-    const sub = [classLineOf(ctx, c), c.ownerName].filter(Boolean).join(' · ');
+    const sub = [classLineOf(ctx, c), c.hors ? ctx.t('tj.hors.pill') : c.ownerName].filter(Boolean).join(' · ');
     const inner = `${portrait(ctx, c)}<span class="grow"><span class="t">${esc(c.name)}</span>${sub ? `<span class="s">${esc(sub)}</span>` : ''}</span>${statusPill(ctx, c)}`;
     return `<li data-key="pk-${esc(c.id)}">${open ? `<a class="li-link chr-pick-a" href="${esc(chronicleHref(ctx, c.id))}">${inner}${icon('right')}</a>` : `<div class="li-link chr-pick-a off" aria-disabled="true">${inner}<span class="small muted">${th('chr.pick.private')}</span></div>`}</li>`;
   }).join('')}</ul>`;
@@ -50,7 +50,7 @@ function render(ctx) {
   const owner = !!data.editable;
   // le joueur agit sur sa fiche par le moteur : la liste des personnages (avec la fiche) doit être là
   if (owner) ctx.use(charsKey(ctx));
-  const sub = [classLineOf(ctx, c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.access === 'owner' ? '' : c.ownerName].filter(Boolean).join(' · ');
+  const sub = [classLineOf(ctx, c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.hors ? ctx.t('tj.hors.pill') : c.access === 'owner' ? '' : c.ownerName].filter(Boolean).join(' · ');
   const tools = `<div class="row wrap chr-tools" data-key="tools">${back}<span class="grow"></span>
     ${owner ? `<button type="button" class="btn primary" data-a="chr-add">${icon('plus')}<span>${th('chr.add')}</span></button>` : ''}
     <a class="btn" href="${esc(printHref(ctx, 'chronique', c.id || id))}">${icon('printer')}<span>${th('chr.print')}</span></a></div>`;

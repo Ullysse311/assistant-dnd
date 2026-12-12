@@ -112,9 +112,13 @@ export function horsModifiable(actor, row) {
  * @param {import('../lib/types.js').Actor} actor
  * @param {{ owner?: string, status?: string }} [options]
  */
-export function list(ctx, actor, { owner, status } = {}) {
+export function list(ctx, actor, { owner, status, avecHors } = {}) {
   const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
   if (owner === 'me') { where.push('c.owner_id = ?'); p.push(actor.userId); } else if (owner) { where.push('c.owner_id = ?'); p.push(String(owner)); } // texte : « ?owner=a&owner=b » (revue serveur 2.10)
+  // 4.0 (table-joueurs-2) : un personnage hors Grimoire est tenu par la table, jamais « à moi » ni « à X » (celui qui
+  // l'a ajouté n'en est que le propriétaire technique) : il n'entre pas dans les listes « mes personnages » (sauf l'export
+  // de mes données, qui le garde : avecHors)
+  if (owner && !avecHors) where.push("json_extract(c.sheet, '$.hors') IS NULL");
   if (status) { where.push('c.status = ?'); p.push(oneOf(status, ['active', 'retired', 'dead'], { name: 'statut' })); }
   // QA joueur J-39 (B-13) : le personnage actif choisi par chaque joueur (préférence de campagne activeCharacter) est
   // signalé à tous (active: true) : l'écran du MJ, l'XP et le groupe du soir prennent le même personnage que le joueur

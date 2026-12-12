@@ -36,9 +36,11 @@ function offKinds(off) {
 
 /** Le personnage est-il celui que son joueur joue habituellement (pour une soirée où il était présent sans le dire) ? */
 function isMain(ctx, row) {
+  // 4.0 (table-joueurs-2) : un personnage hors Grimoire n'est jamais « le personnage habituel » de celui qui l'a ajouté
+  if (parseJson(row.sheet)?.hors) return false;
   const pref = parseJson(ctx.db.prepare('SELECT prefs FROM memberships WHERE campaign_id = ? AND user_id = ?').get(row.campaign_id, row.owner_id)?.prefs)?.activeCharacter;
   if (pref) return pref === row.id;
-  return ctx.db.prepare('SELECT COUNT(*) AS n FROM characters WHERE campaign_id = ? AND owner_id = ?').get(row.campaign_id, row.owner_id).n === 1;
+  return ctx.db.prepare("SELECT COUNT(*) AS n FROM characters WHERE campaign_id = ? AND owner_id = ? AND json_extract(sheet, '$.hors') IS NULL").get(row.campaign_id, row.owner_id).n === 1;
 }
 
 /** Tous les faits d'un personnage (toutes visibilités ; buildChronicle trie selon le lecteur). */
@@ -47,7 +49,8 @@ export function gather(ctx, row, { lang = 'fr', off = campaignOff(ctx, row.campa
   const settings = settingsOf(ctx, cid);
   const sheet = parseJson(row.sheet);
   const facts = [];
-  const ownerChars = new Set(ctx.db.prepare('SELECT id FROM characters WHERE campaign_id = ? AND owner_id = ?').all(cid, row.owner_id).map((c) => c.id));
+  const ownerChars = new Set(ctx.db.prepare("SELECT id FROM characters WHERE campaign_id = ? AND owner_id = ? AND json_extract(sheet, '$.hors') IS NULL").all(cid, row.owner_id).map((c) => c.id));
+  const hors = !!sheet?.hors; // table-joueurs-2 : ni la présence ni les distinctions de celui qui l'a ajouté
   const main = isMain(ctx, row);
 
   // soirées publiées où le personnage était (inscrit, ou son joueur présent avec son personnage habituel)
@@ -110,7 +113,7 @@ export function gather(ctx, row, { lang = 'fr', off = campaignOff(ctx, row.campa
     const sid = String(n.data.sessionId || snap.session?.id || '');
     for (const d of Array.isArray(snap.distinctions) ? snap.distinctions : []) {
       const who = Array.isArray(d.who) ? d.who : [];
-      const mine = who.some((w) => w.characterId === row.id) || (attended.has(sid) && who.some((w) => !w.characterId && w.userId === row.owner_id))
+      const mine = who.some((w) => w.characterId === row.id) || (!hors && attended.has(sid) && who.some((w) => !w.characterId && w.userId === row.owner_id))
         || (d.id === 'voice' && attended.has(sid) && who.some((w) => w.name === row.name));
       if (!mine) continue;
       facts.push({ key: `dist:${n.id}:${String(d.id).slice(0, 20)}`, kind: 'distinction', id: String(d.id), n: d.n ?? null, ...(d.avg != null ? { avg: d.avg } : {}), who: who.map((w) => String(w.name || '').slice(0, 80)),
@@ -132,7 +135,7 @@ export function gather(ctx, row, { lang = 'fr', off = campaignOff(ctx, row.campa
 /** Résumé du personnage pour l'en-tête de la chronique, selon ce que le lecteur voit de la fiche. */
 function head(row, access) {
   const s = parseJson(row.sheet);
-  const out = { id: row.id, name: row.name, status: row.status, ownerId: row.owner_id, ownerName: row.owner_name, access, portrait: s.portrait || null };
+  const out = { id: row.id, name: row.name, status: row.status, ownerId: row.owner_id, ownerName: row.owner_name, access, portrait: s.portrait || null, ...(s.hors ? { hors: true } : {}) };
   if (access !== 'name') {
     const classes = (Array.isArray(s.classes) ? s.classes : []).map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null }));
     Object.assign(out, { species: s.species || null, classes, level: s.level ?? classes.reduce((n, c) => n + (Number(c.level) || 0), 0) });

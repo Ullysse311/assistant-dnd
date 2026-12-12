@@ -19,6 +19,7 @@ import { gridInfo } from '../../shared/mapdata.js';
 import { MOBILIER, isDoorCode, planHasContent } from '../../shared/plan.js';
 import { piecesLines } from './board-text.js';
 import { assertModule } from '../lib/modules.js';
+import { peutCommeMj } from '../lib/perms.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const slug = (s) => norm(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -661,7 +662,8 @@ export function registerV2(K) {
     } },
   async ({ character_ids, amount, reason, session_id, campaign }) => {
     const actor = actorForCharacter(character_ids[0], campaign);
-    if (!actor.isGm) throw localError(403, 'forbidden', L('Réservé au MJ de la campagne.', 'Only the campaign’s GM can do this.'));
+    // 4.0 (table-joueurs-2) : campagne tenue par les joueurs, tout joueur donne l'XP (geste « xp » de la liste blanche)
+    if (!actor.isGm && !peutCommeMj(ctx, actor, 'xp')) throw localError(403, 'forbidden', L('Réservé au MJ de la campagne.', 'Only the campaign’s GM can do this.'));
     // tous les personnages doivent être de la même campagne (même erreur qu'un identifiant inconnu)
     for (const id of character_ids.slice(1)) actorForCharacter(id, actor.campaignId);
     // même service que l'écran du MJ (chantier H) : MJ seulement, journalisé, notifié, refusé en campagne « jalons »

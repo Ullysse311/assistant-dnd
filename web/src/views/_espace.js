@@ -173,7 +173,8 @@ const usefulInfo = (msgs) => (msgs || []).filter((m) => m && m.t === 'info' && U
  */
 export async function act(ctx, c, action, args = {}, o = {}) {
   const cur = charOf(ctx, c?.id) || c;
-  if (!cur?.sheet || cur.access !== 'owner') return null;
+  // 4.0 (table-joueurs-2) : un personnage hors Grimoire est tenu par la table (le serveur vérifie horsModifiable)
+  if (!cur?.sheet || !(cur.access === 'owner' || (cur.hors && cur.canEdit))) return null;
   const key = charsKey(ctx);
   const prev = store.get(key);
   let local = null;

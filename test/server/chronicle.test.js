@@ -164,3 +164,13 @@ test('modules éteints : la chronique refusée (lecture, ajout, livre) ; les lig
   assert.equal((await set([])).status, 200);
   assert.equal((await chron(P.julien)).status, 200);
 });
+
+test('table-joueurs-2 : un personnage hors Grimoire ne prend ni la présence ni les distinctions de qui l’a ajouté', async () => {
+  const h = (await P.gm.post(`${B}/hors-grimoire`, { name: 'Absente', classe: 'Barde' })).body.id;
+  const s = (await P.gm.post(`${B}/entries`, { type: 'session', title: 'Soirée sans elle', visibility: 'group', data: {} })).body.id;
+  srv.ctx.db.prepare('UPDATE entries SET data = ? WHERE id = ?').run(JSON.stringify({ status: 'ended', present: [P.gm.user.id], characters: [], startedAt: '2026-02-01T10:00:00Z' }), s);
+  const r = await chron(P.julien, h);
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.body.character.hors, true, 'l’en-tête dit « hors Grimoire »');
+  assert.ok(!keys(r.body.items).some((k) => k.includes(s)), 'la présence du MJ qui l’a ajoutée ne compte pas pour elle');
+});
