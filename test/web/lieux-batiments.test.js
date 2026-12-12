@@ -7,7 +7,7 @@ import { contenuLieu, corpsLieu, menuTaverne, prix, PRIX_SRD, rumeursLieu, regla
 import { seeded } from '../../web/src/views/_mj-tables.js';
 import { genererBatiment, TYPES_BATIMENT, VARIANTES } from '../../shared/lieux.js';
 import { modelToData, generate } from '../../shared/mapgen.js';
-import { decodeMap, projectMapData } from '../../shared/mapdata.js';
+import { decodeMap, projectMapData, rleEncode } from '../../shared/mapdata.js';
 import { encreDe, toutesEncres } from '../../shared/encres.js';
 import { mapSvg } from '../../web/src/views/_carte-render.js';
 import { estBatiment, batimentSvg } from '../../web/src/views/_carte-batiment.js';
@@ -124,6 +124,23 @@ test('dessin : chaque type dans chaque encre (jour et nuit), reproductible, sans
     assert.ok(!joueur.includes(cachette.nom) && !joueur.includes(cachette.nom.toUpperCase()), 'les joueurs ne la voient pas nommée');
   }
   assert.ok(!/class="bt-sec/.test(joueur), 'aucune porte secrète dessinée pour les joueurs');
+  // brouillard : le nom d'une pièce à moitié levée ne s'écrit pas (jamais coupé) ; pièce entière levée : il s'écrit
+  const rdc = modelToData(res.niveaux.find((x) => x.n === 0).model, { fog: true });
+  const salle = rdc.rooms.reduce((a, x) => (x.w * x.h > a.w * a.h ? x : a));
+  const nom = rdc.labels.find((l) => l.k === 'p' && l.text === salle.name);
+  assert.ok(nom, 'la grande salle est nommée');
+  const lever = (moitie) => {
+    const { cols, rows } = rdc.grid;
+    const rev = Array.from({ length: cols * rows }, (_, i) => {
+      const c = i % cols, r = Math.floor(i / cols);
+      const dans = c >= salle.x - 1 && c <= salle.x + salle.w && r >= salle.y - 1 && r <= salle.y + salle.h;
+      return dans && (!moitie || c * rdc.grid.cell < nom.x) ? 'r' : 'h'; // à moitié : la coupure passe sous le nom
+    }).join('');
+    const v = decodeMap(projectMapData({ ...rdc, fog: { on: true, rev: rleEncode(rev) } }));
+    return mapSvg(v, { key: `brume-${moitie}`, view: 'player', encre: jour });
+  };
+  assert.ok(lever(false).includes(`btn-${nom.id}"`), 'pièce levée : son nom');
+  assert.ok(!lever(true).includes(`btn-${nom.id}"`), 'pièce à moitié levée : pas de nom coupé');
 });
 
 test('dessin : un bâtiment se dessine en quelques millisecondes', () => {

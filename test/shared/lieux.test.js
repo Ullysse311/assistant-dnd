@@ -144,5 +144,10 @@ test('lieux : les jetons du groupe se posent dans la rue, devant l’entrée, sa
       assert.notEqual(m.cells[i], '#');
       assert.ok(!rooms.some((x) => c >= x.x && c < x.x + x.w && r >= x.y && r < x.y + x.h && /^(Salle|Boutique|Common|Shop|Nef|Nave|Entrée|Hall)/.test(x.name) && r < res.entree.r - 1), `${i} dehors`);
     }
+    // en rang sur la ligne de l'entrée, une case sur deux, à gauche puis à droite (les noms ne se chevauchent pas)
+    const pos = cs.slice(0, 3).map((i) => [i % m.cols - res.entree.c, Math.floor(i / m.cols) - res.entree.r]);
+    const dit = `${p.type}/${p.variante}/${p.taille} : ${JSON.stringify(pos)}`;
+    assert.ok(pos.every(([dc, dr]) => dr === 0 && dc % 2 === 0), dit);
+    assert.ok(pos.every(([dc], k) => !k || Math.abs(dc) >= Math.abs(pos[k - 1][0])), dit);
   }
 });

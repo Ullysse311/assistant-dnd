@@ -658,6 +658,15 @@ function dessiner(m, e, o) {
       lignes = [best[0], best[1]];
     }
     const fs = Math.max(min, Math.min(...lignes.map(taille)));
+    // vue des joueurs : un nom ne s'écrit que si toute sa place est levée (jamais coupé par le brouillard)
+    const demi = (Math.max(...lignes.map((t) => t.length)) * fs * largeurLettre) / 2, haut = (lignes.length * fs * 1.05) / 2;
+    let cache = false;
+    for (let rr = Math.floor((l.y - haut - m.oy) / S); rr <= Math.floor((l.y + haut - m.oy) / S) && !cache; rr++) {
+      for (let cc = Math.floor((l.x - demi - m.ox) / S); cc <= Math.floor((l.x + demi - m.ox) / S); cc++) {
+        if (cc >= 0 && rr >= 0 && cc < m.cols && rr < m.rows && !A.vu(rr * m.cols + cc)) { cache = true; break; }
+      }
+    }
+    if (cache) continue;
     const style = G.nom === 'caps' ? ` letter-spacing="${f(fs * 0.08)}" font-weight="600"` : G.nom === 'italique' ? ' font-style="italic" font-weight="600"' : ' font-weight="700"';
     const y0 = l.y - ((lignes.length - 1) * fs * 1.05) / 2;
     noms += lignes.map((t, k) => `<text class="bt-nom${l.gm ? ' gm' : ''}" data-key="btn-${esc(l.id)}${k ? '-' + k : ''}" x="${f(l.x)}" y="${f(y0 + k * fs * 1.05)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.28)}"${style}>${esc(t)}</text>`).join('');

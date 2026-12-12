@@ -479,23 +479,28 @@ function garderPied(L, c, r) { if (dedans(L, c, r)) L.garde[idx(L, c, r)] = 1; }
 
 // ------------------------------------------------------------ étiquettes des pièces
 /**
- * Étiquette du nom d'une pièce dans sa plus grande place libre (rectangle sans meuble, de préférence loin des murs),
- * taille selon la largeur de la pièce. Unités de carte (cell).
+ * Étiquette du nom d'une pièce dans sa plus grande place libre (rectangle sans meuble, de préférence loin des murs,
+ * jamais devant une porte où le battant ouvert passerait sur le texte, sauf s'il n'y a pas d'autre place), taille selon
+ * la largeur de la pièce. Unités de carte (cell).
  */
 function etiqueter(L, p, cell, txt) {
   const cs = casesDe(L, p);
   if (!cs.length) return;
-  const libreCase = (c, r) => dedans(L, c, r) && L.pieceDe[idx(L, c, r)] === p.k && !L.occ[idx(L, c, r)] && L.plat[idx(L, c, r)] !== 2;
+  const libreCase = (c, r, strict) => dedans(L, c, r) && L.pieceDe[idx(L, c, r)] === p.k && !L.occ[idx(L, c, r)] && L.plat[idx(L, c, r)] !== 2 && !(strict && L.garde[idx(L, c, r)]);
   // plus grand rectangle libre (hauteur 1 ou 2), le plus large d'abord, puis le plus central
   let best = null;
   const cx0 = p.x + p.w / 2, cy0 = p.y + p.h / 2;
-  for (const hh of [1, 2]) for (let r = p.y; r + hh <= p.y + p.h; r++) for (let c = p.x; c < p.x + p.w; c++) {
-    let w = 0;
-    while (c + w < p.x + p.w) { let ok = true; for (let y = r; y < r + hh; y++) if (!libreCase(c + w, y)) ok = false; if (!ok) break; w++; }
-    if (!w) continue;
-    const mx = c + w / 2, my = r + hh / 2;
-    const score = w * 10 + hh * 3 - Math.abs(mx - cx0) * 0.8 - Math.abs(my - cy0) * 0.6;
-    if (!best || score > best.score) best = { c, r, w, hh, score };
+  for (const strict of [true, false]) {
+    for (const hh of [1, 2]) for (let r = p.y; r + hh <= p.y + p.h; r++) for (let c = p.x; c < p.x + p.w; c++) {
+      let w = 0;
+      while (c + w < p.x + p.w) { let ok = true; for (let y = r; y < r + hh; y++) if (!libreCase(c + w, y, strict)) ok = false; if (!ok) break; w++; }
+      if (!w) continue;
+      const mx = c + w / 2, my = r + hh / 2;
+      const score = w * 10 + hh * 3 - Math.abs(mx - cx0) * 0.8 - Math.abs(my - cy0) * 0.6;
+      if (!best || score > best.score) best = { c, r, w, hh, score };
+    }
+    if (best && best.w >= Math.min(4, p.w)) break; // place assez large sans porte : on la garde
+    if (strict) best = null;
   }
   if (!best) return;
   const lettres = txt.length;
@@ -1211,7 +1216,9 @@ export function verifierNiveau(model, depart) {
 /**
  * Cases où poser les jetons du groupe devant l'entrée : parcours en largeur depuis `entree` ({ c, r } ou indice) qui
  * ne franchit ni mur, ni fenêtre, ni porte (les jetons restent dans la rue, du bon côté de la porte d'entrée) et évite
- * la roche et le mobilier. Renvoie au plus n indices de cases, les plus proches d'abord.
+ * la roche et le mobilier. Les jetons se rangent d'abord sur la ligne de l'entrée, une case sur deux (leurs noms ne se
+ * chevauchent pas), en alternant gauche et droite ; puis les autres cases, les plus proches d'abord. Renvoie au plus
+ * n indices de cases.
  */
 export function casesEntree(model, entree, n) {
   const g = model, pl = model.plan || {};
@@ -1231,7 +1238,7 @@ export function casesEntree(model, entree, n) {
   const vu = new Uint8Array(N);
   vu[d0] = 1;
   const q = [d0];
-  for (let k = 0; k < q.length && out.length < n; k++) {
+  for (let k = 0; k < q.length && out.length < n + 40; k++) {
     const i = q[k], c = i % g.cols, r = (i - c) / g.cols;
     if (libre(i)) out.push(i);
     for (const [dc, dr] of [[0, 1], [-1, 0], [1, 0], [0, -1]]) {
@@ -1244,7 +1251,12 @@ export function casesEntree(model, entree, n) {
       vu[j] = 1; q.push(j);
     }
   }
-  return out;
+  const c0 = d0 % g.cols, r0 = (d0 - c0) / g.cols;
+  const rang = (i, k) => {
+    const c = i % g.cols, dc = Math.abs(c - c0);
+    return (i - c) / g.cols === r0 && dc % 2 === 0 ? dc : 1000 + k;
+  };
+  return out.map((i, k) => [i, rang(i, k)]).sort((a, b) => a[1] - b[1]).slice(0, n).map((x) => x[0]);
 }
 
 /**
