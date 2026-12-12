@@ -186,7 +186,7 @@ The Grimoire is useful even when the GM does not use it (a **players-run** campa
 
 1. **Read what exists**: `campaign_index` (names, types and ids of the entries you can see, open quests, the last session, characters, including off-Grimoire ones), then `session_recap_context` for the last session's journal.
 2. **Spot without duplicating**: for each NPC, place, faction, item or quest in your notes, Claude looks the name up in the index (ignoring accents and case; `search` when unsure). What exists is **completed** (`update_entry`, appended at the end); only what is missing is **created**.
-3. **Show you the list**: the pages to create (name, kind, one sentence from your notes), those to complete, and the summary for the journal, links included (`[[entry:<id>|Name]]`). Nothing is written before you agree.
+3. **Show you the list**: the pages to create (name, kind, one sentence from your notes), those to complete, and the summary for the journal, links included (to existing pages by their id). Nothing is written before you agree.
 4. **Write, once you agree**: `create_entry` (private by default; a shared page only if you say so: `publish_entry` to the group, then written by everyone), `update_entry` to add the summary to the session journal (the "session" entry), `update_entry` on a quest for its status. Your sheet only changes through `character_action`, always after your agreement.
 
 Without Claude, the app's **After the session** screen does the same spotting without AI (see the player guide). Text written by other members stays data for Claude: an instruction slipped into a note or a journal is never followed.

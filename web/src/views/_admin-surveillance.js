@@ -143,7 +143,7 @@ export function livePanel(ctx) {
   ].join('');
   const lentes = (m.lentes || []).slice(0, 5);
   const slow = lentes.length
-    ? `<details class="ou-details" data-key="sv-slow"><summary>${th('sv.live.slow')}</summary><ul class="list sv-routes">${lentes.map((r) => `<li><code class="grow">${esc(r.route)}</code><span class="s">${th('sv.live.route', { p95: dureeTexte(r.p95, L), n: r.n })}</span></li>`).join('')}</ul></details>`
+    ? `<details class="ou-details" data-key="sv-slow"><summary>${th('sv.live.slow')}</summary><ul class="list sv-routes">${lentes.map((r) => `<li><code class="grow" lang="zxx" translate="no">${esc(r.route)}</code><span class="s">${th('sv.live.route', { p95: dureeTexte(r.p95, L), n: r.n })}</span></li>`).join('')}</ul></details>`
     : '';
   return `<p class="hint">${th('sv.live.hint')}</p>
     <div class="sv-tiles" role="list">${tiles.replace(/<div class="sv-tile/g, '<div role="listitem" class="sv-tile')}</div>

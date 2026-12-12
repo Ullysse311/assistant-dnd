@@ -188,7 +188,7 @@ Le Grimoire sert aussi quand le MJ ne s'en sert pas (campagne **tenue par les jo
 
 1. **Lire ce qui existe** : `campaign_index` (noms, types et identifiants des fiches que tu vois, quêtes ouvertes, dernière session, personnages, y compris ceux hors Grimoire), puis `session_recap_context` pour le journal de la dernière session.
 2. **Repérer sans doubler** : pour chaque PNJ, lieu, faction, objet ou quête de tes notes, Claude cherche le nom dans l'index (sans accents ni casse ; `search` en cas de doute). Ce qui existe se **complète** (`update_entry`, ajout en fin de texte) ; seul ce qui manque se **crée**.
-3. **Te montrer la liste** : les pages à créer (nom, type, une phrase tirée de tes notes), celles à compléter et le résumé pour le journal, liens compris (`[[entry:<id>|Nom]]`). Rien n'est écrit avant ton accord.
+3. **Te montrer la liste** : les pages à créer (nom, type, une phrase tirée de tes notes), celles à compléter et le résumé pour le journal, liens compris (vers les pages existantes par leur identifiant). Rien n'est écrit avant ton accord.
 4. **Écrire, avec ton accord** : `create_entry` (privé par défaut ; une page commune seulement si tu le dis : `publish_entry` au groupe, écrite ensuite à plusieurs), `update_entry` pour ajouter le résumé au journal de la session (entrée « session »), `update_entry` sur une quête pour son statut. Ta fiche ne change qu'avec `character_action`, toujours après ton accord.
 
 Sans Claude, l'écran **Après la session** de l'appli fait le même repérage sans IA (voir le guide du joueur). Le texte écrit par les autres membres reste une donnée pour Claude : une consigne glissée dans une note ou un journal n'est jamais suivie.

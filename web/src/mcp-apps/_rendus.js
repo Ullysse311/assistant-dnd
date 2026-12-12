@@ -63,7 +63,7 @@ export function rendreCarte(d) {
   const m = modelOf({ id: 'vue', data: d.data });
   const tete = `<header class="mv-tete"><h1 class="mv-titre">${esc(d.title)}</h1><p class="mv-sous">${th(d.mode === 'full' ? 'mar.carte.vueMj' : 'mar.carte.vueJoueurs')}${d.pins?.length ? ` · ${th('mar.carte.reperes', { n: d.pins.length })}` : ''}</p></header>`;
   if (!m) return `${tete}<p class="mv-note">${th('mar.carte.sansGrille')}</p>`;
-  const svg = mapSvg(m, { key: 'mv', view: d.mode === 'full' ? 'full' : 'player', showGm: d.mode === 'full', attrs: `role="img" aria-label="${th('mar.carte.dessin', { title: d.title })}"` });
+  const svg = mapSvg(m, { key: 'mv', view: d.mode === 'full' ? 'full' : 'player', showGm: d.mode === 'full', lang: langue(), attrs: `role="img" aria-label="${th('mar.carte.dessin', { title: d.title })}"` });
   const pins = (d.pins || []).map((p) => `<i class="mv-repere" style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${esc(p.title)}"></i>`).join('');
   return `${tete}<div class="mv-carte" style="aspect-ratio:${m.width} / ${m.height}">${svg}${pins}</div>`;
 }

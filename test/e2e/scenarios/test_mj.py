@@ -116,7 +116,7 @@ def french_left(p):
       const chars = await j(`/api/campaigns/${cid}/characters`);
       const roots = [document.getElementById('view'), ...document.querySelectorAll('dialog.sheet[open]')].filter(Boolean);
       let txt = roots.map((r) => r.innerText + ' ' + Array.from(r.querySelectorAll('[aria-label],[title],[placeholder]')).map((e) => [e.getAttribute('aria-label'), e.getAttribute('title'), e.getAttribute('placeholder')].filter(Boolean).join(' ')).join(' ')).join(' ');
-      const user = [...data.flatMap((e) => [e.title, e.body, e.excerpt, e.ownerName, e.data?.goal, e.data?.place, e.data?.notes, e.data?.answer, ...(e.data?.items || []).map((x) => x.text), ...(e.data?.monsters || []).map((x) => x.name)]), ...chars.flatMap((c) => [c.name, c.ownerName])].filter(Boolean).map(String);
+      const user = [...data.flatMap((e) => [e.title, e.body, e.excerpt, e.ownerName, e.data?.goal, e.data?.place, e.data?.notes, e.data?.answer, ...(e.data?.items || []).map((x) => x.text), ...(e.data?.monsters || []).map((x) => x.name)]), ...chars.flatMap((c) => [c.name, c.ownerName, c.sheet?.arms?.motto])].filter(Boolean).map(String);
       for (const u of user.flatMap((x) => x.split('\n')).map((x) => x.replace(/[#*_>`]/g, '').trim()).filter((x) => x.length > 2).sort((a, b) => b.length - a.length)) txt = txt.split(u).join(' ');
       const flat = (v) => (typeof v === 'object' && v ? Object.values(v).join(' ') : String(v ?? ''));
       const enAll = Object.values(en).map(flat).join('\n');

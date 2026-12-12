@@ -59,6 +59,8 @@ a { color: var(--action-texte); text-decoration-thickness: 1px; text-underline-o
 :root .btn.okb { background: var(--surface); border-color: var(--succes); color: var(--succes); }
 :root .btn.sm { min-height: var(--h-ctrl); padding: 0 var(--esp-3); font-size: var(--t-s); }
 :root .btn.lg { min-height: var(--h-ctrl-l); padding: 0 var(--esp-5); font-size: var(--t-m); }
+/* pied des feuilles : les actions qui valident ou annulent gardent une cible de 44 px, même au PC (QA R23) */
+:root .sheet-f .btn { min-height: var(--h-ctrl-l); }
 @media (min-width: 900px) { :root .btn.block { width: auto; } :root .btn.block.sheet-ok, :root .sheet .btn.block { width: 100%; } }
 :root .btn:disabled, :root .btn[aria-disabled="true"] { opacity: 1; color: var(--texte-3); background: var(--surface-2); border-color: var(--surface-2); cursor: default; }
 :root .iconbtn { width: var(--h-ctrl-l); height: var(--h-ctrl-l); border-radius: var(--r-2); color: var(--texte-2); }

@@ -22,7 +22,7 @@
 .mj-map-col > .ct-bar { margin: 0; }
 @media (min-width: 1000px) {
   /* hauteur de la scène : ce qui reste sous l'en-tête de la page (au moins 300 px), sans dépasser 72 % de l'écran au téléphone */
-  .mj-map .ct-pz { --ct-h: max(300px, calc(100vh - 320px)); }
+  .mj-map .ct-pz { --ct-h: max(300px, calc(100vh - 340px)); } /* 4.0 : en-têtes un peu plus hauts */
   .mj-map.ct-ed .ct-tools { flex-wrap: wrap; }
   .mj-map.ct-ed .ct-tool { flex: 1 1 calc(50% - 6px); min-width: 0; }
   .mj-map.ct-ed .ct-opts { gap: var(--esp-2); }

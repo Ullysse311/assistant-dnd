@@ -21,7 +21,7 @@ export function brouillardDefs(key, e, m, o = {}) {
   const id = `${key}-c42-fog`;
   if (st === 'non-leve') {
     // feuille non levée : « non levé » en italique, en quinconce, et de rares points de nivellement
-    const W = U * 9, H = U * 6, txt = echap(o.t ? o.t('c42.fog.nonleve') : 'non levé');
+    const W = U * 9, H = U * 6, txt = echap(o.t ? o.t('c42.fog.nonleve') : o.lang === 'en' ? 'unsurveyed' : 'non levé');
     return `<pattern id="${id}" width="${f(W)}" height="${f(H)}" patternUnits="userSpaceOnUse"><text class="c42-fogtx" x="${f(U * 0.7)}" y="${f(U * 1.8)}" font-size="${f(U * 0.6)}">${txt}</text><text class="c42-fogtx" x="${f(U * 5.2)}" y="${f(U * 4.8)}" font-size="${f(U * 0.6)}">${txt}</text><path class="c42-fogpt" d="M${f(U * 3.6)} ${f(U * 3.1)}h${f(U * 0.12)}M${f(U * 8.1)} ${f(U * 1.2)}h${f(U * 0.12)}"/></pattern>`;
   }
   if (st === 'ardoise') {

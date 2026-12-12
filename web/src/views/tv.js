@@ -169,7 +169,7 @@ function revealedHtml(ctx, r, st = {}) {
     // 4.0 (immersion-cartes) : la carte montrée vit aussi (météo et moment du monde, feux, eau)
     const VM = m && !r.image ? vieCartes() : null;
     const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereVue(st.monde), board: null, mode: modeVieAppareil() }) : null;
-    let svg = m ? mapSvg(m, { view: 'player', key: 'tv', overlay: !!r.image, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
+    let svg = m ? mapSvg(m, { view: 'player', key: 'tv', lang: ctx.lang, overlay: !!r.image, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(r.title)}"` }) : '';
     if (svg) {
       // une seule image SVG, cadrée sur la zone révélée (plus une case de marge) et ajustée à la place disponible sans
       // déformation : lisible à 3 m et toujours dans la hauteur de l'écran (QA MJ-20) ; l'image de fond passe dans le SVG
@@ -227,7 +227,7 @@ function boardHtml(ctx, bv, combat, s = {}) {
   const vusTv = bv.board?.vision?.on && bv.board.sight ? decodeSight(bv.board.sight, m.n) : null;
   const VM = !bv.image ? vieCartes() : null;
   const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereVue(s.monde), board: bv.board || null, vus: vusTv, sight: bv.board?.sight || '', mode: modeVieAppareil() }) : null;
-  let svg = mapSvg(m, { view: 'player', key: 'tvb', overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', doors: bv.board?.doors || null, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
+  let svg = mapSvg(m, { view: 'player', key: 'tvb', lang: ctx.lang, overlay: !!bv.image, relief: relief && !bv.image, sol: bv.board?.sol || '', doors: bv.board?.doors || null, vie: VIE ? VIE.svg : null, attrs: `role="img" aria-label="${esc(bv.title)}"${relief ? ` style="--cv-dx:0;--cv-dy:${(-Math.tan((RELIEF.inclinaison * Math.PI) / 180)).toFixed(3)}"` : ''}` });
   if (!svg) return '';
   svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${r2(x0)} ${r2(y0)} ${r2(w)} ${r2(h)}"`).replace(/preserveAspectRatio="[^"]*"/, 'preserveAspectRatio="xMidYMid meet"');
   if (bv.image) svg = svg.replace(/^(<svg[^>]*>)/, `$1<image href="${esc(bv.image)}" x="0" y="0" width="${r2(m.width)}" height="${r2(m.height)}" preserveAspectRatio="none"/>`);
