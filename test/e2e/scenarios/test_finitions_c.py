@@ -385,3 +385,111 @@ def t_passage(b):
         if cj:
             cj.close()
         cn.close()
+
+
+# ------------------------------------------------------------ éditeur : Mur fin et Porte/fenêtre au clavier
+def _unrle(s):
+    out, i = [], 0
+    while i < len(s):
+        ch = s[i]; i += 1
+        j = i
+        while j < len(s) and s[j].isdigit():
+            j += 1
+        out.append(ch * (int(s[i:j]) if j > i else 1))
+        i = j
+    return ''.join(out)
+
+
+def _bords(p, B, mid):
+    pl = api(p, 'GET', f'{B}/entries/{mid}')['body']['data'].get('plan') or {}
+    return _unrle(pl.get('eh', '_%d' % ((PR + 1) * PC))), _unrle(pl.get('ev', '_%d' % (PR * (PC + 1))))
+
+
+def _enregistre(p):
+    settle(p, 1300)
+    p.wait_for_function("() => { const s = document.querySelector('.ct-status'); return s && !/Saving|Enregistrement|pending|attente/.test(s.textContent); }", timeout=10000)
+    settle(p, 300)
+
+
+@test('finitions-c : outils Mur fin et Porte/fenêtre au clavier (flèches pour la case, Alt + flèche pour son bord, Entrée pour poser), annoncé, sans débordement au téléphone', real=True)
+def t_bord_clavier(b):
+    cn, pn = new_page(b, w=1366, h=900, real=True, lang='en')
+    login(pn, 'noah')
+    pn.wait_for_selector('.view-dashboard, .view-ecran-mj, .view-accueil', timeout=10000); settle(pn, 400)
+    pn.errors.clear()
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    B = f'/api/campaigns/{cid}'
+    m = api(pn, 'POST', f'{B}/entries', {'type': 'map', 'title': 'Keyboard house', 'visibility': 'gm', 'data': {
+        'grid': {'kind': 'square', 'cols': PC, 'rows': PR, 'cell': PS, 'ox': 0, 'oy': 0, 'cells': _rle('.' * (PC * PR))},
+        'width': PW, 'height': PH}})
+    assert m['status'] == 201, m
+    mid = m['body']['id']
+    ct = None
+    try:
+        go(pn, f'#/c/{cid}/carte/{mid}')
+        pn.wait_for_selector('.view-carte .ct-pz', timeout=10000); settle(pn, 600)
+        pn.click('[data-a="ct-mode"][data-m="draw"]'); settle(pn, 500)
+        pn.click('label:has(input[name="ct-pal"][value="plan"])'); settle(pn, 400)
+        pn.wait_for_selector('[data-a="ct-tool"][data-t="p-wall"][aria-pressed="true"]', timeout=4000)
+        # le bord se choisit dans les options de l'outil (haut par défaut) ; l'aide le dit
+        assert pn.locator('input[name="ct-bord"][value="n"]').is_checked()
+        assert 'Alt + arrow' in pn.inner_text('.ct-kbd')
+        # tout au clavier, la carte ayant le focus : la case visée part du centre (6, 4)
+        pn.locator('.ct-pz').focus(); settle(pn, 200)
+        pn.keyboard.press('Alt+ArrowRight'); settle(pn, 300)
+        assert pn.locator('input[name="ct-bord"][value="e"]').is_checked()
+        pn.wait_for_function("() => /Right: edge of cell/.test(document.getElementById('sr-live')?.textContent || '')", timeout=3000)
+        assert pn.locator('.ct-kbord[data-o="v"]').count() == 1, 'le bord visé est dessiné'
+        pn.keyboard.press('Enter'); _enregistre(pn)
+        eh, ev = _bords(pn, B, mid)
+        assert ev[4 * (PC + 1) + 7] == 'w' and ev.count('w') == 1 and eh.count('w') == 0, (ev, eh)
+        # une case à gauche, bord du haut : un second mur ; Entrée encore : il s'en va (bascule, comme un toucher)
+        pn.keyboard.press('ArrowLeft'); settle(pn, 150)
+        pn.keyboard.press('Alt+ArrowUp'); settle(pn, 200)
+        assert pn.locator('.ct-kbord[data-o="h"]').is_visible(), 'bord visé dessiné (carte au focus du clavier)'
+        shot(pn, 'finitions-c-bord-clavier-1366')
+        pn.keyboard.press('Enter'); _enregistre(pn)
+        eh, ev = _bords(pn, B, mid)
+        assert eh[4 * PC + 5] == 'w' and eh.count('w') == 1, eh
+        pn.keyboard.press('Enter'); _enregistre(pn)
+        assert _bords(pn, B, mid)[0].count('w') == 0, 'Entrée une seconde fois retire le mur'
+        # outil Porte/fenêtre (touche 2), porte fermée par défaut : sur le mur est de la case (6, 4)
+        pn.keyboard.press('2'); settle(pn, 300)
+        pn.wait_for_selector('[data-a="ct-tool"][data-t="p-door"][aria-pressed="true"]', timeout=3000)
+        assert pn.locator('input[data-a="pl-opening"][value="d"]').is_checked()
+        pn.locator('.ct-pz').focus()
+        pn.keyboard.press('ArrowRight'); settle(pn, 150)
+        pn.keyboard.press('Alt+ArrowRight'); settle(pn, 200)
+        pn.keyboard.press('Enter'); _enregistre(pn)
+        ev = _bords(pn, B, mid)[1]
+        assert ev[4 * (PC + 1) + 7] == 'd', ev[4 * (PC + 1):5 * (PC + 1)]
+        # le bord choisi à la souris dans les options vaut aussi pour Entrée : une fenêtre en bas de la case
+        pn.click('label:has(input[data-a="pl-opening"][value="n"])'); settle(pn, 200)
+        pn.click('label:has(input[name="ct-bord"][value="s"])'); settle(pn, 200)
+        pn.locator('.ct-pz').focus()
+        pn.keyboard.press('Enter'); _enregistre(pn)
+        eh = _bords(pn, B, mid)[0]
+        assert eh[5 * PC + 6] == 'n', eh[5 * PC:6 * PC]
+        # annuler (Ctrl+Z) retire la fenêtre
+        pn.keyboard.press('Control+z'); _enregistre(pn)
+        assert _bords(pn, B, mid)[0][5 * PC + 6] == '_'
+        assert_clean(pn, 'éditeur au clavier')
+
+        # téléphone (390) : les options de l'outil Porte/fenêtre, bord compris, tiennent sans débordement
+        ct, pt = new_page(b, w=390, h=844, real=True, lang='en', touch=True)
+        login(pt, 'noah'); settle(pt, 400)
+        go(pt, f'#/c/{cid}/carte/{mid}')
+        pt.wait_for_selector('.view-carte .ct-pz', timeout=10000); settle(pt, 600)
+        pt.click('[data-a="ct-mode"][data-m="draw"]'); settle(pt, 500)
+        pt.click('label:has(input[name="ct-pal"][value="plan"])'); settle(pt, 400)
+        pt.click('[data-a="ct-tool"][data-t="p-door"]'); settle(pt, 300)
+        pt.wait_for_selector('input[name="ct-bord"]', state='attached', timeout=3000)
+        no_overflow(pt, 'options Porte/fenêtre 390')
+        petits = pt.evaluate('''() => [...document.querySelectorAll('.ct-bordf label')].map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5).length''')
+        assert petits == 0, f'{petits} choix de bord de moins de 44 px'
+        shot(pt, 'finitions-c-bord-options-390', full_page=True)
+    finally:
+        api(pn, 'DELETE', f'{B}/entries/{mid}')
+        if ct:
+            ct.close()
+        cn.close()
