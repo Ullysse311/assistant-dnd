@@ -3,7 +3,7 @@
    proposées par le MJ, export et import (views/_vues.js, modèle dans shared/layouts.js).
    À la première arrivée, le MJ est conduit sur l'écran du MJ (modèle « MJ » posé pour plus tard) ; l'invité, qui
    n'écrit rien, voit « Précédemment… » : dernier résumé, combat en cours, derniers documents (lecture seule). */
-import { app, widgets, views } from '../core/app.js';
+import { app, widgets, views, loadWidget } from '../core/app.js';
 import { lastEndedSession, sessionRecapHtml, rememberTitles } from './_shared.js';
 import { TEMPLATES, activePage, applyTemplate, addPage, widgetFrame, templatePreview, gridAttrs, isFolded } from '../core/dashboard.js';
 import { has } from '../core/i18n.js';
@@ -18,6 +18,7 @@ import { postFeed } from './session.js';
 import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { widgetOn } from '../core/modules.js';
+import { skelLines } from './_mj.js';
 import { couvertureHtml } from './_couverture.js'; // 3.2 (lot 9, VP10) : l'accueil en couverture de livre
 import { absenceCardHtml } from './_notifs.js'; // 3.2 (lot 10, UX8) : « pendant ton absence »
 
@@ -71,7 +72,11 @@ function renderWidget(ctx, w, i, count, editing) {
   const off = !widgetOn(w.type);
   const allowed = def && !off && (!def.roles || def.roles.includes(ctx.role)) ? def : undefined;
   // masqué ou replié : rien n'est calculé pour lui (seul son titre s'affiche quand il est replié)
-  if (allowed && !w.hidden && !isFolded(w, editing)) {
+  // 4.0 (poids-2) : module chargé à la demande : son cadre tout de suite, des lignes d'attente le temps qu'il arrive
+  const etat = allowed && !w.hidden && !isFolded(w, editing) ? loadWidget(w.type) : 'pret';
+  if (etat === 'attente') out = { body: `<div role="status" aria-busy="true"><span class="sr">${ctx.th('app.lazy.loading')}</span>${skelLines(3)}</div>` };
+  else if (etat === 'echec') out = { body: `<p class="wd-err">${ctx.th(typeof navigator !== 'undefined' && navigator.onLine === false ? 'app.lazy.partOffline' : 'app.lazy.partFail')}</p>` };
+  else if (allowed && !w.hidden && !isFolded(w, editing)) {
     const wctx = { ...ctx, wid: w.id, size: w.size, widget: def, editing };
     try {
       const r = def.render(wctx);

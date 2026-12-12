@@ -4,13 +4,10 @@ import * as S from '../views/_soiree.js';
 import { startSession, joinSession, leaveSession, postFeed, feedKey, feedItem } from '../views/session.js';
 import { FEED_KINDS, pauseOf } from '../views/_soiree-logic.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'session', title: 'soiree.w.session.title', desc: 'soiree.w.session.desc', icon: 'campfire', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'session',
-  title: 'soiree.w.session.title',
-  desc: 'soiree.w.session.desc',
-  icon: 'campfire',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const live = S.useLive(ctx);

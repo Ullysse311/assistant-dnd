@@ -18,13 +18,10 @@ async function doRoll(ctx, expr, label = '') {
   ctx.render();
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'des', title: 'w.des.title', desc: 'w.des.desc', icon: 'dice', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'des',
-  title: 'w.des.title',
-  desc: 'w.des.desc',
-  icon: 'dice',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     if (S.isGuest(ctx)) return `<p class="muted small">${th('soiree.dice.guest')}</p>`;

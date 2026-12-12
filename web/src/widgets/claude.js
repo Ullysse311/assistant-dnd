@@ -5,13 +5,10 @@ import { skel, richMd } from '../views/_outils.js';
 
 const lastKey = (ctx) => `ouClaude:${ctx.wid}`;
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'claude', title: 'outils.w.claude.title', desc: 'outils.w.claude.desc', icon: 'spark', sizes: ['m', 'l'], size: 'm' };
 export default {
-  id: 'claude',
-  title: 'outils.w.claude.title',
-  desc: 'outils.w.claude.desc',
-  icon: 'spark',
-  sizes: ['m', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const st = ctx.use(ctx.path('/ai'));

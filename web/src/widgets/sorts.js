@@ -4,13 +4,10 @@ import { wChar, noChar, loading, slotPips, concChip, charActions, derive } from 
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'sorts', title: 'espace.w.sorts.title', desc: 'espace.w.sorts.desc', icon: 'wand', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'sorts',
-  title: 'espace.w.sorts.title',
-  desc: 'espace.w.sorts.desc',
-  icon: 'wand',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
     const l = loading(ctx); if (l) return l;

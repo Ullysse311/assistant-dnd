@@ -17,13 +17,10 @@ function summaryLine(ctx, col, items) {
   return out.length ? ` ${out.join(' ')}` : '';
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'collection', title: 'espace.w.collection.title', desc: 'espace.w.collection.desc', icon: 'boot', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'collection',
-  title: 'espace.w.collection.title',
-  desc: 'espace.w.collection.desc',
-  icon: 'boot',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(listKey(ctx));

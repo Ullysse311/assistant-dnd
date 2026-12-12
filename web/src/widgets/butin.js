@@ -5,13 +5,10 @@ import { lootKey, lootSplit } from '../views/_wiki.js';
 
 const debtKey = (ctx) => ctx.path('/entries?type=debt&limit=500&full=1');
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'butin', title: 'wiki.w.butin.title', desc: 'wiki.w.butin.desc', icon: 'coin', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'butin',
-  title: 'wiki.w.butin.title',
-  desc: 'wiki.w.butin.desc',
-  icon: 'coin',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('butin') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'butin'))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

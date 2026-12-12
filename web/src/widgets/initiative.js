@@ -3,13 +3,10 @@
 import * as S from '../views/_soiree.js';
 import { groupCombatants, currentTurn, onDeckFor } from '../views/_soiree-logic.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'initiative', title: 'soiree.w.init.title', desc: 'soiree.w.init.desc', icon: 'sword', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'initiative',
-  title: 'soiree.w.init.title',
-  desc: 'soiree.w.init.desc',
-  icon: 'sword',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const { combat, loading, error } = S.useCombat(ctx);

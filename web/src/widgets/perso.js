@@ -32,13 +32,10 @@ export function characterLine(ctx, c, d) {
 }
 const condName = (cnd) => { const x = CONDITIONS.find((y) => y.id === cnd.id); return x ? termText(x.en, x.fr) : cnd.name || cnd.id; };
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'perso', title: 'w.perso.title', desc: 'w.perso.desc', icon: 'heart', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'perso',
-  title: 'w.perso.title',
-  desc: 'w.perso.desc',
-  icon: 'heart',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(listKey(ctx));

@@ -2,13 +2,10 @@
    emplacements de sorts et ressources de classe en pastilles (un toucher : dépenser ; encore : récupérer). */
 import { wChar, noChar, loading, slotPips, resPips, condChips, concChip, charActions, derive } from '../views/_espace-widgets.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'etats', title: 'espace.w.etats.title', desc: 'espace.w.etats.desc', icon: 'bolt', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'etats',
-  title: 'espace.w.etats.title',
-  desc: 'espace.w.etats.desc',
-  icon: 'bolt',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const l = loading(ctx); if (l) return l;

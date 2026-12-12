@@ -200,8 +200,28 @@ function noyauWaitHtml() {
 
 /** Enregistre un module : { id, title (clé i18n), desc, icon, sizes: ['s','m','l'], size, roles, render(ctx), actions } */
 export function registerWidget(w) {
-  if (!w?.id || typeof w.render !== 'function') throw new Error('Module invalide : ' + (w?.id || '?'));
+  if (!w?.id || (typeof w.render !== 'function' && typeof w.load !== 'function')) throw new Error('Module invalide : ' + (w?.id || '?'));
   widgets.set(w.id, { sizes: ['s', 'm', 'l'], size: 'm', actions: {}, ...w });
+}
+// 4.0 (poids-2) : module déclaré à la demande (« export const lazy », src/widgets/index.js : { ...meta, load }) : chargé
+// au premier affichage, comme une vue ; ses textes et sa feuille sont ceux du noyau, déjà là
+const widgetLoads = new Map(); // id → { promise } | { echec: date }
+/** Charge un module du tableau de bord déclaré à la demande (une fois) ; l'écran se redessine à son arrivée. Rend son état :
+ *  'pret' (module là, ou ordinaire), 'attente', 'echec' (hors ligne sans copie… : nouvel essai au plus toutes les 15 s). */
+export function loadWidget(id) {
+  const w = widgets.get(id);
+  if (!w?.load || w.loaded) return 'pret';
+  const st = widgetLoads.get(id);
+  if (st?.promise) return 'attente';
+  if (st?.echec && Date.now() - st.echec < 15000) return 'echec';
+  const promise = w.load().then((mod) => {
+    const def = mod?.default;
+    if (!def || def.id !== id || typeof def.render !== 'function') throw new Error('Module invalide : ' + id);
+    widgets.set(id, { sizes: ['s', 'm', 'l'], size: 'm', actions: {}, ...def, load: w.load, loaded: true });
+    widgetLoads.delete(id);
+  }).catch((e) => { console.error(e); widgetLoads.set(id, { echec: Date.now() }); }).then(() => app.render());
+  widgetLoads.set(id, { promise });
+  return 'attente';
 }
 
 const uiState = new Map(); // état d'interface par vue (et par campagne), conservé pendant la session

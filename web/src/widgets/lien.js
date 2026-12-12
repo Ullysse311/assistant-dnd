@@ -13,13 +13,10 @@ async function configure(ctx) {
   if (v) setWcfg(ctx, { url: safeUrl(v.url), label: v.label });
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'lien', title: 'espace.w.lien.title', desc: 'espace.w.lien.desc', icon: 'ext', sizes: ['s', 'm'], size: 's' };
 export default {
-  id: 'lien',
-  title: 'espace.w.lien.title',
-  desc: 'espace.w.lien.desc',
-  icon: 'ext',
-  sizes: ['s', 'm'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const cfg = wcfg(ctx);

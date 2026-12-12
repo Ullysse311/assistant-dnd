@@ -8,13 +8,10 @@ const OPEN = ['active', 'open', 'personal'];
 const NEW_MS = 48 * 3600 * 1000;
 const statusOf = (e) => e.data?.status || 'open';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'quetes', title: 'w.quetes.title', desc: 'w.quetes.desc', icon: 'quest', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'quetes',
-  title: 'w.quetes.title',
-  desc: 'w.quetes.desc',
-  icon: 'quest',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, t, icon } = ctx;
     const flavor = `theme.${ctx.theme}.quests`;

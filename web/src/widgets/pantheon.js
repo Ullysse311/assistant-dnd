@@ -2,8 +2,10 @@
 import { skelLines } from '../views/_mj.js';
 import { esc } from '../core/util.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'pantheon', title: 'mj.w.pantheon.title', desc: 'mj.w.pantheon.desc', icon: 'mjTomb', sizes: ['s', 'm'], size: 's' };
 export default {
-  id: 'pantheon', title: 'mj.w.pantheon.title', desc: 'mj.w.pantheon.desc', icon: 'mjTomb', sizes: ['s', 'm'], size: 's',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(ctx.path('/pantheon'));

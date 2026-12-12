@@ -10,13 +10,10 @@ async function update(ctx, e, fn) {
   return savePatch(ctx, e, { data: { ...(e.data || {}), kind: 'list', items }, body: items.map((x) => `- [${x.done ? 'x' : ' '}] ${x.text}`).join('\n') });
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'liste', title: 'espace.w.liste.title', desc: 'espace.w.liste.desc', icon: 'checklist', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'liste',
-  title: 'espace.w.liste.title',
-  desc: 'espace.w.liste.desc',
-  icon: 'checklist',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const cfg = wcfg(ctx);

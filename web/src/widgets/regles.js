@@ -3,13 +3,10 @@
 import { useIndex, favorites, entryHref } from '../views/regles.js';
 import { searchIndex, srdSub, skel } from '../views/_outils.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'regles', title: 'outils.w.rules.title', desc: 'outils.w.rules.desc', icon: 'book', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'regles',
-  title: 'outils.w.rules.title',
-  desc: 'outils.w.rules.desc',
-  icon: 'book',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const idx = useIndex(ctx);

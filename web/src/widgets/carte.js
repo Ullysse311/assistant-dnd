@@ -6,8 +6,10 @@ import { esc } from '../core/util.js';
 import { modelOf } from '../views/_carte-modele.js';
 import { moteurCarte } from '../views/_carte-moteur-pont.js'; // 4.0 (poids-2) : moteur de dessin chargé à la demande
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'carte', title: 'mj.w.carte.title', desc: 'mj.w.carte.desc', icon: 'map', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'carte', title: 'mj.w.carte.title', desc: 'mj.w.carte.desc', icon: 'map', sizes: ['s', 'm', 'l'], size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(ctx.path('/entries?type=map&limit=50&full=1'));

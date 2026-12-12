@@ -3,8 +3,10 @@ import { isGm, skelLines } from '../views/_mj.js';
 import { checklistKey, checklistHtml, checklistToggle, checklistAdd } from '../views/_mj-flows.js';
 import { esc } from '../core/util.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'prep', title: 'mj.w.prep.title', desc: 'mj.w.prep.desc', icon: 'scroll', sizes: ['s', 'm', 'l'], size: 'm', roles: ['gm'] };
 export default {
-  id: 'prep', title: 'mj.w.prep.title', desc: 'mj.w.prep.desc', icon: 'scroll', sizes: ['s', 'm', 'l'], size: 'm', roles: ['gm'],
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     if (!isGm(ctx)) return `<p class="muted small">${th('mj.gmOnly')}</p>`;

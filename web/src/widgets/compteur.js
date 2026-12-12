@@ -5,13 +5,10 @@ import { counterCard } from '../views/objectifs.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=counter&owner=me&limit=100');
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'compteur', title: 'espace.w.compteur.title', desc: 'espace.w.compteur.desc', icon: 'tally', sizes: ['s', 'm'], size: 's' };
 export default {
-  id: 'compteur',
-  title: 'espace.w.compteur.title',
-  desc: 'espace.w.compteur.desc',
-  icon: 'tally',
-  sizes: ['s', 'm'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(listKey(ctx));

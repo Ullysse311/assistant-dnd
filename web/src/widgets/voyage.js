@@ -4,13 +4,10 @@ import { travelInput, travelPlan, eatRations } from '../views/voyage.js';
 import { findRations } from '../views/_soiree-logic.js';
 import * as S from '../views/_soiree.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'voyage', title: 'soiree.w.voyage.title', desc: 'soiree.w.voyage.desc', icon: 'map', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'voyage',
-  title: 'soiree.w.voyage.title',
-  desc: 'soiree.w.voyage.desc',
-  icon: 'map',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const inp = travelInput(ctx, { miles: ctx.ui[`wtr:miles:${ctx.wid}`], pace: ctx.ui[`wtr:pace:${ctx.wid}`] });

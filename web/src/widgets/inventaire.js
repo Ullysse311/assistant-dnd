@@ -6,13 +6,10 @@ import { itemPeek } from '../views/_sac-apercu.js'; // 3.1 : la vue « sac » se
 
 const nameOf = (ctx, it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'inventaire', title: 'espace.w.inventaire.title', desc: 'espace.w.inventaire.desc', icon: 'bag', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'inventaire',
-  title: 'espace.w.inventaire.title',
-  desc: 'espace.w.inventaire.desc',
-  icon: 'bag',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const l = loading(ctx); if (l) return l;

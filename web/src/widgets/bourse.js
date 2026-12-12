@@ -3,13 +3,10 @@
 import { COINS, totalCp, cpStr } from '../../../shared/rules/index.js';
 import { wChar, noChar, loading, charActions } from '../views/_espace-widgets.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'bourse', title: 'espace.w.bourse.title', desc: 'espace.w.bourse.desc', icon: 'coins', sizes: ['s', 'm'], size: 's' };
 export default {
-  id: 'bourse',
-  title: 'espace.w.bourse.title',
-  desc: 'espace.w.bourse.desc',
-  icon: 'coins',
-  sizes: ['s', 'm'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const l = loading(ctx); if (l) return l;

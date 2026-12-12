@@ -3,13 +3,10 @@ import * as W from '../views/_wiki.js';
 
 const SKIP = new Set(['event', 'relation', 'debt', 'stash', 'collection_item', 'pin', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'follower']);
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'journal', title: 'wiki.w.journal.title', desc: 'wiki.w.journal.desc', icon: 'scroll', sizes: ['m', 'l'], size: 'l' };
 export default {
-  id: 'journal',
-  title: 'wiki.w.journal.title',
-  desc: 'wiki.w.journal.desc',
-  icon: 'scroll',
-  sizes: ['m', 'l'],
-  size: 'l',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('wiki') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, W.hasView('activite') ? 'activite' : 'wiki'))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

@@ -3,8 +3,10 @@ import { isGm, canCreate, skelLines } from '../views/_mj.js';
 import { boxState, qOpen, qUnread } from '../views/_mj-flows.js';
 import { esc } from '../core/util.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'boite', title: 'mj.w.boite.title', desc: 'mj.w.boite.desc', icon: 'mjInbox', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'boite', title: 'mj.w.boite.title', desc: 'mj.w.boite.desc', icon: 'mjInbox', sizes: ['s', 'm', 'l'], size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const gm = isGm(ctx);

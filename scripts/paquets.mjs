@@ -102,7 +102,7 @@ export function registryCode(dir, items) {
     : `import ${name(i)} from '${it.path}';`));
   const n = items.filter((it) => it.lazy).length;
   return `// Généré par scripts/build.mjs : ne pas modifier à la main.\n// Chaque fichier de src/${dir}/ (ou dossier avec index.js) exporte par défaut sa définition.\n`
-    + (n ? `// ${n} vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).\n` : '')
+    + (n ? `// ${n} ${dir === 'views' ? 'vue(s) chargée(s)' : 'module(s) chargé(s)'} à la demande (export const lazy = { … } : voir scripts/paquets.mjs).\n` : '')
     + lines.join('\n') + (items.length ? '\n' : '')
     + `\nexport default [${items.map((_, i) => name(i)).join(', ')}];\n`;
 }

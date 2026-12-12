@@ -3,13 +3,10 @@ import * as W from '../views/_wiki.js';
 import { sessKey, sessionsOf, lastRecap, recapOf, gameDateText } from '../views/chronologie.js';
 import { sessionDate } from '../views/_wikilib.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'chronologie', title: 'wiki.w.chrono.title', desc: 'wiki.w.chrono.desc', icon: 'calendar', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'chronologie',
-  title: 'wiki.w.chrono.title',
-  desc: 'wiki.w.chrono.desc',
-  icon: 'calendar',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('chronologie') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'chronologie'))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

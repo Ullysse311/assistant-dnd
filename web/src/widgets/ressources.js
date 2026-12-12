@@ -3,13 +3,10 @@
 import { wChar, noChar, loading, resPips, charActions, derive } from '../views/_espace-widgets.js';
 import { stockRowHtml } from '../views/_fiche-rendus.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'ressources', title: 'espace.w.ressources.title', desc: 'espace.w.ressources.desc', icon: 'flame', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'ressources',
-  title: 'espace.w.ressources.title',
-  desc: 'espace.w.ressources.desc',
-  icon: 'flame',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const l = loading(ctx); if (l) return l;

@@ -4,13 +4,10 @@ import * as W from '../views/_wiki.js';
 import { quoteKey, quoteText } from '../views/citations.js';
 import { dayKey } from '../views/_wikilib.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'citations', title: 'wiki.w.quote.title', desc: 'wiki.w.quote.desc', icon: 'wkQuote', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'citations',
-  title: 'wiki.w.quote.title',
-  desc: 'wiki.w.quote.desc',
-  icon: 'wkQuote',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('citations') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'citations'))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

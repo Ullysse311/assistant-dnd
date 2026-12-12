@@ -4,8 +4,10 @@ import { signUp, signOff, isSigned, isFull, signupsOf } from '../views/expeditio
 import { esc } from '../core/util.js';
 
 const key = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'expeditions', title: 'mj.w.expeditions.title', desc: 'mj.w.expeditions.desc', icon: 'mjCompass', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'expeditions', title: 'mj.w.expeditions.title', desc: 'mj.w.expeditions.desc', icon: 'mjCompass', sizes: ['s', 'm', 'l'], size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(key(ctx));

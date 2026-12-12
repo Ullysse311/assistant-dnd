@@ -12,13 +12,10 @@ function pool(ctx) {
   return [...mine.filter((p) => !p.id.startsWith('s-save-') && !p.id.startsWith('s-skill-')), ...common];
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'lexique', title: 'outils.w.lex.title', desc: 'outils.w.lex.desc', icon: 'chat', sizes: ['s', 'm'], size: 's' };
 export default {
-  id: 'lexique',
-  title: 'outils.w.lex.title',
-  desc: 'outils.w.lex.desc',
-  icon: 'chat',
-  sizes: ['s', 'm'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const list = pool(ctx);

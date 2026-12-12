@@ -10,13 +10,10 @@ const nameOf = (ctx, w) => (ctx.lang === 'en' ? w.nameEn || w.name : w.name || w
 /** Nom relié à la règle de l'arme (aperçu au survol, au focus ou à l'appui long ; l'appui ouvre la fiche). */
 const atkName = (ctx, w, html) => { const r = ruleOf(ctx, [w.nameEn, w.name, w.unarmed ? 'Unarmed Strike' : ''], w.unarmed ? ['glossaire', 'action'] : ['equipement', 'objet']); return r ? srdRef(ctx, r.kind, r.id, html, { link: false }) : html; };
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'attaques', title: 'espace.w.attaques.title', desc: 'espace.w.attaques.desc', icon: 'sword', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'attaques',
-  title: 'espace.w.attaques.title',
-  desc: 'espace.w.attaques.desc',
-  icon: 'sword',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const l = loading(ctx); if (l) return l;

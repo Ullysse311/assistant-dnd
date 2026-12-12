@@ -8,13 +8,10 @@ import { noteTitle, extractTags } from '../views/_espace-logic.js';
 const VIS = ['private', 'gm', 'group'];
 const listKey = (ctx) => ctx.path('/entries?type=note&owner=me&limit=6&full=1');
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'notes', title: 'w.notes.title', desc: 'w.notes.desc', icon: 'feather', sizes: ['m', 'l'], size: 'm' };
 export default {
-  id: 'notes',
-  title: 'w.notes.title',
-  desc: 'w.notes.desc',
-  icon: 'feather',
-  sizes: ['m', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const flavor = `theme.${ctx.theme}.notes`;

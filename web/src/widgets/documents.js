@@ -3,8 +3,10 @@ import { isGm, skelLines, assetUrl, viewer, byline } from '../views/_mj.js';
 import { esc } from '../core/util.js';
 
 const pubKey = (ctx) => ctx.path('/entries?type=handout&visibility=group&limit=100&full=1');
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'documents', title: 'mj.w.documents.title', desc: 'mj.w.documents.desc', icon: 'mjLetter', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'documents', title: 'mj.w.documents.title', desc: 'mj.w.documents.desc', icon: 'mjLetter', sizes: ['s', 'm', 'l'], size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, icon } = ctx;
     const q = ctx.use(pubKey(ctx));

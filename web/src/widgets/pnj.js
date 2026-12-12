@@ -2,13 +2,10 @@
 import * as W from '../views/_wiki.js';
 const { attitudeLabel } = W;
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'pnj', title: 'wiki.w.pnj.title', desc: 'wiki.w.pnj.desc', icon: 'user', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'pnj',
-  title: 'wiki.w.pnj.title',
-  desc: 'wiki.w.pnj.desc',
-  icon: 'user',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('wiki') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'wiki', { type: 'npc' }))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

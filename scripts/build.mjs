@@ -67,8 +67,10 @@ function genRegistry(dir) {
     .map((d) => (d.isDirectory() ? (fs.existsSync(path.join(abs, d.name, 'index.js')) ? `./${d.name}/index.js` : null) : d.name.endsWith('.js') && d.name !== 'index.js' ? `./${d.name}` : null))
     .filter(Boolean).sort();
   const items = paths.map((p) => {
-    if (dir !== 'views') return { path: p, lazy: null };
     const file = path.join(abs, p);
+    // 4.0 (poids-2) : un module du tableau de bord qui déclare « export const lazy » (catalogue, cadre) est chargé à la
+    // demande, comme une vue (core/app.js loadWidget)
+    if (dir !== 'views') return { path: p, lazy: lazyMeta(fs.readFileSync(file, 'utf8'), `src/${dir}/${p.slice(2)}`)?.text || null };
     const source = fs.readFileSync(file, 'utf8');
     const found = lazyMeta(source, `src/${dir}/${p.slice(2)}`);
     // 3.0 (UX13) : écran public (« auth: false ») → socle ; autre écran ordinaire → noyau de campagne
@@ -83,7 +85,7 @@ function genRegistry(dir) {
     const n = items.filter((it) => it.noyau).length;
     if (writeIfChanged(path.join(abs, '_noyau.js'), noyauCode(items))) log(`src/views/_noyau.js : ${n} écran(s) du noyau de campagne`);
   }
-  if (writeIfChanged(path.join(abs, 'index.js'), registryCode(dir, items))) log(`src/${dir}/index.js : ${items.length} entrée(s)${dir === 'views' ? `, dont ${LAZY_FILES.length} à la demande` : ''}`);
+  if (writeIfChanged(path.join(abs, 'index.js'), registryCode(dir, items))) log(`src/${dir}/index.js : ${items.length} entrée(s), dont ${items.filter((it) => it.lazy).length} à la demande`);
   return items.length;
 }
 

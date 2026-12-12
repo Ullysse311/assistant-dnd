@@ -2,13 +2,10 @@
 import * as W from '../views/_wiki.js';
 import { rumorKey, rumorStatus } from '../views/rumeurs.js';
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'rumeurs', title: 'wiki.w.rumor.title', desc: 'wiki.w.rumor.desc', icon: 'chat', sizes: ['s', 'm', 'l'], size: 'm' };
 export default {
-  id: 'rumeurs',
-  title: 'wiki.w.rumor.title',
-  desc: 'wiki.w.rumor.desc',
-  icon: 'chat',
-  sizes: ['s', 'm', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const tools = W.hasView('rumeurs') ? `<a class="btn ghost sm" href="${esc(W.viewHref(ctx, 'rumeurs'))}">${th('wiki.w.seeAll')}${icon('chev')}</a>` : '';

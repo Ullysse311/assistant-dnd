@@ -4,13 +4,10 @@ import * as S from '../views/_soiree.js';
 import { allies, synergyBlock } from './synergies.js';
 import { horsSous, horsBouton, horsEditBouton, xpBouton } from '../views/_table-joueurs.js'; // 4.0 (table-joueurs) : personnages hors Grimoire
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'groupe', title: 'soiree.w.groupe.title', desc: 'soiree.w.groupe.desc', icon: 'users', sizes: ['m', 'l'], size: 'm' };
 export default {
-  id: 'groupe',
-  title: 'soiree.w.groupe.title',
-  desc: 'soiree.w.groupe.desc',
-  icon: 'users',
-  sizes: ['m', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
     const chars = S.useChars(ctx);

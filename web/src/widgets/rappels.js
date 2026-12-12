@@ -5,13 +5,10 @@ import { dueState } from '../views/_espace-logic.js';
 
 const listKey = (ctx) => ctx.path('/entries?type=reminder&owner=me&limit=100');
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'rappels', title: 'espace.w.rappels.title', desc: 'espace.w.rappels.desc', icon: 'bell', sizes: ['s', 'm', 'l'], size: 's' };
 export default {
-  id: 'rappels',
-  title: 'espace.w.rappels.title',
-  desc: 'espace.w.rappels.desc',
-  icon: 'bell',
-  sizes: ['s', 'm', 'l'],
-  size: 's',
+  ...lazy,
   render(ctx) {
     const { th, esc, icon } = ctx;
     const q = ctx.use(listKey(ctx));

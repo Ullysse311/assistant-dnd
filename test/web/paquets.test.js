@@ -199,7 +199,9 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
       const rel = path.relative(dist, path.resolve(ROOT, k)).split(path.sep).join('/');
       if (b.noyau.includes(rel)) for (const input of Object.keys(v.inputs)) noyau.add(input.replace(/^.*web\/src\//, ''));
     }
-    for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'views/campaigns.js', 'widgets/des.js']) assert.ok(noyau.has(f), `dans le noyau : ${f}`);
+    for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'views/campaigns.js', 'widgets/index.js', 'views/_fiche-parcours.js', 'views/_carte-moteur-pont.js']) assert.ok(noyau.has(f), `dans le noyau : ${f}`);
+    // 4.0 (poids-2) : modules du tableau de bord, parcours de la fiche, moteur et éditeur des cartes : à la demande
+    for (const f of ['widgets/des.js', 'widgets/carte.js', 'views/_g1-flows.js', 'views/_espace-flows.js', 'views/_carte-render.js', 'views/_carte-edit.js']) assert.ok(!noyau.has(f) && !socle.has(f), `à la demande : ${f}`);
     for (const f of b.files) assert.ok(fs.existsSync(path.join(dist, f)), `fichier listé absent : ${f}`);
     for (const f of [...b.textes.fr, ...b.textes.en]) assert.ok(fs.existsSync(path.join(dist, f)), `textes absents : ${f}`);
     assert.ok(b.files.includes('app.js') && b.files.includes('app.css'));

@@ -36,13 +36,10 @@ export function synergyBlock(ctx, list, { max = 6 } = {}) {
   return `<div class="so-synblock" data-key="syn"><h3 class="so-h3">${icon('spark')}${th('soiree.syn.forMe', { name: me.name })}</h3>${items}${miss}<p class="xsmall muted">${th('soiree.syn.hint')}</p></div>`;
 }
 
+// 4.0 (poids-2) : module chargé à la demande ; ce qui suit suffit au catalogue et au cadre avant son chargement
+export const lazy = { id: 'synergies', title: 'soiree.w.syn.title', desc: 'soiree.w.syn.desc', icon: 'spark', sizes: ['m', 'l'], size: 'm' };
 export default {
-  id: 'synergies',
-  title: 'soiree.w.syn.title',
-  desc: 'soiree.w.syn.desc',
-  icon: 'spark',
-  sizes: ['m', 'l'],
-  size: 'm',
+  ...lazy,
   render(ctx) {
     const { th, esc } = ctx;
     const chars = S.useChars(ctx);
