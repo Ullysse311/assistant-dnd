@@ -3,6 +3,7 @@
 // - classes et niveaux d'« À la table » (core/coquille-table-regles.js classesDe) ;
 // - fiche au PC en bande et deux colonnes (core/mise-en-page.js, aussi test/web/mise-en-page.test.js) ;
 // - textes FR et EN à parité (web/src/i18n/parts/premium-finitions.js).
+// Cartes : test/web/premium-finitions-cartes.test.js (sans document simulé).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
