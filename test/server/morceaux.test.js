@@ -197,6 +197,9 @@ test('écran de table : la lettre se montre recollée avec les seuls morceaux do
   rv = await show();
   assert.equal(rv.body, 'Rendez-vous au moulin\n\n…\n\nquand sonnent les cloches.');
   assert.notEqual(rv.revealedAt, avant, 'chaque morceau donné rejoue la révélation');
+  // 4.0 (immersion-scenes) : les morceaux un par un (pas encore donné : null) et le dernier donné, pour la lettre qui se
+  // recolle à l'écran
+  assert.deepEqual(rv.morceaux, { n: 3, parts: ['Rendez-vous au moulin', null, 'quand sonnent les cloches.'], last: 2 });
   assert.ok(!JSON.stringify(rv).includes(CANARI), 'le morceau donné à un seul joueur ne passe pas à l’écran');
 });
 

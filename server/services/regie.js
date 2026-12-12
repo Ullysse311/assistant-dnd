@@ -11,18 +11,28 @@
 // - Ce qui réagit tout seul écoute les publications du hub (hub.onPublish) sans toucher aux services du combat ni des
 //   soirées : début et fin d'un combat (ambiance de combat, MJ11), PV du groupe et du boss (tension, VP35), soirée
 //   lancée (ouverture, VP25 ; ambiance d'ouverture), niveau gagné (ponctuation sonore à l'écran de table).
+// - 4.0 (immersion-scenes) : scène illustrée. La scène en cours d'un plan de séance, avec son image (fichier de la
+//   campagne attaché à la scène, sinon portrait publié de son lieu), se montre plein écran à l'écran de table : d'un
+//   geste du MJ (« Montrer la scène »), ou dès qu'elle commence si la campagne le veut (settings.immersion.autoScene).
+//   Une fois montrée, elle devient la « Scène en cours » des téléphones (GET …/regie/scene : titre montré à la table et
+//   image, jamais le titre ni les notes du MJ), jusqu'à la scène suivante ; « Revenir à la carte » la retire de l'écran
+//   seulement. Avis `{ kind: 'tv', action: 'scene' }` aux membres (ils relisent avec leurs droits).
 import { now, addSeconds } from '../lib/ids.js';
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson } from '../db/index.js';
 import { lireEtat, ecrireEtat } from '../lib/taches.js';
 import { canReadEntry } from '../lib/perms.js';
 import { isArchived } from '../lib/archived.js';
+import { moduleOn, assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
 import * as ambiance from './ambiance.js';
 import {
   emptyRegie, cleanRegie, queueOp, cleanLine, cleanLevel, isEntryId, tensionRaw, nextTension, autoDecision, openingFresh, prologueText,
   REGIE, SHOTS, CAMERA_MODES, SHOW_TYPES, VOICE_HZ,
 } from '../../shared/cinema.js';
+import { cleanPlan } from '../../shared/scenes.js';
+import { immersionDe } from '../../shared/immersion.js';
+import { isVoiceAsset } from '../../shared/notesvocales.js';
 
 const SCOPE = 'regie';
 const mustGm = (actor) => { if (!actor?.isGm) throw forbidden('Réservé au MJ.'); };
@@ -109,6 +119,7 @@ export function view(ctx, actor) {
     ambiance: { current: amb.current ? refView(ctx, actor, amb.current) : null, auto: amb.auto ? { reason: amb.auto.reason, at: amb.auto.at } : null, tension: tensionNow(ctx, actor.campaignId) },
     session: ses ? { id: ses.id, title: ses.title } : null,
     screens,
+    scene: sceneGmView(ctx, actor, ses), // 4.0 (immersion-scenes)
     now: now(),
   };
 }
@@ -149,14 +160,16 @@ function checkItem(ctx, actor, item) {
   if (item.kind === 'npc' && item.ref) npcRow(ctx, actor, item.ref);
 }
 
-export const ACTIONS = ['black', 'timer', 'camera', 'npc', 'quiet', 'show', 'hide', 'queue', 'next', 'auto', 'opening', 'credits'];
+export const ACTIONS = ['black', 'timer', 'camera', 'npc', 'quiet', 'show', 'hide', 'queue', 'next', 'auto', 'opening', 'credits', 'scene'];
 /**
  * Geste du MJ sur la régie : { action, … }.
  * - black { on } : écran noir ; timer { minutes, label } (minutes 0 : arrêter) ; camera { mode?, shot?, relief? } ;
  * - npc { entryId? (PNJ publié), name? (sinon), line } : le PNJ parle ; quiet : il se tait ;
  * - show { entryId } : fiche publiée montrée en grand ; hide : retirée ;
  * - queue { op: add|remove|move|clear, item?, id?, dir? } ; next { id? } : montrer l'élément (le premier sinon) ;
- * - auto { ambiance?, tension?, voice? } ; opening : rejouer l'ouverture de la soirée en cours ; credits : rejouer le générique.
+ * - auto { ambiance?, tension?, voice? } ; opening : rejouer l'ouverture de la soirée en cours ; credits : rejouer le générique ;
+ * - scene { plan?, scene?, on? } (4.0, immersion-scenes) : montrer plein écran la scène illustrée en cours (celle du plan
+ *   donné, sinon du dernier plan en cours) ; on: false : revenir à la carte (elle reste la scène en cours des joueurs).
  * @param {any} ctx @param {any} actor @param {any} [body]
  */
 export function command(ctx, actor, body = {}) {
@@ -217,9 +230,12 @@ export function command(ctx, actor, body = {}) {
       break;
     }
     case 'credits': s = { ...s, credits: { at: now() } }; break;
+    case 'scene': s = sceneCommand(ctx, actor, s, b); break;
     default: break;
   }
+  const before = stateOf(ctx, cid).scene;
   save(ctx, cid, s);
+  if (JSON.stringify(before) !== JSON.stringify(s.scene || null)) publishScene(ctx, cid);
   return view(ctx, actor);
 }
 
@@ -323,6 +339,166 @@ export function opening(ctx, actor) {
   return { opening: openingView(ctx, cid, stateOf(ctx, cid), ses ? { id: ses.id, title: ses.title } : null, url) };
 }
 
+// ------------------------------------------------------------ scène illustrée (4.0, immersion-scenes)
+const IMAGE_RE = /^image\/(png|jpeg|webp|gif|avif)$/;
+const publishScene = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'tv', action: 'scene' }, (a) => !a.display);
+const settingsOf = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings);
+/** Plan de séance de la campagne (sans contrôle de lecteur : le serveur seul s'en sert ici), data normalisée. */
+function planOf(ctx, cid, id) {
+  const r = rowOf(ctx, id);
+  if (!r || r.type !== 'plan' || r.deleted_at || r.campaign_id !== cid) return null;
+  return { row: r, data: cleanPlan(parseJson(r.data)) };
+}
+/** Plan lisible par ce MJ : le sien, ou partagé avec tous les MJ (même règle que services/scenes.js canReadPlan). */
+function gmPlan(ctx, actor, id) {
+  const p = actor?.isGm ? planOf(ctx, actor.campaignId, id) : null;
+  return p && (p.row.owner_id === actor.userId || p.row.visibility === 'gm') ? p : null;
+}
+/** Dernier plan en cours (lisible par ce MJ) qui a une scène en cours. */
+function livePlan(ctx, actor) {
+  const rows = ctx.db.prepare("SELECT id FROM entries WHERE campaign_id = ? AND type = 'plan' AND deleted_at IS NULL AND json_extract(data, '$.status') = 'live' AND json_extract(data, '$.current') IS NOT NULL ORDER BY updated_at DESC LIMIT 20").all(actor.campaignId);
+  for (const r of rows) { const p = gmPlan(ctx, actor, r.id); if (p?.data.current) return p; }
+  return null;
+}
+/**
+ * Fichier image de la campagne montrable en scène : une image (jamais un PDF, un son ni le fichier d'une note vocale),
+ * jamais l'image d'origine d'une carte sous brouillard (les joueurs n'en reçoivent que l'image masquée).
+ */
+export function sceneImageRow(ctx, cid, id) {
+  if (!isEntryId(id)) return null;
+  const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(id, cid);
+  if (!a || !IMAGE_RE.test(a.mime) || isVoiceAsset(a.name)) return null;
+  const fog = ctx.db.prepare("SELECT 1 FROM entries WHERE campaign_id = ? AND type = 'map' AND deleted_at IS NULL AND json_extract(data, '$.fog.on') = 1 AND (json_extract(data, '$.image') = ? OR json_extract(data, '$.assetId') = ?)").get(cid, id, id);
+  return fog ? null : a;
+}
+/** Lieu publié au groupe d'une scène (ou null). */
+function placeOf(ctx, cid, sc) {
+  const p = sc?.place ? rowOf(ctx, sc.place) : null;
+  return p && !p.deleted_at && p.campaign_id === cid && p.type === 'place' && p.visibility === 'group' ? p : null;
+}
+/** Image d'une scène : la sienne, sinon le portrait publié de son lieu publié. { asset, from: 'scene'|'place' } ou null. */
+function illustration(ctx, cid, sc) {
+  if (!sc) return null;
+  if (sc.image && sceneImageRow(ctx, cid, sc.image)) return { asset: sc.image, from: 'scene' };
+  const p = placeOf(ctx, cid, sc);
+  const pid = p ? parseJson(p.data).portrait : null;
+  if (typeof pid === 'string' && sceneImageRow(ctx, cid, pid) && ctx.db.prepare("SELECT 1 FROM assets WHERE id = ? AND visibility = 'group'").get(pid)) return { asset: pid, from: 'place' };
+  return null;
+}
+/** Titre montré à la table : celui choisi pour la table, sinon le titre du lieu publié ; jamais le titre du MJ. */
+const tableTitle = (ctx, cid, sc) => sc.caption || placeOf(ctx, cid, sc)?.title || '';
+/** Soirée en cours (début), pour oublier une scène montrée lors d'une soirée d'avant. */
+function sessionStart(ctx, cid) {
+  const ses = liveSession(ctx, cid);
+  return ses ? { startedAt: parseJson(ses.data).startedAt || ses.created_at } : null;
+}
+/**
+ * Scène illustrée montrée, vue du serveur : { shown, plan, scene, asset, title } ou null quand elle ne se montre plus
+ * (module « scenes » éteint, plan supprimé ou clos, scène plus en cours, plus d'image, montrée avant la soirée en cours).
+ */
+function sceneNow(ctx, cid, session) {
+  const sh = stateOf(ctx, cid).scene;
+  if (!sh || !moduleOn(ctx, cid, 'scenes')) return null;
+  if (session?.startedAt && sh.at < session.startedAt) return null;
+  const p = planOf(ctx, cid, sh.plan);
+  if (!p || p.data.status !== 'live' || p.data.current !== sh.id) return null;
+  const sc = p.data.scenes.find((x) => x.id === sh.id);
+  const ill = sc?.status === 'live' ? illustration(ctx, cid, sc) : null;
+  if (!ill) return null;
+  return { shown: sh, plan: p, scene: sc, asset: ill.asset, from: ill.from, title: tableTitle(ctx, cid, sc) };
+}
+const memberImage = (cid, at) => `/api/campaigns/${encodeURIComponent(cid)}/regie/scene/image?k=${encodeURIComponent(at)}`;
+/** Ce que voit le MJ dans la régie : scène montrée, scène en cours candidate (illustrée ?), réglages de la campagne. */
+function sceneGmView(ctx, actor, ses) {
+  const cid = actor.campaignId;
+  const on = moduleOn(ctx, cid, 'scenes');
+  const cur = on ? sceneNow(ctx, cid, ses ? { startedAt: parseJson(ses.data).startedAt || ses.created_at } : null) : null;
+  const lp = on ? livePlan(ctx, actor) : null;
+  const sc = lp ? lp.data.scenes.find((x) => x.id === lp.data.current) : null;
+  const ill = sc ? illustration(ctx, cid, sc) : null;
+  return {
+    module: on,
+    settings: immersionDe(settingsOf(ctx, cid)),
+    shown: cur ? { plan: cur.plan.row.id, id: cur.scene.id, title: cur.title, sceneTitle: cur.scene.title, at: cur.shown.at, tv: cur.shown.tv, image: memberImage(cid, cur.shown.at), from: cur.from } : null,
+    candidate: sc ? {
+      plan: lp.row.id, planTitle: lp.row.title, id: sc.id, title: sc.title, caption: tableTitle(ctx, cid, sc), illustrated: !!ill, from: ill?.from || null,
+      shown: !!(cur && cur.shown.tv && cur.plan.row.id === lp.row.id && cur.scene.id === sc.id),
+    } : null,
+  };
+}
+/** Geste « scene » de la régie (voir command). */
+function sceneCommand(ctx, actor, s, b) {
+  if (b.on === false) return s.scene ? { ...s, scene: { ...s.scene, tv: false } } : s;
+  assertModule(ctx, actor, 'scenes');
+  let p = null;
+  if (b.plan !== undefined && b.plan !== null) {
+    p = gmPlan(ctx, actor, b.plan);
+    if (!p) throw notFound('Plan de session introuvable.');
+  } else p = livePlan(ctx, actor);
+  const id = typeof b.scene === 'string' ? b.scene : p?.data.current;
+  const sc = p && id ? p.data.scenes.find((x) => x.id === id) : null;
+  if (!p || !sc || p.data.status !== 'live' || p.data.current !== sc.id || sc.status !== 'live') throw new AppError(409, 'scene_not_live', 'Commence d’abord cette scène dans le plan de session : seule la scène en cours se montre à la table.');
+  if (!illustration(ctx, actor.campaignId, sc)) throw new AppError(409, 'scene_no_image', 'Cette scène n’a pas d’image : ajoute-en une dans le plan de session, ou publie le portrait de son lieu.');
+  return { ...s, scene: { plan: p.row.id, id: sc.id, at: now(), tv: true }, black: false, show: null };
+}
+/**
+ * Un geste de conduite a changé le plan (services/scenes.js, après op ou modification) : une scène qui commence se montre
+ * toute seule si la campagne le veut (MJ de la campagne, scène illustrée) ; sinon la scène montrée d'avant n'est plus
+ * la scène en cours et s'efface (écran et téléphones). Une modification d'une scène montrée (image retirée…) fait relire.
+ * @param {any} ctx @param {any} actor @param {string} planId @param {any} before data du plan avant @param {any} after data après
+ */
+export function sceneChange(ctx, actor, planId, before, after) {
+  const cid = actor.campaignId;
+  const s = stateOf(ctx, cid);
+  const b = cleanPlan(before), a = cleanPlan(after);
+  const started = a.status === 'live' && a.current && a.current !== b.current;
+  if (started) {
+    const sc = a.scenes.find((x) => x.id === a.current);
+    // montrée d'office seulement si la scène a sa propre image (le portrait du lieu, lui, attend « Montrer la scène » :
+    // une table d'avant la 4.0 ne voit rien changer tout seul)
+    const auto = !!actor.isGm && moduleOn(ctx, cid, 'scenes') && immersionDe(settingsOf(ctx, cid)).autoScene && illustration(ctx, cid, sc)?.from === 'scene';
+    if (auto) { save(ctx, cid, { ...s, scene: { plan: planId, id: sc.id, at: now(), tv: true }, show: null }); publishScene(ctx, cid); return; }
+    if (s.scene) { save(ctx, cid, { ...s, scene: null }); publishScene(ctx, cid); }
+    return;
+  }
+  if (!s.scene || s.scene.plan !== planId) return;
+  if (a.current !== s.scene.id || a.status !== 'live') { save(ctx, cid, { ...s, scene: null }); publishScene(ctx, cid); return; }
+  // même scène, autre image ou autre titre : l'écran et les téléphones relisent
+  publishRegie(ctx, cid);
+  publishScene(ctx, cid);
+}
+/**
+ * Scène illustrée pour l'écran de table : { key, at, tv, title, image, kb } ou null. Le titre est celui montré à la table
+ * (jamais celui du MJ), l'image passe par la route de l'écran ; aucun identifiant de plan ni de compte.
+ * @param {any} ctx @param {any} actor acteur de l'écran @param {(id: string) => string} assetUrl @param {any} session
+ */
+export function sceneForDisplay(ctx, actor, assetUrl, session) {
+  const n = sceneNow(ctx, actor.campaignId, session);
+  if (!n) return null;
+  return { key: `${n.scene.id}:${n.shown.at}`, at: n.shown.at, tv: n.shown.tv, title: n.title, image: assetUrl(n.asset), mouvement: immersionDe(settingsOf(ctx, actor.campaignId)).tvMouvement };
+}
+/**
+ * « Scène en cours » d'un membre (joueur, MJ, invité) : la scène illustrée montrée à la table pendant la soirée en cours,
+ * { scene: { key, at, tv, title, image } | null } ; l'image passe par GET …/regie/scene/image.
+ * @param {any} ctx @param {any} actor
+ */
+export function sceneForMember(ctx, actor) {
+  const cid = actor.campaignId;
+  const n = sceneNow(ctx, cid, sessionStart(ctx, cid));
+  return { scene: n ? { key: `${n.scene.id}:${n.shown.at}`, at: n.shown.at, tv: n.shown.tv, title: n.title, image: memberImage(cid, n.shown.at) } : null };
+}
+/**
+ * Image de la scène montrée, pour un membre : seulement tant qu'elle est montrée (sinon introuvable).
+ * @param {any} ctx @param {any} actor
+ */
+export function sceneImage(ctx, actor) {
+  const cid = actor.campaignId;
+  const n = sceneNow(ctx, cid, sessionStart(ctx, cid));
+  const a = n ? sceneImageRow(ctx, cid, n.asset) : null;
+  if (!a) throw notFound('Aucune scène montrée.');
+  return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
+}
+
 // ------------------------------------------------------------ ce qui réagit tout seul
 /** Mémoire du combat suivi par campagne (en mémoire seulement : un redémarrage repart du calme). */
 const combats = (ctx) => { if (!ctx.regieCombat) ctx.regieCombat = new Map(); return ctx.regieCombat; };
@@ -385,7 +561,8 @@ function onSession(ctx, cid, id) {
   const s = stateOf(ctx, cid);
   if (s.opening?.sessionId === r.id) return;
   // une nouvelle soirée : ouverture sur tous les écrans (VP25), écran noir levé, minuteur et PNJ d'avant oubliés
-  save(ctx, cid, { ...s, opening: { sessionId: r.id, at: now(), place: null }, black: false, npc: null, timer: null, show: null, camera: { ...s.camera, mode: 'auto' } });
+  save(ctx, cid, { ...s, opening: { sessionId: r.id, at: now(), place: null }, black: false, npc: null, timer: null, show: null, scene: null, camera: { ...s.camera, mode: 'auto' } });
+  if (s.scene) publishScene(ctx, cid);
   const d = autoDecision({ event: 'opening', auto: s.auto.ambiance, current: ambiance.currentOf(ctx, cid).current, opening: ambiance.triggered(ctx, cid, 'opening') });
   if (d) ambiance.autoPlay(ctx, cid, d);
 }

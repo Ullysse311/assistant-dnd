@@ -210,8 +210,9 @@ export const DOMAINES = {
       morceaux: ['pourEcran', 'retirer'],
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
       followers: ['blockOf', 'combatView', 'combatant', 'fromCombat', 'outOfFight', 'packingSummary', 'remove', 'reportLines'],
-      // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique)
-      regie: ['forDisplay', 'shownForDisplay'],
+      // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique) ; 4.0
+      // (immersion-scenes) : scène illustrée montrée plein écran et son image
+      regie: ['forDisplay', 'sceneForDisplay', 'shownForDisplay'],
       // écran de table
       scenes: ['tvShown'],
       // achats d'un intermède (personnage/downtime)

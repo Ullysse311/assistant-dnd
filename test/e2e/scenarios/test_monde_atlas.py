@@ -435,12 +435,11 @@ def t_lettre(b):
             assert 'when the bells ring twice.' in pj.inner_text('.mx-lettre')
             shot(pj, 'monde-atlas-lettre-390')
             shot(pn, 'monde-atlas-lettre-mj-1366')
-            # écran de table : grand moment de révélation (compteur commun), puis la lettre recollée avec le seul morceau commun
-            tv.wait_for_selector('.cin-tv-m[data-cin-moment="reveal"]', timeout=12000)
-            assert 'A torn letter' in tv.inner_text('.cin-tv-m[data-cin-moment="reveal"]')
+            # écran de table : la lettre recollée avec le seul morceau commun. 4.0 (immersion-scenes) : elle arrive en grand,
+            # posée sur la table (plus de parchemin par-dessus), avec la place des morceaux qui manquent
+            tv.wait_for_selector('.tv-rev .dg-doc .dg-morceaux', timeout=12000); settle(tv, 1200)
+            assert tv.locator('.tv-rev .dg-morceau.dg-manque').count() >= 1
             shot(tv, 'monde-atlas-lettre-tv-revelation-1920')
-            tv.click('.cin-tv-m[data-cin-moment="reveal"]')
-            tv.wait_for_selector('.tv-rev .tv-revt', timeout=8000); settle(tv, 600)
             txt = tv.inner_text('.tv-rev')
             assert 'A torn letter' in txt and 'when the bells ring twice.' in txt, txt
             assert 'Meet me at the old mill' not in txt and CANARI_MX not in tv.content()

@@ -18,6 +18,7 @@ import { moduleOn } from '../core/modules.js'; // 3.0 (lot 4, MJ11) : ambiance d
 import { carriedBlock, logbookKey, refreshLogbook } from './_carnet-bord.js'; // 3.2 (lot 10, MJ7) : carnet de bord
 import { draftButton } from './_brouillon.js'; // 3.2 (lot 10, MJ3) : brouillon de session avec Claude
 import { parseMusicLink, musicLink } from '../../../shared/musique.js'; // 4.0 (musique) : musique d'une scène
+import { illustrationField, wireIllustration } from './_scene-illustration.js'; // 4.0 (immersion-scenes) : scène illustrée
 
 const TABS = [['plans', 'scn.tab.plans', 'mjChecklist'], ['live', 'scn.tab.live', 'flame'], ['clues', 'scn.tab.clues', 'search']];
 const tabOf = (ctx) => (ctx.route.id === 'live' || ctx.route.id === 'clues' ? ctx.route.id : ctx.route.id ? 'plan' : 'plans');
@@ -160,7 +161,7 @@ function cluesPage(ctx) {
 
 // ------------------------------------------------------------ éditeurs
 /** Données d'entrée d'une scène (identifiants seulement) à partir de la scène lue. */
-const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes, ambiance: s.ambiance?.id || null, music: s.music || null });
+const rawScene = (s) => ({ id: s.id, title: s.title, hook: s.hook, place: s.place?.id || null, npcs: s.npcs.map((r) => r.id), encounters: s.encounters.map((r) => r.id), handouts: s.handouts.map((r) => r.id), clues: s.clues.map((r) => r.id), notes: s.notes, minutes: s.minutes, ambiance: s.ambiance?.id || null, music: s.music || null, image: s.image || null, caption: s.caption || '' });
 const curPlan = (ctx) => ctx.store.get(planKey(ctx, ctx.route.id));
 async function savePlan(ctx, plan, body) {
   try {
@@ -274,6 +275,7 @@ async function sceneEditor(ctx, plan, scene = null) {
     ${pickerHtml(ctx, 'clues', 'scn.f.clues', lists.clues, s.clues, { create: true })}
     ${lists.ambiances.length ? `<div class="field"><label for="sc-f-amb">${th('cin.amb.scene')}</label><select id="sc-f-amb" name="ambiance"><option value="">${th('cin.amb.sceneNone')}</option>${lists.ambiances.map((a) => `<option value="${esc(a.id)}"${s.ambiance?.id === a.id ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><span class="hint">${th('cin.amb.sceneHint')}</span></div>` : ''}
     ${lists.musique ? musicField(ctx, s, lists.musique) : ''}
+    ${illustrationField(ctx, s)}
     <div class="field"><label for="sc-f-min">${th('scn.f.minutes')}</label><input id="sc-f-min" name="minutes" type="number" inputmode="numeric" min="0" max="${LIMITS.minutes}" step="5" value="${s.minutes || ''}"></div>
     <div class="field full"><label for="sc-f-notes">${th('scn.f.notes')}</label><textarea id="sc-f-notes" name="notes" rows="5" maxlength="${LIMITS.notes}" placeholder="${th('scn.f.notesPh')}">${esc(s.notes)}</textarea><span class="hint">${th('scn.f.notesHint')}</span></div>
     <div class="form-err" role="alert"></div><button type="submit" hidden></button></form>`;
@@ -283,6 +285,7 @@ async function sceneEditor(ctx, plan, scene = null) {
   });
   const f = sh.el.querySelector('form');
   const read = wirePickers(ctx, f, lists);
+  const ill = wireIllustration(ctx, f, s); // 4.0 (immersion-scenes)
   f.querySelector('[data-mu-pl]')?.addEventListener('click', (ev) => { const i = f.querySelector('[name="music"]'); if (i) { i.value = ev.currentTarget.dataset.muPl; i.focus(); } });
   setTimeout(() => f.querySelector('[name="title"]')?.focus(), 40);
   const ok = sh.el.querySelector('[data-ok]');
@@ -298,6 +301,7 @@ async function sceneEditor(ctx, plan, scene = null) {
     // 4.0 (musique) : lien Spotify ou YouTube de la scène
     const mu = readMusic(f, scene);
     if (mu === false) { err.textContent = ctx.t('mu.scene.bad'); return; }
+    if (ill.busy()) { err.textContent = ctx.t('imm.ed.wait'); return; }
     ok.disabled = true;
     try {
       const cur = ctx.store.get(planKey(ctx, plan.id)) || plan;
@@ -305,7 +309,7 @@ async function sceneEditor(ctx, plan, scene = null) {
       const ids = (k) => read(k).map((x) => x.id).filter(Boolean);
       const next = { ...(scene ? { id: scene.id } : {}), title, hook: f.querySelector('[name="hook"]').value, place: ids('place')[0] || null, npcs: ids('npcs'), encounters: ids('encounters'), handouts: ids('handouts'), clues: clueIds, notes: f.querySelector('[name="notes"]').value, minutes: Number(f.querySelector('[name="minutes"]').value) || 0,
         ambiance: f.querySelector('[name="ambiance"]') ? f.querySelector('[name="ambiance"]').value || null : scene?.ambiance?.id || null,
-        music: mu };
+        music: mu, ...ill() };
       const scenes = scene ? cur.scenes.map((x) => (x.id === scene.id ? next : rawScene(x))) : [...cur.scenes.map(rawScene), next];
       await savePlan(ctx, cur, { scenes });
       sh.close(true);

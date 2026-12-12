@@ -277,7 +277,7 @@ export function repondre(ctx, actor, id, { reponse } = {}) {
  * telle quelle, sa question ; sa récompense de même).
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {any} r ligne de l'entrée révélée (déjà lisible par le groupe)
- * @returns {{ id: string, title: string, body: string, assetId: string|null }|null}
+ * @returns {{ id: string, title: string, body: string, assetId: string|null, morceaux?: { n: number, parts: (string|null)[], last: number } }|null}
  */
 export function pourEcran(ctx, r) {
   const d = parseJson(r?.data) || {};
@@ -292,12 +292,18 @@ export function pourEcran(ctx, r) {
   const par = new Map(ps.map((p) => [parseJson(p.data)?.piece?.i, p]));
   const n = Math.max(Number(dd.pieces.n) || 0, ps.length);
   const parts = [];
+  // 4.0 (immersion-scenes) : les morceaux un par un (texte, ou null pour un morceau pas encore donné) et le dernier
+  // donné, pour que l'écran de table montre la lettre qui se recolle (views/_document-grand.js)
+  const morceaux = [];
+  let last = -1, lastAt = '';
   for (let i = 0; i < n; i++) {
     const p = par.get(i);
     const t = p ? String(p.body || '').trim() : '…';
     if (t && !(t === '…' && parts[parts.length - 1] === '…')) parts.push(t);
+    morceaux.push(p ? String(p.body || '').trim().slice(0, 2000) : null);
+    if (p && String(p.revealed_at || '') > lastAt) { lastAt = String(p.revealed_at || ''); last = i; }
   }
-  return { id: doc.id, title: doc.title, body: parts.join('\n\n'), assetId: null };
+  return { id: doc.id, title: doc.title, body: parts.join('\n\n'), assetId: null, morceaux: { n, parts: morceaux, last } };
 }
 
 // ------------------------------------------------------------ corbeille

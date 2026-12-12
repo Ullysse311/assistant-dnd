@@ -12,7 +12,10 @@
 //     un joueur, un invité, un ancien MJ redevenu joueur et l'écran de table n'en voient rien ;
 //   - seul l'auteur change la visibilité et supprime le plan (corbeille des entrées) ;
 //   - montrer un lieu ou un PNJ sur l'écran de table : MJ de la campagne, fiche déjà publiée au groupe ;
-//   - module « scenes » (A14) : éteint, tout est refusé (403 module_off) et l'écran de table n'affiche plus rien.
+//   - module « scenes » (A14) : éteint, tout est refusé (403 module_off) et l'écran de table n'affiche plus rien ;
+//   - 4.0 (immersion-scenes) : l'image d'une scène est un fichier image de la campagne que le MJ peut lire (jamais un
+//     son, une note vocale ni l'image d'origine d'une carte sous brouillard) ; elle ne sort vers la table qu'une fois la
+//     scène montrée (services/regie.js).
 import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { now } from '../lib/ids.js';
 import { parseJson, toJson } from '../db/index.js';
@@ -21,7 +24,7 @@ import { assertModule, moduleOn } from '../lib/modules.js';
 import { str, oneOf } from '../lib/validate.js';
 import * as entries from './entries.js';
 import { excerptOf } from '../../shared/excerpt.js';
-import { onSceneStart } from './regie.js';
+import { onSceneStart, sceneChange, sceneImageRow } from './regie.js'; // 4.0 (immersion-scenes) : scène illustrée
 import { sceneCommence } from './musique.js'; // 4.0 (musique) : la musique d'une scène suit, si le MJ l'a voulu
 import {
   cleanPlan, mergeEdit, applyOp, slipPlan, totals, spentNow, unplayed, linksOf, allLinks, cluePlaces, foundClues, placeClue,
@@ -123,6 +126,7 @@ export function view(ctx, actor, row) {
       ...s, spentNow: spentNow(s, t), place: s.place ? R(s.place) : null,
       npcs: s.npcs.map(R), encounters: s.encounters.map(R), handouts: s.handouts.map(R), clues: s.clues.map(R),
       ambiance: s.ambiance ? R(s.ambiance) : null, // 3.0 (lot 4, MJ11)
+      imageOk: s.image ? !!sceneImageRow(ctx, row.campaign_id, s.image) : false, // 4.0 (immersion-scenes)
     })),
     clues: d.clues.map(R),
     found: d.found,
@@ -208,6 +212,13 @@ function editedData(ctx, actor, prev, input) {
     if (!sc.ambiance || had.has(sc.ambiance)) continue;
     const r = rowOf(ctx, sc.ambiance);
     if (!r || r.deleted_at || r.campaign_id !== actor.campaignId || r.type !== 'ambiance' || !canReadEntry(ctx, actor, r)) throw bad('Ambiance introuvable : choisis une ambiance de la campagne.', 'bad_link', { id: sc.ambiance });
+  }
+  // 4.0 (immersion-scenes) : image nouvellement attachée à une scène, un fichier image de la campagne lisible par l'auteur
+  const pics = new Set(prev.scenes.map((x) => x.image).filter(Boolean));
+  for (const sc of next.scenes) {
+    if (!sc.image || pics.has(sc.image)) continue;
+    const a = sceneImageRow(ctx, actor.campaignId, sc.image);
+    if (!a || !(a.owner_id === actor.userId || a.visibility === 'group' || a.visibility === 'gm')) throw bad('Image introuvable : choisis une image (PNG, JPEG, WebP, GIF ou AVIF) envoyée dans la campagne.', 'bad_image', { id: sc.image });
   }
   return next;
 }
@@ -375,7 +386,9 @@ export function save(ctx, actor, id, input = {}) {
   if (input.sessionId !== undefined) data.sessionId = checkSession(ctx, actor, input.sessionId, data.expeditionId);
   // le plan reste à portée de qui le modifie : un MJ invité ne le détache pas de sa sortie
   if (!actor.isGm && !leadsExpedition(actor, data.expeditionId)) throw forbidden('Réservé aux MJ de l’expédition.');
-  return view(ctx, actor, write(ctx, row, { title, body, visibility, data: cleanPlan(data) }));
+  const after = write(ctx, row, { title, body, visibility, data: cleanPlan(data) });
+  try { sceneChange(ctx, actor, row.id, prev, dataOf(after)); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
+  return view(ctx, actor, after);
 }
 
 /**
@@ -417,6 +430,8 @@ export function op(ctx, actor, id, { op: name, args } = {}) {
     try { onSceneStart(ctx, actor, nd.scenes.find((x) => x.id === nd.current)); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
     try { sceneCommence(ctx, actor, nd.scenes.find((x) => x.id === nd.current)); } catch (e) { ctx.log?.warn?.('musique', e?.message || String(e)); }
   }
+  // 4.0 (immersion-scenes) : la scène illustrée suit (montrée dès son début si la campagne le veut, effacée sinon)
+  try { sceneChange(ctx, actor, row.id, prev, nd); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
   return view(ctx, actor, after);
 }
 
@@ -449,6 +464,7 @@ export function slip(ctx, actor, id, input = {}) {
     const t2 = write(ctx, target, { data: r.target });
     out = { source: view(ctx, actor, s2), target: view(ctx, actor, t2), moved: r.moved.length, clues: r.clues.length };
   })();
+  try { sceneChange(ctx, actor, row.id, src, dataOf(rowOf(ctx, row.id))); } catch (e) { ctx.log?.warn?.('régie', e?.message || String(e)); }
   return out;
 }
 

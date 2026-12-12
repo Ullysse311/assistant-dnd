@@ -19,6 +19,7 @@ import { xCardButton } from './_securite.js';
 import { pollSlotHtml, askButton, usePoll, betweenCardHtml, canAskBetween } from './_sondage.js'; // sondage éclair (2.8, J8) ; entre deux soirées (3.2, JO10)
 import { pretiresCardHtml } from './_pretires.js'; // 3.2 (JO8) : personnages prétirés
 import { voiceCardHtml } from './_notes-vocales.js'; // 3.2 (JO9) : notes vocales de session
+import { sceneCardHtml, immersionButton } from './_scene-joueur.js'; // 4.0 (immersion-scenes) : scène en cours, mode immersion
 import { derive } from '../../../shared/rules/character.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th } from '../core/i18n.js';
@@ -131,7 +132,7 @@ function headHtml(ctx, s) {
   const wake = wakeWanted();
   const wakeBtn = wakeSupported() ? `<button type="button" class="chip sv-wake${wake ? ' on' : ''}" data-a="sv-wake" aria-pressed="${wake}" title="${h('soir.mode.wakeHint')}">${icon('sun')}<span>${h('soir.mode.wake')}</span></button>` : '';
   return `<header class="view-h sv-head" data-key="head"><div><h1>${h('soir.mode.title')}</h1><p>${esc(s.title)} · ${h(p ? 'soir.mode.paused' : 'soir.mode.since', { t: ctx.fmtDate(p ? p.at : since, 'time') })}</p></div>
-    <div class="row sv-headtools">${xCardButton(ctx)}${askButton(ctx, { cls: 'btn sm', short: true })}${wakeBtn}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
+    <div class="row sv-headtools">${xCardButton(ctx)}${askButton(ctx, { cls: 'btn sm', short: true })}${wakeBtn}${immersionButton(ctx, { cls: 'btn sm' })}<button type="button" class="btn sm ghost" data-a="sv-mode" data-to="dash">${icon('layout')}<span>${h('soir.mode.toDash')}</span></button></div></header>`;
 }
 
 function partyHtml(ctx, s) {
@@ -198,11 +199,12 @@ export function soireeModeHtml(ctx, s) {
   // deux colonnes sur PC (une seule au téléphone, dans cet ordre)
   // sondage éclair (2.8) : en tête tant qu'il est ouvert, puis son résultat deux minutes
   const poll = pollSlotHtml(ctx, { key: 'sv-poll' });
-  const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
+  const scene = sceneCardHtml(ctx); // 4.0 (immersion-scenes) : la scène que le MJ a montrée à la table
+  const col1 = fighting ? `${join}${poll}${gmHtml(ctx, s, combat)}${bilan}${combatHtml(ctx, combat, char)}${turn}${fx}` : `${join}${poll}${scene}${gmHtml(ctx, s, combat)}${bilan}${feedHtml(ctx, s)}`;
   const clocks = tableClocksHtml(ctx, { key: 'sv-clocks' }) + pendantCardHtml(ctx);
   const whispers = chuchoCardHtml(ctx, s, { key: 'sv-ch' });
   const voices = voiceCardHtml(ctx, { sessionId: s.id }); // 3.2 (JO9) : notes vocales (privées)
-  const col2 = fighting ? `${feedHtml(ctx, s)}${whispers}${voices}${clocks}` : `${turn}${fx}${whispers}${voices}${clocks}`;
+  const col2 = fighting ? `${scene}${feedHtml(ctx, s)}${whispers}${voices}${clocks}` : `${turn}${fx}${whispers}${voices}${clocks}`;
   return `${headHtml(ctx, s)}<div class="sv-mode${fighting ? ' sv-fighting' : ''}" data-key="sv-mode"><div class="sv-col" data-key="sv-col1">${col1}</div><div class="sv-col" data-key="sv-col2">${col2}</div></div>`;
 }
 

@@ -7,7 +7,7 @@
    des joueurs (teinte, cadre, battement) ; bannière du tour ; fin du combat.
 3. Régie (MJ1, VP37) : panneau de l'écran du MJ ; écran noir ; minuteur affiché ; PNJ qui parle (nom saisi, réplique
    tapée, portrait animé par le niveau de la voix, seulement si le MJ le partage) ; file : une fiche pas publiée reste
-   en file (409), une fiche publiée se montre en parchemin ; miniature en direct (l'écran lui-même, dans un cadre).
+   en file (409), une fiche publiée se montre en grand, posée sur la table (4.0, immersion-scenes ; avant : en parchemin) ; miniature en direct (l'écran lui-même, dans un cadre).
 4. Écran d'attente (VP7) et réglages d'ambiance (MJ11) : carte de région et citation du soir ; déclencheur d'une
    ambiance ; trois familles de thèmes à l'écran de table, sans débordement.
 5. Ambiance qui suit la soirée (MJ11) : une ambiance rattachée à une scène (éditeur de scène) part toute seule, en
@@ -334,9 +334,12 @@ def t_regie(b):
         pN.wait_for_selector('.cin-rg-queue li', timeout=6000)
         snap(pN, 'regie_panneau_1366')
         pN.click('.cin-rg-queue li [data-a="rg-next"]')
-        moment(tv, 'reveal')
+        # 4.0 (immersion-scenes) : un PNJ, un lieu ou un document montré arrive en grand, posé sur la table, à la place du
+        # parchemin (une carte révélée garde le sien)
+        tv.wait_for_selector('.tv-rev .dg-doc', timeout=12000)
         tv.wait_for_timeout(1100)
-        assert 'Maîtresse des clés' in tv.inner_text('#cin-tv')
+        assert 'Maîtresse des clés' in tv.inner_text('.tv-rev .dg-doc')
+        assert tv.locator('.cin-tv-m[data-cin-moment="reveal"]').count() == 0
         snap(tv, 'regie_parchemin_1920')
         # miniature en direct : l'écran de table lui-même, dans un cadre
         pN.click('.mj-p-regie [data-a="rg-mini"]')

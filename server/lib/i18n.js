@@ -579,6 +579,12 @@ const EXACT = {
   'Rien à créer ni à ajouter au journal.': 'Nothing to create or to add to the journal.',
   'Tu ne peux pas écrire dans le journal de cette session.': 'You cannot write in this session’s journal.',
   'Cette session est en cours : termine-la d’abord (son résumé remplace le journal).': 'This session is live: end it first (its summary replaces the journal).',
+  // 4.0 (lot E, immersion-scenes) : scène illustrée, réglages d'immersion
+  'Réglages d’immersion invalides.': 'Invalid immersion settings.',
+  'Aucune scène montrée.': 'No scene is being shown.',
+  'Commence d’abord cette scène dans le plan de session : seule la scène en cours se montre à la table.': 'Start this scene in the session plan first: only the current scene can be shown to the table.',
+  'Cette scène n’a pas d’image : ajoute-en une dans le plan de session, ou publie le portrait de son lieu.': 'This scene has no image: add one in the session plan, or publish its place’s portrait.',
+  'Image introuvable : choisis une image (PNG, JPEG, WebP, GIF ou AVIF) envoyée dans la campagne.': 'Image not found: choose an image (PNG, JPEG, WebP, GIF or AVIF) uploaded to the campaign.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

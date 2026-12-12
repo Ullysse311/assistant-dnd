@@ -10,6 +10,7 @@ import { cleanLook, validColor, cleanBox, activeSet } from '../../shared/diceloo
 import { cleanPanneau } from '../../shared/panneau.js';
 import { cleanTopics } from '../../shared/notifs.js'; // 3.2 (UX8) : réglage des notifications par sujet
 import { nettoyerLook } from '../../shared/apparences.js'; // 4.0 (socle-v4) : Réglages → Apparence
+import { cleanImmersionPrefs } from '../../shared/immersion.js'; // 4.0 (immersion-scenes)
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 
@@ -82,6 +83,8 @@ function cleanPrefs(p, patch = {}) {
   if (p.panneau !== undefined) p.panneau = cleanPanneau(p.panneau);
   // 3.2 (lot 10, UX8) : canal de chaque sujet de notification (dans l'appli, par courriel, coupé) : forme fixe
   if (p.notifTopics !== undefined) p.notifTopics = cleanTopics(p.notifTopics);
+  // 4.0 (immersion-scenes) : mouvements de caméra et entrées animées des scènes et documents (forme fixe, oui par défaut)
+  if (p.immersion !== undefined) p.immersion = cleanImmersionPrefs(p.immersion);
   return p;
 }
 export function updateProfile(ctx, userId, input) {

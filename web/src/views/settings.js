@@ -14,6 +14,7 @@ import { signOut, views, app } from '../core/app.js';
 import { play } from '../core/sound.js';
 import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
 import { enableTilt } from '../core/motion-lumiere.js'; // 3.0 (VP17) : lumière qui suit l'inclinaison
+import { immersionReglages } from './_immersion-reglages.js'; // 4.0 (immersion-scenes) : mouvements des scènes et documents
 import { teinteVoulue, setTeinteVoulue, FONDS, fondReglage, setFondReglage, fondLent } from '../core/lumiere.js'; // 3.1 (lot 6, VP12 + VP19)
 import { DEFAULT as CAL_DEFAULT, describe as calDescribe, weekday as calWeekday, addDays, fromMonthDay } from '../../../shared/calendar.js';
 import { copyBtn, skel, loadError, deviceName, mdPrep, b64ToU8, gameDateText, canDictate, richMd } from './_outils.js';
@@ -171,6 +172,7 @@ function apparence(ctx) {
     ${sub(th('outils.dictation'), `${check(ctx, 'dictation', p.dictation, t('outils.dictationOn'), canDictate() ? t('outils.dictationHint') : t('outils.dictationNone'))}`, 'a-dict')}
     ${sub(th('voix.set.title'), `<label class="check"><input type="checkbox" data-a="voix-pref"${p.voiceCommands === true ? ' checked' : ''}><span>${th('voix.set.on')}<small>${th('voix.set.hint')}</small></span></label>${voixEtat(ctx, etatVoix())}`, 'a-voix')}
     ${sub(th('fd.set.motion'), `${seg(ctx, 'motion', [['normal', 'fd.set.motion.normal'], ['reduced', 'fd.set.motion.reduced'], ['none', 'fd.set.motion.none']], ['normal', 'reduced', 'none'].includes(p.motion) ? p.motion : 'normal', 'fd.set.motion')}<p class="hint">${th('fd.set.motionHint')} ${th('mvt.motionHint')}</p>`, 'a-motion')}
+    ${immersionReglages(ctx, sub)}
     ${sub(th('fd.set.ambient'), `<label class="check"><input type="checkbox" data-a="ambient-toggle"${ambient() ? ' checked' : ''}><span>${th('fd.set.ambientOn')}<small>${th('fd.menu.nightHint')}</small></span></label>`, 'a-ambient')}
     ${sub(th('monde.set.light'), `<label class="check"><input type="checkbox" data-a="lm-teinte"${teinteVoulue() ? ' checked' : ''}><span>${th('monde.set.lightOn')}<small>${th('monde.set.lightHint')}</small></span></label>`, 'a-monde')}
     ${sub(th('monde.set.fond'), `${radios(ctx, 'lm-fond', FONDS.map((v) => [v, t('monde.set.fond.' + v)]), fondReglage(), t('monde.set.fond'), 'lm-fond')}<p class="hint">${th('monde.set.fondHint')}${fondLent() && fondReglage() === 'auto' ? ` ${th('monde.set.fondSlow')}` : ''}</p>`, 'a-fond')}

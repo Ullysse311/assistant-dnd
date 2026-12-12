@@ -341,6 +341,17 @@ Quand tu lances depuis l'appli, une petite carte montre tes dés rouler puis le 
 
 (3.0) Quand le MJ lance la session, ton écran montre « Précédemment… » : le résumé publié de la session d'avant, qui défile, puis le lieu de départ quand la première scène commence. Touche l'écran, **Passer** ou **Échap** pour l'écarter ; il ne revient pas sur cet appareil. Quand un combat commence, les bords de l'écran s'assombrissent, un cadre de métal apparaît, l'écran bat deux fois et l'ordre d'initiative arrive ligne à ligne ; tout redevient normal à la fin du combat. Avec les animations réduites (réglages de l'appareil ou **Réglages → Apparence**), rien ne défile ni ne bat : le texte s'affiche d'un coup et la bascule est un simple fondu. Ton téléphone reste muet tant que tu n'actives pas le son de l'appli ; il joue alors un petit accord quand ton personnage gagne un niveau. Sur l'écran de table, le MJ peut aussi faire parler un PNJ, afficher un minuteur ou passer l'écran au noir : rien de ce qui est caché ou privé n'y apparaît.
 
+### Scène en cours et mode immersion
+<!-- aide: immersion -->
+
+(4.0) Quand le MJ montre une scène illustrée à l'écran de table, le mode Soirée affiche la carte **Scène en cours** : son image et le titre que le MJ a choisi pour la table (pastille **À l'écran** tant qu'elle y est). Rien du plan du MJ n'y paraît : ni ses notes, ni le titre de sa scène.
+
+- **Immersion** (en-tête du mode Soirée) : ton téléphone passe en plein écran, sans menus, et reste allumé ; la page passe en nuit pour ne pas éblouir la table (**Jour** la remet, sur cet appareil). De haut en bas : les demandes de jet du MJ, ton tour quand c'est à toi, la scène en cours, puis ta fiche réduite : PV (**Dégâts**, **Soins**, **PV temp.**), états, concentration, emplacements de sorts et ressources du jour.
+- **Ton tour** : quatre pastilles, **Déplacement** (avec ta vitesse), **Action**, **Action bonus** et **Réaction**. Touche celle que tu utilises : elle s'éteint ; ce qui reste allumé, c'est ce qu'il te reste. **Fin de mon tour** passe la main. Hors de ton tour, il reste ta **Réaction**, qui joue et ta place dans l'ordre.
+- **Sortir** : le bouton **Sortir**, **Échap**, ou glisse la poignée du haut vers le bas.
+- **Réglages → Apparence → Immersion** : **Mouvements de caméra sur les scènes** (l'image glisse lentement) et **Entrées animées des documents** (un document se pose, un sceau se brise), sur tes écrans. Avec les animations réduites (ici ou sur l'appareil), tout reste fixe.
+- Tu n'y vois rien de plus qu'ailleurs : mêmes droits et mêmes gestes que dans ton espace et le mode Soirée.
+
 ### Tes dés en 3D, ta signature du critique et le ralenti du soir
 
 - **Dés en 3D** (3.0, **Réglages → Apparence des dés → Faire rouler les dés en 3D**, coché par défaut) : tes dés roulent en volume, rebondissent sur la table et se posent sur le résultat tiré par le serveur ; le même dé roule, à l'identique, chez chacun et sur l'écran de table. La carte du résultat attend que les dés se posent. Sans WebGL 2, sur un appareil que l'appli a mesuré trop lent (**Réessayer la 3D** pour lui laisser une nouvelle chance) ou avec les animations réduites, les dés dessinés les remplacent : l'apparence des dés te dit pourquoi. Tes vrais dés ne roulent jamais à l'écran : ils sont déjà sur la table.

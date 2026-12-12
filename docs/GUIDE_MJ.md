@@ -627,6 +627,18 @@ Dans le panneau **Écran de table**, partie **Dés sur l'écran de table** :
 - **Réglages de l'ambiance** : dans l'écran **Ambiance**, chaque ambiance a **Part toute seule** (non, à l'ouverture de la session, quand un combat commence) et chaque piste de fond la case **Couche « tension »** ; dans l'écran **Scènes**, chaque scène a son **Ambiance de la scène**.
 - **Rien chez les joueurs par défaut** : les téléphones restent muets (le son de l'appli reste coupé tant que le joueur ne l'active pas dans ses réglages) ; seul l'écran de table joue l'ambiance et ses ponctuations.
 
+### Scène illustrée et documents montrés en grand
+<!-- aide: scene-illustree -->
+
+(4.0) Une scène de ton plan peut avoir une image : quand elle commence, l'écran de table la montre en plein écran, avec un lent mouvement de caméra, et le titre que tu as choisi pour la table en bas de l'image.
+
+- **Préparer** : dans **MJ → Scènes**, l'éditeur d'une scène a **Image de la scène** (**Choisir une image** : PNG, JPEG, WebP, GIF ou AVIF ; le fichier reste réservé aux MJ, les joueurs ne le voient qu'une fois la scène montrée) et **Titre montré à la table** (80 caractères ; vide : le nom du lieu de la scène s'il est publié, sinon rien). Le titre de ta scène et tes notes ne sortent jamais. Sans image, le portrait du lieu publié de la scène peut servir d'illustration, mais seulement d'un toucher sur **Montrer la scène**.
+- **À la table** : quand une scène qui a son image commence dans ton plan, elle se montre toute seule (**Montrer la scène dès qu'elle commence**, coché par défaut, dans le bloc **Scène illustrée** du panneau **Régie**). Sinon, **Montrer la scène** (seulement la scène en cours du plan). **Revenir à la carte** la retire de l'écran : elle reste la **Scène en cours** sur les téléphones des joueurs. D'une scène à l'autre, l'image d'avant s'efface en fondu ; une scène suivante sans image laisse l'écran à la carte. Une carte montrée, un combat qui commence ou une fiche révélée après elle passent devant ; la scène revient quand ils s'en vont. La fin de la session l'efface.
+- **Lisible à trois mètres** : le titre est posé en bas de l'image, dans les polices de l'apparence de l'écran ; un voile sombre, calculé sur l'image elle-même, garantit son contraste (AA).
+- **Documents montrés en grand** : un document, un lieu ou un PNJ révélé (ou montré par la régie) arrive à l'écran comme un objet posé sur la table, dans la matière de l'apparence de l'écran : feuille, parchemin, carte punaisée, portrait encadré. Un document long porte un sceau de cire qui se brise **une seule fois**, à sa première ouverture sur cet écran ; un document révélé par morceaux montre les morceaux reçus et la place de ceux qui manquent. Le texte reste du vrai texte : lisible de loin, par un lecteur d'écran, et sélectionnable.
+- **Mouvements à l'écran** (bloc **Scène illustrée**) : décoche-le pour des images fixes et des documents qui apparaissent sans se poser. Les animations réduites de l'appareil de l'écran coupent toujours ces mouvements (image fixe, simple fondu).
+- Les joueurs suivent la scène sur leur téléphone (carte **Scène en cours** et **mode immersion**, voir le guide du joueur).
+
 ### Musique : Spotify et YouTube (4.0)
 <!-- aide: musique settings/musique -->
 
