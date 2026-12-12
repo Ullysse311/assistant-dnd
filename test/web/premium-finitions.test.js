@@ -67,3 +67,26 @@ test('coquille : aucune commande perdue au téléphone (deux actions, la recherc
   // feuille : plus de règle du bandeau dans la barre latérale
   assert.doesNotMatch(lire('web/src/styles/coquille.css'), /#rail\)? \.hud|#rail \.hud/);
 });
+
+test('restes de bordures et règles mortes : retirés sans toucher aux commandes', () => {
+  const composants = lire('web/src/styles/apparences/composants.css');
+  // onglets et sous-navigation : la coquille (#subnav, ancrée sur l'identifiant) décide seule
+  assert.doesNotMatch(composants, /^\.stab[ .:{]/m);
+  assert.doesNotMatch(composants, /^\.subnav \{/m);
+  assert.doesNotMatch(lire('web/src/styles/mouvement.css'), /\.rail-brand/);
+  assert.doesNotMatch(lire('web/src/core/motion-lumiere.js'), /\.rail-brand/);
+  assert.doesNotMatch(lire('web/src/styles/c-fil.css'), /\.rail-s-tout/);
+  for (const f of ['shared/apparences.js', 'web/src/styles/apparences/correspondance.css']) assert.doesNotMatch(lire(f), /--police-(craie|affiche)/, f);
+  // épingle du hub enfoncée : fond doux de l'accent, sans anneau ; options du sondage à la télé : sans bordure de 2 px
+  assert.match(lire('web/src/styles/apparences/ecrans.css'), /\.hub-pin\.on \{ background: var\(--accent-soft\);[^}]*box-shadow: none; \}/);
+  assert.doesNotMatch(lire('web/src/styles/sondage.css'), /2px solid/);
+  // dés et rangées de la fiche : tuiles plates, sans filet ni pointillés
+  assert.doesNotMatch(lire('web/src/styles/heros-des.css'), /dashed/);
+  assert.doesNotMatch(lire('web/src/styles/espace.css'), /\.esp-(skill|feat)[^{]*\{[^}]*border-bottom: 1px/);
+  // l'écran garde la main sur les tuiles : traitements.css n'utilise plus #view qu'à travers :where()
+  const traitements = lire('web/src/styles/apparences/traitements.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  // (seuls des chiffres vedettes gardent #view : aucune règle de fond, de bord ou d'ombre)
+  for (const [, sel, corps] of traitements.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (/(^|[^(])#view/.test(sel)) assert.doesNotMatch(corps, /background|border|box-shadow/, sel.trim());
+  }
+});

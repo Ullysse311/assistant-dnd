@@ -19,7 +19,7 @@
 .hub-n b { font-size: var(--t-m); }
 .hub-subs { padding-left: calc(44px + var(--esp-3)); }
 .hub-pin { position: absolute; top: var(--esp-2); right: var(--esp-2); }
-.hub-pin.on { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.hub-pin.on { background: var(--accent-soft); color: var(--accent-text); }
 /* quatre épingles déjà posées : le bouton reste actif et explique pourquoi (message) */
 .hub-pin[data-full] { opacity: .55; }
 .hub-bar { gap: var(--esp-2); }

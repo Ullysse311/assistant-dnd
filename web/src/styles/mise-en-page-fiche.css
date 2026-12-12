@@ -99,8 +99,9 @@
 
 /* ── caractéristiques : une bande de six, séparées d'un filet ── */
 :root .view-fiche .esp-abils { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; padding: var(--s-3) 0; border-radius: var(--r-4); background: var(--fp-tuile); box-shadow: var(--e-1); }
-:root .view-fiche .esp-abil { gap: var(--s-1); padding: 0 var(--s-1); }
-:root .view-fiche .esp-abil + .esp-abil { border-left: 1px solid var(--line); }
+:root .view-fiche .esp-abil { position: relative; gap: var(--s-1); padding: 0 var(--s-1); }
+/* filet entre deux caractéristiques : un trait posé, pas une bordure (prototype .carac + .carac::before) */
+:root .view-fiche .esp-abil + .esp-abil::before { content: ""; position: absolute; left: 0; top: var(--s-1); bottom: var(--s-1); width: 1px; background: var(--line); }
 :root .view-fiche .esp-abil-b { min-height: 0; align-items: flex-start; padding: var(--s-1) var(--s-2); border: 0; border-radius: var(--r-2); background: none; box-shadow: none; color: var(--text); }
 :root .view-fiche .esp-abil-b:hover { background: var(--surface-2); }
 :root .view-fiche .esp-abil-b small { font-size: var(--t-12); font-weight: 500; letter-spacing: 0; color: var(--text-3); }
@@ -132,7 +133,7 @@
 
 /* ── ressources et emplacements : de petits points (la cible reste grande) ── */
 :root .view-fiche :is(.esp-res, .esp-slotrow) { padding: var(--s-2) 0; }
-:root .view-fiche :is(.esp-res, .esp-slotrow) + :is(.esp-res, .esp-slotrow) { border-top: 1px solid var(--line); }
+:root .view-fiche :is(.esp-res, .esp-slotrow) + :is(.esp-res, .esp-slotrow) { margin-top: var(--s-1); }
 :root .view-fiche :is(.esp-res, .esp-slotrow) b { font-weight: 600; }
 :root .view-fiche .esp-pip-b { width: 28px; height: 32px; }
 :root .view-fiche .esp-pip-b::before { width: 12px; height: 12px; border: 1.5px solid var(--accent-line); }
@@ -205,8 +206,9 @@
   :root .view-fiche .esp-hpblock .esp-hp-n { font-size: var(--t-40); }
   :root .view-fiche .esp-hpform .btn { min-height: 44px; }
   :root .view-fiche .esp-abils { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: var(--s-2); }
-  :root .view-fiche .esp-abil:nth-child(4) { border-left: 0; }
-  :root .view-fiche .esp-abil:nth-child(n+4) { border-top: 1px solid var(--line); padding-top: var(--s-2); }
+  :root .view-fiche .esp-abil:nth-child(4)::before { display: none; }
+  :root .view-fiche .esp-abil:nth-child(n+4) { padding-top: var(--s-2); }
+  :root .view-fiche .esp-abil:nth-child(n+4)::after { content: ""; position: absolute; left: var(--s-2); right: var(--s-2); top: 0; height: 1px; background: var(--line); }
   :root .view-fiche .esp-skill, :root .view-fiche .esp-save { min-height: 44px; }
   :root .view-fiche .esp-pip-b { width: 44px; height: 44px; }
 }

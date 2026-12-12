@@ -13,13 +13,16 @@
 .wk-mtools .wk-sel select { flex: 1 1 auto; max-width: none; }
 .wk-master-l { overflow-y: auto; min-height: 0; margin: 0 -6px; padding: 0 var(--esp-1); scrollbar-width: thin; overscroll-behavior: contain; }
 .wk-mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.wk-mitem { display: flex; align-items: center; gap: var(--esp-2); min-height: 48px; padding: var(--esp-1) var(--esp-2); border-radius: calc(var(--radius) - 2px); color: var(--ink); text-decoration: none; border: 1px solid transparent; }
-.wk-mitem:hover { background: color-mix(in srgb, var(--brand) 8%, transparent); }
-.wk-mitem.on, .wk-mitem[aria-current] { background: color-mix(in srgb, var(--brand) 14%, var(--surface)); border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
-.wk-mitem .wk-portrait { width: 34px; height: 34px; flex: none; }
+/* 4.0 (premium-finitions) : l'index à plat, comme le prototype (.index) : pas de carte autour, rangées sans anneau ;
+   l'entrée ouverte est une tuile levée (surface et élévation --e-1) */
+:root .wk-master.card { padding: 0; border: 0; background: none; box-shadow: none; }
+.wk-mitem { display: flex; align-items: center; gap: var(--s-3); min-height: 48px; padding: 6px var(--s-2); border-radius: var(--r-2); color: var(--text); text-decoration: none; border: 0; }
+.wk-mitem:hover { background: var(--surface-3); }
+.wk-mitem.on, .wk-mitem[aria-current] { background: var(--surface); box-shadow: var(--e-1); }
+.wk-mitem .wk-portrait { width: 32px; height: 32px; flex: none; border-radius: 9px; }
 .wk-mitem-b { display: flex; flex-direction: column; min-width: 0; }
-.wk-mitem-t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wk-mitem-s { font-size: var(--t-s); color: var(--muted); }
+.wk-mitem-t { font-weight: 500; font-size: var(--t-14); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wk-mitem-s { font-size: var(--t-12); color: var(--text-3); }
 .wk-mempty, .wk-mmore { margin: var(--esp-1) var(--esp-1); }
 .wk-detail { min-width: 0; }
 /* l'entrée garde sa colonne d'à-côté seulement quand il reste la place (sinon une seule colonne sous l'en-tête).

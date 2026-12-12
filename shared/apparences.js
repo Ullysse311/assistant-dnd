@@ -415,8 +415,8 @@ export const CORRESPONDANCE = {
   '--radius': 'var(--r-3)', '--pill': 'var(--r-plein)', '--r-pilule': 'var(--r-plein)', '--r-feuille': 'var(--r-5)', '--sheet-radius': 'var(--r-5)',
   '--portrait-radius': 'var(--r-plein)', '--courbe': 'var(--ease)', '--courbe-sortie': 'var(--ease-out)',
   // polices : la sans de l'outil partout, la serif de l'apparence pour le monde (titres de page, citations)
-  '--police-titre': 'var(--sans)', '--police-texte': 'var(--sans)', '--police-chiffres': 'var(--sans)', '--police-craie': 'var(--sans)',
-  '--police-sobre': 'var(--serif)', '--police-affiche': 'var(--serif)', '--titre-graisse': '600', '--titre-approche': '-0.015em',
+  '--police-titre': 'var(--sans)', '--police-texte': 'var(--sans)', '--police-chiffres': 'var(--sans)',
+  '--police-sobre': 'var(--serif)', '--titre-graisse': '600', '--titre-approche': '-0.015em',
   '--font-title': 'var(--sans)', '--title-weight': '600', '--font-body': 'var(--sans)', '--font-num': 'var(--sans)', '--font-sc': 'var(--sans)', '--sc-case': 'none',
   '--font-titre-petit': 'var(--sans)', '--titre-petit-graisse': '600', '--body-size': '16px',
   // espacements (px de la 4.0, sur l'échelle du contrat) et tailles de texte

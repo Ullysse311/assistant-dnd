@@ -137,10 +137,6 @@ dialog.sheet.mvt-flung { transition: transform var(--dur-2) var(--mvt-courbe-ent
 #top::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--edge-h); z-index: 1; pointer-events: none;
   background: radial-gradient(30% 300% at calc(var(--mvt-lx) * 100%) 50%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%);
   mix-blend-mode: soft-light; opacity: .9; }
-.rail-brand .emblem::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(60% 60% at calc(var(--mvt-lx) * 100%) calc(var(--mvt-ly) * 100%), color-mix(in srgb, var(--surface) 55%, transparent), transparent 70%);
-  mix-blend-mode: soft-light; }
-.rail-brand .emblem { position: relative; }
 /* objets rares (data-rarity, Sac) : un reflet d'or qui glisse avec la lumière ; légendaires et artefacts : holographique */
 li[data-rarity] { position: relative; }
 li:is([data-rarity="rare"], [data-rarity="very-rare"])::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
