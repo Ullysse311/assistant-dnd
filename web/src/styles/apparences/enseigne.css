@@ -31,10 +31,10 @@
   --clou-ombre: oklch(.2 .03 60 / .55);
   --lumiere: radial-gradient(120% 50% at 50% -12%, oklch(.98 .04 85 / .55), #0000 70%);
   /* veinage du bois (bruit étiré, calculé une fois par le navigateur) : horizontal pour les barres, vertical pour le rail */
-  --veinage: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='120'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.0035 0.19' numOctaves='3' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  1.5 0 0 0 -.62'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
-  --veinage-v: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='640'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.19 0.0035' numOctaves='3' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  1.5 0 0 0 -.62'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
+  --veinage: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='120'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.0025 0.07' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  .75 0 0 0 -.3'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
+  --veinage-v: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='640'><filter id='v' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.07 0.0025' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 .9  0 0 0 0 .75  .75 0 0 0 -.3'/></filter><rect width='100%25' height='100%25' filter='url(%23v)'/></svg>");
   /* poussière de craie sur l'ardoise (traces d'effacement, très faibles) */
-  --poussiere-craie: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .95  0 0 0 0 1  0 0 0 .9 -.38'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
+  --poussiere-craie: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='g' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 .95  0 0 0 0 1  0 0 0 .45 -.2'/></filter><rect width='100%25' height='100%25' filter='url(%23g)'/></svg>");
   --eclat: oklch(.9 .14 88 / .55);
 }
 [data-apparence="enseigne"][data-mode="nuit"] {
@@ -49,7 +49,7 @@
   --eclat: oklch(.92 .15 88 / .7);
 }
 /* le cadre et les ardoises gardent les couleurs de nuit : les anciens noms (3.x) y suivent les rôles de nuit */
-[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --bg: var(--fond); --surface2: var(--surface-2); --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
   --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque); --bad: var(--danger); --ok: var(--succes);
   --warn: var(--avert); --good: var(--pv); --brand-soft: var(--action-doux); --chip: var(--surface-2); --chip-ink: var(--texte);
@@ -282,7 +282,7 @@
   --action-texte: #d7cdff;
   --focus: #b9a8f0;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"]) :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --fond: #241a13;
   --fond-2: #22170b;
   --surface: #33251b;
@@ -347,7 +347,7 @@
   --laiton-clair: #e8c878;
   --sur-laiton: #1a120c;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="cuivre"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --action: #ecab86;
   --action-survol: #ffbf9a;
   --action-doux: #2e241e;
@@ -356,7 +356,7 @@
   --action-texte: #ffc8a9;
   --focus: #ecab86;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="etain"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --action: #b9c4cf;
   --action-survol: #ccd7e3;
   --action-doux: #252728;
@@ -365,7 +365,7 @@
   --action-texte: #cbd6e1;
   --focus: #b9c4cf;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --action: #7fc8b4;
   --action-survol: #92dcc7;
   --action-doux: #1f2926;
@@ -374,7 +374,7 @@
   --action-texte: #98e2ce;
   --focus: #7fc8b4;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="bouteille"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --action: #8fcf9a;
   --action-survol: #a2e3ad;
   --action-doux: #202921;
@@ -383,7 +383,7 @@
   --action-texte: #a2e3ad;
   --focus: #8fcf9a;
 }
-[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:not([data-mode="nuit"])[data-accent="prunelle"] :is(.top, .tabs, .rail, .so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   --action: #b9a8f0;
   --action-survol: #ccbcff;
   --action-doux: #272530;

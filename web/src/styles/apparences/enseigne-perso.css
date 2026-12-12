@@ -10,6 +10,11 @@
    qui se consume ; mouvement « choppe posée » (le résultat des dés tombe de 8 px et rebondit à peine).
    Couleurs : jetons seulement (enseigne.css). */
 
+[data-apparence="enseigne"] {
+  /* état vide : une chope (masque, couleur des jetons) */
+  --picto-vide: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'><path d='M11 16h21v22a4 4 0 0 1-4 4H15a4 4 0 0 1-4-4z'/><path d='M32 21h4a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4h-4'/><path d='M11 16c-1-4 3-7 7-6 2-3 7-3 9 0 4-1 7 2 5 6'/><path d='M17 22v14M24 22v14'/></svg>");
+}
+
 /* ------------------------------------------------------------ typographie : l'affiche en bois, la craie */
 /* titres de page et noms (le personnage, la campagne) : caractère d'affiche en bois ; jamais le texte ni les boutons */
 [data-apparence="enseigne"] :is(.view-h h1, .couv h1) {
@@ -20,10 +25,10 @@
 [data-apparence="enseigne"] .couv h1 { font-size: var(--t-2xl); }
 @media (min-width: 900px) { [data-apparence="enseigne"] .couv h1 { font-size: var(--t-3xl); } }
 /* titres des ardoises : à la craie (Shantell Sans, informalité et rebond pleins) */
-[data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .wk-colh, .ardoise h2) {
+[data-apparence="enseigne"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .ardoise h2) {
   font-family: var(--police-craie); font-variation-settings: var(--craie-axes); font-weight: 600; letter-spacing: .01em; color: var(--craie);
 }
-[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard .card-h h2, .wk-colh, .ardoise h2) { font-family: var(--police-texte); font-variation-settings: normal; font-weight: 700; }
+[data-apparence="enseigne"][data-ecritures="sobres"] :is(.so-ordercard .card-h h2, .so-live .card-h h2, .wk-colh, .couv-next-k, .ardoise h2) { font-family: var(--police-texte); font-variation-settings: normal; font-weight: 700; }
 /* icônes d'interface au trait épais : lisibles à la chandelle */
 [data-apparence="enseigne"] .ic { stroke-width: 2.3; }
 
@@ -47,14 +52,14 @@
 [data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--lumiere), var(--fond); }
 
 /* ------------------------------------------------------------ ardoises : initiative, quêtes */
-[data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .ardoise) { background: var(--ardoise); color: var(--texte); border-color: var(--ardoise-2); box-shadow: none; }
-[data-apparence="enseigne"]:not([data-matiere="0"]) :is(.so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"] :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) { background: var(--ardoise); color: var(--texte); border-color: var(--ardoise-2); box-shadow: none; }
+[data-apparence="enseigne"]:not([data-matiere="0"]) :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   border: var(--esp-2) solid var(--bois-cadre); border-radius: var(--r-2);
   background: var(--poussiere-craie) padding-box, var(--ardoise) padding-box;
   box-shadow: inset 0 0 0 1px oklch(0 0 0 / .45), inset 0 2px 6px oklch(0 0 0 / .35), var(--elev-1);
 }
 /* quatre clous de laiton aux angles du cadre */
-[data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) :is(.so-ordercard, .wk-col, .ardoise) {
+[data-apparence="enseigne"]:is([data-matiere="2"], [data-matiere="3"]) :is(.so-ordercard, .wk-col, .so-live, .couv-next, .ardoise) {
   background:
     radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) left top / var(--esp-2) var(--esp-2) no-repeat border-box,
     radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 1.4px, var(--laiton) 2px, var(--clou-ombre) 2.7px, #0000 3.2px) right top / var(--esp-2) var(--esp-2) no-repeat border-box,
@@ -65,7 +70,7 @@
 /* sur l'ardoise : des lignes tirées à la craie, pas de cartes */
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard) { background: transparent; border: 0; border-bottom: 1px dashed var(--bord-2); border-radius: 0; box-shadow: none; }
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col) :is(.so-cb, .wk-qcard):last-child { border-bottom: 0; }
-[data-apparence="enseigne"] .so-ordercard .card-h { border-bottom: 2px solid var(--craie-2); padding-bottom: var(--esp-2); }
+[data-apparence="enseigne"] :is(.so-ordercard, .so-live) .card-h { border-bottom: 2px solid var(--craie-2); padding-bottom: var(--esp-2); }
 [data-apparence="enseigne"] .wk-colh { border-bottom: 2px solid var(--craie-2); padding-bottom: var(--esp-2); }
 [data-apparence="enseigne"] :is(.so-ordercard, .wk-col) .pill.line { color: var(--craie); border-color: var(--craie-2); }
 /* tour d'initiative : la ligne du combattant actif est soulignée à la craie (trait tremblé qui se trace) */
