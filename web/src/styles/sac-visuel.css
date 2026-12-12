@@ -32,7 +32,7 @@ html.fss-glisse, html.fss-glisse * { cursor: grabbing !important; user-select: n
 .fss-slot.fss-over { background: color-mix(in oklch, var(--brand) 22%, var(--surface)); box-shadow: 0 0 0 3px var(--brand); }
 html.fss-glisse .fss-slot:not(.fss-ok) { opacity: .55; }
 .fss-ghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; padding: var(--esp-1) var(--esp-2); border-radius: var(--pill, 999px); max-width: 240px;
-  background: var(--brand); color: var(--on-solid, #fff); font-weight: 700; font-size: var(--t-s); box-shadow: var(--elev-2, 0 4px 12px rgb(0 0 0 / .25)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  background: var(--brand); color: var(--brand-ink); font-weight: 700; font-size: var(--t-s); box-shadow: var(--elev-2, 0 4px 12px rgb(0 0 0 / .25)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .view-sac [data-fss-drag] { cursor: grab; }
 
 /* menus « Équiper sur… » et emplacement : choix en grandes lignes */
@@ -64,7 +64,7 @@ html.fss-glisse .fss-slot:not(.fss-ok) { opacity: .55; }
 .fss-t-ch i.on { background: var(--brand); }
 .fss-t-eq, .fss-t-at { position: absolute; top: 4px; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; color: var(--on-solid, #fff); }
 .fss-t-eq { right: 6px; background: var(--ok); }
-.fss-t-at { right: 26px; background: var(--brand); }
+.fss-t-at { right: 26px; background: var(--brand); color: var(--brand-ink); }
 .fss-t-eq .ic, .fss-t-at .ic { width: 12px; height: 12px; }
 .fss-t-menu { position: absolute; bottom: 2px; right: 2px; }
 .fss-t-id { position: absolute; bottom: 2px; left: 2px; }

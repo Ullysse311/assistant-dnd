@@ -53,16 +53,20 @@
   --accessoire-bord: 1px dashed var(--bord-2);
   --accessoire-rayon: var(--r-1);
   --bande-sep: 1px dashed var(--bord-2);
+}
+/* portrait : fiche de spécimen, lavis à la teinte du joueur ; ses variables se posent sur le portrait lui-même
+   (--pt-teinte n'existe que là : traitements.css, « portrait généré ») */
+[data-apparence="carnet"] .pt-genere {
   --portrait-forme: var(--r-1);
+  --portrait-fond: var(--surface);
   --portrait-trait: inset 0 0 0 1px var(--trait);
   --portrait-ornement: var(--forme-lavis);
+  --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis));
   --portrait-ornement-opacite: .9;
   --portrait-police: var(--police-titre);
   --portrait-graisse: 600;
   --portrait-emb-couleur: var(--texte-2);
 }
-/* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
-[data-apparence="carnet"] .pt-genere { --portrait-fond: var(--surface); --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis)); }
 [data-apparence="carnet"] .card { border-color: var(--trait); }
 /* la fiche de spécimen : un second trait d'encre, repassé à la main et un peu de travers, dans le bloc héroïque */
 [data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head) { position: relative; }
@@ -150,10 +154,10 @@
   content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
   mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat;
 }
-/* titres de page : la main est plus large qu'une capitale d'imprimerie : un cran plus petit au téléphone, coupés en syllabes */
-[data-apparence="carnet"] { --t-titre-page: var(--t-2xl); }
+/* titres de page : la main est plus large qu'une capitale d'imprimerie (un mot de douze lettres fait 7,4 em) : la taille
+   fluide du téléphone en tient compte (traitements.css, --t-titre-page) ; un cran plus petit à l'ordinateur */
+[data-apparence="carnet"] { --titre-chasse: 7.4; }
 @media (min-width: 900px) { [data-apparence="carnet"] { --t-titre-page: var(--t-3xl); } }
-[data-apparence="carnet"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
 
 /* ------------------------------------------------------------ gestes signature */
 /* « se pose » : le résultat des dés se pose, et reste à peine de travers */

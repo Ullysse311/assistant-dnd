@@ -35,8 +35,10 @@
 
   --bande-sep: var(--trait) solid var(--texte);
   --bande-chiffre-police: var(--police-texte);
-
-  /* médaillon gravé : double filet d'encre, fond hachuré pâle, initiales lapidaires */
+}
+/* médaillon gravé : double filet d'encre, fond hachuré pâle, initiales lapidaires (posé sur le portrait, où --pt-teinte
+   existe : traitements.css, « portrait généré ») */
+[data-apparence="taille-douce"] .pt-genere {
   --portrait-forme: var(--r-plein);
   --portrait-fond: var(--surface);
   --portrait-encre: var(--texte);
@@ -46,7 +48,17 @@
   --portrait-ornement-opacite: .55;
   --portrait-emb-couleur: var(--texte);
 }
-[data-apparence="taille-douce"][data-matiere="0"] { --heros-ombre-motif: none; --portrait-ornement-opacite: 0; }
+/* matière (shared/apparences.js, reglages) : 1 hachures des pictogrammes ; 2 (défaut) + ombre hachurée décalée et médaillon
+   hachuré ; 3 + bande hachurée dans l'en-tête de chaque écran */
+[data-apparence="taille-douce"]:is([data-matiere="0"], [data-matiere="1"]) { --heros-ombre-motif: none; }
+[data-apparence="taille-douce"]:is([data-matiere="0"], [data-matiere="1"]) .pt-genere { --portrait-ornement-opacite: 0; }
+[data-apparence="taille-douce"][data-matiere="3"] .view-h { position: relative; isolation: isolate; }
+[data-apparence="taille-douce"][data-matiere="3"] .view-h::after {
+  content: ""; position: absolute; z-index: -1; right: 0; top: calc(-1 * var(--esp-4)); width: min(60%, 480px); height: var(--esp-8); pointer-events: none;
+  background: var(--hachure-pale); border-bottom: var(--trait) solid var(--bord-2);
+}
+/* écritures sobres : des capitales droites (ni évasement ni volume) */
+[data-apparence="taille-douce"][data-ecritures="sobres"] { --titre-variation: normal; }
 /* l'ombre hachurée passe sous le bloc : le bloc forme son propre empilement (z-index 0), son papier et son filet maigre
    sont peints par ::after au-dessus de la hachure (::before) */
 :root[data-apparence="taille-douce"] :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head),

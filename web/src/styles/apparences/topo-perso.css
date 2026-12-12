@@ -37,7 +37,10 @@
   --accessoire-ombre: inset 0 -1px 0 var(--bord);
   /* bande des caractéristiques : graduations d'altitude */
   --bande-sep: 1px solid var(--bord-2);
-  /* portrait : plaquette topographique (carré de symbole, courbes à la teinte du joueur) */
+}
+/* portrait : plaquette topographique (carré de symbole, courbes à la teinte du joueur) ; posé sur le portrait, où
+   --pt-teinte existe (traitements.css, « portrait généré ») */
+[data-apparence="topo"] .pt-genere {
   --portrait-forme: var(--r-2);
   --portrait-fond: color-mix(in oklab, var(--pt-teinte) 14%, var(--surface));
   --portrait-trait: inset 0 0 0 2px var(--texte);
@@ -51,9 +54,13 @@
   --heros-ombre: inset 1px 1px 0 oklch(1 0 0 / .1), 0 1px 2px oklch(0 0 0 / .4);
   --heros-ornement-couleur: var(--action-bord);
   --heros-ornement-opacite: .6;
+}
+[data-apparence="topo"][data-mode="nuit"] .pt-genere {
   --portrait-fond: color-mix(in oklab, var(--pt-teinte) 22%, var(--surface));
   --portrait-ornement-opacite: .45;
 }
+/* les courbes du portrait sont un filigrane : matière 2 et 3 seulement */
+[data-apparence="topo"]:is([data-matiere="0"], [data-matiere="1"]) .pt-genere { --portrait-ornement-opacite: 0; }
 [data-apparence="topo"][data-matiere="0"] { --section-filet-marque: none; }
 
 /* PV : la jauge graduée comme une échelle d'altitude (un trait tous les dix pour cent) */

@@ -5,6 +5,7 @@
 [data-apparence="codex"] {
   /* textura dessinée pour l'écran aux titres et rubriques (jamais en texte courant), Alegreya pour lire et compter */
   --police-titre: "Texturina", "Alegreya", Georgia, serif;
+  --titre-chasse: 6.9; /* textura serrée : un mot de douze lettres fait 6,9 em (titres de page fluides au téléphone, traitements.css) */
   --police-texte: "Alegreya", Georgia, "Times New Roman", serif;
   --police-chiffres: "Alegreya", Georgia, serif;
   --titre-graisse: 600; --titre-approche-app: 0;
@@ -78,6 +79,7 @@
   --magie: #6a3d8f;
   --magie-plein: #6a3d8f;
   --sur-magie: #ffffff;
+  --sur-etat: #ffffff;
   --pv: #2c6f61;
   --pv-piste: #e7e3de;
   --joueur-1: #b14f45;
@@ -179,6 +181,7 @@
   --magie: #d0b0ee;
   --magie-plein: #d0b0ee;
   --sur-magie: #1b1510;
+  --sur-etat: #1b1510;
   --pv: #8fcfbd;
   --pv-piste: #342e26;
   --joueur-1: #f2897c;
