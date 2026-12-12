@@ -48,7 +48,7 @@ const E = {
     jour: {
       nom: { fr: 'Carte suisse', en: 'Swiss survey' },
       papier: { fond: '#F3F6F8', grain: 'neige', grainCouleur: '#9AA8B4', grainForce: 0.05 },
-      trait: { couleur: '#111A22', mur: 0.13, fin: 0.03, tremble: 0, ombre: false },
+      trait: { couleur: '#111A22', mur: 0.13, fin: 0.03, tremble: 0, ombre: true },
       hachures: { style: 'courbes', couleur: '#9A6634', densite: 0.7, bande: 0.95 },
       sols: { salle: '#FFFFFF', couloir: '#FFFFFF', grotte: '#FBFAF6', grain: '#B9B2A2', rocher: '#F3EEE6', eau: '#CFE5F0', eauTrait: '#2A6F90', grille: '#D3E4EE', grilleForte: '#A9C7D8' },
       symboles: { couleur: '#1C2731', fond: '#FFFFFF', accent: '#C8102E', porte: '#1C2731', verrou: '#C8102E', secret: '#C8102E', mj: '#C8102E' },
@@ -66,7 +66,7 @@ const E = {
     nuit: {
       nom: { fr: 'Bivouac', en: 'Bivouac' },
       papier: { fond: '#0E1620', grain: 'neige', grainCouleur: '#3A5266', grainForce: 0.08 },
-      trait: { couleur: '#E4ECF1', mur: 0.13, fin: 0.03, tremble: 0, ombre: false },
+      trait: { couleur: '#E4ECF1', mur: 0.13, fin: 0.03, tremble: 0, ombre: true },
       hachures: { style: 'courbes', couleur: '#C08A55', densite: 0.7, bande: 0.95 },
       sols: { salle: '#18263A', couloir: '#18263A', grotte: '#1A2532', grain: '#4C6070', rocher: '#111B27', eau: '#173E55', eauTrait: '#7CC3E0', grille: '#24384D', grilleForte: '#36506A' },
       symboles: { couleur: '#E4ECF1', fond: '#1B2937', accent: '#FF8A95', porte: '#E4ECF1', verrou: '#FF8A95', secret: '#FFA3A5', mj: '#FFA3A5' },

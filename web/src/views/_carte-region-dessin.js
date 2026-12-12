@@ -169,7 +169,9 @@ const CACHE = new Map();
 export function regionSvg(m, e, o = {}) {
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
   const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${m.gen?.seed || ''}|${o.showGm}`;
-  const hit = CACHE.get(key);
+  // 4.0 (cartes-v4-2) : une entrée par carte ET par encre (revenir à une encre déjà dessinée ne recalcule rien)
+  const ck = `${key}|${e.cle}`;
+  const hit = CACHE.get(ck);
   if (hit && hit.sig === sig && hit.cells === m.cells) return hit.res;
   const sd = graine(`${m.gen?.seed || key}|region`);
   const F = champs(m, sd);
@@ -238,9 +240,9 @@ export function regionSvg(m, e, o = {}) {
   if (mc) dessus.push(`<path class="c4-mont" stroke-width="${f(S * 0.035)}" d="${mc}"/><path class="c4-mont-o cv-ombre" d="${mo}"/><path class="c4-mont-d" stroke-width="${f(S * 0.022)}" d="${md}"/><path class="c4-mont-l" stroke-width="${f(S * 0.035)}" d="${mc}"/>`);
   if (tc || td) dessus.push(`<path class="c4-arbre${e.arbre === 'craie' ? ' craie' : ''}" stroke-width="${f(S * 0.03)}" d="${tc}"/><path class="c4-arbre-d" stroke-width="${f(S * (e.arbre === 'points' ? 0.07 : 0.03))}" d="${td}"/>`);
   const res = { fond: fond.join(''), dessus: dessus.join('') };
-  CACHE.delete(key);
-  CACHE.set(key, { sig, cells: m.cells, res });
-  if (CACHE.size > 8) CACHE.delete(CACHE.keys().next().value);
+  CACHE.delete(ck);
+  CACHE.set(ck, { sig, cells: m.cells, res });
+  if (CACHE.size > 16) CACHE.delete(CACHE.keys().next().value);
   return res;
 }
 

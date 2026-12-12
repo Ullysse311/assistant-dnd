@@ -362,7 +362,9 @@ const CACHE = new Map();
 export function souterrainSvg(m, e, o = {}) {
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
   const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${o.view}|${o.showGm}|${o.lang || ''}|${m.gen?.seed || ''}|${m.gen?.type || ''}|${JSON.stringify(m.symbols || [])}|${JSON.stringify(m.labels || [])}|${JSON.stringify(m.rooms || [])}`;
-  const hit = CACHE.get(key);
+  // 4.0 (cartes-v4-2) : une entrée par carte ET par encre (revenir à une encre déjà dessinée ne recalcule rien)
+  const ck = `${key}|${e.cle}`;
+  const hit = CACHE.get(ck);
   if (hit && hit.sig === sig && hit.cells === m.cells) return hit.res;
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
   const sd = graine(`${m.gen?.seed || key}|${m.cols}x${m.rows}`);
@@ -417,9 +419,9 @@ export function souterrainSvg(m, e, o = {}) {
     if (dSol && m.kind === 'square') grille = `<path class="c42-grille" fill-rule="evenodd" fill="${pat}" d="${dSol}"/>`;
   }
   const res = { dessous: dessous.join(''), dessus: dessus.join(''), defs: motifs(key, e, S, sd, { ox: m.ox, oy: m.oy }), grotte: !!G, clip: G ? G.anneaux.map((p) => cheminD(p, true)).join('') : '', lavis: G ? '' : lavis + bassins(m, S, sd), grille, solOp };
-  CACHE.delete(key);
-  CACHE.set(key, { sig, cells: m.cells, res });
-  if (CACHE.size > 10) CACHE.delete(CACHE.keys().next().value);
+  CACHE.delete(ck);
+  CACHE.set(ck, { sig, cells: m.cells, res });
+  if (CACHE.size > 20) CACHE.delete(CACHE.keys().next().value);
   return res;
 }
 
@@ -453,7 +455,7 @@ function bassins(m, S, sd) {
     sx /= p.length; sy /= p.length;
     for (const [dx, dy] of [[-0.5, -0.3], [0.35, 0.25], [-0.2, 0.6]].slice(0, 2 + (k % 2))) rides += `M${f(sx + dx * S - S * 0.3)} ${f(sy + dy * S)}q${f(S * 0.15)} ${f(-S * 0.14)} ${f(S * 0.3)} 0t${f(S * 0.3)} 0`;
   });
-  return `<path class="c4-eau" fill-rule="evenodd" stroke-width="${f(S * 0.04)}" d="${d}"/><path class="c4-eau c42-rive" fill="none" stroke-width="${f(S * 0.025)}" transform="translate(0 ${f(S * 0.06)})" d="${d}"/><path class="ct-wave" stroke-width="${f(S * 0.035)}" d="${rides}"/>`;
+  return `<path class="c4-eau" fill-rule="evenodd" stroke-width="${f(S * 0.04)}" d="${d}"/><path class="c4-eau c42-rive" fill="none" stroke-width="${f(S * 0.025)}" transform="translate(0 ${f(S * 0.06)})" d="${d}"/><path class="ct-wave cv-houle" style="--cv-houle:${f(S * 0.12)}px" stroke-width="${f(S * 0.035)}" d="${rides}"/>`;
 }
 /** 4.0 (cartes-v4-2) : lavis d'aquarelle sur le sol (bord humide : le pigment se concentre au bord, qui déborde un peu). */
 function lavisSol(C, sd, S) {
