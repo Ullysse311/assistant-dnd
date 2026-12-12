@@ -151,6 +151,10 @@ def t_apparence_enseigne(b):
             cid = ouvrir(p)
             # aperçus : les jetons de chaque apparence sont chargés (vignettes colorées, pas transparentes)
             p.wait_for_function("() => getComputedStyle(document.querySelector('.ap-vignette[data-apparence=\"enseigne\"]')).backgroundColor !== 'rgba(0, 0, 0, 0)'", timeout=8000)
+            # la balise rouge de Topo ne déteint pas sur les vignettes des autres apparences
+            bal = p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", 'topo')
+            for a in ('enseigne', 'carnet'):
+                assert p.evaluate("(a) => getComputedStyle(document.querySelector(`.ap-vignette[data-apparence=\"${a}\"] i:first-child`)).backgroundColor", a) != bal, a
             p.click('.ap-carte-choix[data-key="ap-jour-enseigne"]'); settle(p, 300)
             p.click('.ap-carte-choix[data-key="ap-nuit-enseigne"]'); settle(p, 300)
             p.click('.seg label:has(> input[name="look-mode"][value="jour"])'); settle(p, 500)
@@ -158,6 +162,8 @@ def t_apparence_enseigne(b):
             a = attrs(p)
             assert a['apparence'] == 'enseigne' and a['mode'] == 'jour' and a['accent'] == 'laiton' and a['matiere'] == '2', a
             assert len(p.query_selector_all('.ap-accent input')) == 6
+            p.wait_for_function(CHARGEES, arg=['Bitter', 'Holtwood One SC'], timeout=8000); settle(p, 300)
+            shot(p, f'apparence_enseigne_reglages_{w}')
             # de jour, la page est claire mais le cadre (en-tête) est du bois sombre, avec un texte clair
             assert lum(couleur(p, 'body', 'color')) < 200, 'texte de jour foncé'
             assert lum(couleur(p, '.top', 'color')) > 500, 'texte du cadre clair (couleurs de nuit)'
@@ -206,6 +212,8 @@ def t_apparence_carnet(b):
             a = attrs(p)
             assert a['apparence'] == 'carnet' and a['mode'] == 'jour' and a['accent'] == 'mousse', a
             p.wait_for_function(CHARGEES, arg=['Ysabeau Office', 'Shantell Sans'], timeout=8000)
+            assert len(p.query_selector_all('.ap-accent input')) == 6
+            settle(p, 300); shot(p, f'apparence_carnet_reglages_{w}')
             go(p, f'#/c/{cid}/fiche'); p.wait_for_selector('.perso-h h1', timeout=10000); settle(p, 400)
             assert 'Shantell Sans' in couleur(p, '.view-h h1', 'fontFamily'), 'titre à la main'
             assert 'Ysabeau Office' in couleur(p, 'body', 'fontFamily')
@@ -278,3 +286,47 @@ def t_apparence_enseigne_initiative(b):
         if cb and cb.get('status') == 201:
             api(pN, 'POST', f"{B}/combats/{cb['body']['id']}/ops", {'action': 'end', 'args': {}})
         cN.close()
+
+
+@test('apparence : jet de dés dans L’Enseigne et le Carnet de rôdeur (critique marqué, échec critique, rien ne déborde)', real=True)
+def t_apparence_des(b):
+    for app, mode in (('enseigne', 'nuit'), ('carnet', 'jour')):
+        for w in (390, 1366):
+            ctx, p = new_page(b, w=w, h=844 if w < 900 else 900, real=True)
+            login(p, 'remy')
+            p.errors.clear()
+            saved = p.evaluate("() => window.__GDG.prefs.userPrefs()")
+            try:
+                cid = p.evaluate("location.hash.split('/')[2]")
+                set_prefs(p, look={'jour': app, 'nuit': app, 'mode': mode}, dice='physical'); settle(p, 500)
+                p.wait_for_function("(a) => document.documentElement.dataset.apparence === a", arg=app, timeout=8000)
+                go(p, f'#/c/{cid}/des'); p.wait_for_selector('.so-roller', timeout=10000); settle(p, 300)
+                p.click('.so-roller label:has(input[name="ds-vis"][value="private"])'); settle(p, 200)
+
+                def donne(n):
+                    p.wait_for_selector('dialog.sheet[open].sv-given input[name="g0"]', timeout=5000)
+                    p.fill('dialog.sheet[open] input[name="g0"]', str(n))
+                    p.click('dialog.sheet[open] [data-ok]')
+
+                # 20 naturel d'une attaque : critique, marqué par l'apparence (anneau de laiton et lueur ; tache qui a fleuri)
+                p.fill('#ds-label', 'Coup de chope')
+                p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(20)
+                p.wait_for_selector('.so-result.crit', timeout=8000); settle(p, 3200)  # le grand moment (titre en surimpression) est passé
+                if app == 'enseigne':
+                    assert couleur(p, '.so-result.crit .so-total', 'textShadow') != 'none', 'lueur du critique'
+                else:
+                    assert couleur(p, '.so-result.crit .so-total', 'content', '::before') not in (None, 'none', 'normal'), 'tache du critique'
+                no_overflow(p, f'dés {app} {w}')
+                p.evaluate("document.querySelector('.so-result')?.scrollIntoView({ block: 'center' })"); settle(p, 200)
+                shot(p, f'apparence_{app}_des_critique_{w}')
+                # 1 naturel : échec critique ; le chiffre reste lisible (traînée d'éponge ou encre qui bave)
+                p.fill('#ds-label', 'Esquive')
+                p.click('.so-roller [data-a="ds-roll"][data-e="1d20"]'); donne(1)
+                p.wait_for_selector('.so-result.fumble', timeout=8000); settle(p, 900)
+                assert couleur(p, '.so-result.fumble .so-total', 'textShadow') != 'none', 'trace de l’échec'
+                no_overflow(p, f'dés échec {app} {w}')
+                assert_clean(p, f'dés {app} {w}')
+            finally:
+                p.evaluate("(s) => window.__GDG.prefs.setUserPrefs({ look: s.look || null, theme: s.theme || 'auto', dice: s.dice || 'app' })", saved)
+                p.wait_for_timeout(800)
+                ctx.close()

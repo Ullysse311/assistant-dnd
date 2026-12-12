@@ -145,10 +145,10 @@
 
 /* ------------------------------------------------------------ papier (matière 2 et 3) : grain d'aquarelle le jour, taches de lumière du sous-bois la nuit */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--sous-bois), var(--papier), var(--fond); background-size: auto, 300px 300px, auto; }
-/* couverture de l'accueil : trois frondes de fougère à l'encre, en bas à droite, derrière le texte (matière 2 et 3) */
+/* couverture de l'accueil : trois frondes de fougère à l'encre, en haut à droite, derrière le texte (matière 2 et 3) */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .couv-fond::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
-  mask: var(--couverture-dessin) right -48px bottom -36px / min(620px, 90%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -48px bottom -36px / min(620px, 90%) auto no-repeat;
+  mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat;
 }
 /* titres de page : la main est plus large qu'une capitale d'imprimerie : un cran plus petit au téléphone, coupés en syllabes */
 [data-apparence="carnet"] { --t-titre-page: var(--t-2xl); }
@@ -167,6 +167,13 @@
   animation: carnet-fleurit 700ms var(--courbe-sortie) var(--dur-2) both;
 }
 @keyframes carnet-fleurit { from { transform: scale(.3) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* écran Dés : derrière le chiffre d'un critique, la tache de couleur a fleuri ; un échec critique a fait baver l'encre */
+[data-apparence="carnet"] .so-result.crit .so-total { position: relative; isolation: isolate; }
+[data-apparence="carnet"] .so-result.crit .so-total::before {
+  content: ""; position: absolute; inset: -28% -42%; z-index: -1; pointer-events: none; background: var(--tache);
+  mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
+}
+[data-apparence="carnet"] .so-result.fumble .so-total { text-shadow: 0 0 2px var(--bave), 1px 2px 5px var(--bave); }
 /* contrat commun : le grand chiffre du résultat (Dés, fiche, carte animée) */
 [data-apparence="carnet"] [data-geste="critique"].geste-joue .geste-chiffre { animation: carnet-encre-fleurit 700ms var(--courbe-sortie) both; }
 @keyframes carnet-encre-fleurit { from { text-shadow: 0 0 0 #0000; } 50% { text-shadow: 0 0 14px var(--tache), 0 0 4px var(--tache); } to { text-shadow: 0 0 8px var(--tache); } }

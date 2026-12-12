@@ -173,6 +173,11 @@
 [data-apparence="enseigne"] .dz-card.dz-crit.dz-landed { animation: enseigne-pose var(--dur-2) var(--courbe-sortie) both, enseigne-eclat 400ms ease-out var(--dur-2) both; }
 @keyframes enseigne-eclat { 0% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 0 0 var(--eclat), var(--elev-3); } 50% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 48px 14px var(--eclat), var(--elev-3); } 100% { box-shadow: 0 0 0 3px var(--laiton-clair), 0 0 28px 4px var(--eclat), var(--elev-3); } }
 /* échec : un coup d'éponge passe sur le chiffre (il se brouille, puis revient) */
+/* écran Dés : le résultat d'un critique reste marqué d'un anneau de laiton et d'une lueur ; un échec critique garde la
+   trace du coup d'éponge (une traînée), le chiffre reste net */
+[data-apparence="enseigne"] .so-result.crit { box-shadow: inset 0 0 0 2px var(--laiton), var(--heros-ombre, var(--elev-2)); }
+[data-apparence="enseigne"] .so-result.crit .so-total { text-shadow: 0 0 16px var(--eclat); }
+[data-apparence="enseigne"] .so-result.fumble .so-total { text-shadow: .18em 0 .12em color-mix(in oklab, var(--texte) 28%, transparent), .34em 0 .2em color-mix(in oklab, var(--texte) 12%, transparent); }
 /* contrat commun : le grand chiffre du résultat (Dés, fiche, carte animée) */
 [data-apparence="enseigne"] [data-geste="critique"].geste-joue .geste-chiffre { animation: enseigne-eclat-chiffre 600ms ease-out both; }
 @keyframes enseigne-eclat-chiffre { 0% { text-shadow: 0 0 0 #0000; color: var(--laiton); } 40% { text-shadow: 0 0 18px var(--eclat), 0 0 2px var(--laiton-clair); } 100% { text-shadow: 0 0 10px var(--eclat); } }
