@@ -4,8 +4,8 @@
    « fiche complète suivie en direct ». */
 import { derive, moneyStr } from '../../../shared/rules/index.js';
 import { myChars, espNav, commandBar, skel, visChip, quickNote, flavor, remember, offersHtml, writable } from './_espace.js';
-import { stockRowHtml } from './_g1-flows.js';
-import { newCharacterWizard, classLine } from './_espace-flows.js';
+import { stockRowHtml, classLine } from './_fiche-rendus.js';
+import { newCharacterWizard } from './_fiche-parcours.js'; // 4.0 (poids-2) : chargé au geste
 import { portraitHtml } from './fiche.js';
 import { dueState, trackingMode } from './_espace-logic.js';
 import { mdEntry } from './_shared.js';

@@ -11,37 +11,33 @@
    - réserves (R8) : création, jauge, ± ; aptitudes en un geste (R9) : paramètres et dés physiques facultatifs.
    Toute écriture passe par act() (moteur local, serveur, toast, « Annuler », propositions) ; rien n'est appliqué
    sans geste du joueur, et un objet maison n'a que les effets déclarés (règle d'or 3). */
-import { P, icon } from '../core/icons.js';
+import { icon } from '../core/icons.js';
 import { t, th, termText, getLang } from '../core/i18n.js';
 import { esc, md } from '../core/util.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { sheet as openSheet, toast, confirm } from '../core/dom.js';
-import { href, go } from '../core/router.js';
-import { registerGlobalActions } from '../core/actions.js';
+import { href } from '../core/router.js';
 import { app } from '../core/app.js';
-import { derive, ITEM_CATEGORIES, COINS, DAMAGE_TYPES, WEAPONS, ARMOR_RULES, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
-import { WEAPON_PROPERTIES } from '../../../shared/i18n-terms.js';
-import { act, charsKey, shownChar, saveSheet, choose } from './_espace.js';
+import { derive, ITEM_CATEGORIES, COINS, DAMAGE_TYPES, WEAPONS, ARMOR_RULES } from '../../../shared/rules/index.js';
+import { act, charsKey, saveSheet, choose } from './_espace.js';
 import {
-  itemArgs, itemFormValues, srdGearProfile, srdItemArgs, srdSearch, itemFromEntry, itemFromLoot, bonusTargets, bonusTargetLabel,
-  bonusValueText, bonusWhen, explainRows, stockGauge, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS, signedKey,
+  itemArgs, itemFormValues, srdGearProfile, srdItemArgs, itemFromEntry, itemFromLoot, bonusTargets,
+  bonusValueText, bonusWhen, explainRows, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS, signedKey,
   lootLeft, lootTakers,
 } from './_g1-logic.js';
 import { extendLastUndo } from '../core/undo.js';
 import { giveItemFlow } from './_dons.js'; // 2.4 (J4) : « Donner à… »
 import { wildShapeArgs } from './_creatures.js'; // 2.5 (J3) : formes connues de la Forme sauvage
-import { dist, distNum, distText } from '../core/units.js';
+import { dist, distNum } from '../core/units.js';
+// 4.0 (poids-2) : petits morceaux d'interface partagés (sans les parcours), dans le noyau
+import { targetText, srdMatch, srdDatalist, weaponLine, armorLine, equippable, inactiveWhy, explainLabel, propLabel, charOfEl } from './_fiche-rendus.js';
 
-// icônes propres au chantier (dessins originaux 24×24)
-Object.assign(P, {
-  g1Alert: 'M12 3.5 21.5 20h-19zM12 10v4.5M12 17.2h.01',
-});
+// icônes propres au chantier : _fiche-rendus.js (la fiche et les réglages s'en servent sans les parcours)
 
 const LANG = () => (getLang() === 'en' ? 'en' : 'fr');
 const charById = (ctx, id) => (store.get(charsKey(ctx))?.items || []).find((x) => x.id === id) || null;
 /** Personnage visé par un bouton (data-char), sinon le personnage affiché. */
-export const charOfEl = (ctx, el) => (el?.dataset?.char ? charById(ctx, el.dataset.char) : null) || shownChar(ctx);
 const fresh = (ctx, c) => (c ? charById(ctx, c.id) || c : null);
 const newItemId = () => `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const nameOf = (it) => (LANG() === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
@@ -49,55 +45,8 @@ const itemTermText = (it) => (it.nameEn && it.name && it.nameEn.trim().toLowerCa
 const catLabel = (id) => { const c = ITEM_CATEGORIES.find((x) => x.id === id); return c ? termText(c.en, c.fr) : id; };
 const coinLabel = (id) => COINS.find((x) => x.id === id)?.[LANG()] || id;
 const valueText = (gp) => { const [n, u] = bestUnit(gp); return `${String(n).replace('.', LANG() === 'en' ? '.' : ',')} ${coinLabel(u)}`; };
-const dmgLabel = (id) => { const d = DAMAGE_TYPES.find((x) => x.id === id); return d ? termText(d.en, d.fr) : String(id || ''); };
-const propLabel = (id) => { const p = WEAPON_PROPERTIES.find((x) => x.id === id); return p ? termText(p.en, p.fr) : id; };
 const physical = (ctx) => ctx?.prefs?.dice === 'physical';
-/** Libellé d'une cible de bonus selon la langue et le style des termes (« Sauvegarde : Wisdom (Sagesse) »). */
-export function targetText(target) {
-  const [k, p] = String(target || '').split('.');
-  if (k === 'save') { const a = ABILITIES.find((x) => x.id === p); if (a) return t('espace.roll.saveLabel', { name: termText(a.en, a.fr) }); }
-  if (k === 'skill') { const x = SKILLS.find((y) => y.id === p); if (x) return termText(x.en, x.fr); }
-  if (k === 'passive') { const x = SKILLS.find((y) => y.id === p); if (x) return t('g1.b.passive', { name: termText(x.en, x.fr) }); }
-  if (k === 'resist') { const x = DAMAGE_TYPES.find((y) => y.id === p); if (x) return t('g1.b.resist', { name: termText(x.en, x.fr) }); }
-  const l = bonusTargetLabel(target);
-  return termText(l.en, l.fr);
-}
 
-// ------------------------------------------------------------ données du SRD (autocomplétion)
-let srdP = null;
-/** Équipement et objets magiques du SRD (chargés une fois) : { equip: [...], magic: [...] }. */
-export function srdItems() {
-  if (!srdP) {
-    const get = (f) => fetch(`/data/${f}`, { credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : [])).catch(() => []);
-    srdP = Promise.all([get('srd-equipement.json'), get('srd-objets.json')]).then(([equip, magic]) => ({ equip: Array.isArray(equip) ? equip : [], magic: Array.isArray(magic) ? magic : [] }));
-  }
-  return srdP;
-}
-/** Objet du SRD dont le nom (FR ou EN) correspond exactement à une saisie : { rec, kind } ou null. */
-export async function srdMatch(name) {
-  const n = String(name || '').trim();
-  if (n.length < 2) return null;
-  const { equip, magic } = await srdItems();
-  const hit = (list) => srdSearch(list, n, 1).find((x) => x.score === 0)?.rec || null;
-  const e = hit(equip); if (e) return { rec: e, kind: 'equip' };
-  const m = hit(magic); if (m) return { rec: m, kind: 'magic' };
-  return null;
-}
-/** Options d'une liste de suggestions (datalist) : noms des objets du SRD dans la langue (et l'anglais en français). */
-export async function srdDatalist(id) {
-  const { equip, magic } = await srdItems();
-  const seen = new Set();
-  const opts = [];
-  for (const rec of [...equip, ...magic]) {
-    for (const n of LANG() === 'en' ? [rec.n] : [rec.fr, rec.n]) {
-      const k = String(n || '').toLowerCase();
-      if (!n || seen.has(k)) continue;
-      seen.add(k);
-      opts.push(`<option value="${esc(n)}"></option>`);
-    }
-  }
-  return `<datalist id="${esc(id)}">${opts.join('')}</datalist>`;
-}
 
 // ------------------------------------------------------------ petits morceaux
 const opt = (v, l, cur) => `<option value="${esc(v)}"${String(v) === String(cur ?? '') ? ' selected' : ''}>${esc(l)}</option>`;
@@ -343,36 +292,6 @@ export function dupWeaponWarn(ctx, c, id) {
 }
 
 // ------------------------------------------------------------ fiche d'un objet du sac
-/** Résumé d'une arme d'objet (« 1d8 Tranchant · Polyvalente (1d10) · Sape · +1 »). */
-export function weaponLine(w) {
-  if (!w) return '';
-  const props = (w.props || []).filter((p) => p !== 'versatile').map(propLabel);
-  return [
-    `${w.die || ''}${w.dmgType ? ` ${dmgLabel(w.dmgType)}` : ''}`.trim(),
-    w.versatile ? `${propLabel('versatile')} (${w.versatile})` : '',
-    t(w.category === 'martial' ? 'g1.wcat.martial' : 'g1.wcat.simple'), w.kind === 'ranged' ? t('g1.wkind.ranged') : '',
-    w.range ? `${t('g1.item.wRangeShort')} ${distText(w.range)}` : '', ...props, w.mastery ? propLabel(w.mastery) : '', w.magic ? `${w.magic > 0 ? '+' : '−'}${Math.abs(w.magic)}` : '',
-  ].filter(Boolean).join(' · ');
-}
-/** Résumé d'une armure d'objet (« CA 16 · lourde · Force 13 · Discrétion : désavantage »). */
-export function armorLine(a) {
-  if (!a) return '';
-  const ac = a.type === 'shield' ? `${t('w.perso.ac')} +${a.base}` : `${t('w.perso.ac')} ${a.base}${a.type === 'heavy' ? '' : a.maxDex !== undefined ? ` + ${t('g1.item.dexMax', { n: a.maxDex })}` : a.type === 'medium' ? ` + ${t('g1.item.dexMax', { n: 2 })}` : ` + ${termText('Dexterity', 'Dextérité')}`}`;
-  return [ac, t('g1.armor.' + a.type), a.str ? t('g1.item.strReq', { n: a.str }) : '', a.stealth ? t('g1.item.stealthDis') : '', a.magic ? `${a.magic > 0 ? '+' : '−'}${Math.abs(a.magic)}` : ''].filter(Boolean).join(' · ');
-}
-/** Un objet peut-il s'équiper (arme, armure, objet magique, harmonisation ou effet « équipé ») ? */
-export function equippable(it, bonuses = []) {
-  return !!(it.weapon || it.armor || it.cat === 'magic' || it.attunement || it.equipped || bonuses.some((b) => b.itemId === it.id && b.requires?.equipped));
-}
-/** Pourquoi un bonus lié à un objet est inactif (texte), ou ''. */
-export function inactiveWhy(b, s) {
-  if (!b.itemId) return '';
-  const it = (s.inventory || []).find((x) => x.id === b.itemId);
-  if (!it || it.qty < 1) return t('g1.bon.why.missing');
-  if (b.requires?.equipped && !it.equipped) return t('g1.bon.why.equipped');
-  if (b.requires?.attuned && !(s.attuned || []).includes(it.id)) return t('g1.bon.why.attuned');
-  return '';
-}
 function itemSheetBody(ctx, c, id) {
   const cur = fresh(ctx, c);
   const it = (cur?.sheet?.inventory || []).find((x) => x.id === id);
@@ -587,15 +506,6 @@ export async function convertLegacyBonus(ctx, c, id) {
 
 // ------------------------------------------------------------ détail des calculs
 const EXPLAIN_KEYS = (d) => ['ac', 'speed', 'init', 'hpMax', ...['str', 'dex', 'con', 'int', 'wis', 'cha'].map((a) => `save.${a}`), ...(d.spellcasting?.length ? ['spellDc', 'spellAttack'] : [])];
-export function explainLabel(key) {
-  if (key === 'ac') return termText('Armor Class', 'Classe d’armure');
-  if (key === 'speed') return termText('Speed', 'Vitesse');
-  if (key === 'init') return termText('Initiative', 'Initiative');
-  if (key === 'hpMax') return termText('Hit Point maximum', 'PV maximum');
-  if (key === 'spellDc') return termText('Spell Save DC', 'DD de sauvegarde des sorts');
-  if (key === 'spellAttack') return termText('Spell Attack', 'Attaque de sort');
-  return targetText(key);
-}
 const shownTotal = (key, total) => {
   if (key === 'speed') return dist(total); // J-08 : unités du compte
   if (signedKey(key)) return `${total >= 0 ? '+' : '−'}${Math.abs(total)}`;
@@ -628,18 +538,6 @@ export function explainFlow(ctx, c, focus = 'ac') {
 }
 
 // ------------------------------------------------------------ réserves (R8)
-/** Une réserve en jauge (fiche, « Mon espace », module) : icône, nom, jauge, valeur/plafond, humeur, −/+. */
-export function stockRowHtml(ctx, c, r, { compact = false, key } = {}) {
-  const own = c.access === 'owner' && ctx.role !== 'guest';
-  const g = stockGauge(r);
-  // J-29 : une réserve porte le nom que le joueur lui a donné (« Pain »), pas un terme de jeu bilingue (« Bread (Pain) »)
-  const name = ctx.lang === 'en' ? r.en || r.fr : r.fr || r.en;
-  return `<div class="g1-stock${compact ? ' compact' : ''}${g.empty ? ' empty' : ''}" data-key="${esc(key || `st-${r.id}`)}">
-    <button type="button" class="g1-stock-n" data-a="g1-stock-edit" data-char="${esc(c.id)}" data-id="${esc(r.id)}"${own ? '' : ' disabled'} aria-label="${th('g1.stock.editTitle', { name })}">${r.icon ? `<span class="g1-stock-i" aria-hidden="true">${P[r.icon] ? icon(r.icon) : esc(r.icon)}</span>` : ''}<b>${esc(name)}</b></button>
-    <span class="g1-gauge${g.over ? ' over' : ''}" role="meter" aria-label="${th('g1.stock.gauge', { name, n: r.value, max: r.max })}" aria-valuemin="0" aria-valuemax="${r.max}" aria-valuenow="${Math.min(r.value, r.max)}"><i style="width:${g.pct}%"></i></span>
-    <span class="esp-stepper"><button type="button" class="iconbtn bordered${compact ? ' sm' : ''}" data-a="g1-stock" data-char="${esc(c.id)}" data-id="${esc(r.id)}" data-d="-1"${own && r.value > 0 ? '' : ' disabled'} aria-label="${th('g1.stock.less', { name })}">${icon('minus')}</button><b class="num">${r.value}<small>/${r.max}</small></b><button type="button" class="iconbtn bordered${compact ? ' sm' : ''}" data-a="g1-stock" data-char="${esc(c.id)}" data-id="${esc(r.id)}" data-d="1"${own ? '' : ' disabled'} aria-label="${th('g1.stock.more', { name })}">${icon('plus')}</button></span>
-    ${r.mood && !compact ? `<p class="g1-mood small">${esc(r.mood)}</p>` : ''}</div>`;
-}
 /** Création ou réglage d'une réserve : nom, icône, plafond de la jauge, quantité, humeurs à 0, à 1, sinon. */
 export async function stockFlow(ctx, c, id = null) {
   const cur = fresh(ctx, c);
@@ -728,7 +626,9 @@ export async function featureFlow(ctx, c, id, o = {}) {
 }
 
 // ------------------------------------------------------------ branchements (actions globales : fiche, sac, Mon espace, modules)
-registerGlobalActions({
+// 4.0 (poids-2) : enregistrées par _fiche-parcours.js (qui charge ce module au premier geste) ; les gestes sans parcours
+// (réserve ±, charge, « Ouvrir le sac », armure liée) y restent sans lui.
+export const ACTIONS = {
   /** « Prendre » : fiche « objet » du wiki (data-entry) ou ligne de butin (data-loot, data-i) → sac, avec entryId. */
   'item-take': async (el, ctx) => {
     const res = await (el.dataset.loot ? takeLootFlow(ctx, el.dataset.loot, el.dataset.i) : el.dataset.entry ? takeEntryFlow(ctx, el.dataset.entry) : null);
@@ -741,16 +641,11 @@ registerGlobalActions({
   'g1-item-open': (el, ctx) => itemSheet(ctx, charOfEl(ctx, el), el.dataset.id),
   'g1-item-edit': (el, ctx) => { const c = charOfEl(ctx, el); const it = (c?.sheet?.inventory || []).find((x) => x.id === el.dataset.id); if (it) itemEditor(ctx, c, it); },
   'g1-item-equip': async (el, ctx) => { const c = charOfEl(ctx, el); const it = (c?.sheet?.inventory || []).find((x) => x.id === el.dataset.id); if (!it) return; await act(ctx, c, 'itemEquip', { id: it.id, on: !it.equipped }); setTimeout(() => dupWeaponWarn(ctx, c, it.id), 200); },
-  'g1-item-charge': (el, ctx) => act(ctx, charOfEl(ctx, el), 'itemCharges', { id: el.dataset.id, op: el.dataset.op || 'use', n: 1 }),
   'g1-bonus-add': (el, ctx) => bonusEditor(ctx, charOfEl(ctx, el)),
   'g1-bonus-edit': (el, ctx) => { const c = charOfEl(ctx, el); const b = (c?.sheet?.bonuses || []).find((x) => x.id === el.dataset.id); if (b) bonusEditor(ctx, c, b); },
   'g1-bonus-convert': (el, ctx) => convertLegacyBonus(ctx, charOfEl(ctx, el), el.dataset.id),
   'g1-explain': (el, ctx) => explainFlow(ctx, charOfEl(ctx, el), el.dataset.k),
-  'g1-stock': (el, ctx) => act(ctx, charOfEl(ctx, el), 'stock', { id: el.dataset.id, delta: Number(el.dataset.d) || 1 }),
   'g1-stock-add': (el, ctx) => stockFlow(ctx, charOfEl(ctx, el)),
   'g1-stock-edit': (el, ctx) => stockFlow(ctx, charOfEl(ctx, el), el.dataset.id),
   'g1-feat': (el, ctx) => featureFlow(ctx, charOfEl(ctx, el), el.dataset.id, { noFocus: el.dataset.nofocus === '1' }),
-  'g1-open-bag': (el, ctx) => { const c = charOfEl(ctx, el); go(href({ cid: ctx.cid, view: 'sac', id: c?.id })); },
-  // J-15 : l'armure de l'ancienne fiche devient un objet du sac équipé (un geste, annulable)
-  'q1-armor-link': (el, ctx) => act(ctx, charOfEl(ctx, el), 'armorLink', {}),
-});
+};

@@ -1,7 +1,7 @@
 /* Module « Ressources » (id ressources) : ressources de classe et d'espèce en pastilles, réserves en jauge (R8 : pain,
    rations…), dés de vie, repos court et long guidés. */
 import { wChar, noChar, loading, resPips, charActions, derive } from '../views/_espace-widgets.js';
-import { stockRowHtml } from '../views/_g1-flows.js';
+import { stockRowHtml } from '../views/_fiche-rendus.js';
 
 export default {
   id: 'ressources',

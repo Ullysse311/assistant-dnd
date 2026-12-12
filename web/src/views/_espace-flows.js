@@ -9,8 +9,6 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { sheet as openSheet, toast, confirm, fieldHtml } from '../core/dom.js';
 import { href, go } from '../core/router.js';
-import { registerGlobalActions } from '../core/actions.js';
-import { app } from '../core/app.js';
 import { setUserPrefs, userPrefs } from '../core/prefs.js';
 import { themePicker } from './_shared.js';
 import {
@@ -20,20 +18,10 @@ import { act, saveSheet, patchCharMeta, patchChar, charsKey, hooks, uploadAsset,
 import { STANDARD_ARRAY } from './_espace-logic.js';
 import { isClassic, rulesetName } from '../../../shared/rulesets.js';
 import { itemEditor } from './_g1-flows.js';
+import { prettySlug, classLine } from './_fiche-rendus.js'; // 4.0 (poids-2) : dans le noyau, sans les parcours
 import { peekCond } from './_peek.js';
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
-/** « circle-of-the-shepherd » → « Circle Of The Shepherd » (sous-classe hors SRD). */
-// un texte saisi (espaces ou majuscules : sous-classe hors SRD depuis la 2.0) reste tel quel ; un ancien identifiant « domaine-de-la-forge » est mis en forme
-export const prettySlug = (s) => (/[\s\p{Lu}]/u.test(String(s || '').trim()) ? String(s).trim() : String(s || '').replace(/[-_]+/g, ' ').replace(/\b\p{L}/gu, (m) => m.toUpperCase()).trim());
-/** Nom affiché d'une classe ({ en, fr } de derive) et de sa sous-classe. */
-export function classLine(d) {
-  return (d?.classes || []).map((x) => {
-    const sub = x.subclass ? (x.subclassEn && x.subclassEn !== x.subclass ? termText(x.subclassEn, x.subclassFr) : prettySlug(x.subclass)) : '';
-    // « Rogue (Roublard) 4 · Thief (Voleur) » : sans parenthèses imbriquées (constat de production n° 2)
-    return `${termText(x.en || x.id, x.fr)} ${x.level}${sub ? ` · ${sub}` : ''}`;
-  }).join(' / ');
-}
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const abilityName = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
 const abilityAbbr = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? a.abbr[LANG()] : id; };
@@ -596,37 +584,11 @@ export async function moneyFlow(ctx, c, mode = 'gain') {
 export function itemEditFlow(ctx, c, it) { return itemEditor(ctx, c, it || null); }
 
 // ------------------------------------------------------------ branchements
-hooks.levelUp = levelUpFlow;
-hooks.shortRest = shortRestFlow;
-hooks.history = historyFlow;
-hooks.paper = paperFlow;
-registerGlobalActions({
-  'esp-noop': () => {},
+// 4.0 (poids-2) : points d'accroche (hooks), actions globales et avis « objet inconnu reçu » : _fiche-parcours.js (dans
+// le noyau), qui charge ce module au premier geste.
+export const ACTIONS = {
   'esp-new-char': (el, ctx) => newCharacterWizard(ctx),
   'esp-hp': (el, ctx) => { const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.id); if (c) hpFlow(ctx, c, el.dataset.k); },
-  // 3.1 (lot 5, journal-fiche) : frise de la fiche (JO5) et identification d'un objet inconnu (JO11), à la demande.
-  // <button data-a="jf-frise" data-id="<personnage>"> ; <button data-a="jf-identify" data-char="<personnage>" data-item="<objet du sac>">
-  'jf-frise': async (el, ctx) => { const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.id); if (c) (await import('./_fiche-frise.js')).openFrise(ctx, c); },
-  'jf-identify': async (el, ctx) => {
-    const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.char);
-    const it = (c?.sheet?.inventory || []).find((x) => x.id === el.dataset.item);
-    if (c && it) (await import('./_objets-inconnus.js')).identifierFlow(ctx, c, it);
-  },
-  'esp-set-active': (el, ctx) => { ctx.setCampaignPrefs({ activeCharacter: el.value || el.dataset.id }); toast(t('espace.char.activeNow', { name: (store.get(charsKey(ctx))?.items || []).find((x) => x.id === (el.value || el.dataset.id))?.name || '' })); },
-});
-// 3.1 (JO11) : un objet inconnu reçu sur son personnage : un message au joueur, avec « Identifier » (la feuille dit aussi
-// quand seul le MJ peut le révéler). Le MJ, qui reçoit le même avis, n'a pas de message (c'est lui qui l'a donné).
-api.events.on((evt) => {
-  if (!evt || evt.kind !== 'unknown' || evt.action !== 'given') return;
-  const ctx = app.ctx();
-  if (!ctx?.cid || evt.cid !== ctx.cid) return;
-  const mien = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === evt.characterId && x.access === 'owner');
-  if (!mien) return;
-  toast(t('jf.i.received', { name: mien.name }), { type: 'ok', ms: 12000, action: { label: t('jf.i.ok'), run: async () => {
-    const c = await api.get(ctx.path(`/characters/${evt.characterId}`));
-    const it = (c?.sheet?.inventory || []).find((x) => x.id === evt.itemId);
-    if (it) (await import('./_objets-inconnus.js')).identifierFlow(ctx, c, it);
-  } } });
-});
+};
 
 export { patchChar, choose, setUserPrefs, classLine as charClassLine };

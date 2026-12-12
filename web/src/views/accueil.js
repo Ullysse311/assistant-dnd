@@ -21,7 +21,7 @@ import { toast } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { copyBtn, skel } from './_outils.js';
 import { lastEndedSession, sessionRecapHtml } from './_shared.js';
-import { newCharacterWizard } from './_espace-flows.js';
+import { newCharacterWizard } from './_fiche-parcours.js'; // 4.0 (poids-2) : chargé au geste
 import { viewOn } from '../core/modules.js';
 
 const STEPS = ['character', 'dashboard', 'theme', 'claude'];

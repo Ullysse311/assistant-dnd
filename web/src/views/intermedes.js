@@ -14,7 +14,7 @@ import { DT_ACTIVITIES, DT_LIMITS, DT_RULE_KEYS, DT_RULE_BOUNDS, DT_SOURCES, dtR
 import { TOOLS } from '../../../shared/rules/tools.js';
 import { LANGUAGES } from '../../../shared/rules/creation.js';
 import { moneyText } from './_registres-logic.js';
-import { srdItems, srdMatch } from './_g1-flows.js';
+import { srdItems, srdMatch } from './_fiche-rendus.js';
 import { srdItemArgs, srdSearch } from './_g1-logic.js';
 import { listCp, remaining } from './_marchand-logic.js';
 import { charsKey, choose, patchChar } from './_espace.js';

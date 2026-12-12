@@ -3,7 +3,7 @@
 import { derive, CONDITIONS } from '../../../shared/rules/index.js';
 import { act, rollDice, rollHtml, wcfg, setWcfg } from './_espace.js';
 import { pips } from './_espace-logic.js';
-import { hpFlow, conditionsFlow, shortRestFlow, longRestFlow, moneyFlow } from './_espace-flows.js';
+import { hpFlow, conditionsFlow, shortRestFlow, longRestFlow, moneyFlow } from './_fiche-parcours.js'; // 4.0 (poids-2) : chargés au geste
 import { peekCond, peekName } from './_peek.js';
 
 /** Personnage actif avec fiche, sinon null. */

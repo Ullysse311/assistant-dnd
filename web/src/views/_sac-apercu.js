@@ -2,7 +2,7 @@
    de bord. 3.1 (lot 5) : sorti de views/sac.js quand la vue est passée à la demande, pour que le module du tableau de
    bord (noyau) ne l'y ramène pas. */
 import { COINS, ITEM_CATEGORIES } from '../../../shared/rules/index.js';
-import { weaponLine, armorLine } from './_g1-flows.js';
+import { weaponLine, armorLine } from './_fiche-rendus.js';
 import { fmtWeight, bestUnit } from './_g1-logic.js';
 import { peekName } from './_peek.js';
 import { bareName } from './_peek-logic.js';

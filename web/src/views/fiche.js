@@ -16,10 +16,12 @@ import { loadData, sousListe, texte, langue } from '../core/srd-vf.js';
 import {
   myChars, shownChar, act, rollDice, rollHtml, espNav, commandBar, skel, saveSheet, offersHtml, patchChar, errorBox, charsKey, writable,
 } from './_espace.js';
+// 4.0 (poids-2) : parcours chargés au geste (_fiche-parcours.js), petits morceaux d'interface dans le noyau (_fiche-rendus.js)
 import {
   newCharacterWizard, shortRestFlow, longRestFlow, levelUpFlow, historyFlow, settingsFlow, paperFlow, portraitFlow,
-  editSheetFlow, conditionsFlow, resourceAddFlow, classLine, prettySlug,
-} from './_espace-flows.js';
+  editSheetFlow, conditionsFlow, resourceAddFlow,
+} from './_fiche-parcours.js';
+import { classLine, prettySlug } from './_fiche-rendus.js';
 import { trackingMode, pips, sneakDice, critExpr } from './_espace-logic.js';
 import { portraitHtml as corePortrait, niveauDe, cadreDuNiveau, classKey, emblemeSvg } from '../core/portrait.js'; // 3.1 (VP3) : portraits dessinés, cadres
 import { knownTerm } from '../../../shared/i18n-terms.js';
@@ -43,7 +45,7 @@ function pregenPill(ctx, c) {
 }
 import { hooks as shellHooks } from '../core/shell.js';
 // 2.0 (chantier G1) : équipement porté, aptitudes en un geste, réserves, bonus et détail des calculs, propositions, phrases
-import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_g1-flows.js';
+import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_fiche-rendus.js';
 import { bonusValueText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';

@@ -8,9 +8,9 @@
    demande, « Depuis la campagne » (fiches « objet » du wiki et butins). */
 import { derive, COINS, ITEM_CATEGORIES, totalCp, cpStr } from '../../../shared/rules/index.js';
 import { myChars, shownChar, act, espNav, commandBar, skel } from './_espace.js';
-import { moneyFlow } from './_espace-flows.js';
+import { moneyFlow, itemEditor } from './_fiche-parcours.js'; // 4.0 (poids-2) : chargés au geste
 import { normTitle } from './_espace-logic.js';
-import { itemEditor, srdItems, srdMatch, equippable, weaponLine, armorLine } from './_g1-flows.js';
+import { srdItems, srdMatch, equippable, weaponLine, armorLine } from './_fiche-rendus.js';
 import { carryInfo, fmtWeight, bestUnit, srdItemArgs, missingWeights, plainName, legacyArmorItem } from './_g1-logic.js';
 import { knownTerm } from '../../../shared/i18n-terms.js';
 import { glisseAttrs } from '../core/gestes-logique.js';

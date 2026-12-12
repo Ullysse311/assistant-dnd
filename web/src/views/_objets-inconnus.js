@@ -14,7 +14,7 @@ import { sheet as openSheet, toast, confirm } from '../core/dom.js';
 import { ITEM_CATEGORIES } from '../../../shared/i18n-terms.js';
 import { WEAPONS, ARMOR_RULES } from '../../../shared/rules/index.js';
 import { RARITIES, bonusTargets, srdItemArgs } from './_g1-logic.js';
-import { srdMatch, srdDatalist, targetText } from './_g1-flows.js';
+import { srdMatch, srdDatalist, targetText } from './_fiche-rendus.js';
 import { charsKey } from './_espace.js';
 import * as L from './_fiche-frise-logic.js';
 

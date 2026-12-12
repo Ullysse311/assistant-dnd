@@ -5,7 +5,7 @@
    concentration (le bandeau du personnage l'affiche). DD et attaque de sort, moment où la liste peut changer, recherche et
    filtres. Les EFFETS des sorts restent du texte : rien n'est appliqué au-delà du décompte des emplacements. */
 import { myChars, shownChar, act, skel, saveSheet, hooks } from './_espace.js';
-import { classLine } from './_espace-flows.js';
+import { classLine } from './_fiche-rendus.js';
 import {
   spellBookModel, classAddList, filterSpells, sortSpells, syncExtract, castWays, spellVm,
 } from './_perso-logic.js';
