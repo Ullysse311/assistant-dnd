@@ -99,6 +99,8 @@ export function cloneSettings(settings) {
   const out = { ...(settings && typeof settings === 'object' ? settings : {}) };
   for (const k of CLONE_DROP_SETTINGS) delete out[k];
   delete out.secret;
+  // 4.0 (table-joueurs) : le clone est mené par celui qui clone (MJ) : ni tenue par les joueurs, ni organisateurs
+  delete out.tenue; delete out.organisateurs;
   return out;
 }
 

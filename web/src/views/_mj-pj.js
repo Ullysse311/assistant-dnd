@@ -20,6 +20,7 @@ import { go } from '../core/router.js';
 import { printHref } from './_imprimer-logic.js';
 import { chronicleHref } from './_chronique.js'; // 2.8 (J7)
 import { partyFor, groupByPlayer, progressionOf, defeatedXp, bonusTargets, targetName, isLightSheet } from './_marches-logic.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 
 export const charsKey = (ctx) => ctx.path('/characters');
 export const liveKey = (ctx) => ctx.path('/sessions/live');
@@ -313,7 +314,8 @@ export async function openCharacterGm(ctx, c) {
 registerGlobalActions({
   /** <button data-a="mh-xp-award" data-ids="id1,id2" data-amount="450" data-reason="…" data-combat="…" data-expedition="…"> */
   'mh-xp-award': (el, ctx) => {
-    if (ctx.role !== 'gm') return;
+    // 4.0 (table-joueurs) : dans une campagne tenue par les joueurs, tout joueur déclare l'XP du groupe
+    if (ctx.role !== 'gm' && !commeMj(ctx, 'xp')) return;
     const ds = el?.dataset || {};
     return openXpAward(ctx, { characterIds: ds.ids ? ds.ids.split(',').filter(Boolean) : undefined, amount: ds.amount ? Number(ds.amount) : undefined, reason: ds.reason || '', combatId: ds.combat || undefined, expeditionId: ds.expedition || undefined, sessionId: ds.session || undefined });
   },

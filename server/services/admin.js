@@ -17,6 +17,7 @@ import { revokeByCreator as revokeDisplays } from './display.js';
 import { usage } from './quotas.js';
 import { campaignFacts } from './dashboard.js';
 import { aPortee, rolesDe, estAdministration, PORTEES, MODERATION, ROLES_DELEGUES } from '../lib/roles-admin.js';
+import { estJoueurs } from '../../shared/tenue.js'; // 4.0 (table-joueurs)
 
 /** Toute écriture d'administration est confirmée dans l'interface : le serveur l'exige aussi. */
 export function needConfirm(body) {
@@ -280,6 +281,8 @@ export function setMemberRole(ctx, admin, campaignId, userId, role) {
   const { c, m, u } = membership(ctx, campaignId, userId);
   const next = oneOf(role, ROLES, { name: 'rôle' });
   if (m.role === next) return { ok: true, unchanged: true };
+  // 4.0 (table-joueurs) : personne ne devient MJ d'une campagne tenue par les joueurs autrement que par la bascule
+  if (next === 'gm' && estJoueurs(parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(c.id)?.settings))) throw bad('Campagne tenue par les joueurs : pour donner la direction à un MJ, passe-la en mode normal (Réglages → Campagne).', 'players_mode');
   if (m.role === 'gm' && gmCount(ctx, c.id) <= 1) throw bad('La campagne doit garder au moins un MJ.');
   ctx.db.prepare('UPDATE memberships SET role = ? WHERE campaign_id = ? AND user_id = ?').run(next, c.id, u.id);
   if (m.role === 'gm' && next !== 'gm') revokeDisplays(ctx, u.id, c.id); // B-1

@@ -32,6 +32,7 @@ import { securiteSection } from './_securite.js';
 import { campagneVie, consentBlock, adminCampaignsPanel, adminCreatorsPanel, adminImportPanel } from './_campagnes.js'; // 2.6 (A13 + A8)
 import { viewOn, offViewIds, moduleOn } from '../core/modules.js';
 import { modulesSection, modulesActions, modulesForms } from './_modules.js';
+import { peutOrganiser, modeJoueurs, tenueSection, tenueForms } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 import { mfaSection, mfaForms, adminMfaPanel } from './_double-auth.js'; // 2.7 (A4) : double authentification et clés d'accès
 import { jetonsSection, jetonsForms, adminJetonsPanel } from './_jetons-api.js'; // 3.1 (lot 7, BK6) : jetons d'API personnels
 import { mailAddressBlock, mailPrefsBlock, inviteMailForm, mailTestBlock, adminEmailFact, mailForms } from './_courriels.js'; // 2.7 (A6)
@@ -46,6 +47,7 @@ import './_invitation-qr.js'; // 2.8 (A11) : « Montrer le QR code » d'une invi
 const canVibrate = () => typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
 
 const ROLES = ['player', 'gm', 'guest'];
+const ROLES_ALL = ROLES;
 const PUSH_KINDS = ['your_turn', 'roll_request', 'gift', 'downtime', 'revealed', 'gm_answer', 'comment', 'mention', 'session', 'expedition'];
 const COLORS = [['red', '#b5473a'], ['amber', '#b8731f'], ['gold', '#9c8424'], ['green', '#3f7f35'], ['teal', '#257a70'], ['blue', '#3565a8'], ['violet', '#6a4fb0'], ['rose', '#a8467e'], ['slate', '#5f6672']];
 const DAYS = [1, 3, 7, 14, 30, 90];
@@ -65,8 +67,9 @@ const SECTIONS = [
   { id: 'musique', icon: 'volume', when: musiqueVisible }, // 4.0 (musique) : compte Spotify lié
   { id: 'ia', icon: 'sparkle' },
   { id: 'donnees', icon: 'database' },
-  { id: 'campagne', icon: 'castle', when: (ctx) => !!ctx.cid && ctx.role === 'gm' },
-  { id: 'modules', icon: 'sliders', when: (ctx) => !!ctx.cid && ctx.role === 'gm' }, // modules et vocabulaire (2.6, A14)
+  // 4.0 (table-joueurs) : aussi l'organisateur d'une campagne tenue par les joueurs
+  { id: 'campagne', icon: 'castle', when: peutOrganiser },
+  { id: 'modules', icon: 'sliders', when: peutOrganiser }, // modules et vocabulaire (2.6, A14)
   { id: 'admin', icon: 'key', when: (ctx) => hasAdminSection(ctx) }, // 3.2 (AD4) : administrateur complet ou rôle délégué
   { id: 'apropos', icon: 'book' },
 ];
@@ -405,6 +408,11 @@ function campagne(ctx) {
   const { th, esc, icon, t } = ctx;
   const c = ctx.campaign || {};
   const st = c.settings || {};
+  // 4.0 (table-joueurs) : campagne tenue par les joueurs : personne n'y devient MJ (sauf par la bascule) ; l'organisateur
+  // n'a pas les outils du MJ (contenu maison, annonces, clés, vitrine)
+  const pj = modeJoueurs(ctx);
+  const gm = ctx.role === 'gm';
+  const ROLES = pj ? ROLES_ALL.filter((r) => r !== 'gm') : ROLES_ALL;
   const titheP = Math.round(((st.tithe ?? 0.1) * 100) * 10) / 10;
   // membres
   const mq = ctx.use(ctx.path('/members'));
@@ -448,7 +456,7 @@ function campagne(ctx) {
       <div class="row full"><button type="submit" class="btn primary">${icon('plus')}<span>${th('outils.inv.create')}</span></button></div></form>
     ${fresh ? `<div class="banner ok ou-newlink" data-key="inv-new" role="status">${icon('link')}<div class="grow"><b>${th('outils.inv.ready', { role: t('role.' + fresh.role) })}</b><div class="ou-copybox"><code id="ou-inv-url" class="grow">${esc(fresh.url)}</code>${copyBtn(fresh.url)}</div><p class="hint">${th('outils.inv.once', { date: when(ctx, fresh.expiresAt) })}</p>${fresh.token ? `<p><button type="button" class="btn" data-a="iq-show">${icon('plQr')}<span>${th('iq.show')}</span></button></p>` : ''}${inviteMailForm(ctx, fresh)}</div></div>` : ''}`;
   // secrets de campagne
-  const sq = ctx.use(ctx.path('/secrets'));
+  const sq = gm ? ctx.use(ctx.path('/secrets')) : { data: {} }; // 4.0 (table-joueurs) : clés de la campagne au MJ seul
   let secrets;
   if (sq.loading) secrets = skel(2);
   else if (sq.error) secrets = loadError(sq.error, ctx.path('/secrets'));
@@ -496,7 +504,7 @@ function campagne(ctx) {
       <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('outils.gd.set')}</span></button></div></form>`;
 
   const vie = campagneVie(ctx); // 2.6 (A13 + A8) : place et IA, cycle de vie (archivée : bandeau en tête)
-  return `${vie.top}<form class="form" data-form="ou-camp" data-key="f-camp" novalidate>
+  return `${vie.top}${tenueSection(ctx)}<form class="form" data-form="ou-camp" data-key="f-camp" novalidate>
       ${fieldHtml({ id: 'campName', label: t('outils.camp.name'), value: c.name || '', required: true, maxlength: 120 })}
       ${fieldHtml({ id: 'campGuild', label: t('outils.camp.guild'), value: st.guildName || '', maxlength: 60 })}
       <fieldset class="field"><legend>${th('outils.camp.lang')}</legend>${radios(ctx, 'campLang', [['fr', t('lang.fr')], ['en', t('lang.en')]], st.lang === 'fr' ? 'fr' : 'en', t('outils.camp.lang'))}<span class="hint">${th('outils.camp.langHint')}</span></fieldset>
@@ -504,14 +512,14 @@ function campagne(ctx) {
       ${fieldHtml({ id: 'campTz', label: t('sante.tz'), type: 'select', value: st.timezone || 'Europe/Paris', options: timeZones(st.timezone), hint: t('sante.tzHint') })}
       <div class="row full"><button type="submit" class="btn primary">${icon('check')}<span>${th('ui.save')}</span></button></div></form>
     ${sub(th('marches.set.title'), jeu(ctx), 'k-jeu')}
-    ${sub(th('hb.title'), maisonPanel(ctx), 'k-maison')}
+    ${gm ? sub(th('hb.title'), maisonPanel(ctx), 'k-maison') : ''}
     ${sub(th('outils.camp.members'), `<p class="hint">${th('outils.camp.membersHint')}</p>${members}`, 'k-members')}
     ${sub(th('outils.inv.title'), `${inviteForm}<h4 class="ou-h4">${th('outils.inv.list')}</h4>${invites}`, 'k-inv')}
-    ${annoncesCampaignPanel(ctx)}
-    ${sub(th('outils.cs.title'), secrets, 'k-secrets')}
+    ${gm ? annoncesCampaignPanel(ctx) : ''}
+    ${gm ? sub(th('outils.cs.title'), secrets, 'k-secrets') : ''}
     ${sub(th('outils.gd.title'), dateForm, 'k-date')}
     ${sub(th('outils.cal.title'), `<p class="hint">${th('outils.cal.hint')}</p>${calForm}`, 'k-cal')}
-    ${(() => { const b = vitrineBlock(ctx); return b ? sub(th('adr.id.gmTitle'), b, 'k-vitrine') : ''; })()}
+    ${(() => { const b = gm ? vitrineBlock(ctx) : ''; return b ? sub(th('adr.id.gmTitle'), b, 'k-vitrine') : ''; })()}
     ${vie.subs}`;
 }
 
@@ -810,7 +818,7 @@ export default {
   onEnter(ctx) {
     installSpy();
     // invitations utilisées entre-temps (autre appareil, page restée ouverte) : relues à chaque arrivée sur la page
-    if (ctx.cid && ctx.role === 'gm') ctx.store.invalidate(ctx.path('/invites'), { exact: true });
+    if (peutOrganiser(ctx)) ctx.store.invalidate(ctx.path('/invites'), { exact: true });
     if (ctx.me?.isAdmin) { ctx.store.invalidate('/api/admin/users', { exact: true }); ctx.store.invalidate('/api/admin/invites', { exact: true }); }
     if (!ctx.route.id) return;
     const id = ctx.route.id;
@@ -1139,6 +1147,7 @@ export default {
   },
   forms: {
     ...modulesForms,
+    ...tenueForms, // 4.0 (table-joueurs) : MJ hors Grimoire
     ...mfaForms,
     ...jetonsForms,
     ...mailForms,

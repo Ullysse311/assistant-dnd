@@ -4,6 +4,7 @@ import { assertTypeOn } from './modules.js';
 import { parseJson, prep } from '../db/index.js';
 import { guestActive, localToday, tzOf } from '../../shared/gmteam.js';
 import { isOn } from '../../shared/modules.js';
+import { estJoueurs, estOrganisateur, gestePermis } from '../../shared/tenue.js';
 
 export const VISIBILITIES = ['private', 'gm', 'group', 'custom'];
 export const ROLES = ['gm', 'player', 'guest'];
@@ -20,7 +21,37 @@ export function actorFor(ctx, user, campaignId) {
   const actor = { user, userId: user.id, campaignId, role, isGm: role === 'gm' };
   // 2.6 (M13) : MJ invité le temps d'une sortie (voir guestGmScope) ; isGm reste faux, rien d'autre n'est élargi
   if (role !== 'gm') { const ids = guestGmScope(ctx, user.id, campaignId); if (ids.length) actor.expGm = ids; }
+  // 4.0 (table-joueurs) : campagne tenue par les joueurs ; rien n'est élargi ici (isGm reste faux pour tous), les
+  // gestes ouverts sont vérifiés un à un par peutCommeMj
+  const t = tenueDe(ctx, campaignId);
+  if (t) actor.tenue = { joueurs: true, organise: estOrganisateur(t, user.id) };
   return actor;
+}
+/** Réglages d'une campagne tenue par les joueurs (4.0, table-joueurs), ou null en mode normal. */
+export function tenueDe(ctx, campaignId) {
+  const s = parseJson(prep(ctx.db, 'SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings);
+  return estJoueurs(s) ? s : null;
+}
+/**
+ * 4.0 (table-joueurs) : l'acteur peut-il faire ce geste d'habitude réservé au MJ ? Un MJ de la campagne : oui. Dans une
+ * campagne tenue par les joueurs : un membre `player` pour les gestes ouverts à tous, un organisateur pour ceux de
+ * l'organisation (liste blanche `GESTES` de shared/tenue.js) ; jamais un invité, l'écran de table ni un MJ invité
+ * d'expédition (sa portée reste celle de guestGmScope). Un geste hors de la liste reste au MJ.
+ * @param {any} ctx
+ * @param {import('./types.js').Actor} actor
+ * @param {string} geste
+ */
+export function peutCommeMj(ctx, actor, geste) {
+  if (!actor || actor.display || actor.readOnly) return false;
+  if (actor.isGm && actor.role === 'gm') return true;
+  if (actor.role !== 'player' || !actor.campaignId) return false;
+  // acteur construit par actorFor : la tenue y est déjà ; sinon (acteur fabriqué ailleurs) relue dans la base
+  const s = actor.tenue ? { tenue: 'joueurs', organisateurs: actor.tenue.organise ? [actor.userId] : [] } : ctx ? tenueDe(ctx, actor.campaignId) : null;
+  return gestePermis(actor, s, actor.userId, geste);
+}
+/** Comme peutCommeMj, mais refuse (403) avec le message donné. */
+export function assertCommeMj(ctx, actor, geste, message = 'Réservé au MJ.') {
+  if (!peutCommeMj(ctx, actor, geste)) throw forbidden(message);
 }
 
 /**

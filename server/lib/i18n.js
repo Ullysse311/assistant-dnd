@@ -560,6 +560,19 @@ const EXACT = {
   'Playlist Spotify inconnue.': 'Unknown Spotify playlist.',
   'Morceaux : de 1 à 10 à la fois.': 'Tracks: from 1 to 10 at a time.',
   'Lien YouTube invalide (vidéo ou playlist).': 'Invalid YouTube link (video or playlist).',
+  // 4.0 (table-joueurs) : campagne tenue par les joueurs, personnages hors Grimoire, XP déclarée
+  'Campagne tenue par les joueurs : pour donner la direction à un MJ, passe-la en mode normal (Réglages → Campagne).': 'Campaign run by the players: to hand it to a GM, switch it back to normal mode (Settings → Campaign).',
+  'Campagne tenue par les joueurs : on n’y invite pas de MJ (passe-la d’abord en mode normal).': 'Campaign run by the players: you cannot invite a GM (switch it back to normal mode first).',
+  'La campagne doit garder au moins un organisateur.': 'The campaign must keep at least one organizer.',
+  'Réservé aux organisateurs de la campagne.': 'Campaign organizers only.',
+  'Seul un joueur peut organiser la campagne.': 'Only a player can organize the campaign.',
+  'Au plus 10 organisateurs.': 'At most 10 organizers.',
+  'La campagne a déjà un MJ sur le Grimoire.': 'The campaign already has a GM on the Grimoire.',
+  'La campagne est déjà tenue par les joueurs.': 'The campaign is already run by the players.',
+  'Choisis un joueur de la campagne comme organisateur.': 'Choose a player of the campaign as organizer.',
+  'Image introuvable.': 'Image not found.',
+  'Un invité ne modifie pas les personnages de la table.': 'A guest cannot edit the table’s characters.',
+  'Seul celui qui a déclaré cette XP (ou un organisateur) la retire.': 'Only whoever declared this XP (or an organizer) can remove it.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {

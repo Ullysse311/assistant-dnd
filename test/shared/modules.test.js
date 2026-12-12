@@ -80,7 +80,10 @@ test('vues, modules de l’accueil, types, outils et notifications d’un module
 });
 
 test('préréglages : classique éteint la famille West Marches, West Marches la rallume, Tout rallume tout', () => {
-  assert.deepEqual(PRESETS, ['classic', 'wm', 'all']);
+  // 4.0 (table-joueurs) : préréglage « Entre joueurs » (famille West Marches et outils du MJ éteints)
+  assert.deepEqual(PRESETS, ['classic', 'wm', 'all', 'joueurs']);
+  assert.deepEqual(applyPreset(['rumeurs'], 'joueurs'), [...WM_MODULES, 'suivants', 'scenes', 'ambiance', 'rumeurs'], 'les autres réglages ne bougent pas');
+  assert.deepEqual(presetsOf(applyPreset([], 'joueurs')), ['classic', 'joueurs'], 'classique ne touche pas aux outils du MJ');
   assert.deepEqual(WM_MODULES, ['expeditions', 'equite', 'dispos', 'region', 'intermedes', 'dime']);
   const classic = applyPreset([], 'classic');
   assert.deepEqual(classic, WM_MODULES);

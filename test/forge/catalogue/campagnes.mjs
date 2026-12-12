@@ -608,4 +608,47 @@ export const cas = [
       'unit:test/server/identite.test.js',
     ],
   },
+  // 4.0 (table-joueurs) : jouer avec le Grimoire même quand le MJ ne s'en sert pas
+  {
+    id: 'campagnes.entre-joueurs',
+    titre: { fr: 'Créer et organiser une campagne tenue par les joueurs (sans MJ sur le Grimoire)' },
+    acteur: 'joueur',
+    etapes: [
+      'Depuis le hall : « Créer une campagne entre joueurs » (même droit et mêmes quotas que pour créer une campagne)',
+      'Inviter la table (joueurs ou invités), régler la campagne, nommer le MJ hors Grimoire',
+      'Ajouter ou retirer un organisateur',
+    ],
+    attendu: 'Le créateur est joueur et organisateur ; personne n’est MJ (invitation ou rôle MJ : 400 players_mode) ; un organisateur ne lit rien de plus qu’un autre joueur ; un joueur qui n’organise pas n’invite pas',
+    elements: [
+      'route:POST /campaigns/entre-joueurs',
+      'route:PATCH /campaigns/:cid/organisateurs',
+      'ecran:campaigns',
+      'ecran:settings',
+      'aide:entre-joueurs',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs.test.js',
+      'e2e:test_table_joueurs.py',
+    ],
+  },
+  {
+    id: 'campagnes.bascule-tenue',
+    titre: { fr: 'Passer une campagne entre joueurs à un MJ, ou un MJ qui la passe aux joueurs' },
+    acteur: 'joueur',
+    etapes: [
+      'Réglages → Campagne : « Passer la direction à un MJ » et choisir le membre',
+      'Le nouveau MJ peut plus tard « Passer aux joueurs » et choisir l’organisateur',
+    ],
+    attendu: 'Rien n’est perdu ni déplacé ; avis campaign_transferred puis campaign_players ; outils du MJ rallumés ou éteints par le préréglage',
+    elements: [
+      'route:POST /campaigns/:cid/tenue',
+      'aide:bascule-tenue',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs.test.js',
+      'e2e:test_table_joueurs.py',
+    ],
+  },
 ];

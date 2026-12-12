@@ -33,6 +33,7 @@ import { pollBanner } from './_sondage.js'; // sondage éclair (2.8, J8)
 import { presenceBarHtml } from './_presence-barre.js'; // portraits de la table en direct (3.0, VP43)
 import { notifKey, noteVisit, groupsHtml, centerTopHtml, centerKeys, centerWatches } from './_notifs.js'; // centre repensé (3.2, UX8)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs) : un joueur reprend la session
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
 Object.assign(P, {
@@ -541,7 +542,7 @@ function pauseBanner(ctx) {
   return `<section class="tb-turn sv-pausebar" data-key="sv-pause" aria-labelledby="sv-pause-t">
     <div class="tb-txt">${icon('clock')}<b id="sv-pause-t">${th('soir.pause.banner')}</b><span>${th('soir.pause.since', { t: fmtTime(p.at) })}</span></div>
     <div class="tb-acts">${held ? `<button type="button" class="btn tb-btn" data-a="so-notif-open">${icon('bell')}<span>${th('soir.pause.held', { n: held })}</span></button>` : ''}
-      ${isGm(ctx) ? `<button type="button" class="btn tb-btn tb-main" data-a="sv-pause" data-on="0">${icon('flame')}<span>${th('soir.gm.resume')}</span></button>` : ''}</div></section>`;
+      ${isGm(ctx) || commeMj(ctx, 'session.pause') ? `<button type="button" class="btn tb-btn tb-main" data-a="sv-pause" data-on="0">${icon('flame')}<span>${th('soir.gm.resume')}</span></button>` : ''}</div></section>`;
 }
 const fmtTime = (iso) => { try { return new Intl.DateTimeFormat(document.documentElement.lang === 'en' ? 'en-GB' : 'fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date(iso)); } catch (e) { return ''; } };
 const dismissedCalls = new Set();

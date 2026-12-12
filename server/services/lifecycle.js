@@ -18,6 +18,7 @@ import { forget as forgetAmbiance } from './ambiance.js';
 import { assertMayCreate, applyQuota, quotaOf, grantOf, activeCreated, usage, creationRights } from './quotas.js';
 import { clonePick, cloneSettings, cloneData, remapIds, remapJson, unlinkMissing } from '../../shared/campagnes.js';
 import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
+import { gestePermis, estJoueurs } from '../../shared/tenue.js'; // 4.0 (table-joueurs)
 
 const MB = 1024 * 1024;
 
@@ -31,11 +32,13 @@ const roleOf = (ctx, cid, uid) => ctx.db.prepare('SELECT role FROM memberships W
  * Qui gère la campagne : un de ses MJ, ou un administrateur (même sans en être membre). Un membre qui n'est pas MJ
  * reçoit « Réservé au MJ. », un non-membre « Campagne introuvable. » (on ne dit pas qu'elle existe).
  */
-function manager(ctx, user, cid) {
+function manager(ctx, user, cid, { orga = false } = {}) {
   const c = campaignRow(ctx, cid);
   const role = roleOf(ctx, c.id, user.id);
   if (user.isAdmin) return { c, role };
   if (!role) throw notFound('Campagne introuvable.');
+  // 4.0 (table-joueurs) : archiver, désarchiver et la vue d'ensemble : aussi l'organisateur d'une campagne entre joueurs
+  if (orga && role === 'player' && gestePermis({ role, isGm: false }, parseJson(c.settings), user.id, 'archiver')) return { c, role };
   if (role !== 'gm') throw forbidden('Réservé au MJ.');
   return { c, role };
 }
@@ -46,7 +49,7 @@ const publish = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'campaign', id: cid,
 
 /** Archive : la campagne passe en lecture seule pour tous (lib/archived.js), sans notifications ni rappels. */
 export function archive(ctx, user, cid) {
-  const { c } = manager(ctx, user, cid);
+  const { c } = manager(ctx, user, cid, { orga: true });
   refuserSiBac(ctx, c.id); // 3.2 (UX7) : une campagne d'essai se supprime, elle ne s'archive pas
   if (c.archived_at) return state(ctx, c.id);
   ctx.db.prepare('UPDATE campaigns SET archived_at = ?, archived_by = ? WHERE id = ?').run(now(), user.id, c.id);
@@ -61,7 +64,7 @@ export function archive(ctx, user, cid) {
  * la 2.6, n'a pas de limite.
  */
 export function unarchive(ctx, user, cid) {
-  const { c } = manager(ctx, user, cid);
+  const { c } = manager(ctx, user, cid, { orga: true });
   if (!c.archived_at) return state(ctx, c.id);
   if (!user.isAdmin && c.created_by) {
     const creator = ctx.db.prepare('SELECT id, display_name, is_admin FROM users WHERE id = ?').get(c.created_by);
@@ -93,6 +96,8 @@ export function state(ctx, cid) {
 export function transfer(ctx, user, cid, { userId, keepGm = true, demoteOthers = false } = {}) {
   const { c, role } = manager(ctx, user, cid);
   refuserSiBac(ctx, c.id); // 3.2 (UX7) : la campagne d'essai reste au compte qui l'a ouverte
+  // 4.0 (table-joueurs) : une campagne tenue par les joueurs passe à un MJ par la bascule (services/tablejoueurs.js)
+  if (estJoueurs(parseJson(c.settings))) throw bad('Campagne tenue par les joueurs : pour donner la direction à un MJ, passe-la en mode normal (Réglages → Campagne).', 'players_mode');
   const target = ctx.db.prepare('SELECT u.id, u.username, u.display_name, u.disabled, m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.user_id = ?').get(c.id, String(userId || ''));
   if (!target) throw notFound('Membre introuvable.');
   if (target.id === user.id) throw bad('Choisis un autre membre que toi.');
@@ -245,7 +250,7 @@ export function consents(ctx, cid) {
 
 /** Réglages → Campagne : état, consommation et quotas, droit de cloner, plan du clone, accords pour l'export. */
 export function overview(ctx, user, cid) {
-  const { c } = manager(ctx, user, cid);
+  const { c } = manager(ctx, user, cid, { orga: true });
   const plan = clonePlan(ctx, user, c.id);
   return {
     ...state(ctx, c.id),

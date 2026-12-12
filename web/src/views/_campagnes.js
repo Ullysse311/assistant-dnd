@@ -127,7 +127,10 @@ export function campagneVie(ctx) {
   const given = (d.members || []).filter((m) => m.consent || m.id === ctx.me?.id);
   const missing = (d.members || []).filter((m) => !m.consent && m.id !== ctx.me?.id);
   const usage = sub(th('cv.usage.title'), `<p class="hint">${th('cv.usage.hint')}</p>${usageHtml(d.usage, 'k')}`, 'k-usage');
-  const life = sub(th('cv.title'), `
+  // 4.0 (table-joueurs) : campagne tenue par les joueurs : l'organisateur archive ; cloner, transmettre (remplacé par la
+  // bascule, views/_table-joueurs.js) et exporter restent au MJ et à l'administrateur
+  const pj = !!ctx.campaign?.tenue?.joueurs;
+  const life = sub(th('cv.title'), `${pj ? '' : `
     <div class="cv-act" data-key="cv-clone"><h4 class="ou-h4">${icon('copy')} ${th('cv.clone.title')}</h4>
       <p class="hint">${th('cv.clone.hint', { n: d.clone?.entries || 0, hb: d.clone?.homebrew || 0, files: d.clone?.files || 0 })}</p>
       ${cloneWhy ? `<p class="small muted" id="cv-clone-why">${cloneWhy}</p>` : ''}
@@ -138,7 +141,7 @@ export function campagneVie(ctx) {
     <div class="cv-act" data-key="cv-export"><h4 class="ou-h4">${icon('download')} ${th('cv.export.title')}</h4>
       <p class="hint">${th('cv.export.hint')}</p>
       <ul class="ou-ul small" data-key="cv-consents">${missing.length ? `<li>${th('cv.export.given', { names: names(given) })}</li><li>${th('cv.export.missing', { names: names(missing) })}</li>` : `<li>${th('cv.export.allGiven')}</li>`}</ul>
-      <div class="row"><button type="button" class="btn" data-a="cv-export" data-cid="${esc(ctx.cid)}">${icon('download')}<span>${th('cv.export.btn')}</span></button></div></div>
+      <div class="row"><button type="button" class="btn" data-a="cv-export" data-cid="${esc(ctx.cid)}">${icon('download')}<span>${th('cv.export.btn')}</span></button></div></div>`}
     <div class="cv-act" data-key="cv-archive"><h4 class="ou-h4">${icon('lock')} ${th(archived ? 'cv.archived.banner' : 'cv.archive.title')}</h4>
       <p class="hint">${archived ? esc(since) : th('cv.archive.hint')}</p>
       <div class="row">${archived

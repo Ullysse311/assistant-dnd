@@ -56,13 +56,17 @@ function classSummary(sheet) {
 export function project(actor, row) {
   let level = characterLevelFor(actor, row);
   const sheet = monterFiche(parseJson(row.sheet)); // BK3 : fiche sans version (PV en un seul nombre) mise à niveau à la lecture
+  // 4.0 (table-joueurs) : un personnage hors Grimoire est tenu par toute la table : fiche entière pour tout membre
+  const hors = sheet.hors && typeof sheet.hors === 'object' ? sheet.hors : null;
+  if (hors && level !== 'owner') level = 'full';
   // 3.2 (JO8) : un prétiré se montre en résumé à qui n'est ni MJ ni celui qui le joue (de quoi le choisir, rien de plus) ;
   // un invité ne voit donc en entier que le prétiré qu'il a pris
   const pre = pretireOf(sheet);
   if (pre && level !== 'owner' && !actor.isGm) level = 'status';
   const free = pre ? pretireLibre(row.owner_id, pre) : false;
   const pregen = pre ? { free, pitch: String(pre.pitch || ''), gmId: pre.gm, since: free ? null : pre.since || null, ...(actor.isGm || row.owner_id === actor.userId ? { played: playedBy(pre) } : {}) } : null;
-  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, portraitLook: sheet.portrait ? lookAGarder(sheet.portraitLook) : null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId, access: level, ...(pregen ? { pregen } : {}) };
+  const base = { id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name, name: row.name, status: row.status, theme: row.theme, portrait: sheet.portrait || null, portraitLook: sheet.portrait ? lookAGarder(sheet.portraitLook) : null, updatedAt: row.updated_at, mine: row.owner_id === actor.userId && !hors, access: level, ...(pregen ? { pregen } : {}),
+    ...(hors ? { hors: { joueur: String(sheet.player || ''), classe: String(hors.classe || ''), par: hors.par || null, parNom: String(hors.parNom || ''), modifiePar: String(hors.modifiePar || ''), modifieLe: hors.modifieLe || null, at: hors.at || null, notes: String(sheet.notes || '') }, canEdit: horsModifiable(actor, row) } : {}) };
   if (level === 'name') return base;
   /** @type {Record<string, any>} */
   const summary = { ...base, species: sheet.species || null, classes: classSummary(sheet), level: sheet.level ?? classSummary(sheet).reduce((a, c) => a + (Number(c.level) || 0), 0), hpState: hpState(sheet, row.status), conditions: (sheet.conditions || []).map((c) => c.name || c.id), conditionIds: (sheet.conditions || []).map((c) => c.id || null) };
@@ -91,7 +95,17 @@ function rowOf(ctx, id) {
   return prep(ctx.db, 'SELECT c.*, u.display_name AS owner_name FROM characters c JOIN users u ON u.id = c.owner_id WHERE c.id = ?').get(id);
 }
 function mustRead(actor, row) { if (!row || row.campaign_id !== actor.campaignId) throw notFound('Personnage introuvable.'); }
-function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.userId) throw forbidden('Seul le joueur de ce personnage peut le modifier.'); }
+function mustOwn(actor, row) { mustRead(actor, row); if (row.owner_id !== actor.userId && !horsModifiable(actor, row)) throw forbidden('Seul le joueur de ce personnage peut le modifier.'); }
+/**
+ * 4.0 (table-joueurs) : personnage « hors Grimoire » (joueur sans compte, `sheet.hors`) : tenu par toute la table, donc
+ * modifiable par tout membre joueur ou MJ (jamais un invité ni l'écran de table) ; chaque geste garde son auteur
+ * (révisions et journal de la fiche).
+ */
+export const estHors = (row) => !!row && !!parseJson(row.sheet)?.hors;
+export function horsModifiable(actor, row) {
+  if (!actor || actor.display || actor.readOnly || !(actor.role === 'player' || actor.role === 'gm')) return false;
+  return !!row && row.campaign_id === actor.campaignId && estHors(row);
+}
 
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -135,9 +149,9 @@ export async function create(ctx, actor, input) {
  * @param {import('../lib/types.js').Actor} actor
  * @param {any} input
  * @param {any} [built]
- * @param {{ importe?: boolean }} [options]
+ * @param {{ importe?: boolean, hors?: boolean }} [options]
  */
-export function createSync(ctx, actor, input, built = null, { importe = false } = {}) {
+export function createSync(ctx, actor, input, built = null, { importe = false, hors = false } = {}) {
   assertCanCreate(actor);
   const name = str(input.name, { name: 'nom', min: 1, max: 80 });
   // fiche fournie par le client : l'instantané des règles d'une version de 2014 est recalculé par le serveur (T4)
@@ -146,6 +160,7 @@ export function createSync(ctx, actor, input, built = null, { importe = false } 
   // 4.0 (atelier-import) : sous-classes maison rattachées, instantané recalculé ici (jamais celui du client)
   maisonFiche.attacher(ctx, actor, sheet);
   delete sheet.pretire; // 3.2 (JO8) : on ne crée pas un prétiré, on le marque ensuite (services/pretires.js)
+  if (!hors) delete sheet.hors; // 4.0 (table-joueurs) : personnage hors Grimoire seulement par services/tablejoueurs.js
   const id = newId(), t = now();
   ctx.db.prepare(`INSERT INTO characters (id, campaign_id, owner_id, name, sheet, status, share_group, share_gm, theme, version, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, 1, ?, ?)`).run(id, actor.campaignId, actor.userId, name, toJson(sheet),
@@ -163,9 +178,10 @@ const LABEL_EN = { 'Fiche modifiée': 'Sheet edited', modification: 'change' };
  * @param {import('../lib/types.js').Actor} actor
  * @param {string} id
  * @param {any} sheet
- * @param {{ ifVersion?: number, label?: string }} [options]
+ * @param {{ ifVersion?: number, label?: string, horsMaj?: Record<string, any> }} [options] horsMaj : seulement par
+ *   services/tablejoueurs.js (classe en texte libre d'un personnage hors Grimoire), jamais depuis une route
  */
-export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
+export function updateSheet(ctx, actor, id, sheet, { ifVersion, label, horsMaj } = {}) {
   const row = rowOf(ctx, id); mustOwn(actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('La fiche a changé entre-temps (autre appareil ?).', { current: project(actor, row) });
   const next = obj(sheet, { name: 'fiche', optional: false, maxBytes: 400000 });
@@ -183,6 +199,9 @@ export function updateSheet(ctx, actor, id, sheet, { ifVersion, label } = {}) {
   // 3.1 (VP39) : la vitrine (cosmétiques gagnés) ne s'écrit que par services/prestige.js, jamais avec la fiche
   delete next.vitrine; if (stored?.vitrine) next.vitrine = stored.vitrine;
   keepPretire(stored, next); // 3.2 (JO8) : l'état du prétiré ne s'écrit que par services/pretires.js
+  // 4.0 (table-joueurs) : la marque « hors Grimoire » ne s'écrit que par services/tablejoueurs.js ; on note qui a modifié
+  delete next.hors;
+  if (stored?.hors) next.hors = { ...stored.hors, ...(horsMaj || {}), modifiePar: actor.user?.displayName || '', modifieLe: now() };
   if (!hadBonuses && Array.isArray(next.bonuses) && !next.bonuses.length) delete next.bonuses;
   if (!hadXp && Array.isArray(next.xpLog) && !next.xpLog.length) delete next.xpLog;
   const q = label || (actor.user?.lang === 'en' ? 'Sheet edited' : 'Fiche modifiée');
@@ -395,7 +414,9 @@ export function history(ctx, actor, id, { limit = 50 } = {}) {
   return ctx.db.prepare('SELECT id, label AS q, detail AS d, created_at AS createdAt FROM character_revisions WHERE character_id = ? AND label IS NOT NULL ORDER BY id DESC LIMIT ?').all(id, Math.min(500, Number(limit) || 50));
 }
 export function remove(ctx, actor, id) {
-  const row = rowOf(ctx, id); mustOwn(actor, row);
+  const row = rowOf(ctx, id); mustRead(actor, row);
+  // 4.0 (table-joueurs) : un personnage hors Grimoire se retire par celui qui l'a ajouté ou un organisateur ; sinon son joueur
+  if (row.owner_id !== actor.userId && !(estHors(row) && horsModifiable(actor, row) && (actor.isGm || actor.tenue?.organise))) throw forbidden('Seul le joueur de ce personnage peut le modifier.');
   const pre = pretireOf(parseJson(row.sheet));
   if (pre && pre.gm !== actor.userId) throw new AppError(403, 'pregen_locked', 'Ce prétiré appartient au MJ : rends-le plutôt.');
   ctx.db.prepare('DELETE FROM characters WHERE id = ?').run(id);

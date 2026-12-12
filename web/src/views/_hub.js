@@ -10,6 +10,7 @@ import { pinnedTabIds, togglePin, PINS_MAX } from '../core/epingles.js';
 import { navState } from '../core/fil.js';
 import { seenParam } from '../../../shared/hubs.js';
 import { has } from '../core/i18n.js';
+import { horsCarte } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 
 const tabLabel = (ctx, tab) => (tab.views.length > 1 || tab.id !== tab.views[0].id ? ctx.t('fd.tab.' + tab.id) : viewLabel(tab.views[0]));
 const tabIcon = (tab) => (tab.id === 'trophees' ? 'star' : tab.views[0].icon || 'grid');
@@ -53,7 +54,9 @@ export function hubRender(ctx, spaceId) {
   const custom = Array.isArray(ctx.cprefs?.hubPins?.[spaceId]);
   const bar = `<div class="row between hub-bar" data-key="bar"><p class="small muted hub-count" aria-live="polite">${icon('pin')} ${th('hub.pins', { n: pins.length, max: PINS_MAX })}</p>${custom ? `<button type="button" class="btn ghost sm" data-a="hub-pins-reset" data-space="${esc(spaceId)}">${icon('refresh')}<span>${th('hub.pinReset')}</span></button>` : ''}</div>`;
   const cards = s.tabs.map((tab) => cardHtml(ctx, s, tab, { pinned: pins.includes(tab.id), full, item: items[tab.id] })).join('');
-  return `${head}${resume}${bar}<ul class="hub-grid" data-key="grid-${esc(spaceId)}" aria-label="${esc(title)}">${cards}</ul>`;
+  // 4.0 (table-joueurs) : la Compagnie présente aussi les personnages hors Grimoire de la table
+  const tj = spaceId === 'compagnie' ? horsCarte(ctx) : '';
+  return `${head}${resume}${bar}<ul class="hub-grid" data-key="grid-${esc(spaceId)}" aria-label="${esc(title)}">${cards}</ul>${tj}`;
 }
 
 function savePins(ctx, spaceId, next, msg) {

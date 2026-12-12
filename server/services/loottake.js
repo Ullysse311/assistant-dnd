@@ -7,8 +7,9 @@
 import { newId, now } from '../lib/ids.js';
 import { bad, conflict, forbidden, notFound } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, peutCommeMj } from '../lib/perms.js';
 import { present, notify } from './entries.js';
+import { estHors } from './characters.js';
 import { assertModule } from '../lib/modules.js';
 
 const int = (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : NaN);
@@ -49,8 +50,9 @@ function save(ctx, actor, row, data) {
 export function take(ctx, actor, id, { i, qty = 1, characterId } = {}) {
   assertModule(ctx, actor, 'butin'); // 2.6 (A14) : butin éteint par le MJ
   if (actor.role === 'guest') throw forbidden('Un invité ne peut rien prendre.');
-  const ch = ctx.db.prepare('SELECT id, name, owner_id FROM characters WHERE id = ? AND campaign_id = ?').get(String(characterId || ''), actor.campaignId);
-  if (!ch || ch.owner_id !== actor.userId) throw bad('Choisis un de tes personnages.');
+  const ch = ctx.db.prepare('SELECT id, name, owner_id, sheet FROM characters WHERE id = ? AND campaign_id = ?').get(String(characterId || ''), actor.campaignId);
+  // 4.0 (table-joueurs) : un personnage hors Grimoire (tenu par la table) prend sa part par tout joueur ; la prise garde son auteur
+  if (!ch || (ch.owner_id !== actor.userId && !estHors(ch))) throw bad('Choisis un de tes personnages.');
   const n = int(qty);
   if (!Number.isInteger(n) || n < 1 || n > 9999) throw bad('Quantité invalide.');
   // lecture et écriture dans la même transaction : deux joueurs ne prennent pas le même lingot
@@ -88,7 +90,7 @@ export function untake(ctx, actor, id, { i, takeId } = {}) {
     const it = items[k];
     const tk = (Array.isArray(it.taken) ? it.taken : []).find((x) => x.id === takeId);
     if (!tk) throw notFound('Prise introuvable.');
-    if (tk.by !== actor.userId && !actor.isGm) throw forbidden('Seul celui qui l’a pris (ou le MJ) peut le rendre.');
+    if (tk.by !== actor.userId && !actor.isGm && !peutCommeMj(ctx, actor, 'butin')) throw forbidden('Seul celui qui l’a pris (ou le MJ) peut le rendre.');
     const nextItem = { ...it, taken: it.taken.filter((x) => x.id !== takeId) };
     if (!nextItem.taken.length) delete nextItem.taken;
     if (nextItem.prevCarrier !== undefined && nextItem.carrier === tk.characterId) {

@@ -10,6 +10,7 @@ import './_soiree-tour.js'; // gestes du MJ (sv-pause, sv-callinit) : actions gl
 import { recapLink } from './_bilan.js'; // bilan de la soirée : lien depuis « Précédemment… »
 import { viewOn } from '../core/modules.js';
 import { loadLang } from '../core/i18n.js'; // 3.0 : textes de la langue de la campagne pour le résumé
+import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs) : pause de la session par un joueur
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
 import * as NS from './_notes-seance.js'; // 2.11 : corriger une ligne du fil, et le résumé depuis « Précédemment… »
 import { usePresence, typingHtml, screenLabel } from './_presence.js'; // 2.13 (BK1) : qui est en ligne, « … écrit »
@@ -156,7 +157,7 @@ function liveHtml(ctx, s) {
   return `<section class="card so-live" data-key="live" aria-labelledby="so-live-h">
       <div class="card-h"><h2 id="so-live-h">${icon('campfire')}<span>${esc(s.title)}</span></h2>${pauseOf(s) ? `<span class="pill warn so-livepill">${th('soir.mode.paused', { t: ctx.fmtDate(pauseOf(s).at, 'time') })}</span>` : `<span class="pill ok so-livepill">${th('soiree.session.liveSince', { t: ctx.fmtDate(since, 'time') })}</span>`}</div>
       ${presentHtml(ctx, s)}${joinHtml(ctx, s)}
-      ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div>` : ''}
+      ${S.isGm(ctx) ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: s.id }))}">${icon('rcLaurel')}<span>${th('recap.tab.recap')}</span></a></div>` : ''}${!S.isGm(ctx) && commeMj(ctx, 'session.pause') ? `<div class="row sv-gmbtns" data-key="gmgest"><button type="button" class="btn" data-a="sv-pause" data-on="${pauseOf(s) ? '0' : '1'}">${icon(pauseOf(s) ? 'flame' : 'clock')}<span>${th(pauseOf(s) ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button></div>` : ''}
     </section>
     ${ctx.ui.ending === s.id ? endHtml(ctx) : `<section class="card" data-key="feed" aria-labelledby="so-feed-h">
       <div class="card-h"><h2 id="so-feed-h">${icon('scroll')}<span>${th('soiree.feed.title')}</span></h2><span class="hint">${th('soiree.feed.realtime')}</span><a class="btn ghost sm rwd-insess" href="${esc(ctx.href({ cid: ctx.cid, view: 'recherche' }, { session: s.id }))}">${icon('search')}<span>${th('rwd.searchSession')}</span></a></div>

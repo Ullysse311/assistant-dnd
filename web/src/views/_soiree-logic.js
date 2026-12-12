@@ -297,6 +297,8 @@ export function notifText(n, t) {
   if (n?.kind === 'access_answer') return { title: t(p.accepted ? 'adr.notif.accepted' : 'adr.notif.refused'), body: String(p.reply || '') || (p.accepted ? t('adr.notif.acceptedBody', { n: p.max || 1 }) : '') };
   // 2.6 (A8) : campagne transmise, le destinataire en devient MJ
   if (n?.kind === 'campaign_transferred') return { title: t('cv.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('cv.notif.by', { by: p.by }) : t('cv.notif.body') };
+  // 4.0 (table-joueurs) : le MJ a passé la campagne aux joueurs
+  if (n?.kind === 'campaign_players') return { title: t('tj.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('tj.notif.by', { by: p.by }) : t('tj.notif.body') };
   // 3.2 (JO8) : prétiré pris ou rendu (aux MJ)
   if (n?.kind === 'pregen') return p.action === 'returned' ? { title: t('jp.pt.notifReturned', { by: p.by || '', name: p.name || '' }), body: t('jp.pt.notifBodyBack') } : { title: t('jp.pt.notifTaken', { by: p.by || '', name: p.name || '' }), body: t('jp.pt.notifBody') };
   // 3.2 (JO10) : sondage entre deux sessions posé, puis son résultat (jamais de nom de votant)
@@ -355,6 +357,7 @@ export function notifTarget(n) {
   if (n?.kind === 'pregen') return { view: 'dashboard', id: null }; // 3.2 (JO8) : la carte « Prétirés » de l'accueil
   if (n?.kind === 'game_event') return { view: 'ecran-mj', id: null }; // 2.4 (M7) : Outils → Horloges
   if (n?.kind === 'campaign_transferred') return { view: 'settings', id: 'campagne' }; // 2.6 (A8) : Réglages → Campagne
+  if (n?.kind === 'campaign_players') return { view: 'dashboard' }; // 4.0 (table-joueurs)
   if (n?.kind === 'downtime') return { view: 'intermedes', id: null }; // 2.4 (J1)
   if (n?.kind === 'visual' && p.kind && p.ref) return { view: 'regles', id: String(p.kind), rest: [String(p.ref)] }; // 4.0 : la fiche du visuel
   if (n?.kind === 'follower') return { view: 'suivants', id: null }; // 2.9 (M12) : paiement à accepter, suivant confié
