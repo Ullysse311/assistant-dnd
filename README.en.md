@@ -7,7 +7,7 @@ A group platform for tabletop role-playing (SRD 5.2.1 rules by default), built f
 - **Battle maps and board** (squares or hexes, tokens, templates, fog), **session recap** and company statistics, **built-in help** (guides, what's new, first steps), **customisable interface** (views, pinned screens), animated dice on the table screen.
 - **Campaigns your way**: modules to switch on or off (classic campaign or West Marches), self-service GMs with quotas, campaigns archived, cloned as a template, handed over or exported to another Grimoire.
 - **Administration in the app**: accounts, two-step verification (required if you want), optional email (invitations, forgotten password), password reset links, blocking, invitations, live log, **backups** (back up now, download, daily copy to the administrator's computer with a restore test), health check, **automatic alerts** and error log.
-- A **Claude connector** that each player links to their own account (80 tools in six groups, with exactly their rights and structured results); optional in-app AI.
+- A **Claude connector** that each player links to their own account (81 tools in six groups, with exactly their rights and structured results); optional in-app AI.
 - Two native versions: English, and French (game terms kept in English with the French in parentheses, as at an English-speaking table); 20 themes including **Ledger** and **Night Ledger**, night mode.
 - Works on phones (installable, entries kept while offline).
 - Rules content: SRD 5.2.1 (CC-BY-4.0) by default; per campaign, other openly licensed documents (SRD 5.1, A5E, BFRD) and the GM's homebrew, each with its official attribution. No publisher trademarks, logos or artwork.

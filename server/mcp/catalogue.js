@@ -19,7 +19,7 @@ export const GROUPES = Object.freeze({
   compte: { fr: 'Compte et notifications', en: 'Account and notifications',
     outils: ['whoami', 'list_campaigns', 'list_notifications', 'mark_notifications_read'] },
   campagne: { fr: 'Wiki et base commune', en: 'Wiki and shared base',
-    outils: ['search', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry', 'recent_activity', 'ask_gm'] },
+    outils: ['search', 'campaign_index', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry', 'recent_activity', 'ask_gm'] },
   personnage: { fr: 'Personnages', en: 'Characters',
     outils: ['list_characters', 'get_character', 'list_character_actions', 'character_action', 'undo_character', 'list_spells', 'prepare_spell', 'cast_spell',
       'add_item', 'equip_item', 'item_charges', 'get_bonuses', 'update_stock', 'list_features', 'use_feature', 'get_xp', 'list_creatures',
