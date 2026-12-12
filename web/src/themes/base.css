@@ -690,8 +690,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
    S'applique à tous les thèmes : les --n-* (calculés à partir du thème, plus haut) remplacent les primitifs à partir de
    <body> ; les jetons dérivés sont recalculés à partir des valeurs de nuit. Les aperçus de thèmes (.tcard) gardent le jour.
    Contrastes vérifiés comme ceux du jour (test/e2e/scenarios/test_themes.py). */
-:root[data-ambient="night"] { background: var(--n-bg); color-scheme: dark; }
-:root[data-ambient="night"] > body, :root[data-ambient="night"] > .ambient-probe, [data-ambient="night"] > .ambient-probe {
+/* 4.0 (socle-v4) : avec une apparence (data-apparence, toujours posé), l'ambiance de nuit passe l'apparence en mode nuit
+   (core/theme.js lookDe) : ces valeurs de nuit approchées ne s'appliquent plus */
+:root[data-ambient="night"]:not([data-apparence]) { background: var(--n-bg); color-scheme: dark; }
+:root[data-ambient="night"]:not([data-apparence]) > body, :root[data-ambient="night"]:not([data-apparence]) > .ambient-probe, [data-ambient="night"]:not([data-apparence]) > .ambient-probe {
   --bg: var(--n-bg); --texture: var(--n-texture); --surface: var(--n-surface); --surface2: var(--n-surface2);
   --ink: var(--n-ink); --muted: var(--n-muted); --line: var(--n-line); --bg-ink: var(--n-ink); --bg-muted: var(--n-muted);
   --brand: var(--n-brand); --brand-ink: var(--n-brand-ink); --bg-brand: var(--n-bg-brand); --accent: var(--n-accent);

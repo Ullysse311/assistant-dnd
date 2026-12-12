@@ -129,22 +129,23 @@ def t_prelecture(b):
     cdp.send('Network.enable')
     cdp.send('Network.setCacheDisabled', {'cacheDisabled': True})
     # journal des classes de <html> tenu par la page dès son début (le script de test se bloque pendant les retards)
+    # 4.0 (socle-v4) : plus de feuille par thème ; l'amorce pose le mode de l'apparence (Forge, ancien thème sombre : la
+    # nuit) sur <html> avant que l'appli ne démarre
     ctx.add_init_script("""window.__classes = [];
       new MutationObserver((ms) => { if (!ms.some((m) => m.target === document.documentElement)) return;
-        const r = document.documentElement; window.__classes.push({ forge: r.classList.contains('theme-forge'),
-        registre: r.classList.contains('theme-registre'), boot: !!window.__gdgBoot,
-        feuille: !!Array.from(document.querySelectorAll('link[data-paquet]')).find((l) => /theme-forge/.test(l.dataset.paquet) && l.sheet) }); })
-        .observe(document, { attributes: true, subtree: true, attributeFilter: ['class'] });""")
+        const r = document.documentElement; window.__classes.push({ nuit: r.dataset.mode === 'nuit', boot: !!window.__gdgBoot }); })
+        .observe(document, { attributes: true, subtree: true, attributeFilter: ['class', 'data-mode'] });""")
     p.goto(p.url.split('?')[0] + '?e2e=1&nosw&theme=1#/', wait_until='commit')
     p.wait_for_function("document.documentElement.classList.contains('theme-forge')", timeout=15000, polling=20)
     p.wait_for_selector('body.ready', timeout=20000)
     classes = p.evaluate('window.__classes')
-    premier = next((c for c in classes if c['forge']), None)
-    assert premier == {'forge': True, 'registre': False, 'boot': False, 'feuille': True}, classes
+    premier = next((c for c in classes if c['nuit']), None)
+    assert premier == {'nuit': True, 'boot': False}, classes
     ctx.unroute(retard)
     p.wait_for_selector('#view .view-dashboard', timeout=15000)
     assert p.evaluate("document.documentElement.classList.contains('theme-forge')")
-    assert p.locator('link[data-paquet*="theme-forge"]').count() == 1, 'pas de seconde feuille : l’appli reprend celle de l’amorce'
+    assert p.evaluate("document.documentElement.dataset.mode") == 'nuit'
+    assert p.locator('link[data-paquet*="apparence-topo"]').count() <= 1, 'une seule feuille de personnalité'
     p.errors[:] = [e for e in p.errors if 'status of 401' not in e]
     assert_clean(p, 'thème 1366')
     ctx.close()

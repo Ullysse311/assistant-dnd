@@ -366,6 +366,7 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
     m = lk ? lk.mode : (dv && dv.theme && dv.theme !== 'auto' ? (${JSON.stringify(SOMBRES)}.indexOf(dv.theme) >= 0 ? 'nuit' : 'jour') : 'systeme');
     if (m === 'horaire') m = lk && lk.heures && (lk.heures[0] > lk.heures[1] ? (h >= lk.heures[0] || h < lk.heures[1]) : (h >= lk.heures[0] && h < lk.heures[1])) ? 'nuit' : 'jour';
     if (m !== 'jour' && m !== 'nuit') m = sombre ? 'nuit' : 'jour';
+    try { if (localStorage.getItem('gdg.ambient') === 'night') m = 'nuit'; } catch (x) { /* ambiance de nuit : le mode nuit */ }
     root.setAttribute('data-mode', m);
     if (lk && /^[a-z-]+$/.test(lk.accent || '')) root.setAttribute('data-accent', lk.accent);
     if (lk && lk.matiere >= 0 && lk.matiere <= 3) root.setAttribute('data-matiere', String(lk.matiere));

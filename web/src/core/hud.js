@@ -59,8 +59,9 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   const bar = `<span class="hud-bar" aria-hidden="true">${bleedHtml(pct(cur, max))}<i class="hud-bar-hp" style="width:${pct(cur, max)}%"></i>${temp ? `<i class="hud-bar-tmp" style="width:${pct(Math.min(temp, max), max)}%"></i>` : ''}</span>`;
   const hpInner = `<span class="hud-name">${esc(short)}</span><span class="hud-hpn"><b class="num">${odometerHtml(cur, { places: digitsOf(max) })}</b><small class="num">/${max}</small>${temp ? `<em class="num">+${temp}</em>` : ''}</span>${bar}`;
   const hpEl = own
-    ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}"${hpAttrs(c.id, cur)} aria-label="${esc(hpLabel)}">${hpInner}</button>`
-    : `<div class="hud-hp tone-${tone(cur, max)}" role="group"${hpAttrs(c.id, cur)} aria-label="${esc(hpLabel)}">${hpInner}</div>`;
+    // 4.0 (socle-v4) : le nom accessible contient le texte visible (axe : label-content-name-mismatch) ; le détail est lu après
+    ? `<button type="button" class="hud-hp tone-${tone(cur, max)}" data-a="hud-hp" data-id="${esc(c.id)}"${hpAttrs(c.id, cur)}>${hpInner}<span class="sr">${esc(hpLabel)}</span></button>`
+    : `<div class="hud-hp tone-${tone(cur, max)}" role="group"${hpAttrs(c.id, cur)}>${hpInner}<span class="sr">${esc(hpLabel)}</span></div>`;
   // 2.0 : la CA ouvre le détail du calcul (même feuille que la pastille « CA » de la fiche, action globale g1-explain)
   // 2.5 (J3) : en Forme sauvage, la CA est celle de la bête (SRD 5.2.1 p. 43) ; la fiche, elle, ne change pas
   const wild = wildFormOf(c.sheet)?.creature;

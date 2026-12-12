@@ -48,13 +48,17 @@ def t_real(b):
     assert int(p.inner_text('.wd[data-w-type="perso"] .hp-n')) == int(hp0) - 3
     p.click('#top [data-a="undo"]'); settle(p, 1200)
     assert p.inner_text('.wd[data-w-type="perso"] .hp-n') == hp0
-    # thème enregistré sur le compte
-    go(p, p.evaluate("location.hash.replace(/dashboard.*$/, 'settings')"))
-    p.click('label.tcard:has(input[value="taverne"])'); settle(p, 1200)
+    # apparence enregistrée sur le compte (4.0 : Réglages → Apparence, prefs.look ; plus de choix parmi les anciens thèmes)
+    go(p, p.evaluate("location.hash.replace(/dashboard.*$/, 'settings/apparence')"))
+    p.wait_for_selector('.ap-accents', timeout=8000)
+    p.click('.seg label:has(> input[name="look-mode"][value="nuit"])'); settle(p, 400)
+    p.click('.ap-accent:has(input[value="cuivre"])'); settle(p, 1200)
     shot(p, 'real_settings_taverne')
     p.reload(); p.wait_for_selector('body.ready'); settle(p, 1200)
-    assert 'theme-taverne' in p.evaluate('document.documentElement.className')
-    assert p.evaluate("window.__GDG.app.me.prefs.theme") == 'taverne', 'préférence relue depuis /api/me'
+    d = p.evaluate("({ ...document.documentElement.dataset })")
+    assert d.get('mode') == 'nuit' and d.get('accent') == 'cuivre', d
+    look = p.evaluate("window.__GDG.app.me.prefs.look")
+    assert look and look['mode'] == 'nuit' and look['accent'] == 'cuivre', ('préférence relue depuis /api/me', look)
     go(p, p.evaluate("location.hash.replace(/settings.*$/, 'dashboard')"))
     settle(p, 1000)
     assert p.locator('.wd[data-w-type="perso"]').count() == 1, 'disposition relue depuis /api/campaigns/:cid/prefs'

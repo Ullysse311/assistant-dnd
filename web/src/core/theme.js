@@ -51,7 +51,11 @@ let lastWanted = { prefs: { theme: 'auto' }, character: null };
 const listeners = new Set();
 const heure = () => new Date().getHours();
 /** Apparence effective (shared/apparences.js resoudre) d'après des préférences et un personnage. */
-export const lookDe = (prefs = {}, character = null) => resoudre(prefs, character, { sombre: !!mq?.matches, heure: heure() });
+// 4.0 (socle-v4) : l'ambiance de nuit de l'appareil (bouton lune) passe l'apparence en mode nuit
+export const lookDe = (prefs = {}, character = null) => {
+  const l = resoudre(prefs, character, { sombre: !!mq?.matches, heure: heure() });
+  return ambient() ? { ...l, mode: 'nuit' } : l;
+};
 /** Promesse tenue quand l'apparence voulue est appliquée (ses feuilles chargées). */
 export function themeReady() {
   const l = lookDe(lastWanted.prefs, lastWanted.character);
@@ -182,6 +186,8 @@ export function setAmbient(on) {
 export function applyAmbient() {
   const root = document.documentElement;
   if (ambient()) root.dataset.ambient = 'night'; else delete root.dataset.ambient;
+  // 4.0 : l'ambiance de nuit est le mode nuit de l'apparence (lookDe) : l'apparence est reposée
+  if (typeof document !== 'undefined' && lastWanted.prefs) { currentLook = null; apply(lastWanted.prefs, lastWanted.character); }
   syncChrome();
 }
 

@@ -36,8 +36,10 @@ PAIRS = [
 
 RESOLVE = r'''([id, night]) => {
   // le thème mesuré est aussi posé sur <html> le temps de la mesure (jetons facultatifs comme --good non hérités d'un autre)
-  const root = document.documentElement; const before = root.className; root.className = 'theme-' + id;
-  const box = document.createElement('div'); box.className = 'theme-' + id; box.style.cssText = 'position:fixed;left:-9999px;top:0';
+  // 4.0 (socle-v4) : « id » = mode/accent de l'apparence, posés sur <html> le temps de la mesure (plus de classe de thème)
+  const root = document.documentElement; const before = { mode: root.dataset.mode, accent: root.dataset.accent };
+  const [mode, accent] = id.split('/'); root.dataset.mode = mode; root.dataset.accent = accent;
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:-9999px;top:0';
   if (night) box.dataset.ambient = 'night';
   const host = document.createElement('div'); if (night) host.className = 'ambient-probe'; box.appendChild(host);
   const probe = document.createElement('span'); host.appendChild(probe); document.body.appendChild(box);
@@ -66,7 +68,7 @@ RESOLVE = r'''([id, night]) => {
   }
   out.bg = color('var(--bg)');
   box.remove();
-  root.className = before;
+  root.dataset.mode = before.mode; root.dataset.accent = before.accent;
   return out;
 }'''
 
@@ -114,12 +116,17 @@ def backs_of(values, bg):
     return out
 
 
+# 4.0 (socle-v4) : chaque mode (jour, nuit) de l'apparence par défaut avec chacune de ses six couleurs d'action ; les anciens
+# noms de variables restent mesurés (pont du socle vers les rôles), en plus des rôles du contrat
+APPARENCE = [f'{m}/{a}' for m in ('jour', 'nuit') for a in ('glace', 'lac', 'alpage', 'gentiane', 'lichen', 'cuivre')]
+PAIRS += [('--texte', '--fond', 7.0), ('--texte', '--surface', 7.0), ('--texte-2', '--surface', TEXT), ('--texte-2', '--fond', TEXT),
+          ('--action-texte', '--surface', TEXT), ('--sur-action', '--action', TEXT), ('--danger', '--surface', TEXT), ('--marque', '--surface', UI)]
+
+
 def contrast_failures(p, night=False):
     names = sorted({x for pr in PAIRS for x in pr[:2]})
-    # 3.0 (UX13) : chaque thème a sa feuille, chargée à la demande : toutes avant la mesure
-    p.evaluate('() => window.__GDG.theme.preloadThemes()')
     fails = []
-    for th in ALL:
+    for th in APPARENCE:
         v = p.evaluate(RESOLVE % json.dumps(names), [th, night])
         bg = parse(v['bg'])
         for fg, bk, need in PAIRS:
@@ -131,10 +138,14 @@ def contrast_failures(p, night=False):
     return fails
 
 
-@test('thèmes : contraste AA de chaque thème, de jour et en ambiance de nuit, composants 2.0 compris (calcul)')
+@test('thèmes : contraste AA de l’apparence (jour, nuit, six couleurs d’action), en ambiance de nuit aussi, composants 2.0 compris (calcul)')
 def t_contrast(b):
     ctx, p = new_page(b)
-    fails = contrast_failures(p) + contrast_failures(p, night=True)
+    # 4.0 (socle-v4) : l'ambiance de nuit passe l'apparence en mode nuit (mesuré ci-dessus avec chaque couleur d'action)
+    fails = contrast_failures(p)
+    p.evaluate("() => window.__GDG.theme.setAmbient(true)"); p.wait_for_timeout(200)
+    assert p.evaluate("document.documentElement.dataset.mode") == 'nuit', 'ambiance de nuit : mode nuit'
+    p.evaluate("() => window.__GDG.theme.setAmbient(false)")
     assert not fails, '\n'.join(fails)
     ctx.close()
 
