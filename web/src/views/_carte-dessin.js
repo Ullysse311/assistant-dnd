@@ -20,7 +20,8 @@ export const estGrotte = (m) => m?.gen?.type === 'cave' && !m.image;
  */
 function champ(m, dedansPt) {
   const S = m.kind === 'square' ? m.cell : m.cell * 1.55;
-  const q = S / 4;
+  // un quart de case ; un tiers sur une grande carte (plus de 6 000 cases) : le trait reste lissé par Chaikin
+  const q = S / (m.n > 6000 ? 3 : 4);
   const nx = Math.ceil(m.width / q) + 1, ny = Math.ceil(m.height / q) + 1;
   const n = nx * ny, INF = 1e9;
   const dist = new Float32Array(n);
@@ -62,10 +63,16 @@ function grotte(m) {
   const OFF = [[0, 0], [0.42, 0], [-0.42, 0], [0, 0.42], [0, -0.42], [0.3, 0.3], [-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3]];
   const echant = (test) => {
     const v = new Float32Array(nx * ny);
+    const oui = new Uint8Array(m.n);
+    for (let c = 0; c < m.n; c++) oui[c] = test(m.cells[c]) ? 1 : 0;
+    // cases carrées : la case se calcule directement (même résultat que cellAt, bien plus vite)
+    const ou = m.kind === 'square'
+      ? (x, y) => { const c = Math.floor((x - m.ox) / m.cell), r = Math.floor((y - m.oy) / m.cell); return c < 0 || r < 0 || c >= m.cols || r >= m.rows ? 0 : oui[r * m.cols + c]; }
+      : (x, y) => { const c = cellAt(m, x, y); return c >= 0 ? oui[c] : 0; };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = i * h, y = j * h;
       let s = 0;
-      for (const [dx, dy] of OFF) { const c = cellAt(m, x + dx * S, y + dy * S); if (c >= 0 && test(m.cells[c])) s++; }
+      for (const [dx, dy] of OFF) s += ou(x + dx * S, y + dy * S);
       v[j * nx + i] = s / OFF.length + (nz(x / (S * 1.3), y / (S * 1.3)) - 0.5) * 0.34 + (nz2(x / (S * 0.45), y / (S * 0.45)) - 0.5) * 0.12;
     }
     return v;
@@ -144,8 +151,8 @@ function hachuresPlume(m, C, e, sd) {
 }
 /** Anneaux du champ de distance à un niveau (région « distance ≤ niveau »), lissés. */
 function niveauDistance(C, niveau, sd, amp = 0) {
-  const neg = new Float32Array(C.dist.length);
-  for (let k = 0; k < neg.length; k++) neg[k] = -C.dist[k];
+  if (!C.neg) { C.neg = new Float32Array(C.dist.length); for (let k = 0; k < C.neg.length; k++) C.neg[k] = -C.dist[k]; }
+  const neg = C.neg;
   return isolignes(neg, C.nx, C.ny, -niveau, { pas: C.q, bord: -1e9 })
     .filter((c) => c.pts.length > 3)
     .map((c) => ({ ferme: c.ferme, pts: chaikin(amp ? bruiter(c.pts, amp, sd, C.S * 0.8, c.ferme) : c.pts, 2, c.ferme) }));
@@ -381,7 +388,7 @@ export const DESSIN_RULES = `
 .c4-sym-h{fill:var(--ct-symbg);stroke:var(--ct-symbg);stroke-linecap:round;stroke-linejoin:round}
 .c4-sym.gm{stroke:var(--ct-gm)}
 .c4-num{fill:var(--ct-numbg);stroke:var(--ct-num)}
-.c4-numt{fill:var(--ct-num);font-family:var(--ct-font-title);font-weight:700;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
+.c4-numt,.ct-label.c4-numt,.ct-label.gm.c4-numt{fill:var(--ct-num);stroke:none;font-style:normal;font-family:var(--ct-font-title);font-weight:700;text-anchor:middle;dominant-baseline:central;font-variant-numeric:tabular-nums}
 .c4-grille{fill:none;stroke:var(--ct-grid)}
 .c4-grille5{fill:none;stroke:var(--ct-gridb)}
 `;
@@ -415,7 +422,7 @@ export function numerosSvg(m, e, { showGm = true } = {}) {
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     ids.add(l.id);
     const fs = S * 0.5, w = fs * (0.62 * String(l.text).length + 0.7), h = fs * 1.3;
-    out += `<rect class="c4-num" x="${f(l.x - w / 2)}" y="${f(l.y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(e.id === 'enseigne' || e.id === 'carnet' ? h * 0.3 : 0)}" stroke-width="${f(S * 0.04)}"/><text class="c4-numt" x="${f(l.x)}" y="${f(l.y + fs * 0.04)}" font-size="${f(fs)}">${String(l.text)}</text>`;
+    out += `<rect class="c4-num" x="${f(l.x - w / 2)}" y="${f(l.y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="${f(e.id === 'enseigne' || e.id === 'carnet' ? h * 0.3 : 0)}" stroke-width="${f(S * 0.04)}"/><text class="ct-label${l.gm ? ' gm' : ''} c4-numt" x="${f(l.x)}" y="${f(l.y + fs * 0.04)}" font-size="${f(fs)}">${String(l.text)}</text>`;
   }
   return { svg: out, ids };
 }

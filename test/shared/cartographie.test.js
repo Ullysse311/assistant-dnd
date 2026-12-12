@@ -67,7 +67,7 @@ test('PNG maison (relief ombré) : signature, taille, base 64 ; noms de lieux re
 const sig = (m) => hashSeed(m.cells + '|' + m.feat + '|' + JSON.stringify(m.symbols.map((s) => [s.i, s.s])) + JSON.stringify(m.labels.map((l) => [l.text, l.x, l.y, l.k || ''])));
 test('génération 2 : même graine → même carte (empreintes figées) ; gen.algo enregistré', () => {
   assert.equal(GEN_ALGO, 2);
-  const golden = { dungeon: 2868446539, cave: 2957861462, hex: 438307272 };
+  const golden = { dungeon: 2868446539, cave: 2957861462, hex: 4114066061 };
   const vus = {};
   for (const type of ['dungeon', 'cave', 'hex']) {
     const a = generate({ type, seed: 'marches-1', density: 0.5 });

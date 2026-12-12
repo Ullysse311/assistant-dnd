@@ -80,53 +80,55 @@ export function poisson(w, h, r, seed, { accept = null, k = 24, max = 60000, ray
  * prolongé par `bord` (valeur sous le niveau : les contours se ferment). Renvoie [{ pts: [[x, y]…], ferme }].
  */
 export function isolignes(champ, nx, ny, niveau, { pas = 1, ox = 0, oy = 0, bord = -1e9 } = {}) {
-  const V = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny ? bord : champ[j * nx + i]);
-  const X = (i) => ox + i * pas, Y = (j) => oy + j * pas;
-  // arêtes du réseau élargi d'une maille de chaque côté : id unique par arête
-  const W = nx + 2;
-  const eh = (i, j) => ((j + 1) * W + (i + 1)) * 2; // arête horizontale (i,j)-(i+1,j)
-  const ev = (i, j) => ((j + 1) * W + (i + 1)) * 2 + 1; // arête verticale (i,j)-(i,j+1)
-  const pos = new Map();
-  const ptH = (i, j) => { const k = eh(i, j); if (!pos.has(k)) { const a = V(i, j), b = V(i + 1, j); const t = clampT((niveau - a) / (b - a)); pos.set(k, [X(i) + t * pas, Y(j)]); } return k; };
-  const ptV = (i, j) => { const k = ev(i, j); if (!pos.has(k)) { const a = V(i, j), b = V(i, j + 1); const t = clampT((niveau - a) / (b - a)); pos.set(k, [X(i), Y(j) + t * pas]); } return k; };
-  const segs = [];
-  for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
-    const a = V(i, j) >= niveau ? 1 : 0, b = V(i + 1, j) >= niveau ? 1 : 0, c = V(i + 1, j + 1) >= niveau ? 1 : 0, d = V(i, j + 1) >= niveau ? 1 : 0;
-    const cas = a * 8 + b * 4 + c * 2 + d;
-    if (cas === 0 || cas === 15) continue;
-    const top = () => ptH(i, j), right = () => ptV(i + 1, j), bottom = () => ptH(i, j + 1), left = () => ptV(i, j);
-    // segments orientés : l'intérieur (≥ niveau) à gauche
-    switch (cas) {
-      case 1: segs.push([bottom(), left()]); break;
-      case 2: segs.push([right(), bottom()]); break;
-      case 3: segs.push([right(), left()]); break;
-      case 4: segs.push([top(), right()]); break;
-      case 5: { const mid = (V(i, j) + V(i + 1, j) + V(i + 1, j + 1) + V(i, j + 1)) / 4 >= niveau; if (mid) { segs.push([top(), left()]); segs.push([bottom(), right()]); } else { segs.push([top(), right()]); segs.push([bottom(), left()]); } break; }
-      case 6: segs.push([top(), bottom()]); break;
-      case 7: segs.push([top(), left()]); break;
-      case 8: segs.push([left(), top()]); break;
-      case 9: segs.push([bottom(), top()]); break;
-      case 10: { const mid = (V(i, j) + V(i + 1, j) + V(i + 1, j + 1) + V(i, j + 1)) / 4 >= niveau; if (mid) { segs.push([left(), bottom()]); segs.push([right(), top()]); } else { segs.push([left(), top()]); segs.push([right(), bottom()]); } break; }
-      case 11: segs.push([right(), top()]); break;
-      case 12: segs.push([left(), right()]); break;
-      case 13: segs.push([bottom(), right()]); break;
-      case 14: segs.push([left(), bottom()]); break;
-      default:
+  // réseau élargi d'une maille de chaque côté (le bord) ; tableaux typés : une grande carte en produit des milliers
+  const W = nx + 2, H = ny + 2;
+  const val = new Float64Array(W * H).fill(bord);
+  const haut = new Uint8Array(W * H);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[(j + 1) * W + i + 1] = champ[j * nx + i];
+  for (let k = 0; k < W * H; k++) haut[k] = val[k] >= niveau ? 1 : 0;
+  // arêtes : id unique ; position calculée une fois (NaN tant qu'elle ne l'est pas)
+  const px = new Float64Array(W * H * 2).fill(NaN), py = new Float64Array(W * H * 2);
+  const ptH = (i, j) => { const k = ((j + 1) * W + (i + 1)) * 2; if (px[k] !== px[k]) { const a = val[(j + 1) * W + i + 1], b = val[(j + 1) * W + i + 2]; const t = clampT((niveau - a) / (b - a)); px[k] = ox + i * pas + t * pas; py[k] = oy + j * pas; } return k; };
+  const ptV = (i, j) => { const k = ((j + 1) * W + (i + 1)) * 2 + 1; if (px[k] !== px[k]) { const a = val[(j + 1) * W + i + 1], b = val[(j + 2) * W + i + 1]; const t = clampT((niveau - a) / (b - a)); px[k] = ox + i * pas; py[k] = oy + j * pas + t * pas; } return k; };
+  const sa = [], sb = [];
+  const seg = (a, b) => { sa.push(a); sb.push(b); };
+  for (let j = -1; j < ny; j++) {
+    const r0 = (j + 1) * W, r1_ = (j + 2) * W;
+    for (let i = -1; i < nx; i++) {
+      const cas = haut[r0 + i + 1] * 8 + haut[r0 + i + 2] * 4 + haut[r1_ + i + 2] * 2 + haut[r1_ + i + 1];
+      if (cas === 0 || cas === 15) continue;
+      // segments orientés : l'intérieur (≥ niveau) à gauche
+      switch (cas) {
+        case 1: seg(ptH(i, j + 1), ptV(i, j)); break;
+        case 2: seg(ptV(i + 1, j), ptH(i, j + 1)); break;
+        case 3: seg(ptV(i + 1, j), ptV(i, j)); break;
+        case 4: seg(ptH(i, j), ptV(i + 1, j)); break;
+        case 5: { const mid = (val[r0 + i + 1] + val[r0 + i + 2] + val[r1_ + i + 2] + val[r1_ + i + 1]) / 4 >= niveau; if (mid) { seg(ptH(i, j), ptV(i, j)); seg(ptH(i, j + 1), ptV(i + 1, j)); } else { seg(ptH(i, j), ptV(i + 1, j)); seg(ptH(i, j + 1), ptV(i, j)); } break; }
+        case 6: seg(ptH(i, j), ptH(i, j + 1)); break;
+        case 7: seg(ptH(i, j), ptV(i, j)); break;
+        case 8: seg(ptV(i, j), ptH(i, j)); break;
+        case 9: seg(ptH(i, j + 1), ptH(i, j)); break;
+        case 10: { const mid = (val[r0 + i + 1] + val[r0 + i + 2] + val[r1_ + i + 2] + val[r1_ + i + 1]) / 4 >= niveau; if (mid) { seg(ptV(i, j), ptH(i, j + 1)); seg(ptV(i + 1, j), ptH(i, j)); } else { seg(ptV(i, j), ptH(i, j)); seg(ptV(i + 1, j), ptH(i, j + 1)); } break; }
+        case 11: seg(ptV(i + 1, j), ptH(i, j)); break;
+        case 12: seg(ptV(i, j), ptV(i + 1, j)); break;
+        case 13: seg(ptH(i, j + 1), ptV(i + 1, j)); break;
+        case 14: seg(ptV(i, j), ptH(i, j + 1)); break;
+        default:
+      }
     }
   }
   // chaînage : chaque arête est le départ d'au plus un segment
-  const from = new Map();
-  segs.forEach((s, k) => from.set(s[0], k));
-  const used = new Uint8Array(segs.length);
+  const from = new Int32Array(W * H * 2).fill(-1);
+  for (let k = 0; k < sa.length; k++) from[sa[k]] = k;
+  const used = new Uint8Array(sa.length);
   const out = [];
-  for (let k = 0; k < segs.length; k++) {
+  for (let k = 0; k < sa.length; k++) {
     if (used[k]) continue;
-    // remonter au début d'une chaîne ouverte (sinon : boucle)
-    const chain = [segs[k][0]];
+    const chain = [sa[k]];
     let cur = k;
-    while (cur !== undefined && !used[cur]) { used[cur] = 1; chain.push(segs[cur][1]); cur = from.get(segs[cur][1]); }
+    while (cur >= 0 && !used[cur]) { used[cur] = 1; chain.push(sb[cur]); cur = from[sb[cur]]; }
     const ferme = chain[0] === chain[chain.length - 1];
-    const pts = chain.map((e) => pos.get(e));
+    const pts = chain.map((e) => [px[e], py[e]]);
     if (ferme) pts.pop();
     out.push({ pts, ferme });
   }
@@ -189,7 +191,9 @@ export function alleger(pts, tol) {
   for (let k = 1; k < pts.length; k++) { const q = out[out.length - 1]; if (Math.hypot(pts[k][0] - q[0], pts[k][1] - q[1]) >= tol) out.push(pts[k]); }
   return out;
 }
-const r1 = (v) => String(Math.round(v * 10) / 10);
+// une décimale ; entiers seulement (conversion rapide), même texte que String(Math.round(v * 10) / 10)
+const r1p = (n) => (n % 10 === 0 ? String(n / 10) : `${(n - (n % 10)) / 10}.${n % 10}`);
+const r1 = (v) => { const n = Math.round(v * 10); return n < 0 ? '-' + r1p(-n) : r1p(n); };
 /** Chemin SVG d'une ligne (absolu, une décimale). */
 export function cheminD(pts, ferme = true) {
   if (!pts.length) return '';

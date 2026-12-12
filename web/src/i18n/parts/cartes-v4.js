@@ -26,7 +26,6 @@ const fr = {
   'c4.cart.region': 'Région de {c} × {r} cases',
   'c4.hab.replier': 'Replier le cartouche et la légende',
   'c4.hab.montrer': 'Montrer le cartouche et la légende',
-  'c4.brouillard.nonleve': 'non levé',
 };
 const en = {
   'cartes.sym.lock': 'Locked door',
@@ -54,6 +53,5 @@ const en = {
   'c4.cart.region': 'Region, {c} × {r} spaces',
   'c4.hab.replier': 'Hide the title and key',
   'c4.hab.montrer': 'Show the title and key',
-  'c4.brouillard.nonleve': 'unsurveyed',
 };
 export default { fr, en };

@@ -436,6 +436,17 @@ The party's achievements unlock, for the whole campaign, portrait frames, auras,
 
 **Imported picture** (the map of the Marches): **Grid…** to fit the grid (shape, square size in picture pixels, offsets, **Apply grid**). Markers linked to wiki pages work as before. **Export as PNG** saves what you see (a player gets the players' view), with the board's tokens and templates: for you, hidden tokens are included, marked as on screen; **PNG for players** gives the picture as the table sees it (fog, secrets, hidden pins and hidden tokens removed). With the keyboard: arrows to aim, Enter to apply, Esc to leave; **Enter the position** places a marker by its coordinates.
 
+### Cartographer's drawing: inks, map furniture, doors (4.0)
+<!-- aide: carte-encres -->
+
+Generated maps (dungeon, cave, region) and hand-drawn maps are drawn as a cartographer would, in the **ink of the chosen appearance**, by day or by night: **Topographic** (contour lines, relief shading, cave survey with stations and depth marks), **Copperplate** (engraved hatching along the walls, hachured mountains), **Signboard** (charcoal on oak by day, chalk on slate by night), **Sketchbook** (watercolour wash) and **Codex** (quill and illumination). Night is not an inverted map: each ink has its own designed dark version. Until the appearance picker is in place, choose the ink by adding `?encre=carnet:nuit` (or `taille-douce`, `enseigne:jour`…) to the address; with nothing, it is topographic by day.
+
+- **Underground**: thick inked walls, hatching that follows the rock face, floors by material (flagstones in rooms, bare rock in caves), stairs, and distinct doors: **open**, **locked** (keyhole drawn) and **secret** — players only see the wall, you see an "S". Room numbers are boxed. Caves have organic walls and pools.
+- **Building plans**: furniture is drawn top-down in the ink's line (table and chairs, bed, barrels, shelves…).
+- **Regions**: terrains blending into each other, coastlines, rivers running down to a lake or the sea, drawn forests and mountains, relief in the ink's manner, and **place names** (villages, forests, mountains, marshes, waters) laid out without overlapping. These names are ordinary labels: edit or delete them.
+- **Map furniture**: a cartouche (title and kind of map), the **compass rose**, a **key** that only shows the symbols present (your GM-only ones stay out of the players' view), and a **scale bar** inside the map (squares and feet; on a region, miles and **days of travel**). The button at the top of the cartouche **folds** it away; your choice is kept on this device. **Export as PNG** adds a bottom band with the title, the compass rose and the key.
+- Maps generated before stay as they are until you regenerate them; a new generation (same seed) gives the 4.0 drawing, with its place names and secret doors.
+
 ### The game board: tokens, measuring and combat on the map
 
 On any gridded map, in **View** mode, the bar above the map holds the board tools: **Move**, **Measure**, **Template**, **Fit tokens** and, for you, **Token**. The **Board** panel (on the right on a computer, under the map on a phone) shows the selected token, the current combat, the token list and the **Board settings**.

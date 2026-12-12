@@ -391,8 +391,10 @@ function finitionsRegion(res, g, seed) {
     const nom = nomCourt(R, 'village', pris);
     labels.push({ id: mkId(R, 'l'), ...pos(i), text: nom, size: 1, k: 'v' });
   }
-  // grandes zones : composantes connexes d'un même terrain (au moins 7 cases)
+  // grandes zones : composantes connexes d'un même terrain (au moins 7 cases) ; sur une grande carte, seules les plus
+  // vastes sont nommées (une zone pour 120 cases au plus), comme sur une carte imprimée
   const vu = new Uint8Array(g.n);
+  const zones = [];
   const GENRE = { f: 'foret', m: 'montagne', w: 'eau', s: 'marais' };
   for (let i = 0; i < g.n; i++) {
     const t = cells[i];
@@ -404,8 +406,10 @@ function finitionsRegion(res, g, seed) {
     sx /= comp.length; sy /= comp.length;
     let best = comp[0], bd = Infinity;
     for (const j of comp) { const [x, y] = cellCenter(g, j); const d = (x - sx) ** 2 + (y - sy) ** 2; if (d < bd) { bd = d; best = j; } }
-    labels.push({ id: mkId(R, 'l'), ...pos(best), text: nomCourt(R, GENRE[t], pris), size: 2, k: t });
+    zones.push({ best, t, n: comp.length });
   }
+  const garde = new Set(zones.slice().sort((a, b) => b.n - a.n || a.best - b.best).slice(0, Math.max(4, Math.round(g.n / 120))));
+  for (const z of zones) if (garde.has(z)) labels.push({ id: mkId(R, 'l'), ...pos(z.best), text: nomCourt(R, GENRE[z.t], pris), size: 2, k: z.t });
   return { ...res, cells, labels: labels.slice(0, LIMITS.labels) };
 }
 function nomCourt(R, genre, pris) {

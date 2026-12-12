@@ -187,12 +187,15 @@ export function regionSvg(m, e, o = {}) {
   vagues.forEach(([x, y]) => { const r = S * 0.14; dv += `M${f(x - r)} ${f(y)}q${f(r * 0.5)} ${f(-r * 0.6)} ${f(r)} 0t${f(r)} 0`; });
   if (dv) dessus.push(`<path class="c4-vague" stroke-width="${f(S * 0.022)}" d="${dv}"/>`);
   // rivières (sous les tampons de relief)
+  // trois largeurs (ruisseau, rivière, fleuve) : un chemin par largeur, quel que soit le nombre de cours d'eau
   const R = rivieres(m, sd);
+  const parLargeur = new Map();
   for (const l of R.lignes) {
     const pts = chaikin(bruiter(l.pts, S * 0.12, sd + 11, S * 0.8, false), 3, false);
-    const w = S * Math.min(0.16, 0.045 + 0.025 * Math.sqrt(l.flux / R.T));
-    dessus.push(`<path class="c4-riv" stroke-width="${f(w)}" d="${cheminD(pts, false)}"/>`);
+    const q = Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9));
+    parLargeur.set(q, (parLargeur.get(q) || '') + cheminD(pts, false));
   }
+  for (const [q, d] of [...parLargeur].sort((a, b) => a[0] - b[0])) dessus.push(`<path class="c4-riv" stroke-width="${f(S * [0.05, 0.085, 0.13][q])}" d="${d}"/>`);
   // collines, montagnes, forêts : de l'arrière vers l'avant
   const coll = poisson(W, H, S * 0.62, sd + 8, { accept: dans('h', 0.55) }).map((p) => ['h', ...p]);
   const mont = poisson(W, H, S * 0.5, sd + 9, { accept: dans('m', 0.5) }).map((p) => ['m', ...p]);
