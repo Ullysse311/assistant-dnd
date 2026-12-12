@@ -70,6 +70,10 @@ export const BAT_RULES = `
 .bt-livres.a{stroke:var(--ct-accent)}
 .bt-livres.b{stroke:var(--ct-gold)}
 .bt-livres.c{stroke:color-mix(in oklch,var(--ct-ink) 60%,var(--ct-floor))}
+.bt-pot{stroke:var(--ct-ink)}
+.bt-pot.a{fill:color-mix(in oklch,var(--ct-accent) 55%,var(--ct-floor))}
+.bt-pot.b{fill:color-mix(in oklch,var(--ct-gold) 60%,var(--ct-floor))}
+.bt-pot.c{fill:color-mix(in oklch,var(--ct-ink) 30%,var(--ct-floor))}
 .bt-braise{fill:var(--ct-gold)}
 .bt-feu{fill:color-mix(in oklch,var(--ct-gold) 70%,var(--ct-paper));stroke:var(--ct-gold);stroke-linejoin:round}
 .bt-lueur0{stop-color:var(--ct-gold)}
@@ -404,7 +408,19 @@ function extras(t, W, H, S, sd) {
   const p = S * 0.1, x = -W / 2 + p, y = -H / 2 + p, w = W - 2 * p, h = H - 2 * p;
   if (t === 'lit') return `<path class="bt-linge" stroke-width="${f(S * 0.025)}" d="M${f(x + w * 0.12)} ${f(y + h * 0.04)}h${f(w * 0.76)}v${f(h * 0.16)}h${f(-w * 0.76)}z"/><path class="bt-drap" stroke-width="${f(S * 0.03)}" d="M${f(x)} ${f(y + h * 0.36)}H${f(x + w)}V${f(y + h)}H${f(x)}z"/><path class="bt-md" stroke-width="${f(S * 0.02)}" d="M${f(x)} ${f(y + h * 0.36)}L${f(x + w * 0.5)} ${f(y + h * 0.46)}L${f(x + w)} ${f(y + h * 0.36)}"/>`;
   if (t === 'lits-superposes') return `<path class="bt-drap" stroke-width="${f(S * 0.03)}" d="M${f(x)} ${f(y + h * 0.3)}H${f(x + w * 0.85)}V${f(y + h)}H${f(x)}z"/>`;
-  if (t === 'etagere' || t === 'bibliotheque') {
+  if (t === 'etagere') {
+    // étagère de marchandises : pots, fioles et boîtes (la bibliothèque garde ses dos de livres)
+    const n = Math.max(3, Math.round(w / (S * 0.22)));
+    const r = Math.min(h * 0.32, (w / n) * 0.38);
+    let out = '';
+    for (let k = 0; k < n; k++) {
+      const cx = x + (w * (k + 0.5)) / n, cy = y + h * 0.5;
+      const c = ['a', 'b', 'c'][Math.floor(h01(sd + k * 7) * 3) % 3];
+      out += h01(sd + k * 5) < 0.3 ? `<rect class="bt-pot ${c}" x="${f(cx - r)}" y="${f(cy - r * 0.85)}" width="${f(2 * r)}" height="${f(1.7 * r)}"/>` : `<circle class="bt-pot ${c}" cx="${f(cx)}" cy="${f(cy)}" r="${f(r * (0.75 + 0.25 * h01(sd + k * 11)))}"/>`;
+    }
+    return `<g stroke-width="${f(S * 0.014)}">${out}</g>`;
+  }
+  if (t === 'bibliotheque') {
     const n = Math.max(4, Math.round(w / (S * 0.12)));
     const cl = ['a', 'b', 'c'];
     return cl.map((c, j) => {
