@@ -14,3 +14,7 @@
   .lieu-grille { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
   .lieu-apercu { position: sticky; top: 0; }
 }
+@media (max-width: 600px) {
+  .lieu-new .ct-seedrow { flex-wrap: wrap; }
+  .lieu-new .ct-seedrow .field { flex-basis: 100%; }
+}

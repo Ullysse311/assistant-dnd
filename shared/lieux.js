@@ -107,7 +107,10 @@ const idx = (L, c, r) => r * L.cols + c;
 const dedans = (L, c, r) => c >= 0 && r >= 0 && c < L.cols && r < L.rows;
 const hK = (L, c, r) => r * L.cols + c; // arête du haut de (c, r)
 const vK = (L, c, r) => r * (L.cols + 1) + c; // arête de gauche de (c, r)
-/** Arête entre deux cases voisines : ['h'|'v', indice] (b au sud ou à l'est de a, ou l'inverse). */
+/**
+ * Arête entre deux cases voisines : ['h'|'v', indice] (b au sud ou à l'est de a, ou l'inverse).
+ * @returns {[string, number]}
+ */
 function arete(L, c1, r1, c2, r2) {
   if (r1 === r2) return ['v', vK(L, Math.max(c1, c2), r1)];
   return ['h', hK(L, c1, Math.max(r1, r2))];
@@ -173,6 +176,8 @@ function garderAutour(L, c, r, c2, r2) {
  * Pose une porte sur le mur commun de a et b (b null : façade vers le dehors). pref : 'milieu' | 'debut' | 'fin' ou
  * fonction de score (le plus petit gagne). Évite les angles, les arêtes déjà ouvertes et leurs voisines, les cases
  * occupées. Renvoie la porte { c, r, c2, r2, e } ou null.
+ * @param {any} L @param {any} R @param {any} a @param {any} b @param {string} [code]
+ * @param {string | ((x: any) => number)} [pref] @param {any} [o]
  */
 function porte(L, R, a, b, code = 'd', pref = 'milieu', o = {}) {
   const mur = murCommun(L, a, b).filter((x) => lireArete(L, x.e) === 'w');
@@ -306,6 +311,7 @@ function assurerAcces(L) {
 function poser(L, p, t, c, r, rot = 0, o = {}) {
   const d = MOBILIER[t];
   if (!d) return null;
+  /** @type {Record<string, any>} */
   const it = { id: o.id || `o${(L.uid++).toString(36)}`, t, c, r, ...(o.w ? { w: o.w } : {}), ...(o.h ? { h: o.h } : {}), ...(rot ? { rot } : {}) };
   const b = boite(it);
   const plat = d.forme === 'flat';

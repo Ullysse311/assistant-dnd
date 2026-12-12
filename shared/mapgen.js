@@ -719,7 +719,7 @@ export function regenMerge(cur, next, keep = 'items') {
   if (same) out.rooms = carryDetails(cur.rooms, out.rooms);
   // 4.0 (lieux-batiments) : plan d'un bâtiment (mobilier et lumières ajoutés, passages reliés ; murs et sols retouchés)
   if (next.plan && cur.plan) {
-    const f = fusionnerPlan(cur.plan, prev?.plan || null, next.plan, { cells: keep === 'cells' && same, cols: next.cols, rows: next.rows });
+    const f = fusionnerPlan(cur.plan, /** @type {any} */ (prev)?.plan || null, next.plan, { cells: keep === 'cells' && same, cols: next.cols, rows: next.rows });
     out.plan = f.plan;
     kept.items = f.items;
     kept.cells += f.edges;
