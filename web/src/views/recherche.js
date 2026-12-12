@@ -7,7 +7,6 @@
    auteur, soirée), « chercher dans cette soirée » (#/c/<id>/recherche?session=<id>, depuis la soirée et sa page). */
 import { views } from '../core/app.js';
 import { go, href, route } from '../core/router.js';
-import { topSheet } from '../core/dom.js';
 import { ls } from '../core/util.js';
 import { api } from '../core/api.js';
 import { has, t } from '../core/i18n.js';
@@ -22,23 +21,7 @@ const CHAR_VIEWS = ['personnage', 'perso', 'personnages', 'fiche', 'groupe'];
 const recentKey = (ctx) => `gdg.wiki.recent.${ctx.me?.id || 'anon'}.${ctx.cid}`;
 const ch = chercheur({ get: (url, o) => api.get(url, o) });
 
-// raccourci « / » : ouvre la recherche (ou y place le curseur) depuis n'importe quel écran de la campagne.
-// Traité juste après les autres écouteurs : si un écran l'a déjà pris (barre de commande de « Mon espace »), on s'efface.
-if (typeof document !== 'undefined') {
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
-    const a = document.activeElement;
-    if (a && (['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName) || a.isContentEditable)) return;
-    if (topSheet() || document.querySelector('dialog[open]')) return;
-    const r = route();
-    if (r.name !== 'campaign' || !views.has('recherche')) return;
-    setTimeout(() => {
-      if (ev.defaultPrevented) return;
-      if (r.view === 'recherche') document.getElementById('wk-sq')?.focus();
-      else go(href({ cid: r.cid, view: 'recherche' }));
-    }, 0);
-  });
-}
+// raccourci « / » : views/_recherche-raccourci.js (noyau de campagne, 4.0 poids-3)
 
 /** Titre surligné : passages du serveur (accents, fautes), sinon les mots de la saisie. */
 const titreHtml = (ctx, titre, match, q) => (match?.title?.length ? surligne(ctx.esc, titre, match.title) : markHtml(ctx.esc(titre), q));

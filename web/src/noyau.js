@@ -31,6 +31,7 @@ import { useCombat } from './views/_soiree.js';
 // 4.0 (poids-3) : écrans ordinaires à la demande (Règles, Claude…) : ce qu'ils posaient en arrivant est posé ici
 import { installPeek } from './views/_peek.js';
 import './views/_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
+import './views/_recherche-raccourci.js'; // raccourci « / » : la recherche depuis tout écran de la campagne
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
