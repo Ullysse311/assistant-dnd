@@ -1,14 +1,7 @@
 /* Aide intégrée : centre d'aide (recherche, guides, chapitres, nouveautés), « ? » de l'en-tête, aide de l'écran,
    premiers pas, bulle des tutoriels et son anneau (posés hors de #app : couleurs de surface). */
 
-/* « ? » à côté du nom de l'écran, dans l'en-tête : discret, mais 44 px au doigt (zone élargie) */
-.top-sub { display: flex; align-items: center; gap: var(--esp-1); min-width: 0; }
-.top-sub small { min-width: 0; }
-.top-help { position: relative; flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: inherit; opacity: .85; cursor: pointer; touch-action: manipulation; }
-.top-help .ic { width: 18px; height: 18px; }
-.top-help::before { content: ""; position: absolute; inset: -11px; }
-.top-help:hover { opacity: 1; background: color-mix(in srgb, var(--header-ink) 14%, transparent); }
+/* « ? » de l'en-tête (.top-help) : styles/coquille.css (4.0 premium) */
 
 /* recherche */
 .aide-search { display: flex; align-items: center; gap: var(--esp-1); position: relative; }

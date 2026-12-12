@@ -7,23 +7,32 @@ def cid_of(p):
     return p.evaluate("location.hash.split('/')[2]")
 
 
-@test('cœur : espaces (rail compact du PC, barre du téléphone), cloche dans l’en-tête, barre de commande Ctrl+K', real=True)
+@test('cœur : espaces (barre latérale du PC repliable en rail, barre du téléphone), cloche dans l’en-tête, barre de commande Ctrl+K et menu « … »', real=True)
 def t_core(b):
     ctx, p = new_page(b, w=1366, h=900, real=True, query='?nosw=1')
     login(p, 'julien')
     p.wait_for_selector('.view-dashboard', timeout=10000); settle(p, 600)
     cid = cid_of(p)
-    # rail : les cinq espaces d'un joueur (pas de MJ), dépliable
+    # barre latérale (4.0 premium) : les cinq espaces d'un joueur (pas de MJ), ouverte à 256 px, repliable en rail de 72 px
     spaces = p.evaluate("Array.from(document.querySelectorAll('#rail .rail-nav .rail-i')).map((a) => a.dataset.space)")
     assert spaces == ['soir', 'perso', 'compagnie', 'marches', 'plus'], spaces
     assert p.locator('#top .so-bell').count() == 1, 'cloche dans l’en-tête'
-    assert p.evaluate("document.getElementById('rail').getBoundingClientRect().width") <= 73, 'rail compact de 72 px'
-    p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
     assert p.locator('#app.rail-wide').count() == 1
-    assert p.evaluate("document.getElementById('rail').getBoundingClientRect().width") > 200
-    assert p.locator('#rail .rail-sub .rail-s').count() >= 4, 'onglets de l’espace courant dans le rail déplié'
+    assert 250 <= p.evaluate("document.getElementById('rail').getBoundingClientRect().width") <= 257, 'barre latérale de 256 px'
+    # les onglets de l'espace courant sont dans l'en-tête (le rail déplié de 2.0 les répétait)
+    assert p.locator('#top #subnav .subnav-tabs .stab').count() >= 4, 'onglets de l’espace courant dans l’en-tête'
     p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
     assert p.locator('#app.rail-wide').count() == 0
+    assert p.evaluate("document.getElementById('rail').getBoundingClientRect().width") <= 73, 'rail compact de 72 px'
+    assert p.locator('#top #subnav .subnav-tabs .stab').count() >= 4, 'onglets toujours dans l’en-tête, rail replié'
+    p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
+    assert p.locator('#app.rail-wide').count() == 1
+    # la barre de commande (Ctrl+K) a quitté l'en-tête pour le menu « … » : même action, même nom
+    p.click('#top [data-a="menu-open"]'); p.wait_for_selector('dialog.sheet[open] [data-a="cmd-open"]', timeout=3000)
+    assert 'Barre de commande' in p.inner_text('dialog.sheet[open] [data-a="cmd-open"]')
+    p.click('dialog.sheet[open] [data-a="cmd-open"]'); settle(p, 400)
+    assert p.locator('dialog.sheet[open] .esp-cmd input[name="q"]').count() == 1, 'barre de commande ouverte depuis le menu'
+    p.keyboard.press('Escape'); settle(p, 300)
     # Ctrl+K depuis la base commune : dégâts puis annulation
     go(p, f'#/c/{cid}/wiki'); settle(p, 800)
     p.keyboard.press('Control+k'); settle(p, 400)

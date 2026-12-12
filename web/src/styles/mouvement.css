@@ -164,7 +164,7 @@ li:is([data-rarity="legendary"], [data-rarity="artifact"])::after { content: "";
 .mvt-t-in { position: absolute; top: calc(-1 * (var(--edge-h) + 14px)); left: calc(-1 * max(14px, env(safe-area-inset-left))); right: calc(-1 * max(14px, env(safe-area-inset-right)));
   height: clamp(120px, 16vw, 176px); overflow: hidden; contain: strict; view-transition-name: mvt-tableau;
   -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
-.subnav:not([hidden]) + #view > .mvt-tableau .mvt-t-in { top: -10px; }
+#top.has-sub + #view > .mvt-tableau .mvt-t-in { top: -10px; }
 .mvt-t-in svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mvt-t-ciel { fill: color-mix(in srgb, var(--brand) 9%, var(--bg)); }
 .mvt-t-astre { fill: color-mix(in srgb, var(--or, var(--ornament, var(--accent))) 26%, var(--bg)); }
@@ -184,8 +184,8 @@ li:is([data-rarity="legendary"], [data-rarity="artifact"])::after { content: "";
     :root[data-motion="normal"] .mvt-t-relief { animation: mvt-plan-relief linear both; animation-timeline: scroll(root); animation-range: 0 240px; }
     :root[data-motion="normal"] .mvt-tableau ~ .view > .view-h h1,
     :root[data-motion="normal"] .mvt-tableau ~ .view > .wk-page > .wk-head h1 { animation: mvt-plume .55s var(--mvt-courbe-sortie), mvt-pli linear both; animation-timeline: auto, scroll(root); animation-range: normal, 20px 160px; }
-    :root[data-motion="normal"] #top .top-t small { transform-origin: 0 50%; animation: mvt-titre-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
-    :root[data-motion="normal"] #top .top-t b { transform-origin: 0 50%; animation: mvt-nom-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
+    :root[data-motion="normal"] #top .top-t b { transform-origin: 0 50%; animation: mvt-titre-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
+    :root[data-motion="normal"] #top .top-t small { transform-origin: 0 50%; animation: mvt-nom-barre linear both; animation-timeline: scroll(root); animation-range: 70px 160px; }
   }
 }
 @keyframes mvt-plan-ciel { to { transform: translateY(108px); } }
@@ -193,10 +193,11 @@ li:is([data-rarity="legendary"], [data-rarity="artifact"])::after { content: "";
 @keyframes mvt-pli { to { opacity: .15; transform: translateY(-6px) scale(.96); } }
 @keyframes mvt-titre-barre { to { transform: scale(1.18); opacity: 1; font-weight: 800; } }
 @keyframes mvt-nom-barre { to { opacity: .7; transform: scale(.94); } }
-/* repli JavaScript (sans animations liées au défilement) : le titre de l'écran grandit dans la barre une fois replié */
+/* repli JavaScript (sans animations liées au défilement) : le titre de l'écran grandit dans la barre une fois replié
+   (4.0 premium : le titre de l'écran est le <b>, la campagne le <small>) */
 #top .top-t small, #top .top-t b { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-sortie), opacity var(--mvt-duree-moyen); transform-origin: 0 50%; }
-#top.mvt-plie .top-t small { transform: scale(1.18); opacity: 1; font-weight: 800; }
-#top.mvt-plie .top-t b { transform: scale(.94); opacity: .7; }
+#top.mvt-plie .top-t b { transform: scale(1.18); opacity: 1; font-weight: 800; }
+#top.mvt-plie .top-t small { transform: scale(.94); opacity: .7; }
 
 /* ------------------------------------------------------------ VP20 : encre et enluminure vivantes
    Titres de l'écran écrits à la plume (masque qui découvre le texte de gauche à droite, une fois, à l'apparition) ;

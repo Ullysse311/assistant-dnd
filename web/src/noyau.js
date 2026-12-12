@@ -10,6 +10,7 @@ import { derive, concentrationLabel, CONDITIONS } from '../../shared/rules/index
 import { wildFormOf, creatureName } from '../../shared/creatures.js';
 // 3.0 (UX2) : fil d'Ariane, « Récents » et dernières visites des rubriques (points d'extension de la coquille)
 import './core/fil.js';
+import './core/coquille-table.js'; // 4.0 premium : « À la table », portrait de la carte « moi », session en cours
 // 3.0 (UX3, UX4) : mises en page par palier (fiche en colonnes, wiki maître-détail, écran du MJ en grille libre)
 import { watchTier } from './core/mise-en-page.js';
 import { app } from './core/app.js';

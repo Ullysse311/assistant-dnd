@@ -9,7 +9,7 @@ Pour la personne qui mène (sur PC de préférence) et pour l'administrateur du 
 ## 1. Ton espace MJ
 <!-- aide: ecran-mj preparation generateurs settings/campagne mj -->
 
-Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Ambiance** (§ 6), **Préparation**, **Scènes** (§ 2), **Rencontres**, **Générateurs**. Au téléphone, il prend la place de **Plus** dans la barre du bas (Plus passe dans le menu **☰**).
+Un sixième espace, **MJ**, s'ajoute pour toi : **Écran du MJ**, **Ambiance** (§ 6), **Préparation**, **Scènes** (§ 2), **Rencontres**, **Générateurs**. Au téléphone, il prend la place de **Plus** dans la barre du bas (Plus passe dans le menu **…**).
 
 Toucher l'espace **MJ** ouvre son **hub** (3.0) : une carte par écran (Écran du MJ, Préparation, Scènes, Rencontres, Générateurs, Ambiance…) avec ses compteurs (questions au MJ, révélations et rencontres prêtes, scènes…), la carte **Reprendre** vers le dernier écran ouvert, quatre onglets épinglés à ton choix et les autres derrière **Tout**, comme le hub de la Compagnie des joueurs (guide du joueur, « Hubs, onglets épinglés, fil d'Ariane et récents »). Un joueur n'y a pas accès (le serveur le refuse).
 
@@ -57,7 +57,7 @@ L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interfa
 ### Ta campagne de bout en bout : créer, archiver, cloner, transmettre, exporter
 <!-- aide: cycle-campagne -->
 
-**Créer ta campagne** (2.6) : si l'administrateur t'a donné le droit de créer des campagnes (§ 9, « MJ autonomes, quotas et campagnes du serveur »), le bouton **Créer ma campagne** apparaît sur l'écran des campagnes (menu **☰** → **Changer de campagne**). Un nom, la langue du contenu partagé, et la campagne s'ouvre sur **Réglages → Campagne** : tu en es le MJ. Choisis ensuite la version de règles (**Réglages de jeu**) et invite ta table (**Invitations**). Le droit fixe combien de campagnes **actives** tu peux mener à la fois : une campagne archivée ne compte plus. À la limite, le bouton est remplacé par l'explication (« Limite atteinte : 1 campagne(s) active(s) sur 1… »).
+**Créer ta campagne** (2.6) : si l'administrateur t'a donné le droit de créer des campagnes (§ 9, « MJ autonomes, quotas et campagnes du serveur »), le bouton **Créer ma campagne** apparaît sur l'écran des campagnes (menu **…** → **Changer de campagne**). Un nom, la langue du contenu partagé, et la campagne s'ouvre sur **Réglages → Campagne** : tu en es le MJ. Choisis ensuite la version de règles (**Réglages de jeu**) et invite ta table (**Invitations**). Le droit fixe combien de campagnes **actives** tu peux mener à la fois : une campagne archivée ne compte plus. À la limite, le bouton est remplacé par l'explication (« Limite atteinte : 1 campagne(s) active(s) sur 1… »).
 
 **Demander à héberger ta campagne** (3.2) : sans ce droit, le bouton **Demander à héberger ma campagne** (écran des campagnes) envoie à l'administrateur le nom de ta campagne, le nombre de joueurs et un mot. Tu suis l'état de ta demande au même endroit (**Retirer** tant qu'elle attend) ; acceptée, **Créer ma campagne** apparaît avec les quotas donnés ; refusée, tu lis le mot de l'administrateur. La réponse arrive aussi par courriel si le serveur en envoie, sinon par un avis dans la cloche.
 
@@ -180,7 +180,7 @@ Ta bibliothèque garde 500 éléments et 64 Mo d'images au plus. Supprimer ton c
 ### La corbeille de la campagne
 <!-- aide: corbeille -->
 
-Une seule corbeille pour toute la campagne (3.0, **☰ → Corbeille**). Ce que tu supprimes y reste 30 jours, comme pour les joueurs (voir « Annuler, rétablir et la corbeille » dans le guide du joueur). En plus de ce qui est à toi, tu y vois sous **Montré au groupe** les pages qui étaient visibles de la table quand quelqu'un les a supprimées (celles d'un joueur aussi), avec qui l'a fait : **Restaurer** les remet telles qu'elles étaient, avec la même visibilité. Tu ne supprimes jamais pour de bon la page d'un joueur : seul son auteur le peut, et il voit « masqué par … » quand c'est toi qui l'as retirée. Ce qu'un joueur gardait privé, montrait au seul MJ ou à quelques-uns n'y apparaît jamais pour toi. Une tâche de nuit (**corbeille.vider**, 3 h) efface ce qui a dépassé 30 jours.
+Une seule corbeille pour toute la campagne (3.0, **… → Corbeille**). Ce que tu supprimes y reste 30 jours, comme pour les joueurs (voir « Annuler, rétablir et la corbeille » dans le guide du joueur). En plus de ce qui est à toi, tu y vois sous **Montré au groupe** les pages qui étaient visibles de la table quand quelqu'un les a supprimées (celles d'un joueur aussi), avec qui l'a fait : **Restaurer** les remet telles qu'elles étaient, avec la même visibilité. Tu ne supprimes jamais pour de bon la page d'un joueur : seul son auteur le peut, et il voit « masqué par … » quand c'est toi qui l'as retirée. Ce qu'un joueur gardait privé, montrait au seul MJ ou à quelques-uns n'y apparaît jamais pour toi. Une tâche de nuit (**corbeille.vider**, 3 h) efface ce qui a dépassé 30 jours.
 
 ## 2. La session et les gestes vers les téléphones
 <!-- aide: session voyage -->

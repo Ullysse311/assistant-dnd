@@ -73,7 +73,8 @@ def t_essai_joueur(b):
     g = bandeau(p)
     assert 'Essai · étape 1 sur 6' in g.inner_text(), g.inner_text()
     assert p.locator('.bac-dots li').count() == 6
-    assert p.locator('.top-t b').inner_text() == 'Campagne d’essai'
+    # 4.0 premium : l'en-tête montre l'écran puis la campagne (en petit)
+    assert p.locator('.top-t small').inner_text() == 'Campagne d’essai'
     # pas de visite de l'interface par-dessus le guide
     assert p.locator('dialog.sheet[open]').count() == 0
     no_overflow(p, 'essai (téléphone)')

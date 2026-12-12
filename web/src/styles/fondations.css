@@ -3,7 +3,6 @@
    valable dans tous les thèmes et avec l'ambiance de nuit. */
 
 /* ------------------------------------------------------------ bandeau du personnage (core/hud.js) */
-.top-hud { width: 100%; max-width: 1240px; margin: 0 auto var(--esp-1); }
 .hud { display: flex; flex-direction: column; gap: var(--esp-1); padding: var(--esp-1); border-radius: calc(var(--radius) + 2px); background: var(--hud-bg); color: var(--hud-ink);
   border: 1px solid var(--hud-line); box-shadow: var(--elev-1); font-family: var(--font-body);
   --on-ink: var(--hud-ink); --on-muted: var(--hud-muted); --on-brand: var(--brand); --on-bad: var(--bad); }

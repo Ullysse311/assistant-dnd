@@ -1,0 +1,218 @@
+/* ------------------------------------------------------------ coquille (4.0 premium, premium-coquille)
+   core/shell.js, design/premium/contrat.md § 5, prototype css/app.css (.side, .haut, .onglets, .haut-tel, .onglets-tel,
+   .barre-bas). Sélecteurs ancrés sur les identifiants (#app, #rail, #top, #subnav, #tabs) : ils passent devant les
+   règles de composants et des costumes quel que soit l'ordre d'assemblage. Valeurs : rôles du contrat.
+   Téléphone (< 900 px) : en-tête collant (sceau et synchro, écran et campagne, actions), pilules de l'espace, bandeau du
+   personnage ; barre de cinq espaces en bas (verre, zone sûre). PC : barre latérale de 256 px (#app.rail-wide) ou rail
+   de 72 px ; en-tête givré de 56 px (fil d'Ariane, onglets segmentés, actions). */
+
+#app { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+#app > .main { display: flex; flex-direction: column; min-height: 100dvh; min-width: 0; }
+#rail, #app.bare #top, #app.bare #tabs { display: none; }
+#app .sr, #sync > b, #rail .hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#top .top-t b, #top .top-t small, #rail .rail-camp-t b, #rail .rail-i > span, #rail .rail-perso-t b, #rail .rail-moi-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* verre : en-tête et barre du bas */
+#top, #tabs { background: color-mix(in oklch, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
+  box-shadow: none; --focus: var(--accent); --focus-halo: transparent; }
+@supports not (backdrop-filter: blur(1px)) { #top, #tabs { background: var(--bg); } }
+/* boutons d'icône de la coquille */
+#top .iconbtn, #top .top-help, #sync, #rail .rail-toggle, #rail .rail-reg { position: relative; display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+  border-radius: var(--r-2); background: none; color: var(--text-2); cursor: pointer; }
+#top .iconbtn:hover, #top .top-help:hover, #rail :is(.rail-toggle, .rail-reg, .rail-i, .rail-camp, .rail-perso):hover { background: var(--surface-2); color: var(--text); }
+#top .iconbtn:disabled { opacity: .4; background: none; }
+#top .iconbtn[aria-pressed="true"], #top .hud-night.on { background: var(--accent-soft); color: var(--accent-text); }
+#top :is(.iconbtn, .top-help) .ic { width: 20px; height: 20px; }
+
+/* ---------------- en-tête (téléphone d'abord) */
+#top { position: sticky; z-index: 30; display: flex; flex-direction: column; container: top / inline-size; color: var(--text); border-bottom: 1px solid var(--line);
+  padding: env(safe-area-inset-top) max(var(--s-2), env(safe-area-inset-right)) 0 max(var(--s-2), env(safe-area-inset-left));
+  --h-sub: 0rem; --h-hud: 0rem; --h-ban: 0rem; transition: transform var(--dur-2) var(--ease);
+  /* collant, sauf quand il mangerait l'écran (texte agrandi, zoom, téléphone couché) : il défile alors avec la page */
+  top: max(-300vh, min(0px, (100vh - 20rem - var(--h-sub) - var(--h-hud) - var(--h-ban)) * 1000)); }
+#top.has-sub { --h-sub: 3rem; }
+#top.has-hud { --h-hud: 8rem; }
+#top.has-banner { --h-ban: 19rem; }
+#top::after { display: none; }
+#top .top-row { display: grid; grid-template-columns: auto minmax(0, max-content) auto minmax(auto, 1fr) max-content; grid-template-areas: "sync titre help pills actions" "sub sub sub sub sub" "hud hud hud hud hud";
+  align-items: center; gap: 0 var(--s-1); min-height: 56px; --focus: var(--accent); --focus-halo: transparent; }
+#top .top-row > #sync { grid-area: sync; } #top .top-row > .top-t { grid-area: titre; } #top .top-row > .top-pills { grid-area: pills; }
+#top .top-row > .top-r { grid-area: actions; } #top .top-row > .top-help { grid-area: help; } #top .top-row > .top-pills { justify-self: end; } #top .top-row > #subnav { grid-area: sub; } #top .top-row > .top-hud { grid-area: hud; }
+#top .top-t { display: flex; flex-direction: column; min-width: 0; padding: var(--s-1) 2px; line-height: 1.2; }
+#top .top-t b { font: 600 var(--t-15)/1.2 var(--sans); color: var(--text); }
+#top .top-t small { font-size: var(--t-12); color: var(--text-3); opacity: 1; }
+/* très petit téléphone : le titre passe sous la ligne des actions plutôt que d'être coupé à quelques lettres */
+@container top (max-width: 21rem) { #top .top-row { grid-template-areas: "sync . help pills actions" "titre titre titre titre titre" "sub sub sub sub sub" "hud hud hud hud hud"; } #top .top-t { padding-top: 0; } }
+#top .top-r { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+/* « * { min-width: 0 } » (base) : les actions, les pastilles et le « ? » gardent leur largeur ; le fil et les onglets cèdent */
+#top :is(.top-r, .top-r > *, .top-pills, .top-pill, .top-help) { flex: none; }
+/* en-tête étroit (téléphone, PC à rail replié) : pastilles et Claude en icône seule (nom accessible inchangé) */
+@container top (max-width: 62rem) { #top :is(.top-pill, .btn-claude) > span:not(.num) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #top .top-r > .btn-claude { justify-content: center; min-width: 34px; padding: 0; } }
+#top .top-help { color: var(--text-3); min-width: 28px; min-height: 28px; }
+#top .top-help::before { content: ""; position: absolute; inset: -8px; }
+#top .top-pills { display: flex; gap: var(--s-1); }
+#top .top-pill { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: 32px; padding: 0 var(--s-2); border: 1px solid var(--accent-line); border-radius: var(--r-plein);
+  background: var(--surface); color: var(--text); font: 600 var(--t-12)/1 var(--sans); white-space: nowrap; cursor: pointer; }
+#top .top-pill .ic { width: 16px; height: 16px; color: var(--accent-text); }
+#top .top-banner { margin: 0 0 var(--s-2); min-width: 0; --focus: var(--accent); --focus-halo: transparent; }
+#top .top-hud { min-width: 0; padding-bottom: var(--s-2); }
+#top .top-hud .hud-states { padding-top: var(--s-1); }
+/* bandeau du personnage (téléphone, rail compact) et dans la carte « moi » (barre latérale) */
+:is(#top, #rail) .hud { padding: 0; gap: var(--s-1); border: 0; border-radius: 0; background: none; box-shadow: none; }
+#top .hud-main { min-height: 40px; gap: var(--s-1); }
+:is(#top, #rail) :is(.hud-hp, .hud-stat) { min-height: max(40px, var(--h-ctrl)); border-radius: var(--r-2); background: var(--surface-2); color: var(--text); }
+#top .hud-hp { min-width: 120px; padding: 2px var(--s-2) 6px; }
+#top .hud-stat { min-width: 44px; }
+:is(#top, #rail) :is(.hud-name, .hud-hpn small, .hud-stat small) { font-size: var(--t-12); color: var(--text-2); }
+:is(#top, #rail) .hud-hpn b { font: 600 var(--t-20)/1.1 var(--sans); }
+:is(#top, #rail) .hud-stat b { font-size: var(--t-15); font-weight: 600; }
+:is(#top, #rail) .hud-bar { height: 4px; background: var(--surface-3); }
+/* sceau (thème) et synchro : la pastille d'état dans le coin du sceau */
+:is(#sync, #rail .rail-camp) .emblem { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(160deg, color-mix(in oklch, var(--marque) 88%, white), var(--marque));
+  color: var(--on-accent); box-shadow: var(--halo); }
+#sync > i { position: absolute; right: 4px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 2px var(--bg); }
+#sync:is([data-state="connecting"], [data-state="syncing"]) > i { background: var(--mid); animation: pulse 1.2s infinite; }
+#sync:is([data-state="offline"], [data-state="pending"]) > i { background: var(--low); }
+#sync[data-state="conflict"] > i { background: var(--mid); }
+@media (max-width: 899px) {
+  /* repli au défilement : la ligne du titre et les pilules s'effacent, le bandeau du personnage reste (--repli mesuré) */
+  #top[data-replie] { transform: translateY(var(--repli, -100%)); }
+  #top .top-pill { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* mode une main (core/pouce.js) : en-tête plus bas, titre et nom de l'écran gardés */
+  html.une-main #top .top-row { min-height: 44px; }
+  html.une-main #top .top-t { padding-block: 1px; line-height: 1.1; }
+  html:has(#top.has-hud) { scroll-padding-top: max(68px, min(calc(7.5rem + 16px), (100vh - 28rem) * 1000)); }
+}
+
+/* ---------------- onglets de l'espace (#subnav) : pilules qui défilent au téléphone */
+#subnav { padding: 0 0 var(--s-2); min-width: 0; }
+#subnav .subnav-in { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; max-width: none; margin: 0; }
+#subnav :is(.subnav-tabs, .subnav-seg) { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; padding: 0 2px; }
+#subnav .subnav-tabs { scroll-behavior: smooth; -webkit-mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, black calc(100% - 24px), transparent); }
+#subnav .subnav-tabs::-webkit-scrollbar { display: none; }
+#subnav .stab { position: relative; flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0; border-radius: var(--r-plein); color: var(--text-2);
+  font: 500 var(--t-14)/1 var(--sans); text-decoration: none; white-space: nowrap; }
+#subnav .stab > span:first-child, #subnav .stab-tout { display: inline-flex; align-items: center; gap: var(--s-1); height: 32px; min-height: 32px; padding: 0 var(--s-3); border-radius: var(--r-plein); background: var(--surface-3); }
+#subnav .stab-tout { margin-block: 6px; }
+#subnav .stab:hover { color: var(--text); }
+#subnav .stab.on > span:first-child, #subnav .stab-tout.on { background: var(--text); color: var(--bg); }
+#subnav .stab.on::after { display: none; }
+#subnav .stab .tab-dot { position: static; margin-left: var(--s-1); box-shadow: none; }
+#subnav .sseg { flex: none; display: inline-flex; align-items: center; gap: var(--s-1); min-height: 44px; padding: 0 var(--s-3); border: 1px solid var(--line); border-radius: var(--r-plein);
+  background: var(--surface); color: var(--text-2); font: 500 var(--t-13)/1 var(--sans); text-decoration: none; }
+#subnav .sseg .ic { width: 16px; height: 16px; }
+#subnav .sseg.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-text); }
+#subnav .crumbs { padding: 0; }
+#subnav .crumbs :is(a, span[aria-current]) { white-space: nowrap; padding-block: 2px; }
+
+/* ---------------- barre des espaces (téléphone) : cinq colonnes, zone sûre */
+#tabs { position: fixed; z-index: 30; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--line);
+  padding: 6px max(var(--s-2), env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(var(--s-2), env(safe-area-inset-left)); }
+#tabs .tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; padding: 0 2px; border-radius: var(--r-2);
+  color: var(--text-3); font: 500 var(--t-12)/1.1 var(--sans); text-decoration: none; }
+#tabs .tab span { max-width: 100%; text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#tabs .tab .ic { width: min(1.5rem, 26px); height: min(1.5rem, 26px); transition: transform var(--dur-1) var(--ease); }
+#tabs .tab[aria-current="page"] { color: var(--accent-text); }
+#tabs .tab[aria-current="page"]::before { display: none; }
+:is(#tabs .tab, #rail .rail-i) .tab-dot { position: absolute; top: 6px; left: calc(50% + 8px); }
+.tab-dot.en-jeu { background: var(--ok); }
+
+/* ---------------- PC : en-tête givré d'une ligne, barre latérale ou rail compact */
+@media (min-width: 900px) {
+  #app:not(.bare) { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  #app.rail-wide:not(.bare) { grid-template-columns: var(--side, 256px) minmax(0, 1fr); }
+  #app:not(.bare) #tabs { display: none; }
+  #app:not(.bare) #view { padding: var(--s-6) var(--s-7) var(--s-9); }
+  #top { padding: 0 var(--s-6) 0 var(--s-7); --h-sub: 0rem; --h-hud: 0rem; }
+  #top .top-row { display: flex; gap: var(--s-2); }
+  #top :is(.iconbtn, .top-help) { min-width: 34px; min-height: 34px; }
+  #top .iconbtn .ic { width: 18px; height: 18px; }
+  #top .top-t { padding: 0; }
+  #top.has-sub:not(.sans-onglets) .top-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #top .top-row > .top-hud { flex: none; margin-left: auto; padding: 0; }
+  #top .top-row > .top-hud .hud-states { display: none; }
+  #top .top-row > .top-hud ~ .top-r { margin-left: var(--s-2); }
+  #top .btn-claude { display: inline-flex; align-items: center; gap: var(--s-2); height: 34px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: none; color: var(--text-2);
+    font: 500 var(--t-14)/1 var(--sans); cursor: pointer; }
+  #top .btn-claude .ic { width: 16px; height: 16px; }
+  #top .btn-claude:hover { background: var(--surface-3); color: var(--text); }
+  /* fil d'Ariane puis onglets segmentés : piste --surface-3, onglet courant en surface levée */
+  #subnav { flex: 0 1 auto; padding: 0; }
+  #top.sans-onglets #subnav { flex: 1 1 auto; }
+  #subnav .subnav-in { flex-direction: row; align-items: center; gap: var(--s-3); }
+  #subnav .crumbs { flex: 0 1 auto; min-width: min(30%, 15rem); margin: 0; font-size: var(--t-14); color: var(--text-3); }
+  #subnav .subnav-tabs { flex: 0 1 auto; min-width: 0; gap: 0; padding: 3px; border-radius: var(--r-3); background: var(--surface-3); -webkit-mask-image: none; mask-image: none; }
+  #subnav .stab, #subnav .stab-tout { height: 30px; min-height: 30px; margin: 0; padding: 0 var(--s-3); border-radius: 9px; background: none; }
+  #subnav .stab > span:first-child { height: auto; padding: 0; background: none; }
+  #subnav .stab.on, #subnav .stab-tout.on { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+  #subnav .stab.on > span:first-child { background: none; color: inherit; }
+  #subnav .subnav-seg { padding: 0; }
+  #subnav .sseg { min-height: 30px; }
+
+  /* rail compact (72 px) puis barre latérale : fond --bg-sunk, filet à droite, collant sur la hauteur de la fenêtre */
+  #app:not(.bare) #rail { display: flex; flex-direction: column; gap: var(--s-1); position: sticky; top: 0; height: 100dvh; overflow: hidden auto; scrollbar-width: none; padding: var(--s-3) var(--s-2);
+    background: var(--bg-sunk); color: var(--text); border-right: 1px solid var(--line); box-shadow: none; --focus: var(--accent); --focus-halo: var(--bg-sunk); }
+  #rail .rail-camp { display: flex; justify-content: center; padding: var(--s-1) 0 var(--s-2); border-radius: var(--r-3); color: var(--text); text-decoration: none; }
+  #rail .rail-camp .emblem { width: 36px; height: 36px; border-radius: 10px; }
+  #rail .rail-camp-t, #rail .rail-chev, #rail .rail-find > span, #rail .rail-find kbd, #rail .pastille { display: none; }
+  #rail .rail-find { display: grid; place-items: center; min-height: 40px; margin-bottom: var(--s-2); border: 1px solid var(--line); border-radius: var(--r-2); background: var(--surface);
+    color: var(--text-3); box-shadow: var(--e-1); cursor: pointer; }
+  #rail :is(.rail-find, .rail-toggle) .ic { width: 16px; height: 16px; }
+  #rail .rail-nav, #rail .rail-pins, #rail .rail-table-l { display: flex; flex-direction: column; gap: 2px; }
+  #rail .rail-i { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s-1); width: 100%; min-height: 56px; padding: var(--s-1) 0;
+    border-radius: var(--r-2); box-shadow: none; color: var(--text-2); font: 500 var(--t-12)/1.1 var(--sans); text-align: center; text-decoration: none; }
+  #rail .rail-i > span { max-width: 100%; letter-spacing: -.02em; }
+  #rail .rail-i .ic { width: 20px; height: 20px; flex: none; }
+  #rail :is(.rail-i[aria-current="page"], .rail-i.on) { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
+  #rail :is(.rail-i[aria-current="page"], .rail-i.on) .ic { color: var(--accent-text); }
+  #rail :is(.rail-pins-h, .rail-h) { margin: 0; padding: var(--s-3) var(--s-1) var(--s-1); font: 500 var(--t-12)/1.2 var(--sans); color: var(--text-3); text-transform: none; letter-spacing: 0; text-align: center; }
+  #rail .rail-sep { flex: 1; min-height: var(--s-3); }
+  #rail .rail-pied { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); padding-top: var(--s-2); border-top: 1px solid var(--line); }
+  #rail #sync { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; min-width: 36px; color: var(--text-3); font: 500 var(--t-12)/1 var(--sans); }
+  #rail #sync .emblem { display: none; }
+  #rail #sync > i { position: static; width: 8px; height: 8px; box-shadow: 0 0 0 3px var(--ok-soft); }
+  #rail #sync > b { font-weight: 500; }
+  #rail .rail-toggle, #rail .rail-reg { min-width: 34px; min-height: 34px; color: var(--text-3); }
+
+  /* barre latérale ouverte (256 px) : campagne, recherche, libellés en ligne, « À la table », carte « moi » */
+  .rail-wide #rail { padding: var(--s-3); }
+  .rail-wide #rail .rail-camp { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-2); margin-bottom: var(--s-1); }
+  .rail-wide #rail .rail-camp-t { display: block; min-width: 0; }
+  .rail-wide #rail :is(.rail-camp-t, .rail-moi-t, .rail-perso-t) :is(b, small) { display: block; }
+  .rail-wide #rail .rail-camp-t b { font: 600 var(--t-15)/1.25 var(--sans); }
+  .rail-wide #rail :is(.rail-camp-t, .rail-moi-t, .rail-perso-t) small, .rail-wide #rail .rail-reste { font-size: var(--t-12); color: var(--text-3); }
+  .rail-wide #rail .rail-chev { display: block; width: 16px; height: 16px; color: var(--text-3); }
+  .rail-wide #rail .rail-find { display: flex; align-items: center; gap: var(--s-2); min-height: 34px; padding: 0 var(--s-2) 0 10px; margin-bottom: var(--s-3); font: 400 var(--t-14)/1 var(--sans); }
+  .rail-wide #rail .rail-find > span { display: block; flex: 1; text-align: left; }
+  .rail-wide #rail .rail-find kbd { display: inline-block; padding: 2px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg-sunk); color: var(--text-3); font: 500 11px/1.2 var(--sans); }
+  .rail-wide #rail .rail-i { flex-direction: row; justify-content: flex-start; gap: var(--s-3); min-height: 36px; padding: 0 10px; font-size: var(--t-14); text-align: left; }
+  .rail-wide #rail .rail-i > span { letter-spacing: 0; }
+  .rail-wide #rail .rail-i .tab-dot { position: static; margin-left: auto; }
+  .rail-wide #rail .pastille { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 2px var(--s-2); border-radius: var(--r-plein); background: var(--ok-soft); color: var(--ok); font: 600 var(--t-12)/1.3 var(--sans); }
+  .rail-wide #rail .pastille .point { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .rail-wide #rail :is(.rail-pins-h, .rail-h) { text-align: left; padding: var(--s-4) 10px var(--s-2); }
+  .rail-wide #rail .rail-perso { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: var(--s-1) var(--s-2); border-radius: var(--r-2); color: var(--text); text-decoration: none; }
+  .rail-wide #rail :is(.rail-perso-t, .rail-moi-t) { min-width: 0; line-height: 1.25; color: var(--text); text-decoration: none; }
+  .rail-wide #rail :is(.rail-perso-t, .rail-moi-t) b { font: 500 var(--t-14)/1.25 var(--sans); }
+  .rail-wide #rail .rail-reste { margin: var(--s-1) 0 0; padding: 0 10px; }
+  #rail .mini-pv { display: block; width: 44px; height: 4px; border-radius: var(--r-plein); background: var(--surface-3); overflow: hidden; }
+  #rail .mini-pv > i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
+  #rail .mini-pv.moyen > i { background: var(--mid); }
+  #rail .mini-pv.bas > i { background: var(--low); }
+  #rail .rail-moi { display: flex; flex-direction: column; gap: var(--s-2); padding: 10px; border-radius: var(--r-3); background: var(--surface); box-shadow: var(--e-1); }
+  #rail .rail-moi-h { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  #rail .rail-moi-av { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); }
+  #rail a.rail-moi-t:hover b { text-decoration: underline; text-underline-offset: 2px; }
+  .rail-wide #rail .rail-pied { flex-direction: row; justify-content: space-between; padding: var(--s-2) var(--s-1) 0; border-top: 0; }
+  .rail-wide #rail #sync { padding: 0 var(--s-2); }
+  .rail-wide #rail #sync > b { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  /* bandeau dans la carte « moi » : les PV sur toute la largeur, puis CA, inspiration, emplacements */
+  #rail .hud-main { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1); }
+  #rail .hud-main > .hud-hp { grid-column: 1 / -1; min-width: 0; padding: 2px var(--s-2) 6px; }
+  #rail .hud-stats { display: contents; }
+  #rail .hud-stat, #rail .hud-hp { min-width: 0; min-height: 36px; }
+  #rail .hud-hpn b { font-size: var(--t-15); }
+  #rail .hud-stat .ic { width: 16px; height: 16px; }
+  #rail .hud-states { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+}
+@media (min-width: 1600px) { #top .top-banner { max-width: var(--largeur-utile, 1560px); } }

@@ -30,10 +30,13 @@ export function teintable(svg) {
 // développement lucide-static, jamais livré au client) : réunies dans un seul sprite web/icons/lucide.svg, un <symbol
 // id="i-<nom>"> par icône, au trait de 1,75 (contrat § 2), teinté par currentColor ; core/icons.js lucide() pose
 // <use href="/icons/lucide.svg#i-<nom>">. Ajouter une icône : son nom ici, puis node scripts/icones.mjs --lucide.
-export const LUCIDE = ['bell', 'book-open', 'check', 'chevron-down', 'chevron-right', 'chevrons-up-down', 'coffee', 'database', 'dices',
-  'ellipsis', 'eye-off', 'feather', 'flame', 'footprints', 'gem', 'heart', 'info', 'key-round', 'lock', 'map', 'minus', 'moon',
-  'moon-star', 'music', 'palette', 'plus', 'quote', 'search', 'settings', 'shield', 'skull', 'sparkles', 'sun', 'sun-moon',
-  'undo-2', 'user', 'user-round', 'users', 'vote', 'wand-sparkles', 'zap'];
+// 4.0 premium (premium-coquille) : treize de plus pour la coquille (espace MJ, barre latérale, menu « … », bandeau).
+export const LUCIDE = ['bell', 'book-open', 'castle', 'check', 'chevron-down', 'chevron-right', 'chevrons-up-down',
+  'circle-help', 'coffee', 'compass', 'database', 'dices', 'drama', 'ellipsis', 'eye-off', 'feather', 'flame',
+  'footprints', 'gem', 'heart', 'history', 'info', 'key-round', 'layout-grid', 'lock', 'log-out', 'map', 'minus',
+  'moon', 'moon-star', 'music', 'palette', 'panel-left', 'pin', 'plus', 'quote', 'redo-2', 'search', 'settings',
+  'shield', 'skull', 'sparkles', 'star', 'sun', 'sun-moon', 'terminal', 'trash-2', 'undo-2', 'user', 'user-round',
+  'users', 'vote', 'wand-sparkles', 'zap'];
 export const TRAIT_LUCIDE = 1.75;
 const LUCIDE_SRC = path.join(ROOT, 'node_modules', 'lucide-static');
 /** Sprite des icônes Lucide (texte du fichier web/icons/lucide.svg). */
