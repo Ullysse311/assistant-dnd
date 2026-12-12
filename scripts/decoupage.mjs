@@ -94,8 +94,10 @@ export function lit(lectures, cle) {
 /**
  * Range les clés d'un dictionnaire par zone. sources : Map(fichier → texte) ; zones : Map(fichier → Set). Rend
  * { zoneDe: Map(clé → zone), parZone: Map(zone → [clés]) }.
+ * 4.0 (poids) : partage = N (> 1) : une clé lue seulement par 2 à N vues à la demande (ni le socle ni le noyau) va dans
+ * chacune de ces vues au lieu du noyau (zoneDe : la liste des vues) ; chaque écran n'apporte que ses textes.
  */
-export function rangerTextes(cles, sources, zones) {
+export function rangerTextes(cles, sources, zones, { partage = 0 } = {}) {
   // index global : clé écrite en toutes lettres → zones ; préfixe → zones (9 000 clés × 500 fichiers : on n'itère
   // qu'une fois sur les fichiers)
   const litterales = new Map();
@@ -117,10 +119,13 @@ export function rangerTextes(cles, sources, zones) {
     for (const x of litterales.get(k) || []) usages.add(x);
     if (i > 0) for (const x of litterales.get(k.slice(0, i)) || []) usages.add(x);
     for (const [p, z] of listePrefixes) if (k.startsWith(p)) for (const x of z) usages.add(x);
-    const zone = zoneRetenue(usages);
-    zoneDe.set(cle, zone);
-    if (!parZone.has(zone)) parZone.set(zone, []);
-    parZone.get(zone).push(cle);
+    const vues = usages.has(SOCLE) || usages.has(NOYAU) ? [] : [...usages].sort();
+    const liste = vues.length > 1 && vues.length <= partage ? vues : [zoneRetenue(usages)];
+    zoneDe.set(cle, liste.length > 1 ? liste : liste[0]);
+    for (const zone of liste) {
+      if (!parZone.has(zone)) parZone.set(zone, []);
+      parZone.get(zone).push(cle);
+    }
   }
   return { zoneDe, parZone };
 }
@@ -199,7 +204,47 @@ export function partiesDuSelecteur(sel) {
  * Map(fichier → texte) ; zones : Map(fichier → Set). Rend Map(nom → zone) (socle = reste dans app.css).
  */
 export function rangerStyles(feuilles, base, sources, zones, vues = new Map()) {
-  const classesBase = classesDe(base);
+  const zoneDe = classeur(base, sources, zones, vues);
+  const res = new Map();
+  for (const { nom, css } of feuilles) {
+    const regles = reglesDe(css);
+    let zone = null;
+    if (!regles.length || regles.some((r) => r.global)) { res.set(nom, SOCLE); continue; }
+    let commune = false;
+    for (const r of regles) {
+      const z = zoneDe(r.selecteur);
+      if (z === SOCLE) { commune = true; break; }
+      zone = zone === null ? z : zone === z ? zone : NOYAU;
+    }
+    res.set(nom, commune || zone === null ? SOCLE : zone);
+  }
+  return res;
+}
+
+/** Retire de « sel » les pseudo-classes qui n'exigent pas leurs arguments (:not, :is, :where, :has…). */
+function exigees(sel) {
+  let exige = sel;
+  for (let prev = ''; prev !== exige;) { prev = exige; exige = exige.replace(/:(?:not|is|where|has|matches|-webkit-any)\([^()]*\)/g, ''); }
+  return exige;
+}
+
+/** Classes qu'exigent les sélecteurs d'une feuille (hors :not(), :is(), :where(), :has()). */
+export function classesExigees(css) {
+  const out = new Set();
+  for (const r of reglesDe(css)) if (!r.global) for (const p of partiesDuSelecteur(r.selecteur)) for (const c of classesDe(exigees(p))) out.add(c);
+  return out;
+}
+
+/**
+ * Classeur de sélecteurs (rangerStyles, decouperFeuilles) : rend zoneDe(selecteur) = zone où la règle peut vivre (SOCLE,
+ * NOYAU ou une vue). Chaque partie du sélecteur (virgules) doit exiger une classe propre à une zone (absente de
+ * base.css, écrite seulement par du code de cette zone ; .view-<id> : la zone de la vue) ; plusieurs zones → noyau ;
+ * une partie sans classe propre (balise, attribut, :root, classe de base.css, classe introuvable) → socle.
+ * o.baseExigee (4.0, poids) : ne compte comme classes de base.css que celles que ses sélecteurs exigent (une classe
+ * seulement citée dans un :where(…) de base.css, comme les « supports » qui remettent les encres, reste propre à sa zone).
+ */
+export function classeur(base, sources, zones, vues = new Map(), o = {}) {
+  const classesBase = o.baseExigee ? classesExigees(base) : classesDe(base);
   const index = [...sources].map(([f, txt]) => ({ z: zones.get(f) || new Set([SOCLE]), txt }));
   const esc = (x) => x.replace(/[-]/g, '\\-');
   const usagesDe = (cls) => {
@@ -228,31 +273,451 @@ export function rangerStyles(feuilles, base, sources, zones, vues = new Map()) {
     }
     return cacheUsages.get(cls);
   };
-  const res = new Map();
-  for (const { nom, css } of feuilles) {
-    const regles = reglesDe(css);
+  return (selecteur) => {
     let zone = null;
-    if (!regles.length || regles.some((r) => r.global)) { res.set(nom, SOCLE); continue; }
-    let commune = false;
-    for (const r of regles) {
-      for (const partie of partiesDuSelecteur(r.selecteur)) {
-        // classes exigées : celles du sélecteur hors :not()/:is()/:where()/:has() (qui n'exigent pas leur présence)
-        let exige = partie;
-        for (let prev = ''; prev !== exige;) { prev = exige; exige = exige.replace(/:(?:not|is|where|has|matches|-webkit-any)\([^()]*\)/g, ''); }
-        const cls = [...classesDe(exige)].filter((c) => !classesBase.has(c));
-        // une partie sans classe propre (balise, attribut, :root, classe de base.css) peut toucher tout écran
-        if (!cls.length) { commune = true; break; }
-        // la partie ne s'applique que si TOUTES ses classes sont là : il suffit qu'une d'elles soit propre à une zone
-        const zonesPartie = cls.map((c) => zoneRetenue(usages(c)));
-        const meilleure = zonesPartie.find((z) => z !== SOCLE && z !== NOYAU) || zonesPartie.find((z) => z === NOYAU) || SOCLE;
-        if (meilleure === SOCLE) { commune = true; break; }
-        zone = zone === null ? meilleure : zone === meilleure ? zone : NOYAU;
-      }
-      if (commune) break;
+    for (const partie of partiesDuSelecteur(selecteur)) {
+      // classes exigées : celles du sélecteur hors :not()/:is()/:where()/:has() (qui n'exigent pas leur présence)
+      const cls = [...classesDe(exigees(partie))].filter((c) => !classesBase.has(c));
+      // une partie sans classe propre (balise, attribut, :root, classe de base.css) peut toucher tout écran
+      if (!cls.length) return SOCLE;
+      // la partie ne s'applique que si TOUTES ses classes sont là : il suffit qu'une d'elles soit propre à une zone
+      const zonesPartie = cls.map((c) => zoneRetenue(usages(c)));
+      const meilleure = zonesPartie.find((z) => z !== SOCLE && z !== NOYAU) || zonesPartie.find((z) => z === NOYAU) || SOCLE;
+      if (meilleure === SOCLE) return SOCLE;
+      zone = zone === null ? meilleure : zone === meilleure ? zone : NOYAU;
     }
-    res.set(nom, commune || zone === null ? SOCLE : zone);
+    return zone ?? SOCLE;
+  };
+}
+
+// ------------------------------------------------------------------ 4.0 (poids) : feuilles communes découpées règle par règle
+// Une feuille commune (rangerStyles la garde entière dans app.css dès qu'une seule de ses règles est globale) peut porter
+// des centaines de règles propres au noyau ou à une vue. decouperFeuilles() en sort celles qui rapportent vers une
+// feuille « tôt » de leur zone. Ordre d'arrivée : app.css, feuille tôt du noyau, feuille tôt de la vue, puis la fin
+// d'app.css (composants, écrans, traitements, correspondance : un second fichier du socle, posé par index.html), puis
+// les autres feuilles de zone. Seul changement d'ordre : une règle sortie passe après les règles restées dans app.css
+// qui la suivaient. Chacune de ces règles qui POURRAIT lui disputer une propriété (même spécificité, même propriété ou
+// une de sa famille, même importance, sujets compatibles, classes qui peuvent aller ensemble) est recopiée après elle
+// dans la feuille tôt ; si les copies coûtent plus que la sortie ne rapporte, la règle reste dans app.css. Une
+// vérification refait chaque comparaison dans l'ordre d'arrivée et arrête l'assemblage au moindre écart : rien de ce qui
+// s'affiche ne change d'ordre de priorité ; seul le moment du téléchargement change.
+
+/** Avance après une chaîne commencée en s[i] (guillemet) ; rend l'indice qui suit la chaîne. */
+function apresChaine(s, i) {
+  const q = s[i];
+  for (let j = i + 1; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === q) return j + 1;
   }
-  return res;
+  return s.length;
+}
+
+/** Indice de l'accolade qui ferme celle ouverte en s[o] (chaînes sautées) ; s.length si elle manque. */
+function finDeBloc(s, o) {
+  let n = 0;
+  for (let j = o; j < s.length; j++) {
+    const c = s[j];
+    if (c === '"' || c === "'") { j = apresChaine(s, j) - 1; continue; }
+    if (c === '{') n++;
+    else if (c === '}') { n--; if (n === 0) return j; }
+  }
+  return s.length;
+}
+
+/** Prochaine accolade ouvrante ou fermante, ou point-virgule de premier niveau, à partir de i (chaînes sautées). */
+function prochain(s, i, fin) {
+  let par = 0;
+  for (let j = i; j < fin; j++) {
+    const c = s[j];
+    if (c === '"' || c === "'") { j = apresChaine(s, j) - 1; continue; }
+    if (c === '(') par++;
+    else if (c === ')') par = Math.max(0, par - 1);
+    else if (par === 0 && (c === '{' || c === '}' || c === ';')) return j;
+  }
+  return -1;
+}
+
+const TRANSPARENTS = ['media', 'supports', 'container'];
+
+/**
+ * Blocs d'une feuille, dans l'ordre : [{ wrap: ['@media …', …], tete, corps, global }] (commentaires retirés). Les blocs
+ * « @media », « @supports » et « @container » sont traversés (wrap garde leur en-tête) ; tout autre bloc « @ » (keyframes,
+ * font-face, page, layer…) et toute instruction (« import …; ») sont « global » : ils restent dans app.css.
+ */
+export function blocsDe(css) {
+  const s = sansCommentaires(css);
+  const out = [];
+  const parcourir = (debut, fin, wrap) => {
+    let i = debut;
+    while (i < fin) {
+      const j = prochain(s, i, fin);
+      if (j < 0) break;
+      const tete = s.slice(i, j).trim();
+      if (s[j] === ';' || s[j] === '}') { if (tete.startsWith('@')) out.push({ wrap, tete: `${tete};`, corps: null, global: true }); i = j + 1; continue; }
+      const f = finDeBloc(s, j);
+      const nom = /^@([\w-]+)/.exec(tete)?.[1];
+      if (nom && TRANSPARENTS.includes(nom.toLowerCase())) parcourir(j + 1, f, [...wrap, tete]);
+      else if (tete) out.push({ wrap, tete, corps: s.slice(j + 1, f), global: !!nom });
+      i = f + 1;
+    }
+  };
+  parcourir(0, s.length, []);
+  return out;
+}
+
+/** Texte CSS de blocs (wrap ouverts et refermés au plus juste, dans l'ordre). */
+export function texteDeBlocs(blocs) {
+  let out = '';
+  let pile = [];
+  for (const b of blocs) {
+    let k = 0;
+    while (k < pile.length && k < b.wrap.length && pile[k] === b.wrap[k]) k++;
+    out += '}'.repeat(pile.length - k);
+    for (const w of b.wrap.slice(k)) out += `${w}{`;
+    pile = b.wrap;
+    out += b.corps === null ? b.tete : `${b.tete}{${b.corps}}`;
+  }
+  return out + '}'.repeat(pile.length);
+}
+
+/** Déclarations de premier niveau d'un corps de règle : [{ prop, imp }] ; null si le corps contient une règle imbriquée. */
+export function declarationsDe(corps) {
+  if (/[{}]/.test(corps.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, ''))) return null;
+  const out = [];
+  let i = 0;
+  while (i < corps.length) {
+    let j = prochain(corps, i, corps.length);
+    if (j < 0) j = corps.length;
+    const d = corps.slice(i, j);
+    const c = d.indexOf(':');
+    if (c > 0) out.push({ prop: d.slice(0, c).trim().toLowerCase(), imp: /!\s*important\s*$/i.test(d) });
+    i = j + 1;
+  }
+  return out;
+}
+
+const FAMILLES = {
+  top: 'inset', right: 'inset', bottom: 'inset', left: 'inset', width: 'taille', height: 'taille', 'line-height': 'font',
+  'row-gap': 'gap', 'column-gap': 'gap', 'grid-gap': 'gap', 'grid-row-gap': 'gap', 'grid-column-gap': 'gap', 'word-wrap': 'overflow',
+  'text-wrap': 'white', 'vertical-align': 'align', 'float': 'float', 'clear': 'float',
+};
+/**
+ * Famille d'une propriété : deux propriétés de la même famille peuvent régler la même chose (raccourci et détail :
+ * background / background-color, margin / margin-inline-start, inset / top, font / line-height, gap / column-gap…).
+ * Prudent : préfixe propriétaire retiré, puis premier mot (text-align et text-decoration sont de la même famille). Une
+ * variable (--x) est sa propre famille ; « all » touche tout.
+ */
+export function famille(prop) {
+  if (prop.startsWith('--')) return prop;
+  const p = prop.replace(/^-(webkit|moz|ms|o)-/, '');
+  if (FAMILLES[p]) return FAMILLES[p];
+  if (/^(min|max)-/.test(p)) return 'taille';
+  if (/^(inline|block)-size$/.test(p)) return 'taille';
+  if (/^inset/.test(p)) return 'inset';
+  if (/^(align|justify|place)-/.test(p)) return 'align';
+  return p.split('-')[0];
+}
+
+/** Spécificité d'un sélecteur simple (sans virgule de premier niveau) : [ids, classes, balises]. */
+export function specificite(sel) {
+  const r = [0, 0, 0];
+  const plus = (x) => { r[0] += x[0]; r[1] += x[1]; r[2] += x[2]; };
+  const max = (liste) => liste.map(specificite).reduce((a, b) => (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0 ? a : b, [0, 0, 0]);
+  let i = 0;
+  const lireNom = () => { const m = /^-?[_a-zA-Z\u00a0-\uffff\\][\w\u00a0-\uffff\\-]*/.exec(sel.slice(i)); i += m ? m[0].length : 1; return m ? m[0] : ''; };
+  const lireParen = () => { // sel[i] === '(' : rend le contenu, i après ')'
+    let n = 0; const d = i;
+    for (; i < sel.length; i++) {
+      const c = sel[i];
+      if (c === '"' || c === "'") { i = apresChaine(sel, i) - 1; continue; }
+      if (c === '(') n++;
+      else if (c === ')') { n--; if (n === 0) { i++; return sel.slice(d + 1, i - 1); } }
+    }
+    return sel.slice(d + 1);
+  };
+  while (i < sel.length) {
+    const c = sel[i];
+    if (c === '#') { i++; lireNom(); r[0]++; continue; }
+    if (c === '.') { i++; lireNom(); r[1]++; continue; }
+    if (c === '[') { let n = 0; for (; i < sel.length; i++) { if (sel[i] === '"' || sel[i] === "'") { i = apresChaine(sel, i) - 1; continue; } if (sel[i] === '[') n++; else if (sel[i] === ']') { n--; if (!n) { i++; break; } } } r[1]++; continue; }
+    if (c === ':') {
+      const double = sel[i + 1] === ':';
+      i += double ? 2 : 1;
+      const nom = lireNom().toLowerCase();
+      const arg = sel[i] === '(' ? lireParen() : null;
+      if (double || ['before', 'after', 'first-line', 'first-letter'].includes(nom)) { r[2]++; continue; }
+      if (nom === 'where') continue;
+      if (['is', 'not', 'has', 'matches', '-webkit-any', '-moz-any'].includes(nom)) { plus(max(partiesDuSelecteur(arg || ''))); continue; }
+      r[1]++;
+      if (arg && /^(nth-child|nth-last-child)$/.test(nom)) { const m = /\bof\b([\s\S]*)$/.exec(arg); if (m) plus(max(partiesDuSelecteur(m[1]))); }
+      continue;
+    }
+    if (c === '*' || c === ' ' || c === '>' || c === '+' || c === '~' || c === '\n' || c === '\t' || c === '|') { i++; continue; }
+    if (/[_a-zA-Z\u00a0-\uffff\\-]/.test(c)) { lireNom(); r[2]++; continue; }
+    i++;
+  }
+  return r;
+}
+
+/** Sujet d'un sélecteur simple : balise et pseudo-élément de son dernier composé ({ balise: 'a' | null, pseudo: '::before' | null }). */
+export function sujetDe(sel) {
+  // dernier composé : après le dernier combinateur de premier niveau (hors parenthèses, crochets, chaînes)
+  let n = 0, debut = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const c = sel[i];
+    if (c === '"' || c === "'") { i = apresChaine(sel, i) - 1; continue; }
+    if (c === '(' || c === '[') n++;
+    else if (c === ')' || c === ']') n--;
+    else if (n === 0 && /[\s>+~]/.test(c)) debut = i + 1;
+  }
+  const comp = sel.slice(debut).trim();
+  const balise = /^([a-zA-Z][\w-]*)/.exec(comp)?.[1]?.toLowerCase() || null;
+  const sansParen = comp.replace(/\([^()]*\)/g, '');
+  const pe = /::?(before|after|first-line|first-letter|marker|placeholder|selection|backdrop|file-selector-button|-webkit-[\w-]+|-moz-[\w-]+)\b/i.exec(sansParen)?.[1]?.toLowerCase() || null;
+  return { balise, pseudo: pe ? `::${pe}` : null };
+}
+
+/** Dernier composé d'un sélecteur simple (après le dernier combinateur de premier niveau). */
+function dernierCompose(sel) {
+  let n = 0, debut = 0;
+  for (let i = 0; i < sel.length; i++) {
+    const c = sel[i];
+    if (c === '"' || c === "'") { i = apresChaine(sel, i) - 1; continue; }
+    if (c === '(' || c === '[') n++;
+    else if (c === ')' || c === ']') n--;
+    else if (n === 0 && /[\s>+~]/.test(c)) debut = i + 1;
+  }
+  return sel.slice(debut).trim();
+}
+
+/**
+ * Classes qui peuvent se trouver ensemble sur un même élément (4.0, poids) : rend ensemble(x, y). Prudent : une classe
+ * « générique » (stylée par base.css ou les feuilles communes des composants, écrite par plus de `seuil` fichiers, ou
+ * introuvable en toutes lettres : construite, venue du serveur) va avec toutes ; deux classes particulières vont
+ * ensemble si un même fichier source écrit les deux (un élément porte ses classes dans un même gabarit).
+ */
+export function cooccurrence(sources, generiques = new Set(), seuil = 12) {
+  const fichiersDe = new Map();
+  for (const [f, txt] of sources) for (const tok of new Set(txt.split(/[^\w-]+/))) {
+    if (!tok || tok.length < 2) continue;
+    if (!fichiersDe.has(tok)) fichiersDe.set(tok, []);
+    fichiersDe.get(tok).push(f);
+  }
+  // classe construite (« dz-b-${k} », 'dz-b-' + k) : les fichiers qui écrivent un de ses préfixes de construction
+  const prefixes = new Map();
+  for (const [f, txt] of sources) for (const m of txt.matchAll(/([\w-]+-)(?:\$\{|['"`]\s*\+)/g)) {
+    if (!prefixes.has(m[1])) prefixes.set(m[1], new Set());
+    prefixes.get(m[1]).add(f);
+  }
+  const construite = new Map();
+  const fichiers = (x) => {
+    if (fichiersDe.has(x)) return fichiersDe.get(x);
+    if (!construite.has(x)) {
+      const l = new Set();
+      for (const [p, fs] of prefixes) if (x.startsWith(p) && x.length > p.length) for (const f of fs) l.add(f);
+      construite.set(x, l.size ? [...l] : null);
+    }
+    return construite.get(x);
+  };
+  const generique = (x) => generiques.has(x) || !fichiers(x) || fichiers(x).length > seuil;
+  return (x, y) => {
+    if (x === y || generique(x) || generique(y)) return true;
+    const fy = new Set(fichiers(y));
+    return fichiers(x).some((f) => fy.has(f));
+  };
+}
+
+/** Signature d'une règle pour la comparaison : parties (spécificité, sujet) et familles (importance). null : à garder. */
+export function signature(bloc) {
+  const decl = declarationsDe(bloc.corps);
+  if (!decl) return null;
+  const familles = new Map();
+  for (const d of decl) {
+    const f = d.prop === 'all' ? '*' : famille(d.prop);
+    if (!familles.has(f)) familles.set(f, new Set());
+    familles.get(f).add(d.imp);
+  }
+  const parties = partiesDuSelecteur(bloc.tete).map((p) => ({ spec: specificite(p).join(','), ...sujetDe(p), classes: [...classesDe(exigees(dernierCompose(p)))] }));
+  return { familles, parties };
+}
+
+/**
+ * Deux règles pourraient-elles se disputer une même propriété d'un même élément à égalité ? (prudent)
+ * @param {{ familles: Map<string, Set<boolean>>, parties: { spec: string, balise: string | null, pseudo: string | null, classes: string[] }[] }} a signature()
+ * @param {{ familles: Map<string, Set<boolean>>, parties: { spec: string, balise: string | null, pseudo: string | null, classes: string[] }[] }} b signature()
+ * @param {(x: string, y: string) => boolean} [ensemble] cooccurrence() : deux classes peuvent-elles aller sur un même élément ?
+ */
+export function enConflit(a, b, ensemble = () => true) {
+  let commun = false;
+  for (const [f, imps] of a.familles) {
+    const autre = f === '*' ? [...b.familles.values()].reduce((s, x) => new Set([...s, ...x]), new Set()) : b.familles.get(f);
+    const tous = b.familles.get('*');
+    for (const imp of imps) if (autre?.has(imp) || tous?.has(imp)) { commun = true; break; }
+    if (commun) break;
+  }
+  if (!commun) return false;
+  for (const pa of a.parties) for (const pb of b.parties) {
+    if (pa.spec !== pb.spec) continue;
+    if (pa.pseudo !== pb.pseudo) continue;
+    if (pa.balise && pb.balise && pa.balise !== pb.balise) continue;
+    // un même élément devrait porter les classes exigées des deux sujets
+    if (!pa.classes.every((x) => pb.classes.every((y) => ensemble(x, y)))) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Découpe règle par règle les feuilles communes (4.0, poids). feuilles : [{ nom, css, decoupable, fin }] dans l'ordre
+ * d'origine (base.css, jetons, feuilles communes, thèmes communs, puis les feuilles « fin » : composants, écrans,
+ * traitements, correspondance) ; seules les feuilles « decoupable » perdent des règles : celles que zoneDe (classeur())
+ * range au noyau ou dans une vue. Les feuilles « fin » forment un fichier à part, posé après les feuilles tôt.
+ * Ordre d'arrivée : app.css (le reste des feuilles d'avant), feuille tôt du noyau, feuille tôt de la vue, feuille de fin,
+ * puis les feuilles de zone. Une règle sortie ne passe donc devant que les règles restées dans app.css qui la suivaient
+ * (et, pour une vue, les règles du noyau sorties plus loin). Pour que la cascade reste exactement celle d'avant, une
+ * telle règle qui pourrait lui disputer une propriété (enConflit) est recopiée dans la feuille tôt, après elle, dans
+ * l'ordre d'origine, et ainsi de suite pour les copies (fermeture). Une règle copiée garde aussi sa place : elle vaut
+ * partout comme avant, et là où elle rencontre une règle sortie, elle passe toujours après elle, comme avant.
+ * Une règle ne sort que si elle rapporte : par zone, les règles sont prises de la moins chère en copies à la plus chère,
+ * tant que les octets sortis dépassent `prix` fois les octets recopiés (le noyau compte double : chaque écran le charge).
+ * Une vérification finale (ordreVerifie) refait la comparaison de chaque paire en conflit dans l'ordre d'arrivée et
+ * lève une erreur au moindre écart.
+ * Rend { reste: Map(nom → css restant, pour les feuilles qui changent), tot: Map(zone → css), sorties, copiees,
+ * octets: { sortis, copies } }.
+ */
+export function decouperFeuilles(feuilles, zoneDe, ensemble = () => true, { prix = 1, min = 1024 } = {}) {
+  const tous = [];
+  for (const f of feuilles) for (const b of blocsDe(f.css)) tous.push({ ...b, feuille: f.nom, fin: !!f.fin, decoupable: !!f.decoupable && !f.fin, pos: tous.length });
+  const cand = [];
+  for (const b of tous) {
+    b.zone = SOCLE;
+    if (b.global || b.corps === null) continue;
+    b.sig = signature(b);
+    if (!b.decoupable || !b.sig) continue;
+    const z = zoneDe(b.tete);
+    if (z !== SOCLE) { b.voulue = z; cand.push(b); }
+  }
+  const taille = (b) => b.tete.length + b.corps.length + 2;
+  const somme = (l) => { let n = 0; for (const b of l) n += taille(b); return n; };
+  // index des règles par famille ; une règle illisible (corps imbriqué) est en conflit avec tout
+  const illisibles = tous.filter((b) => !b.global && b.corps !== null && !b.sig);
+  const parFamille = new Map();
+  for (const b of tous) if (b.sig) for (const f of b.sig.familles.keys()) { if (!parFamille.has(f)) parFamille.set(f, []); parFamille.get(f).push(b); }
+  const avecSig = tous.filter((b) => b.sig);
+  const memoVoisins = new Map();
+  const voisins = (x) => {
+    if (memoVoisins.has(x)) return memoVoisins.get(x);
+    let l;
+    if (!x.sig) l = tous.filter((t) => !t.global && t.corps !== null);
+    else {
+      const s = new Set(illisibles);
+      for (const f of x.sig.familles.keys()) for (const t of (f === '*' ? avecSig : [...(parFamille.get(f) || []), ...(parFamille.get('*') || [])])) s.add(t);
+      l = [...s];
+    }
+    memoVoisins.set(x, l);
+    return l;
+  };
+  const conflit = (x, t) => !x.sig || !t.sig || enConflit(x.sig, t.sig, ensemble);
+  // 1. estimation : pour chaque règle, sa fermeture vers l'avant (les règles d'app.css qui la suivent et pourraient lui
+  // disputer une propriété, de proche en proche), parmi celles qu'on suppose rester avant sa feuille tôt (avant(u))
+  for (const b of cand) b.zone = b.voulue;
+  const zonesVoulues = [...new Set(cand.map((b) => b.voulue))].sort((a, b) => (a === NOYAU ? -1 : b === NOYAU ? 1 : a < b ? -1 : 1));
+  const direct = new Map();
+  const suivantes = (x) => {
+    if (!direct.has(x)) direct.set(x, voisins(x).filter((t) => t.pos > x.pos && !t.fin && !t.global && t.corps !== null && conflit(x, t)));
+    return direct.get(x);
+  };
+  const fermetures = (avant) => {
+    const f = new Map();
+    for (let i = tous.length - 1; i >= 0; i--) {
+      const t = tous[i];
+      if (t.fin || t.global || t.corps === null) continue;
+      const s = new Set();
+      for (const u of suivantes(t)) if (avant(u)) { s.add(u); for (const v of f.get(u) || []) s.add(v); }
+      f.set(t, s);
+    }
+    return f;
+  };
+  // 2. choix par zone : meilleur préfixe (règles triées par coût de copie croissant). Estimation prudente : pour le
+  // noyau, toutes les autres règles sont supposées rester dans app.css ; pour une vue, le choix du noyau arrêté, les
+  // règles des autres vues aussi. Une règle qui sort ensuite ne fait que retirer des copies. Les copies exactes sont
+  // recalculées en (3) : l'estimation ne sert qu'à choisir.
+  const sortiesDe = (l) => { let n = 0; for (const x of l) n += taille(x.b); return n; };
+  const choisir = (z, f) => {
+    const l = cand.filter((b) => b.voulue === z).map((b) => ({ b, cout: f.get(b) })).sort((a, b) => somme(a.cout) - somme(b.cout) || a.b.pos - b.b.pos);
+    const union = new Set();
+    const pris = new Set();
+    let sortis = 0, copie = 0, meilleur = { gain: 0, n: 0 };
+    const poids = z === NOYAU ? 2 * prix : prix;
+    l.forEach((x, i) => {
+      pris.add(x.b);
+      if (union.has(x.b)) copie -= taille(x.b);
+      for (const t of x.cout) if (!union.has(t)) { union.add(t); if (!pris.has(t)) copie += taille(t); }
+      sortis += taille(x.b);
+      const gain = sortis - poids * copie;
+      if (gain > meilleur.gain) meilleur = { gain, n: i + 1 };
+    });
+    // une feuille tôt de quelques octets coûterait une requête de plus à l'écran pour rien : ses règles restent
+    const n = sortiesDe(l.slice(0, meilleur.n)) < min ? 0 : meilleur.n;
+    l.forEach((x, i) => { x.b.zone = i < n ? z : SOCLE; });
+  };
+  const vueVoulue = (t) => t.voulue && t.voulue !== NOYAU;
+  if (zonesVoulues.includes(NOYAU)) choisir(NOYAU, fermetures(() => true));
+  const fV = fermetures((t) => t.zone === SOCLE || t.zone === NOYAU || vueVoulue(t));
+  for (const z of zonesVoulues) if (z !== NOYAU) choisir(z, fV);
+  // 3. copies exactes, zone par zone (noyau d'abord : sa feuille tôt arrive avant celles des vues)
+  const zonesSorties = zonesVoulues.filter((z) => tous.some((b) => b.zone === z));
+  const tot = new Map();
+  const contenus = new Map();
+  let copiees = 0, octetsCopies = 0;
+  for (const z of zonesSorties) {
+    const avant = (t) => !t.fin && !t.global && t.corps !== null && (t.zone === SOCLE || (z !== NOYAU && t.zone === NOYAU));
+    const dans = new Set(tous.filter((b) => b.zone === z));
+    const pile = [...dans];
+    while (pile.length) {
+      const x = pile.pop();
+      for (const t of voisins(x)) {
+        if (dans.has(t) || t.pos <= x.pos || !avant(t) || !conflit(x, t)) continue;
+        dans.add(t); pile.push(t);
+        copiees++; octetsCopies += taille(t);
+      }
+    }
+    const l = [...dans].sort((a, b) => a.pos - b.pos);
+    contenus.set(z, l);
+    tot.set(z, texteDeBlocs(l));
+  }
+  ordreVerifie(tous, contenus, conflit, voisins);
+  const reste = new Map();
+  for (const f of feuilles) {
+    const blocs = tous.filter((b) => b.feuille === f.nom);
+    if (!blocs.some((b) => b.zone !== SOCLE)) continue;
+    reste.set(f.nom, texteDeBlocs(blocs.filter((b) => b.zone === SOCLE)));
+  }
+  const sorties = tous.filter((b) => b.zone !== SOCLE);
+  return { reste, tot, sorties: sorties.length, copiees, octets: { sortis: somme(sorties), copies: octetsCopies } };
+}
+
+/**
+ * Vérification de decouperFeuilles : pour le noyau seul, puis le noyau et chaque vue, rejoue l'ordre d'arrivée (app.css,
+ * feuille tôt du noyau, feuille tôt de la vue, feuille de fin) ; une règle vaut à sa dernière apparition. Toute paire de
+ * règles en conflit doit garder l'ordre d'origine ; sinon, erreur (l'assemblage s'arrête).
+ */
+function ordreVerifie(tous, contenus, conflit, voisins) {
+  const scenarios = [[NOYAU]];
+  for (const z of contenus.keys()) if (z !== NOYAU) scenarios.push([NOYAU, z]);
+  for (const sc of scenarios) {
+    const rang = new Map();
+    let n = 0;
+    for (const b of tous) if (!b.fin && b.zone === SOCLE && !b.global && b.corps !== null) rang.set(b, n++);
+    for (const z of sc) for (const b of contenus.get(z) || []) rang.set(b, n++);
+    for (const b of tous) if (b.fin && !b.global && b.corps !== null) rang.set(b, n++);
+    // seules les paires où l'une des deux règles est dans une feuille tôt peuvent avoir changé d'ordre
+    for (const z of sc) for (const x of contenus.get(z) || []) for (const y of voisins(x)) {
+      if (y === x || !rang.has(y)) continue;
+      const [a, b] = x.pos < y.pos ? [x, y] : [y, x];
+      if (rang.get(b) < rang.get(a) && conflit(a, b)) throw new Error(`decouperFeuilles : ordre de la cascade changé (${sc.join(' + ')}) entre « ${a.tete.slice(0, 60)} » (${a.feuille}) et « ${b.tete.slice(0, 60)} » (${b.feuille})`);
+    }
+  }
 }
 
 /**

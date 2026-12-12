@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import {
   SOCLE, NOYAU, zoneRetenue, lecturesDeCles, lit, rangerTextes, rangerStyles, reglesDe, partiesDuSelecteur, classesDe,
   themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, zonesDesFichiers, amorceCode, amorceHtml,
+  classeur, classesExigees, blocsDe, texteDeBlocs, declarationsDe, famille, specificite, sujetDe, cooccurrence, signature,
+  enConflit, decouperFeuilles,
 } from '../../scripts/decoupage.mjs';
 import vm from 'node:vm';
 
@@ -20,6 +22,28 @@ test('zoneRetenue : socle d’abord (ou personne), puis noyau, une vue seule gar
   assert.equal(zoneRetenue(Z('carte', NOYAU)), NOYAU);
   assert.equal(zoneRetenue(Z('carte')), 'carte');
   assert.equal(zoneRetenue(Z('carte', 'combat')), NOYAU);
+});
+
+test('rangerTextes (4.0, poids) : partage = N, une clé lue par 2 à N vues part avec chacune d’elles', () => {
+  const sources = new Map([
+    ['web/src/views/carte.js', "t('map.zoom'); t('cb.next'); t('trois.vues')"],
+    ['web/src/views/combat.js', "t('cb.next'); t('trois.vues')"],
+    ['web/src/views/tv.js', "t('cb.next'); t('trois.vues'); t('fd.title')"],
+    ['web/src/views/fiche.js', "t('fd.title')"],
+  ]);
+  const zones = new Map([['web/src/views/carte.js', Z('carte')], ['web/src/views/combat.js', Z('combat')], ['web/src/views/tv.js', Z('tv')], ['web/src/views/fiche.js', Z(NOYAU)]]);
+  const cles = ['map.zoom', 'cb.next', 'trois.vues', 'fd.title'];
+  const sans = rangerTextes(cles, sources, zones);
+  assert.equal(sans.zoneDe.get('cb.next'), NOYAU, 'par défaut : plusieurs vues → noyau');
+  const { zoneDe, parZone } = rangerTextes(cles, sources, zones, { partage: 2 });
+  assert.equal(zoneDe.get('map.zoom'), 'carte');
+  assert.deepEqual(zoneDe.get('trois.vues'), NOYAU, 'plus de N vues : au noyau');
+  assert.equal(zoneDe.get('fd.title'), NOYAU, 'lue par le noyau : au noyau');
+  const avec = rangerTextes(cles, sources, zones, { partage: 3 });
+  assert.deepEqual(avec.zoneDe.get('trois.vues'), ['carte', 'combat', 'tv']);
+  for (const v of ['carte', 'combat', 'tv']) assert.ok(avec.parZone.get(v).includes('trois.vues'), `${v} apporte la clé`);
+  assert.ok(!(avec.parZone.get(NOYAU) || []).includes('trois.vues'));
+  assert.ok(parZone.get(NOYAU).includes('trois.vues'));
 });
 
 test('lecturesDeCles et lit : en toutes lettres, préfixe construit, base complétée par une aide, variante .touch', () => {
@@ -98,6 +122,106 @@ test('rangerStyles : une feuille ne quitte app.css que si chaque règle vise une
   assert.equal(res.get('variables.css'), SOCLE, 'variables (:root) : communes');
   assert.equal(res.get('inconnue.css'), SOCLE, 'classe introuvable : prudence');
   assert.equal(res.get('login.css'), SOCLE, 'écran public');
+});
+
+test('classeur (4.0, poids) : baseExigee, une classe seulement citée dans un :where() de base.css reste propre à sa zone', () => {
+  const base = '.btn { a: 1 } :where(.wk-vis, .btn) { b: 2 }';
+  assert.deepEqual([...classesExigees(base)].sort(), ['btn'], ':where() n’exige rien');
+  const sources = new Map([['web/src/views/wiki.js', "'wk-vis'"], ['web/src/core/shell.js', "'btn'"]]);
+  const zones = new Map([['web/src/views/wiki.js', Z('wiki')], ['web/src/core/shell.js', Z(SOCLE)]]);
+  assert.equal(classeur(base, sources, zones)('.wk-vis'), SOCLE, 'sans l’option : classe de base.css');
+  const zoneDe = classeur(base, sources, zones, new Map(), { baseExigee: true });
+  assert.equal(zoneDe('.wk-vis'), 'wiki');
+  assert.equal(zoneDe('.btn'), SOCLE);
+  assert.equal(zoneDe('.wk-vis, button'), SOCLE, 'une partie commune garde la règle');
+});
+
+test('blocsDe et texteDeBlocs (4.0, poids) : @media traversés, @keyframes et instructions @ globaux, texte rendu fidèle', () => {
+  const css = '/* x */ @import url(a.css); .a{b:1} @media (min-width:1px){ .c{d:2} @supports (x:y){ .e{f:3} } } @keyframes k{from{a:1}} .g::before{content:"}"}';
+  const b = blocsDe(css);
+  assert.deepEqual(b.map((x) => [x.tete, x.global, x.wrap.length]), [
+    ['@import url(a.css);', true, 0], ['.a', false, 0], ['.c', false, 1], ['.e', false, 2], ['@keyframes k', true, 0], ['.g::before', false, 0],
+  ]);
+  assert.equal(texteDeBlocs(b), '@import url(a.css);.a{b:1}@media (min-width:1px){.c{d:2}@supports (x:y){.e{f:3}}}@keyframes k{from{a:1}}.g::before{content:"}"}');
+  assert.equal(texteDeBlocs(b.filter((x) => x.tete !== '.c')), '@import url(a.css);.a{b:1}@media (min-width:1px){@supports (x:y){.e{f:3}}}@keyframes k{from{a:1}}.g::before{content:"}"}');
+});
+
+test('declarationsDe, famille, specificite, sujetDe (4.0, poids)', () => {
+  assert.deepEqual(declarationsDe(' color: red ; background: url("a;b") !important; --x: { a } '), null, 'corps imbriqué : illisible');
+  assert.deepEqual(declarationsDe(' color: red ; background: url("a;b") !important '), [{ prop: 'color', imp: false }, { prop: 'background', imp: true }]);
+  assert.equal(famille('background-color'), famille('background'));
+  assert.equal(famille('margin-inline-start'), famille('margin'));
+  assert.equal(famille('top'), famille('inset-block-start'));
+  assert.equal(famille('line-height'), famille('font'));
+  assert.equal(famille('min-width'), famille('height'));
+  assert.equal(famille('-webkit-backdrop-filter'), famille('backdrop-filter'));
+  assert.notEqual(famille('--a'), famille('--b'));
+  assert.deepEqual(specificite('.a .b'), [0, 2, 0]);
+  assert.deepEqual(specificite('#x a.b:hover'), [1, 2, 1]);
+  assert.deepEqual(specificite(':where(.a #b) .c'), [0, 1, 0]);
+  assert.deepEqual(specificite(':is(.a, #b) p::before'), [1, 0, 2]);
+  assert.deepEqual(specificite('.a:not(.b.c)'), [0, 3, 0]);
+  assert.deepEqual(specificite('li:nth-child(2 of .x)'), [0, 2, 1]);
+  assert.deepEqual(specificite('[data-x="a b"] > *'), [0, 1, 0]);
+  assert.deepEqual(sujetDe('.a > p.b:hover'), { balise: 'p', pseudo: null });
+  assert.deepEqual(sujetDe('.a .b::after'), { balise: null, pseudo: '::after' });
+  assert.deepEqual(sujetDe('.a:is(.b .c)'), { balise: null, pseudo: null });
+});
+
+test('cooccurrence et enConflit (4.0, poids) : deux règles ne se disputent une propriété que si un même élément peut porter les deux', () => {
+  const sources = new Map([
+    ['a.js', "'x-carte x-titre'"], ['b.js', "'y-liste'"], ['c.js', "`z-ton-${t}`"],
+    ...Array.from({ length: 13 }, (_, i) => [`g${i}.js`, "'on'"]),
+  ]);
+  const ens = cooccurrence(sources, new Set(['btn']));
+  assert.ok(ens('x-carte', 'x-titre'), 'écrites par le même fichier');
+  assert.ok(!ens('x-carte', 'y-liste'), 'jamais écrites ensemble');
+  assert.ok(ens('y-liste', 'on'), 'classe écrite partout : va avec toutes');
+  assert.ok(ens('y-liste', 'btn'), 'composant : va avec toutes');
+  assert.ok(ens('y-liste', 'inconnue'), 'introuvable : prudence');
+  assert.ok(!ens('z-ton-vif', 'y-liste'), 'classe construite : le fichier de son préfixe');
+  assert.ok(ens('z-ton-vif', 'z-ton-vif'));
+  const sig = (tete, corps) => signature({ tete, corps });
+  assert.ok(enConflit(sig('.x-carte', 'color:red'), sig('.x-titre', 'color:blue'), ens));
+  assert.ok(!enConflit(sig('.x-carte', 'color:red'), sig('.y-liste', 'color:blue'), ens), 'pas sur le même élément');
+  assert.ok(!enConflit(sig('.x-carte', 'color:red'), sig('.x-titre', 'margin:0'), ens), 'propriétés sans rapport');
+  assert.ok(enConflit(sig('.x-carte', 'margin-top:1px'), sig('.x-titre', 'margin:0'), ens), 'raccourci et détail');
+  assert.ok(!enConflit(sig('.x-carte', 'color:red'), sig('.a .x-titre', 'color:blue'), ens), 'spécificités différentes');
+  assert.ok(!enConflit(sig('.x-carte', 'color:red !important'), sig('.x-titre', 'color:blue'), ens), 'importances différentes');
+  assert.ok(!enConflit(sig('p.x-carte', 'color:red'), sig('a.x-titre', 'color:blue'), ens), 'balises contraires');
+  assert.ok(!enConflit(sig('.x-carte::before', 'color:red'), sig('.x-titre', 'color:blue'), ens), 'pseudo-élément');
+  assert.ok(enConflit(sig('.x-carte', 'all:unset'), sig('.x-titre', 'color:blue'), ens), '« all » touche tout');
+});
+
+test('decouperFeuilles (4.0, poids) : sortie vers la feuille tôt de la zone, copies pour garder la cascade, fin à part', () => {
+  const zoneDe = (sel) => (/\.v-/.test(sel) ? 'vue' : /\.n-/.test(sel) ? NOYAU : SOCLE);
+  const ens = () => true;
+  const vue = '.v-a{color:red;padding:0 0 0 0;margin:0 0 0 0;border:0 none red;width:10px;height:10px;text-align:left;font-weight:700;cursor:default;opacity:1}';
+  const feuilles = [
+    { nom: 'base.css', css: '.b{color:black}' },
+    { nom: 'f1.css', css: `${vue} .s1{margin:1px} .s2{color:green}`, decoupable: true },
+    { nom: 'f2.css', css: '.n-a{display:block;width:100%;height:100%;padding:0 0 0 0;margin:0 0 0 0}', decoupable: true },
+    { nom: 'fin.css', css: '.k{color:blue}', fin: true },
+  ];
+  const d = decouperFeuilles(feuilles, zoneDe, ens, { min: 0 });
+  assert.equal(d.sorties, 2);
+  assert.equal(d.reste.get('f1.css'), '.s1{margin:1px}.s2{color:green}', 'la règle de la vue quitte app.css');
+  assert.equal(d.reste.get('f2.css'), '');
+  // .s1 et .s2 suivaient .v-a et peuvent lui disputer margin et color : recopiées après elle ; .n-a aussi (noyau, avant la vue)
+  assert.equal(d.tot.get('vue'), `${vue}.s1{margin:1px}.s2{color:green}.n-a{display:block;width:100%;height:100%;padding:0 0 0 0;margin:0 0 0 0}`);
+  assert.equal(d.tot.get(NOYAU), '.n-a{display:block;width:100%;height:100%;padding:0 0 0 0;margin:0 0 0 0}');
+  assert.ok(!d.tot.get('vue').includes('.k{'), 'la fin arrive après les feuilles tôt : jamais recopiée');
+  assert.ok(!d.tot.get('vue').includes('.b{'), 'une règle d’avant reste avant');
+  assert.equal(d.copiees, 3);
+  // copies plus lourdes que la règle : elle reste dans app.css
+  const lourd = decouperFeuilles([{ nom: 'f.css', css: '.v-a{color:red} .s{color:green;padding:0 0 0 0;margin:0 0 0 0;border:0 none red}', decoupable: true }], zoneDe, ens, { min: 0 });
+  assert.equal(lourd.sorties, 0);
+  assert.equal(lourd.tot.size, 0);
+  // sans conflit possible : aucune copie ; et une sortie trop petite reste (une requête de plus pour rien)
+  const net = decouperFeuilles([{ nom: 'f.css', css: '.v-a{color:red} .s{margin:0}', decoupable: true }], zoneDe, ens, { min: 0 });
+  assert.equal(net.tot.get('vue'), '.v-a{color:red}');
+  assert.equal(net.copiees, 0);
+  assert.equal(decouperFeuilles([{ nom: 'f.css', css: '.v-a{color:red} .s{margin:0}', decoupable: true }], zoneDe, ens).sorties, 0);
 });
 
 test('themesDe, themeParDefaut, manifesteHtml', () => {

@@ -25,9 +25,9 @@ before(() => {
     vues: { wiki: { js: ['chunks/wiki-a.js'], css: ['chunks/wiki-a.css'] }, connexion: { js: ['chunks/connexion-a.js'], public: true } },
     themes: { clair: ['chunks/theme-clair.css'], nuit: ['chunks/theme-famille.css'], brume: ['chunks/theme-famille.css'] },
   };
-  fs.writeFileSync(path.join(D, 'index.html'), `<!DOCTYPE html><title>t</title><script src="dist/chunks/amorce-ab12.js" async></script><script type="application/json" id="gdg-paquets">${JSON.stringify(manifeste)}</script>`);
+  fs.writeFileSync(path.join(D, 'index.html'), `<!DOCTYPE html><title>t</title><script src="dist/chunks/amorce-ab12.js" async></script><link rel="stylesheet" href="/fonts/fonts.css">\n<link rel="stylesheet" href="dist/app.css">\n<link rel="stylesheet" href="dist/chunks/app-fin-a.css" data-paquet="chunks/app-fin-a.css" data-rang="0.5"><script type="application/json" id="gdg-paquets">${JSON.stringify(manifeste)}</script>`);
   fs.writeFileSync(path.join(D, 'build.json'), JSON.stringify({ entry: 'app.js', preload: ['chunks/socle-a.js', 'app.js'] }));
-  ecrire('app.js', 1000); ecrire('chunks/socle-a.js', 500); ecrire('app.css', 200); ecrire('chunks/amorce-ab12.js', 30); ecrire('chunks/t-socle-fr.json', 70);
+  ecrire('app.js', 1000); ecrire('chunks/socle-a.js', 500); ecrire('app.css', 200); ecrire('chunks/app-fin-a.css', 60); ecrire('chunks/amorce-ab12.js', 30); ecrire('chunks/t-socle-fr.json', 70);
   ecrire('chunks/noyau-a.js', 4000); ecrire('chunks/noyau-a.css', 100); ecrire('chunks/t-noyau-fr.json', 900);
   ecrire('chunks/wiki-a.js', 300); ecrire('chunks/wiki-a.css', 20); ecrire('chunks/t-wiki-fr.json', 5);
   ecrire('chunks/connexion-a.js', 40); ecrire('chunks/theme-clair.css', 8); ecrire('chunks/theme-famille.css', 12);
@@ -42,12 +42,13 @@ test('QA9 est attendue aux niveaux chantier et version, et la couche y tourne', 
   assert.ok(!couche.niveaux.includes('eclair'), 'trop lente pour le niveau éclair');
 });
 
-test('poids par étage : socle (code, feuille commune, amorce, textes du socle, thème le plus lourd), noyau, écran à la demande ; un écran public ne compte pas le noyau', () => {
+test('poids par étage : socle (code, feuilles de la page, amorce, textes du socle, thème le plus lourd), noyau, écran à la demande ; un écran public ne compte pas le noyau', () => {
   const p = poids(D, 'fr');
   assert.equal(p.avecManifeste, true);
   assert.deepEqual(p.manquants, []);
   assert.equal(p.theme, 12, 'feuille de famille partagée par deux thèmes');
-  assert.equal(p.socle, 1000 + 500 + 200 + 30 + 70 + 12, 'app.js compté une seule fois');
+  // 4.0 (poids) : la fin d'app.css (second fichier posé par la page) compte au socle ; les polices (hors dist) non
+  assert.equal(p.socle, 1000 + 500 + 200 + 60 + 30 + 70 + 12, 'app.js et app.css comptés une seule fois');
   assert.equal(p.noyau, 4000 + 100 + 900);
   assert.deepEqual(p.vues, { wiki: 325, connexion: 40 });
   assert.equal(p.ecrans.wiki, p.socle + p.noyau + 325);

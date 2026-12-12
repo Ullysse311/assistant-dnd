@@ -71,7 +71,8 @@ export function feuille(f) {
     l.dataset.rang = String(r);
     l.onload = () => ok();
     l.onerror = () => { feuilles.delete(f); l.remove(); ko(new Error(`css ${f}`)); };
-    // après app.css et avant la première feuille de rang supérieur (thèmes en dernier, comme avant)
+    // après app.css et avant la première feuille de rang supérieur (thèmes en dernier, comme avant) ; 4.0 (poids) : la fin
+    // d'app.css (composants, correspondance : rang 0.5, posée par index.html) passe après les feuilles tôt (rang < 0.5)
     const posees = Array.from(document.querySelectorAll('link[data-paquet]'));
     const apres = posees.find((x) => Number(x.dataset.rang) > r);
     if (apres) apres.before(l);
