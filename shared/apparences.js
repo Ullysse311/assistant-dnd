@@ -99,6 +99,22 @@ export const APPARENCES = [
     parle: { fr: 'Gravure sur cuivre : l’encre et la hachure, un seul rouge pour l’urgence. Papier le jour, épreuve inversée la nuit.', en: 'Copperplate engraving: ink and hatching, one red for what is urgent. Paper by day, reversed proof by night.' },
     polices: { titre: 'Commissioner', texte: 'Spectral' },
     modeParDefaut: 'jour',
+    // 4.0 (finitions-c) : textes propres des réglages (ceux du socle parlent du balisage de Topo)
+    reglages: {
+      matiere: { fr: ['Aucune', 'Hachures', 'Ombres gravées', 'Partout'], en: ['None', 'Hatching', 'Engraved shadows', 'Everywhere'] },
+      aideMatiere: {
+        fr: 'Hachures : les pictogrammes remplis de hachures. Ombres gravées : aussi l’ombre hachurée décalée sous les blocs principaux et le médaillon hachuré des portraits. Partout : aussi une bande hachurée dans l’en-tête de chaque écran.',
+        en: 'Hatching: pictograms filled with hatching. Engraved shadows: also the offset hatched shadow under the main blocks and the hatched portrait medallion. Everywhere: also a hatched band in every screen header.',
+      },
+      aideAccent: {
+        fr: 'La couleur des boutons, des liens et des sélections : une encre d’imprimeur. Le rouge reste réservé à l’urgence et au coup critique.',
+        en: 'The colour of buttons, links and selections: a printer’s ink. Red stays reserved for urgency and critical hits.',
+      },
+      aideEcritures: {
+        fr: 'Les capitales gravées des titres, évasées et en relief. Décoché : des capitales droites, sobres.',
+        en: 'Engraved capitals for titles, flared and embossed. Unticked: plain upright capitals.',
+      },
+    },
     modes: {
       jour: { fond: '#f6f6f1', surface: '#fdfdfa', texte: '#151515', texte2: '#55554f', neutre: '#6b6b64', marque: '#a3161f', danger: '#a3161f', succes: '#2e5e34', avert: '#c99a2e', info: '#22408c', magie: '#5a3d8a', pv: '#2b2b27' },
       nuit: { fond: '#161412', surface: '#201d1a', texte: '#eae6dd', texte2: '#bfb9ae', neutre: '#7a746a', marque: '#d8323c', marqueTexte: '#ffa3a3', danger: '#ffa3a3', succes: '#9fd39a', avert: '#e8c060', info: '#a9bef8', magie: '#cdb2f2', pv: '#e6e1d6' },
@@ -111,6 +127,22 @@ export const APPARENCES = [
     parle: { fr: 'Manuscrit enluminé : vélin, rubriques au vermillon, signets de ruban, une lettrine d’or. Scriptorium à la chandelle la nuit.', en: 'Illuminated manuscript: vellum, vermilion rubrics, ribbon bookmarks, one gilded initial. A candlelit scriptorium by night.' },
     polices: { titre: 'Texturina', texte: 'Alegreya' },
     modeParDefaut: 'jour',
+    // 4.0 (finitions-c) : textes propres des réglages (ceux du socle parlent du balisage de Topo)
+    reglages: {
+      matiere: { fr: ['Aucune', 'Rubriques', 'Lettrines', 'Enluminé'], en: ['None', 'Rubrics', 'Initials', 'Illuminated'] },
+      aideMatiere: {
+        fr: 'Rubriques : le pied de mouche vermillon devant les titres de section et, la nuit, la lueur de la chandelle. Lettrines : aussi la lettrine d’or en tête des longues entrées. Enluminé : aussi la réglure du manuscrit dans l’en-tête de chaque écran.',
+        en: 'Rubrics: the vermilion pilcrow before section titles and, at night, the candlelight. Initials: also the gilded initial at the head of long entries. Illuminated: also the manuscript ruling in every screen header.',
+      },
+      aideAccent: {
+        fr: 'La couleur des boutons, des liens et des sélections : un pigment de manuscrit. Le vermillon des rubriques reste la marque, l’or reste à la lettrine.',
+        en: 'The colour of buttons, links and selections: a manuscript pigment. The vermilion of the rubrics stays the brand, gold stays with the initial.',
+      },
+      aideEcritures: {
+        fr: 'Le pied de mouche vermillon devant les titres de section. Décoché : des titres sobres, avec leur icône.',
+        en: 'The vermilion pilcrow before section titles. Unticked: plain titles with their icon.',
+      },
+    },
     modes: {
       jour: { fond: '#eceae2', surface: '#f6f5f0', texte: '#231c17', texte2: '#544940', neutre: '#6e6458', marque: '#b0261c', danger: '#9e1b12', succes: '#2c6f61', avert: '#c08a1e', info: '#24479a', magie: '#6a3d8f', pv: '#2c6f61' },
       nuit: { fond: '#1b1510', surface: '#251e17', texte: '#f0e6d2', texte2: '#c8b9a0', neutre: '#7c6e5c', marque: '#c23b28', marqueTexte: '#ffb2a3', danger: '#ff8f80', succes: '#8fcfbd', avert: '#e4bd62', info: '#a9bcf6', magie: '#d0b0ee', pv: '#8fcfbd' },
@@ -209,6 +241,14 @@ const choisirSur = (plein, clair, sombre) => {
   return (a.ok && (!b.ok || a.lc >= b.lc - 8)) ? clair : b.ok ? sombre : (a.lc >= b.lc ? clair : sombre);
 };
 
+/** Encre (claire ou sombre) lisible sur chacun des fonds donnés : celle qui passe partout, sinon la plus lisible au pire. */
+const choisirSurTous = (fonds, clair, sombre) => {
+  const pire = (enc) => Math.min(...fonds.map((f) => mesurer(enc, f, 'secondaire').lc));
+  const passe = (enc) => fonds.every((f) => mesurer(enc, f, 'secondaire').ok);
+  const a = passe(clair), b = passe(sombre);
+  return (a && (!b || pire(clair) >= pire(sombre) - 8)) ? clair : b ? sombre : (pire(clair) >= pire(sombre) ? clair : sombre);
+};
+
 /**
  * Rôles de couleur d'une apparence, dans un mode et avec un accent : { '--fond': '#…', … } (couleurs sRGB écrites en hex,
  * calculées en OKLCH). Les rôles sont les mêmes dans toutes les apparences (contrat § 2).
@@ -255,6 +295,10 @@ export function rolesDe(id, mode, accent) {
     r[`--${nom}-plein`] = aplatPour(graine, sur);
     r[`--sur-${nom}`] = sur;
   }
+  // 4.0 (finitions-c) : encre posée sur les états pleins des écrans 3.x (pastilles, toasts, bouton « danger » : fond --bad,
+  // --ok ou --warn du pont de socle.css, c'est-à-dire --danger, --succes, --avert, les couleurs de texte des états et non
+  // leurs aplats --*-plein) : l'encre se choisit pour ces trois fonds-là (le pont la pose sur --on-solid)
+  r['--sur-etat'] = choisirSurTous([r['--danger'], r['--succes'], r['--avert']], '#ffffff', sombre ? g.fond : g.texte);
   // jauge de vie : aplat lisible sur la piste (surface-2), sans texte dessus
   r['--pv'] = ajuster(g.pv, [surface, n[2]], 'graphique');
   r['--pv-piste'] = n[3];
@@ -279,6 +323,8 @@ export const COUPLES = [
   ['--texte', '--surface-3', 'texte'], ['--texte-2', '--surface-3', 'secondaire'],
   ['--action-texte', '--action-doux', 'secondaire'], ['--texte', '--action-doux', 'texte'],
   ['--sur-action', '--action', 'secondaire'], ['--sur-marque', '--marque-plein', 'secondaire'],
+  // 4.0 (finitions-c) : --on-solid (= --sur-etat) sur les états pleins des écrans 3.x (--bad, --ok, --warn du pont)
+  ['--sur-etat', '--danger', 'secondaire'], ['--sur-etat', '--succes', 'secondaire'], ['--sur-etat', '--avert', 'secondaire'],
   ...['danger', 'succes', 'avert', 'info', 'magie'].flatMap((e) => [[`--${e}`, `--${e}-doux`, 'secondaire'], [`--sur-${e}`, `--${e}-plein`, 'secondaire'], ['--texte', `--${e}-doux`, 'texte']]),
   ['--bord-fort', '--surface', 'graphique'], ['--bord-fort', '--fond', 'graphique'],
   ['--pv', '--surface', 'graphique'], ['--pv', '--surface-2', 'graphique'], ['--focus', '--fond', 'graphique'], ['--focus', '--surface', 'graphique'],

@@ -41,8 +41,10 @@
 
   --bande-sep: 1px solid var(--bord);
   --bande-chiffre-police: var(--police-texte);
-
-  /* portrait généré = lettrine enluminée : champ d'or, initiales de textura, filet de la couleur du joueur */
+}
+/* portrait généré = lettrine enluminée : champ d'or, initiales de textura, filet de la couleur du joueur (posé sur le
+   portrait, où --pt-teinte existe : traitements.css, « portrait généré ») */
+[data-apparence="codex"] .pt-genere {
   --portrait-forme: var(--r-1);
   --portrait-fond: linear-gradient(135deg, var(--or-reflet), var(--or-enluminure) 62%);
   --portrait-encre: var(--sur-or);
@@ -111,6 +113,17 @@
 /* lettrine en tête des entrées longues seulement : moins de trois paragraphes, la première lettre reste dans le texte */
 [data-apparence="codex"] .wk-body:not(:has(> p:nth-of-type(3))) .mvt-lettrine { display: none; }
 [data-apparence="codex"] .wk-body:not(:has(> p:nth-of-type(3))) .mvt-lettre::first-letter { font-size: inherit; }
+/* matière (shared/apparences.js, reglages) : la lettrine à partir de la matière 2 ; en dessous, la première lettre reste
+   dans le texte */
+[data-apparence="codex"]:is([data-matiere="0"], [data-matiere="1"]) .mvt-lettrine { display: none; }
+[data-apparence="codex"]:is([data-matiere="0"], [data-matiere="1"]) .mvt-lettre::first-letter { font-size: inherit; }
+/* matière 3 : la réglure du manuscrit dans l'en-tête de chaque écran */
+[data-apparence="codex"][data-matiere="3"] .view-h { position: relative; isolation: isolate; }
+[data-apparence="codex"][data-matiere="3"] .view-h::after {
+  content: ""; position: absolute; z-index: -1; right: 0; top: calc(-1 * var(--esp-4)); width: min(60%, 480px); height: var(--esp-8); pointer-events: none;
+  background: repeating-linear-gradient(to bottom, #0000 0 calc(var(--esp-3) - 1px), var(--bord) calc(var(--esp-3) - 1px) var(--esp-3));
+  border-left: 1px solid var(--marque); opacity: .8;
+}
 
 /* ------------------------------------------------------------ scriptorium : la chandelle (nuit, matière ≥ 1) */
 [data-apparence="codex"][data-mode="nuit"]:not([data-matiere="0"]) #view::before {
@@ -141,6 +154,9 @@
 }
 [data-apparence="codex"] [data-geste="echec"].geste-joue .geste-chiffre::after { animation: cx-tache .5s var(--courbe-sortie) both; }
 @keyframes cx-tache { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* créature découverte : la fiche est rubriquée, un filet vermillon la cerne puis se retire (l'or reste à la lettrine) */
+[data-apparence="codex"] [data-geste="decouverte"].geste-joue { animation: cx-decouverte 900ms var(--courbe-sortie) backwards; }
+@keyframes cx-decouverte { 0% { outline: 2px solid #0000; outline-offset: 2px; } 35% { outline: 2px solid var(--marque-plein); outline-offset: 6px; } 100% { outline: 2px solid #0000; outline-offset: 10px; } }
 /* horloge : secteurs vermillon, cadran à l'encre */
 [data-apparence="codex"] .clk .clk-on { fill: var(--marque-plein); stroke: var(--texte); stroke-width: 1.5; }
 [data-apparence="codex"] .clk .clk-off { fill: var(--surface); stroke: var(--texte); stroke-width: 1.25; }

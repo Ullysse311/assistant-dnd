@@ -12,7 +12,8 @@
    2. HÉROS : chiffres des PV (.esp-hp-n), du résultat des dés (.so-total, .roll-n), titres de page (.view-h h1) dans la
       police de titre, en haut de l'échelle (--t-heros, --t-heros-xl, --t-titre-page) ; caractéristiques en bande compacte.
    3. PORTRAIT GÉNÉRÉ (core/portrait.js portraitGenere) : .pt-genere[data-joueur="1..8"] > .pt-gen > .pt-ini (initiales)
-      + .pt-gen-emb (emblème de classe) ; cadre par --portrait-* (forme, fond, trait, police, ornement).
+      + .pt-gen-emb (emblème de classe) ; cadre par --portrait-* (forme, fond, trait, police, ornement), posées sur le
+      portrait lui-même ([data-apparence="<id>"] .pt-genere : elles lisent --pt-teinte, la couleur du joueur).
    4. GESTES SIGNATURE (contrat) :
       - jet de dés : l'élément du résultat (.so-result, .esp-roll, .dz-card) porte data-geste="critique|echec|normal" et
         la classe .geste-joue quand le résultat est posé (dés 3D posés, carte animée finie ; tout de suite sinon) ; son
@@ -22,6 +23,12 @@
       - horloge : svg.clk[data-paliers][data-rempli][data-plein] et style="--paliers;--rempli" ; chaque secteur
         path[data-i="1..n"] (.clk-on rempli, .clk-off vide) ;
       - initiative : la ligne du combattant actif porte aria-current="true" (.so-cb, .tv-row) ;
+      - créature découverte (finitions-c) : la fiche d'un monstre dont les statistiques se voient (.card.ou-entry des
+        Règles, .wk-srd-stats du bestiaire du wiki) porte data-geste="decouverte" ; elle prend .geste-joue le temps du
+        geste (3 s) quand elles viennent d'être révélées sous les yeux du membre : un joueur qui les voyait cachées
+        (cadenas) les voit paraître, le MJ vient de cocher « Révéler » (views/_wikilib.js suiviDecouvertes). Une
+        apparence pose son geste sur [data-geste="decouverte"].geste-joue (et son ::after), en remplissage « backwards »
+        (rien ne reste posé après le geste) ;
       - mouvement réduit (réglage « Animations » ou appareil) : aucune animation de geste (coupées ici, pour toutes).
    5. MATIÈRE : data-matiere 0..3 (2 par défaut, shared/apparences.js MATIERE_DEFAUT) ; une apparence lit
       :not([data-matiere="0"]) pour ses repères et [data-matiere="2"], [data-matiere="3"] pour ses filigranes. */
@@ -31,9 +38,14 @@
   /* héros : chiffres de 40 à 64 px (PV, titres de héros) et de 48 à 72 px (résultat des dés) ; rapport ≤ 2,5 (zoom 200 %) */
   --t-heros: clamp(2.5rem, 1.5rem + 3vw, 4rem);
   --t-heros-xl: clamp(3rem, 2rem + 3vw, 4.5rem);
-  /* titres de page : 34 px au téléphone, 41 à l'ordinateur (le haut de l'échelle du contrat) */
-  --t-titre-page: var(--t-3xl);
+  /* titres de page (4.0, finitions-c) : au téléphone, une taille fluide qui laisse tenir un mot de douze lettres sur la
+     largeur que laisse au titre un portrait ou une image (la vue moins 10,5 rem : 222 px à 390 px), selon la chasse de la
+     police de titre de l'apparence (--titre-chasse : largeur en em d'un mot de douze lettres, 7,8 pour Pathway Extreme) ;
+     34 px à la tablette, 41 à l'ordinateur (le haut de l'échelle du contrat). Au-delà, le titre passe à la ligne en
+     syllabes plutôt que de couper un mot (plus bas, « titres de page »). */
+  --t-titre-page: clamp(var(--t-l), calc((100vw - 10.5rem) / var(--titre-chasse, 7.8)), var(--t-3xl));
 }
+@media (min-width: 600px) { :root { --t-titre-page: var(--t-3xl); } }
 @media (min-width: 900px) { :root { --t-titre-page: var(--t-4xl); } }
 
 /* ------------------------------------------------------------ valeurs par défaut des traitements
@@ -96,8 +108,12 @@
   /* bande des caractéristiques */
   --bande-sep: 1px solid var(--bord);
   --bande-chiffre-police: var(--police-titre);
-
-  /* portrait généré */
+}
+/* portrait généré : ses variables se posent SUR LE PORTRAIT (.pt-genere), jamais sur la page, parce qu'elles lisent la
+   teinte du joueur --pt-teinte, qui n'existe que là : une variable qui lit var(--pt-teinte) déclarée sur la page y serait
+   calculée sans elle, donc invalide, et transmise telle quelle au portrait (fond et filet vides). Une apparence pose les
+   siennes sur [data-apparence="<id>"] .pt-genere (test/shared/finitions-c.test.js le vérifie). */
+.pt-genere {
   --portrait-forme: var(--r-plein);
   --portrait-fond: color-mix(in oklab, var(--pt-teinte) 18%, var(--surface));
   --portrait-encre: var(--texte);
@@ -182,10 +198,12 @@
 :root #view .so-result .so-total, :root .so-result .so-total { font-family: var(--heros-chiffre-police); font-weight: var(--heros-chiffre-graisse); font-size: var(--t-heros-xl); line-height: .9; color: var(--heros-chiffre-couleur); letter-spacing: -.02em; }
 :root .so-result { padding: var(--esp-5); gap: var(--esp-5); }
 :root #view .esp-roll .roll-n, :root .esp-roll .roll-n { font-family: var(--heros-chiffre-police); font-size: var(--t-heros); line-height: .9; letter-spacing: -.02em; }
-/* titres de page : le haut de l'échelle, dans la police de titre */
-:root .view-h h1, :root .wk-head h1 { font-family: var(--police-titre); font-size: var(--t-titre-page); font-weight: var(--titre-graisse, 700); line-height: 1.05; }
-/* au téléphone, la tête d'une page du wiki partage sa ligne avec l'image : un cran plus bas, sans couper un mot */
-@media (max-width: 599px) { :root .wk-head h1 { font-size: var(--t-2xl); hyphens: auto; } }
+/* titres de page : le haut de l'échelle, dans la police de titre ; un nom long passe à la ligne entre ses mots ou en
+   syllabes (césure de la langue de la page), jamais coupé au milieu d'un mot tant qu'un mot tient sur une ligne */
+:root .view-h h1, :root .wk-head h1 {
+  font-family: var(--police-titre); font-size: var(--t-titre-page); font-weight: var(--titre-graisse, 700); line-height: 1.05;
+  hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; text-wrap: balance;
+}
 /* caractéristiques : une bande compacte (six colonnes séparées d'un filet), plus de tuiles encadrées */
 :root .esp-abils, :root .fd-col .esp-abils, :root .esp-grid .esp-abils { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
 :root .esp-abil { gap: 0; padding: 0 var(--esp-1); }
@@ -230,10 +248,14 @@
 :root #view [data-geste="critique"] .geste-chiffre, :root [data-geste="critique"] .geste-chiffre { color: var(--geste-critique-couleur, var(--marque-texte)); }
 
 /* ------------------------------------------------------------ gestes signature : mouvement réduit */
+/* (finitions-c) les pseudo-éléments s'écrivent hors de :is(), qui ne les accepte pas, et ceux des descendants aussi
+   (l'éboulis de Topo, la tache du Codex, le ruban du Carnet sont des ::after) */
 @media (prefers-reduced-motion: reduce) {
-  .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
+  .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .geste-joue *::before, .geste-joue *::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
 }
-:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *) { animation: none !important; }
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .clk *),
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *)::before,
+:root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *)::after { animation: none !important; }
 
 /* ------------------------------------------------------------ motifs SVG partagés (core/theme.js : posés une fois, invisibles) */
 .gdg-motifs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }

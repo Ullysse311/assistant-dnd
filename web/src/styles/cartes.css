@@ -116,7 +116,12 @@
   .ct-editing > .ct-bar { order: 3; }
   .ct-editing > .ct-zhint { order: 4; }
 }
-.ct-pz:not(:focus-visible) .ct-kcur { display: none; }
+.ct-pz:not(:focus-visible) .ct-kcur, .ct-pz:not(:focus-visible) .ct-kbord { display: none; }
+/* 4.0 (finitions-c) : bord de la case visé au clavier (Mur fin, Porte/fenêtre) : un trait épais sur ce bord */
+.ct-kbord { position: absolute; z-index: 3; pointer-events: none; background: var(--focus, var(--brand)); box-shadow: 0 0 0 calc(2px / var(--pz-s, 1)) var(--surface); border-radius: 2px; }
+.ct-kbord[data-o="h"] { height: calc(6px / var(--pz-s, 1)); margin-top: calc(-3px / var(--pz-s, 1)); }
+.ct-kbord[data-o="v"] { width: calc(6px / var(--pz-s, 1)); margin-left: calc(-3px / var(--pz-s, 1)); }
+.ct-bordf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .ct-top { gap: 8px; }
 
 /* 2.2 : annuler / rétablir toujours à portée, élément sélectionné, palette, gomme */

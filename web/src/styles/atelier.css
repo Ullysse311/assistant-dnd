@@ -1,13 +1,13 @@
-/* Page « Atelier » (3.0, views/atelier.js) : chaque composant dans les huit familles, côte à côte. Chaque panneau porte
-   la classe de sa famille (theme-<chef de file>) : il reprend fond, matière, polices et encres de la famille ; les encres
-   « de support » sont celles du fond de page (comme #view). */
+/* Page « Atelier » (3.0, views/atelier.js) : chaque composant dans chaque apparence, côte à côte. 4.0 (finitions-c) :
+   chaque panneau porte son apparence (data-apparence, data-mode, data-accent, data-matiere) : il en reprend fond, polices
+   et encres (les anciens noms passent par les ponts de socle.css) ; les encres « de support » sont celles du fond. */
 .at-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-3); }
 .at-tools .hint { flex: 1 1 100%; margin: 0; }
 .at-pick select { min-width: 14ch; }
 .at-comp { margin-top: var(--esp-6); }
 .at-comp > h2 { font-size: var(--fs-4); color: var(--on-ink); }
 .at-comp > .at-desc { color: var(--on-muted); margin: var(--esp-1) 0 var(--esp-3); max-width: 70ch; }
-.at-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--esp-3); }
+.at-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--esp-3); }
 .at-fam { border-radius: calc(var(--radius) + 4px); overflow: hidden; box-shadow: var(--prof-1); }
 .at-in { --on-ink: var(--bg-ink); --on-muted: var(--bg-muted); --on-brand: var(--bg-brand); --on-bad: var(--bg-bad);
   height: 100%; padding: var(--esp-4); display: grid; align-content: start; gap: var(--esp-3);

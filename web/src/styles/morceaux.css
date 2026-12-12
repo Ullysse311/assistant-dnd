@@ -40,7 +40,7 @@
 .mx-bande-r { padding: var(--esp-3) var(--esp-3); }
 .mx-img { display: block; max-width: 100%; height: auto; border-radius: var(--radius); }
 
-/* un morceau qui vient d'arriver (data-moment posé par le script) : un liseré, sans mouvement */
+/* un morceau qui vient d'arriver (data-moment, rendu jusqu'à ce que le document soit fermé ou rouvert) : un liseré, sans mouvement */
 .mx-doc[data-moment="big"], .mx-doc[data-moment="flash"] { box-shadow: var(--shadow), 0 0 0 2px var(--or, var(--brand)); }
 :root[data-motion="normal"] .mx-doc[data-moment="big"] { animation: mx-lueur 2.4s ease-out 1; }
 @keyframes mx-lueur { from { box-shadow: var(--shadow), 0 0 0 6px var(--or, var(--brand)); } to { box-shadow: var(--shadow), 0 0 0 2px var(--or, var(--brand)); } }

@@ -20,7 +20,8 @@
 [data-apparence="enseigne"] :is(.view-h h1, .couv h1) {
   font-family: var(--police-affiche); font-weight: 400; letter-spacing: .01em; line-height: 1.12;
 }
-[data-apparence="enseigne"] .view-h h1 { font-size: var(--t-xl); }
+/* (au téléphone, jamais plus que la taille fluide des titres de page : un mot de douze lettres tient à côté du portrait) */
+[data-apparence="enseigne"] .view-h h1 { font-size: min(var(--t-xl), var(--t-titre-page)); }
 @media (min-width: 900px) { [data-apparence="enseigne"] .view-h h1 { font-size: var(--t-2xl); } }
 [data-apparence="enseigne"] .couv h1 { font-size: var(--t-2xl); }
 @media (min-width: 900px) { [data-apparence="enseigne"] .couv h1 { font-size: var(--t-3xl); } }
@@ -78,22 +79,26 @@
   --accessoire-rayon: var(--r-1);
   --accessoire-ombre: inset 0 -2px 0 var(--bord);
   --bande-sep: 1px solid var(--bord-2);
+}
+/* portrait : médaillon cerclé de laiton ; ses variables se posent sur le portrait lui-même (--pt-teinte n'existe que là :
+   traitements.css, « portrait généré ») */
+[data-apparence="enseigne"] .pt-genere {
   --portrait-forme: var(--r-plein);
+  --portrait-fond: color-mix(in oklab, var(--pt-teinte) 20%, var(--surface));
   --portrait-trait: inset 0 0 0 3px var(--laiton), inset 0 0 0 4px var(--clou-ombre), inset 0 0 0 5px var(--laiton-clair);
   --portrait-police: var(--police-affiche);
   --portrait-graisse: 400;
   --portrait-emb-couleur: var(--marque-texte);
 }
-/* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
-[data-apparence="enseigne"] .pt-genere { --portrait-fond: color-mix(in oklab, var(--pt-teinte) 20%, var(--surface)); }
 [data-apparence="enseigne"][data-mode="nuit"] { --heros-ombre: inset 0 3px 0 var(--laiton), inset 0 1px 0 oklch(1 0 0 / .05), var(--elev-2); }
-[data-apparence="enseigne"][data-mode="nuit"] { --portrait-emb-couleur: var(--laiton); }
-[data-apparence="enseigne"][data-ecritures="sobres"] { --portrait-police: var(--police-texte); --portrait-graisse: 700; }
+[data-apparence="enseigne"][data-mode="nuit"] .pt-genere { --portrait-emb-couleur: var(--laiton); }
+[data-apparence="enseigne"][data-ecritures="sobres"] .pt-genere { --portrait-police: var(--police-texte); --portrait-graisse: 700; }
 /* les lettres d'affiche sont larges : les initiales se tiennent dans l'anneau */
 [data-apparence="enseigne"] .pt-genere .pt-ini { font-size: 30cqw; letter-spacing: 0; }
 [data-apparence="enseigne"] .pt-genere .pt-ini[data-n="1"] { font-size: 44cqw; }
-[data-apparence="enseigne"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
-@media (max-width: 899px) { [data-apparence="enseigne"] { --t-titre-page: var(--t-2xl); } }
+/* titres de page : l'affiche en bois est large (un mot de douze lettres fait 10 em) : la taille fluide du téléphone en
+   tient compte (traitements.css, --t-titre-page) */
+[data-apparence="enseigne"] { --titre-chasse: 10; }
 
 /* ------------------------------------------------------------ ardoises : initiative, quêtes, session en cours
    L'ardoise est dite par des variables (--ardoise-fond, --ardoise-bord, --ardoise-ombre) que reprennent aussi les
@@ -169,6 +174,13 @@
     var(--laiton-clair);
   box-shadow: inset 0 0 0 1px oklch(1 0 0 / .35), inset 0 -2px 0 oklch(0 0 0 / .25), 0 2px 0 var(--clou-ombre);
 }
+/* au téléphone, la plaque laisse tenir un nom long (un mot de douze lettres) : marges intérieures d'un cran plus courtes et
+   taille fluide, la largeur de ces marges en moins (traitements.css, --t-titre-page) */
+@media (max-width: 599px) {
+  [data-apparence="enseigne"]:not([data-matiere="0"]) .perso-h h1 {
+    padding-inline: var(--esp-4); font-size: clamp(var(--t-l), calc((100vw - 10.5rem - 2 * var(--esp-4)) / var(--titre-chasse)), var(--t-xl));
+  }
+}
 /* pictogrammes de contenu (objets, lieux, sorts, monstres) : frappés dans un médaillon de laiton */
 [data-apparence="enseigne"] .vis-thumb:not(.vis-img), [data-apparence="enseigne"] .vis-frame:not(:has(img)) {
   border-radius: var(--r-plein); background: var(--laiton-clair); color: var(--sur-laiton);
@@ -197,6 +209,9 @@
 [data-apparence="enseigne"] .dz-card.dz-fumble { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger), var(--elev-3); }
 [data-apparence="enseigne"] .dz-card.dz-fumble .dz-num { display: inline-block; animation: enseigne-eponge 700ms ease-in-out var(--dur-2) both; }
 @keyframes enseigne-eponge { 0% { filter: none; transform: none; } 35% { filter: blur(3px); transform: translateX(6px) scaleX(1.08); opacity: .45; } 70% { filter: blur(1px); transform: translateX(-2px); opacity: .8; } 100% { filter: none; transform: none; opacity: 1; } }
+/* créature découverte : la fiche s'écrit à la craie sur l'ardoise (elle sort d'un voile de poussière) */
+[data-apparence="enseigne"] [data-geste="decouverte"].geste-joue { animation: enseigne-craie 600ms ease-out backwards; }
+@keyframes enseigne-craie { from { opacity: .15; filter: blur(2px); } to { opacity: 1; filter: none; } }
 /* horloge : une chandelle qui se consume par segments (cire claire, segments brûlés en braise) */
 [data-apparence="enseigne"] .clk .clk-on { fill: var(--avert-plein); stroke: var(--surface); }
 /* la chandelle se consume : le dernier palier rempli vacille deux fois comme une flamme, puis se tient */

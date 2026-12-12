@@ -64,11 +64,10 @@
   --bg-brand: var(--action-texte); --bg-bad: var(--danger);
   --on-brand: var(--action-texte); --on-bad: var(--danger); --ok-soft: var(--succes-doux); --warn-soft: var(--avert-doux);
   --bad-soft: var(--danger-doux); --focus-halo: var(--surface); --priv-border: 2px dashed var(--avert-plein); --priv-bg: var(--avert-doux);
-  /* les états pleins (danger, avertissement, réussite, action) sont clairs la nuit : le texte posé dessus est sombre */
-  --on-solid: var(--fond);
+  /* encre des états pleins : celle de la nuit (rôle --sur-etat, contrôlé par controler()) */
+  --on-solid: var(--sur-etat);
   color-scheme: dark;
 }
-[data-apparence="enseigne"][data-mode="nuit"] { --on-solid: var(--fond); }
 
 /* <couleurs générées> */
 [data-apparence="enseigne"] {
@@ -115,6 +114,7 @@
   --magie: #6a3d9a;
   --magie-plein: #6a3d9a;
   --sur-magie: #ffffff;
+  --sur-etat: #ffffff;
   --pv: #3f7a2a;
   --pv-piste: #e9e3dc;
   --joueur-1: #b14f45;
@@ -225,6 +225,7 @@
   --magie: #ccadf8;
   --magie-plein: #c4a5f0;
   --sur-magie: #241a13;
+  --sur-etat: #241a13;
   --pv: #9ccc6a;
   --pv-piste: #392c20;
   --joueur-1: #f2897c;
@@ -335,6 +336,7 @@
   --magie: #ccadf8;
   --magie-plein: #c4a5f0;
   --sur-magie: #241a13;
+  --sur-etat: #241a13;
   --pv: #9ccc6a;
   --pv-piste: #392c20;
   --joueur-1: #f2897c;

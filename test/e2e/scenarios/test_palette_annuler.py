@@ -311,12 +311,29 @@ def fab(p):
     return p.locator('#pouce .umain-fab')
 
 
+def zone_libre(p):
+    """Fait défiler jusqu'à une position où aucun champ ne passe sous le bouton (il s'y montre de nouveau). 4.0 : au
+    téléphone, le pavé de PV d'un personnage blessé est juste sous le bouton en haut de la fiche ; le bouton s'y efface,
+    comme devant tout champ."""
+    h = p.evaluate('document.documentElement.scrollHeight - innerHeight')
+    for y in range(0, max(1, int(h)) + 1, 60):
+        p.evaluate('(y) => window.scrollTo(0, y)', y); settle(p, 250)
+        if fab(p).is_visible():
+            return y
+    raise AssertionError('aucune position où le bouton se montre')
+
+
 def wait_pref(p, key, value):
     for _ in range(30):
         if (api(p, 'GET', '/api/me')['body']['user'].get('prefs') or {}).get(key) == value:
             return
         p.wait_for_timeout(200)
     raise AssertionError(f'préférence {key} != {value}')
+
+
+# hauteur de la première ligne de l'en-tête (titre, actions) : jusqu'au bandeau du personnage s'il est dessous
+PREMIERE_LIGNE = """() => { const r = document.querySelector('#top .top-row'); const h = r.querySelector(':scope > .top-hud');
+  const top = r.getBoundingClientRect().top; return (h && h.offsetParent && h.getBoundingClientRect().top > top + 8 ? h.getBoundingClientRect().top : r.getBoundingClientRect().bottom) - top; }"""
 
 
 @test('mode une main (UX15) : réglage du compte, bouton sous le pouce selon l’écran (PV, noter, tour suivant du MJ), appui long, Maj+F10, gaucher, caché pendant la saisie, jamais sur l’écran de table', real=True)
@@ -327,6 +344,7 @@ def t_one_hand(b):
     # sans le réglage : aucun bouton (core/pouce.js n'est même pas chargé)
     go(p, f'#/c/{cid}/fiche'); settle(p, 1200)
     assert p.locator('#pouce').count() == 0
+    top_h0 = p.evaluate(PREMIERE_LIGNE)
     shot(p, 'une_main_avant_390')
     # réglage du compte (Réglages > Apparence)
     go(p, f'#/c/{cid}/settings/apparence'); settle(p, 1500)
@@ -343,8 +361,10 @@ def t_one_hand(b):
     box = fab(p).bounding_box()
     assert box['x'] > 390 / 2 and box['y'] > 844 * 0.7, box
     assert box['width'] >= 44 and box['height'] >= 44
-    top_h = p.evaluate("document.querySelector('#top .top-row').getBoundingClientRect().height")
-    assert top_h <= 46, f'en-tête compact : {top_h}'
+    # 4.0 : le bandeau du personnage est la seconde ligne de l'en-tête (au téléphone) ; c'est la première, celle du
+    # titre, que le mode une main resserre
+    top_h = p.evaluate(PREMIERE_LIGNE)
+    assert top_h <= 46 and top_h < top_h0, f'en-tête compact : {top_h} (sans le réglage : {top_h0})'
     shot(p, 'une_main_fiche_390')
     hp0 = hp_of(p, cid, tobin['id'])
     fab(p).tap(); p.wait_for_selector('dialog.sheet.hp-sheet[open]', timeout=5000); settle(p, 300)
@@ -352,6 +372,7 @@ def t_one_hand(b):
     p.click('dialog.sheet.hp-sheet[open] [data-ok]'); settle(p, 900)
     wait_hp(p, cid, tobin['id'], max(0, hp0 - 2), 'dégâts depuis le bouton')
     # appui long : les autres actions, dont « Annuler » (la pile commune)
+    libre = zone_libre(p)
     fb = fab(p).bounding_box()
     p.mouse.move(fb['x'] + fb['width'] / 2, fb['y'] + fb['height'] / 2)
     p.mouse.down(); p.wait_for_timeout(750); p.mouse.up(); settle(p, 400)
@@ -368,8 +389,8 @@ def t_one_hand(b):
       const a = i.getBoundingClientRect(), b = f.getBoundingClientRect(); window.scrollBy(0, (a.top + a.height / 2) - (b.top + b.height / 2)); }""")
     settle(p, 500)
     assert not fab(p).is_visible(), 'caché quand un champ passe dessous'
-    p.evaluate("window.scrollTo(0, 0)"); settle(p, 500)
-    assert fab(p).is_visible()
+    p.evaluate("(y) => window.scrollTo(0, y)", libre); settle(p, 500)
+    assert fab(p).is_visible(), 'de retour quand plus aucun champ n’est dessous'
     # clavier : Maj+F10 sur le bouton ouvre les mêmes actions ; Échap referme
     fab(p).focus(); p.keyboard.press('Shift+F10'); p.wait_for_selector('dialog.sheet.umain-sheet[open]', timeout=4000)
     p.keyboard.press('Escape'); settle(p, 400)

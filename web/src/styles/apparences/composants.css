@@ -100,6 +100,12 @@ a { color: var(--action-texte); text-decoration-thickness: 1px; text-underline-o
   background-color: var(--surface); color: var(--texte); font-size: var(--t-m); box-shadow: none;
 }
 :root textarea { padding: var(--esp-2) var(--esp-3); line-height: var(--ht-texte); }
+/* champ de recherche précédé de sa loupe (.wk-search, .ou-search, .aide-search : l'icône est posée en absolu à gauche du
+   champ) : le texte saisi commence après l'icône (la règle des champs ci-dessus, plus forte que celles des écrans, lui
+   rendait le retrait d'un champ ordinaire) */
+:root :is(.wk-search, .ou-search, .aide-search) > .ic { left: var(--esp-3); }
+:root .ou-search.card > .ic { left: calc(var(--esp-2) + var(--esp-3)); }
+:root :is(.wk-search, .ou-search, .aide-search) > input { padding-inline-start: calc(var(--esp-3) + 1.25rem + var(--esp-2)); }
 :root select {
   appearance: none; -webkit-appearance: none; padding-right: var(--esp-7); cursor: pointer;
   background-image: linear-gradient(45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px)), linear-gradient(-45deg, #0000 50%, var(--texte-2) 50% calc(50% + 1.5px), #0000 calc(50% + 1.5px));

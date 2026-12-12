@@ -11,7 +11,7 @@ import { views } from '../core/app.js';
 import { viewOn } from '../core/modules.js';
 import { vocabWord, isOn } from '../../../shared/modules.js';
 import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
-import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude } from './_wikilib.js';
+import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude, suiviDecouvertes } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
 import { videHtml, erreurHtml } from './_vide.js';
 import { blasonSvg, TYPES_BLASON } from './_blason.js'; // 3.1 (lot 5, VP3)
@@ -212,10 +212,23 @@ export function portraitCaption(ctx, e) {
 export function useSrdStats(ctx) {
   const mode = srdStatsMode(ctx.campaign?.settings);
   const need = ctx.role !== 'gm' && mode === 'revealed' && ctx.cid;
-  const list = need ? ctx.use(ctx.path('/entries?type=creature&limit=200')).data?.items || [] : [];
+  const q = need ? ctx.use(ctx.path('/entries?type=creature&limit=200')) : null;
+  const list = q?.data?.items || [];
   const revealed = need ? revealedMonsters(list, members(ctx)) : new Set();
-  return { mode, revealed, canSee: (id) => canSeeSrdStats({ role: ctx.role, mode, revealed, id }) };
+  // geste « créature découverte » (4.0, finitions-c) : un monstre vu caché (réglage et révélations chargés) qui devient visible
+  const pret = !!ctx.campaign && (!need || !!q?.data);
+  const canSee = (id) => {
+    const v = canSeeSrdStats({ role: ctx.role, mode, revealed, id });
+    if (ctx.cid && id) decouvertes.vu(`${ctx.cid}:${id}`, v, pret);
+    return v;
+  };
+  /** La fiche visible de ce monstre joue-t-elle le geste « créature découverte » ? (à appeler au rendu de ses statistiques) */
+  const decouverte = (id) => !!(ctx.cid && id) && decouvertes.joue(`${ctx.cid}:${id}`);
+  return { mode, revealed, canSee, decouverte };
 }
+const decouvertes = suiviDecouvertes();
+/** Le MJ vient de révéler ce monstre : sa fiche, ouverte, joue le geste « créature découverte ». */
+export const srdRevele = (ctx, id) => { if (ctx.cid && id) decouvertes.revele(`${ctx.cid}:${id}`); };
 export const SRD_MODES = SRD_STATS_MODES;
 /** Le MJ change le réglage de campagne (PATCH des réglages, campagne mise à jour en mémoire). */
 export async function setSrdStatsMode(ctx, mode) {

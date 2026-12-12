@@ -6,12 +6,13 @@
 // (projectEntryData le retire) : une écriture ici ne change pas la version de la carte (l'éditeur n'est pas dérangé).
 // Lot 4 (M9) : vision et lumière (services/vision.js) — vue du groupe calculée ici, projection des jetons selon elle,
 // brouillard levé au passage (seule écriture du plateau qui change la version de la carte, quand une case s'ouvre).
-import { notFound, forbidden, bad } from '../lib/errors.js';
+import { notFound, forbidden, bad, AppError } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
 import { parseJson, toJson, prep } from '../db/index.js';
 import { now } from '../lib/ids.js';
 import { projectBoard, applyBoardOp, BoardError } from '../../shared/board.js';
 import { gridInfo, gridExtent } from '../../shared/mapdata.js';
+import { moveBlocking } from '../../shared/plan.js';
 import { fullMapView } from './cartes.js';
 import { sightOf, revealAfter, gridOf } from './vision.js';
 import * as entries from './entries.js';
@@ -90,10 +91,19 @@ export function op(ctx, actor, mapId, body = {}) {
   const data = parseJson(row.data);
   if (body?.op === 'vision' && body.on && !gridOf(data)) throw bad('Cette carte n’a pas de grille : dessine-la ou cale une grille sur l’image d’abord.');
   const who = { full: fullMapView(actor, row), userId: actor.userId, canWrite: true };
+  const ext = extentOf(data);
+  // finitions-c : le jeton d'un joueur ne franchit ni mur fin, ni fenêtre, ni porte fermée du plan (état en jeu des portes
+  // compris, plan complet : une porte secrète reste un mur) ; le MJ et l'auteur passent outre (shared/board.js, move)
+  if (body?.op === 'move' && !who.full && data.plan) {
+    const gi = gridOf(data);
+    const bl = gi?.plan ? moveBlocking(gi.g, gi.plan, data.board?.doors || null) : null;
+    if (bl) ext.passage = bl;
+  }
   let next;
-  try { next = applyBoardOp(data.board, body, who, extentOf(data), now()); } catch (e) {
+  try { next = applyBoardOp(data.board, body, who, ext, now()); } catch (e) {
     if (e instanceof BoardError) {
       if (e.code === 'forbidden') throw forbidden(e.message);
+      if (e.code === 'blocked') throw new AppError(409, 'blocked', e.message);
       if (e.code === 'not_found') throw notFound(e.message);
       throw bad('Plateau illisible.', 'bad_board', { reason: e.message });
     }

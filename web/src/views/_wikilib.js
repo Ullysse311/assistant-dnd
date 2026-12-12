@@ -342,6 +342,29 @@ export function canSeeSrdStats({ role, mode = 'revealed', revealed = new Set(), 
   if (mode === 'never') return false;
   return !!id && revealed.has(id);
 }
+/**
+ * 4.0 (finitions-c) : geste « créature découverte » (contrat des gestes, styles/apparences/traitements.css § 4).
+ * Retient, le temps de la page, les monstres que ce membre a vus cachés (cadenas) ; quand l'un devient visible (le MJ
+ * l'a révélé, ou a changé son réglage), sa fiche joue le geste une fois : joue() répond vrai pendant `duree` ms (le
+ * temps du geste, que les nouveaux rendus gardent), puis plus jamais. revele() : le MJ vient de cocher « Révéler » ;
+ * sa propre fiche, ouverte, joue le geste. vu() ne retient un monstre caché que si le réglage et les révélations sont
+ * chargés (pret) : une liste encore vide ne fait pas croire à une découverte.
+ */
+export function suiviDecouvertes({ duree = 3000 } = {}) {
+  const cachees = new Set();
+  const jouees = new Map();
+  return {
+    vu(cle, visible, pret = true) { if (pret && !visible) { cachees.add(cle); jouees.delete(cle); } },
+    revele(cle, now = Date.now()) { cachees.delete(cle); jouees.set(cle, now); },
+    joue(cle, now = Date.now()) {
+      if (cachees.delete(cle)) jouees.set(cle, now);
+      const t = jouees.get(cle);
+      if (t === undefined) return false;
+      if (now - t > duree) { jouees.delete(cle); return false; }
+      return true;
+    },
+  };
+}
 
 /** Adresse de source acceptée : https seulement (jamais javascript:, data:, http:). Renvoie l'URL normalisée ou ''. */
 export function httpsUrl(url) {

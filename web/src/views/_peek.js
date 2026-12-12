@@ -483,16 +483,39 @@ export function installPeek({ body } = {}) {
   // (téléphone : Chrome envoie de faux mouvements de souris après un toucher quand la page change sous le doigt)
   let lastTouch = 0;
   const mouseOk = (e) => e.pointerType === 'mouse' && canHover() && Date.now() - lastTouch > 1000;
-  document.addEventListener('pointerover', (e) => {
-    if (!mouseOk(e)) return;
-    const el = target(e);
-    if (!el) return;
+  // 4.0 (finitions-c) : seul un vrai mouvement de la souris ouvre un aperçu. Quand la page bouge sous une souris immobile
+  // (une feuille qui grandit après un clic, une liste qui s'allonge), le navigateur annonce un survol de l'élément qui
+  // arrive sous le pointeur : l'aperçu s'ouvrait alors sans geste, par-dessus les boutons voisins, et prenait leurs clics
+  // (durée d'un état, q2). Un tel survol est mis en attente : il ouvre l'aperçu si la souris bouge ensuite sur l'élément.
+  // Un élément cliqué n'en ouvre plus tant que la souris ne l'a pas quitté.
+  let px = NaN, py = NaN;
+  let attente = null;
+  let calme = null;
+  const programme = (el) => {
+    if (calme && calme.isConnected && calme.contains(el)) return;
     if (el === anchor) { clearTimeout(hideTimer); return; }
     if (pinned) return; // un aperçu épinglé n'est remplacé que par un geste explicite
     clearTimeout(hideTimer);
     clearTimeout(showTimer);
     showTimer = setTimeout(() => show(el), SHOW_DELAY);
+  };
+  document.addEventListener('pointerover', (e) => {
+    if (!mouseOk(e)) return;
+    const el = target(e);
+    attente = null;
+    if (!el) return;
+    if (e.clientX === px && e.clientY === py && el !== anchor) { attente = el; return; } // la page a bougé, pas la souris
+    programme(el);
   });
+  document.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const bouge = e.clientX !== px || e.clientY !== py;
+    px = e.clientX; py = e.clientY;
+    if (!bouge) return;
+    const dans = (n) => e.target instanceof Node && n.contains(e.target);
+    if (calme && !dans(calme)) calme = null;
+    if (attente && attente.isConnected && dans(attente) && mouseOk(e)) { const el = attente; attente = null; programme(el); }
+  }, { passive: true, capture: true });
   document.addEventListener('pointerout', (e) => {
     if (!mouseOk(e)) return;
     const el = target(e);
@@ -545,6 +568,7 @@ export function installPeek({ body } = {}) {
   document.addEventListener('click', (e) => {
     const el = target(e);
     if (!el || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (e.detail > 0) calme = el; // un clic de souris ou un toucher (pas la touche Entrée) : plus d'aperçu au survol ici
     // élément avec sa propre action (souvent déjà traitée par core/actions.js, qui empêche le comportement par défaut :
     // l'ordre des écouteurs dépend du chargement du noyau, 3.0) : l'aperçu se ferme, rien d'autre ne change
     if (!el.hasAttribute('data-srd')) { if (!pinned) hidePeek(); return; }

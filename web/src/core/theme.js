@@ -83,8 +83,11 @@ function chargerPolices(id) {
 /** Réglages → Apparence (4.0, apparences-a) : charge les feuilles et les polices de chaque apparence active, pour que les
  *  vignettes de choix montrent leurs vraies couleurs et l'aperçu sa vraie typographie avant même qu'on choisisse. */
 export function prechargerApparences() {
-  if (typeof document === 'undefined') return;
-  for (const a of apparencesActives()) { if (!apparencePrete(a.id)) chargerApparence(a.id); chargerPolices(a.id); }
+  if (typeof document === 'undefined') return Promise.resolve(true);
+  const attentes = [];
+  for (const a of apparencesActives()) { if (!apparencePrete(a.id)) attentes.push(chargerApparence(a.id)); chargerPolices(a.id); }
+  // tenue quand toutes les feuilles sont appliquées (l'Atelier, finitions-c) ; jamais rejetée
+  return Promise.all(attentes).then(() => true);
 }
 /** Pose une apparence sur un élément (la page, ou un aperçu) : attributs data-*. */
 export function poserLook(el, l) {

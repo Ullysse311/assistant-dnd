@@ -209,7 +209,11 @@ def t_mj_libre(b):
         assert overlaps(p) == [], overlaps(p)
         # souris : « Personnages » glissé par sa poignée deux colonnes plus à droite
         before = slot(p, 'party')
+        # 4.0 : l'en-tête de l'écran est plus haut, « Personnages » (poussé d'une ligne) est sous le bas de la fenêtre : on
+        # l'amène à l'écran comme on le ferait à la souris (la poignée doit être sous le pointeur)
+        p.locator('#mj-screen [data-lay-type="party"] .wd-grip').scroll_into_view_if_needed(); settle(p, 300)
         g = box(p, '#mj-screen [data-lay-type="party"] .wd-grip')
+        assert 0 <= g['y'] and g['y'] + g['height'] <= 900, g
         col = box(p, '#mj-screen')['width'] / 12
         p.mouse.move(g['x'] + g['width'] / 2, g['y'] + g['height'] / 2); p.mouse.down()
         for i in range(1, 11):

@@ -5,6 +5,7 @@
 [data-apparence="taille-douce"] {
   /* capitales lapidaires gravées : Commissioner évasée et pleine (axes FLAR et VOLM) ; texte de livre gravé : Spectral */
   --police-titre: "Commissioner", "Spectral", Georgia, serif;
+  --titre-chasse: 6.8; /* capitales lapidaires étroites : un mot de douze lettres fait 6,8 em (titres de page fluides au téléphone, traitements.css) */
   --police-texte: "Spectral", Georgia, "Times New Roman", serif;
   --police-chiffres: "Spectral", Georgia, serif;
   --titre-graisse: 700; --titre-approche-app: 0;
@@ -69,6 +70,7 @@
   --magie: #5a3d8a;
   --magie-plein: #5a3d8a;
   --sur-magie: #ffffff;
+  --sur-etat: #ffffff;
   --pv: #2b2b27;
   --pv-piste: #e4e4e1;
   --joueur-1: #b14f45;
@@ -170,6 +172,7 @@
   --magie: #cdb2f2;
   --magie-plein: #cdb2f2;
   --sur-magie: #161412;
+  --sur-etat: #161412;
   --pv: #e6e1d6;
   --pv-piste: #312f2b;
   --joueur-1: #f2897c;

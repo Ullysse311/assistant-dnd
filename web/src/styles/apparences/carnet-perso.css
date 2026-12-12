@@ -53,16 +53,20 @@
   --accessoire-bord: 1px dashed var(--bord-2);
   --accessoire-rayon: var(--r-1);
   --bande-sep: 1px dashed var(--bord-2);
+}
+/* portrait : fiche de spécimen, lavis à la teinte du joueur ; ses variables se posent sur le portrait lui-même
+   (--pt-teinte n'existe que là : traitements.css, « portrait généré ») */
+[data-apparence="carnet"] .pt-genere {
   --portrait-forme: var(--r-1);
+  --portrait-fond: var(--surface);
   --portrait-trait: inset 0 0 0 1px var(--trait);
   --portrait-ornement: var(--forme-lavis);
+  --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis));
   --portrait-ornement-opacite: .9;
   --portrait-police: var(--police-titre);
   --portrait-graisse: 600;
   --portrait-emb-couleur: var(--texte-2);
 }
-/* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
-[data-apparence="carnet"] .pt-genere { --portrait-fond: var(--surface); --portrait-ornement-couleur: color-mix(in oklab, var(--pt-teinte) 45%, var(--lavis)); }
 [data-apparence="carnet"] .card { border-color: var(--trait); }
 /* la fiche de spécimen : un second trait d'encre, repassé à la main et un peu de travers, dans le bloc héroïque */
 [data-apparence="carnet"]:not([data-matiere="0"]) :is(.card.heros, .bloc-heros, .esp-vitals, .so-live, .so-turn, .so-result:not(.so-result-empty), .wk-head) { position: relative; }
@@ -117,14 +121,19 @@
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock)) { position: relative; overflow: visible; }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-srd-stats:has(.ou-statblock) {
   box-sizing: border-box; margin-top: var(--esp-3); padding: var(--esp-5) var(--esp-4) var(--esp-4); border: 1.5px solid var(--trait); border-radius: var(--r-2);
-  background: var(--surface); box-shadow: var(--elev-1); animation: carnet-epingle var(--dur-3) var(--courbe-sortie) both;
+  background: var(--surface); box-shadow: var(--elev-1);
 }
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) :is(.card.ou-entry:has(.ou-statblock), .wk-srd-stats:has(.ou-statblock))::after {
   content: ""; position: absolute; top: -11px; left: 50%; width: 96px; height: 24px; margin-left: -48px; z-index: 2; pointer-events: none;
   background: color-mix(in oklab, var(--ruban) 78%, var(--marque)); transform: rotate(-3deg);
   mask: var(--forme-ruban) center / 100% 100% no-repeat; -webkit-mask: var(--forme-ruban) center / 100% 100% no-repeat;
 }
-@keyframes carnet-epingle { from { transform: translateY(-8px) rotate(-1.5deg); opacity: .4; } to { transform: none; opacity: 1; } }
+/* geste « créature découverte » (contrat : traitements.css § 4) : la fiche se pose de travers puis se redresse, et son
+   ruban vient l'épingler (Règles et bestiaire du wiki) */
+[data-apparence="carnet"] [data-geste="decouverte"].geste-joue { animation: carnet-epingle 650ms var(--courbe-sortie) backwards; }
+[data-apparence="carnet"] [data-geste="decouverte"].geste-joue::after { animation: carnet-ruban 450ms var(--courbe-sortie) 300ms backwards; }
+@keyframes carnet-epingle { from { transform: translateY(-10px) rotate(-2deg); opacity: .4; } to { transform: none; opacity: 1; } }
+@keyframes carnet-ruban { from { transform: translateY(-16px) rotate(-14deg) scale(1.15); opacity: 0; } to { transform: rotate(-3deg); opacity: 1; } }
 /* étiquette de spécimen : la ligne d'auteur et de date sous le titre d'une entrée */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .wk-head .wk-by {
   display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: var(--esp-2); margin-top: var(--esp-2); padding: 2px var(--esp-3) 2px var(--esp-5);
@@ -150,10 +159,10 @@
   content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
   mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -64px top -72px / min(600px, 80%) auto no-repeat;
 }
-/* titres de page : la main est plus large qu'une capitale d'imprimerie : un cran plus petit au téléphone, coupés en syllabes */
-[data-apparence="carnet"] { --t-titre-page: var(--t-2xl); }
+/* titres de page : la main est plus large qu'une capitale d'imprimerie (un mot de douze lettres fait 7,4 em) : la taille
+   fluide du téléphone en tient compte (traitements.css, --t-titre-page) ; un cran plus petit à l'ordinateur */
+[data-apparence="carnet"] { --titre-chasse: 7.4; }
 @media (min-width: 900px) { [data-apparence="carnet"] { --t-titre-page: var(--t-3xl); } }
-[data-apparence="carnet"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
 
 /* ------------------------------------------------------------ gestes signature */
 /* « se pose » : le résultat des dés se pose, et reste à peine de travers */

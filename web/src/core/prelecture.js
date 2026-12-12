@@ -3,12 +3,17 @@
    - souris : après un court arrêt sur le lien (80 ms : un simple passage ne déclenche rien), puis au bouton enfoncé ;
    - doigt : dès qu'il se pose (le clic suit 100 à 300 ms plus tard) ;
    - clavier : au focus du lien.
-   Rien en mode « économie de données » ni sur une connexion 2G (navigator.connection, quand le navigateur le dit). */
+   Rien en mode « économie de données », sur une connexion 2G (navigator.connection, quand le navigateur le dit) ni
+   hors ligne. */
 import { prelire } from './app.js';
 
 const lienDe = (el) => el?.closest?.('a[href^="#/"]') || null;
 const econome = () => {
-  const c = typeof navigator !== 'undefined' ? navigator.connection : null;
+  if (typeof navigator === 'undefined') return false;
+  // 4.0 (finitions-c) : sans réseau, rien à préparer (la lecture partirait en erreur : le service worker ne rend que les
+  // copies de ce qui a déjà été lu)
+  if (navigator.onLine === false) return true;
+  const c = navigator.connection;
   return !!c && (c.saveData === true || /(^|-)2g$/.test(c.effectiveType || ''));
 };
 const viser = (a, o) => { if (a && !econome() && !a.hasAttribute('download') && a.target !== '_blank') prelire(a.getAttribute('href') || '', o); };

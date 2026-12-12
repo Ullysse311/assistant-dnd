@@ -183,8 +183,13 @@ function detail(ctx, kind, id) {
   else if (kind === 'classe') body = classBody(ctx, x);
   else body = genericBody(ctx, kind, x);
   const hid = hideTools(ctx, kind, id, x, q);
-  return `<article class="card ou-entry" data-key="det-${esc(kind)}-${esc(id)}" aria-labelledby="ou-det-h">
-    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}${kind === 'sort' ? printBtn(ctx, 'sort', id, ctx.t('pr.btn.card')) : kind === 'monstre' && !x.statsHidden && W.useSrdStats(ctx).canSee(id) ? printBtn(ctx, 'monstre', id, ctx.t('pr.btn.block')) : ''}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
+  // 4.0 (finitions-c) : geste « créature découverte » (contrat des gestes, styles/apparences/traitements.css § 4) : la
+  // fiche d'un monstre dont les statistiques se voient porte data-geste ; .geste-joue quand elles viennent d'être révélées
+  const rule = kind === 'monstre' ? W.useSrdStats(ctx) : null;
+  const vue = !!rule && !x.statsHidden && rule.canSee(id);
+  const geste = vue ? { cls: rule.decouverte(id) ? ' geste-joue' : '', attr: ' data-geste="decouverte"' } : { cls: '', attr: '' };
+  return `<article class="card ou-entry${geste.cls}" data-key="det-${esc(kind)}-${esc(id)}"${geste.attr} aria-labelledby="ou-det-h">
+    <div class="row between wrap">${back}<div class="row wrap ou-det-tools">${hid.btn}${addToListBtn(ctx, kind, id, x)}${kind === 'sort' ? printBtn(ctx, 'sort', id, ctx.t('pr.btn.card')) : vue ? printBtn(ctx, 'monstre', id, ctx.t('pr.btn.block')) : ''}<button type="button" class="btn sm${fav ? ' primary' : ''}" data-a="ou-fav" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-pressed="${fav}">${icon('star')}<span>${th(fav ? 'outils.srd.faved' : 'outils.srd.fav')}</span></button></div></div>
     <p class="ou-kind">${th('outils.srd.k.' + kind)}</p>
     <h2 id="ou-det-h" tabindex="-1">${ctx.srdTerm(x)}</h2>
     ${hid.banner}${figureVisuel(ctx, kind, id, x)}${body}

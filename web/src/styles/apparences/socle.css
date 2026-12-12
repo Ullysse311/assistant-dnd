@@ -38,7 +38,7 @@
   --ink: var(--texte); --muted: var(--texte-2); --line: var(--bord);
   --bg-ink: var(--texte); --bg-muted: var(--texte-2); --bg-brand: var(--action-texte); --bg-bad: var(--danger);
   --brand: var(--action); --brand-ink: var(--sur-action); --accent: var(--marque);
-  --good: var(--pv); --ok: var(--succes); --warn: var(--avert); --bad: var(--danger); --on-solid: var(--sur-danger);
+  --good: var(--pv); --ok: var(--succes); --warn: var(--avert); --bad: var(--danger); --on-solid: var(--sur-etat);
   --brand-soft: var(--action-doux); --ok-soft: var(--succes-doux); --warn-soft: var(--avert-doux); --bad-soft: var(--danger-doux);
   --control-line: var(--bord-fort); --focus-halo: var(--surface);
   --on-ink: var(--texte); --on-muted: var(--texte-2); --on-brand: var(--action-texte); --on-bad: var(--danger);

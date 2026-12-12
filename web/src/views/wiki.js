@@ -339,7 +339,7 @@ function srdHtml(ctx, e, can) {
   let stats = '';
   if (see && open) {
     const q = ctx.use(srdApi(`/monstre/${encodeURIComponent(id)}`), { ttl: 24 * 3600 * 1000 });
-    stats = q.loading ? W.skel(4) : q.error ? `<p class="bad">${th('outils.loadError')}</p>` : `<div class="wk-srd-stats" data-key="srd-stats">${monsterBody(ctx, q.data?.item || {})}${attributionHtml()}</div>`;
+    stats = q.loading ? W.skel(4) : q.error ? `<p class="bad">${th('outils.loadError')}</p>` : `<div class="wk-srd-stats${rule.decouverte(id) ? ' geste-joue' : ''}" data-key="srd-stats" data-geste="decouverte">${monsterBody(ctx, q.data?.item || {})}${attributionHtml()}</div>`;
   }
   const reveal = gm && rule.mode === 'revealed' && can ? `<label class="check wk-srd-reveal"><input type="checkbox" data-a="wk-srd-reveal"${e.data?.srdShown ? ' checked' : ''}><span>${th('reg.srd.reveal')}<small>${th('reg.srd.revealHint')}</small></span></label>` : '';
   const gmNote = gm ? `<p class="small muted">${th('reg.srd.gmMode', { mode: ctx.t('reg.srd.mode.' + rule.mode) })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', params: { srdset: 1 } }))}">${th('reg.srd.change')}</a></p>` : '';
@@ -717,6 +717,8 @@ const actions = {
     const e = currentEntry(ctx); if (!e || !W.isGm(ctx)) return;
     const on = !!el.checked;
     await W.mutateData(ctx, e, (d) => { if (on) d.srdShown = true; else delete d.srdShown; return d; });
+    // geste « créature découverte » : la fiche ouverte du MJ le joue, comme celle des joueurs qui la voient paraître
+    if (on) { W.srdRevele(ctx, srdMonsterId(e.data)); ctx.render?.(); }
     ctx.toast(ctx.t(on ? 'reg.srd.revealed' : 'reg.srd.unrevealed'), { type: 'ok' });
   },
   'wk-portrait-del': async (el, ctx) => {

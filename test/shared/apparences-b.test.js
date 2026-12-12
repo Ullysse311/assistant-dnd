@@ -104,20 +104,25 @@ test('polices : chaque apparence a son fichier, Shantell Sans variable (axes d�
 });
 
 test('L’Enseigne la nuit : le texte posé sur un état plein (pastille de notification, toast, bouton actif) reste lisible', () => {
-  // le pont des anciens noms pose --on-solid sur --bad, --warn, --ok, --brand : clairs la nuit en Enseigne, donc texte sombre
+  // le pont des anciens noms pose --on-solid sur --bad, --warn, --ok : clairs la nuit en Enseigne, donc texte sombre.
+  // 4.0 (finitions-c) : le correctif local (--on-solid: var(--fond) la nuit) est devenu le rôle commun --sur-etat, choisi
+  // pour ces trois fonds dans chaque apparence (shared/apparences.js) ; le cadre de nuit le reprend aussi en mode jour
   const t = css('enseigne.css');
-  assert.match(t, /\[data-apparence="enseigne"\]\[data-mode="nuit"\] \{ --on-solid: var\(--fond\); \}/);
+  assert.doesNotMatch(t, /--on-solid: var\(--fond\)/);
+  assert.match(t, /--on-solid: var\(--sur-etat\);/);
   for (const ac of accentsDe('enseigne')) {
     const r = rolesDe('enseigne', 'nuit', ac.id);
-    for (const plein of ['--danger', '--avert', '--succes', '--action']) {
-      const x = mesurer(r['--fond'], r[plein], 'secondaire');
-      assert.ok(x.ok, `${ac.id} : texte sombre sur ${plein} (${x.wcag}:1, Lc ${x.lc})`);
+    assert.equal(r['--sur-etat'], r['--fond'], `${ac.id} : l'encre des états pleins est sombre la nuit`);
+    for (const [encre, plein] of [['--sur-etat', '--danger'], ['--sur-etat', '--avert'], ['--sur-etat', '--succes'], ['--sur-action', '--action']]) {
+      const x = mesurer(r[encre], r[plein], 'secondaire');
+      assert.ok(x.ok, `${ac.id} : ${encre} sur ${plein} (${x.wcag}:1, Lc ${x.lc})`);
     }
   }
 });
 
 test('réglages : crans de matière et aides propres, en français et en anglais (ceux du socle parlent de Topo)', () => {
-  for (const id of IDS) {
+  // 4.0 (finitions-c) : Taille-douce et Codex aussi
+  for (const id of [...IDS, 'taille-douce', 'codex']) {
     const r = apparence(id).reglages;
     assert.ok(r, id);
     for (const l of ['fr', 'en']) {

@@ -220,7 +220,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   }).join('');
   const draftDots = draft.map(([x, y], i) => `<span class="mj-dot-draft" style="left:${pct(x)};top:${pct(y)}" aria-hidden="true">${i + 1}</span>`).join('');
   const aiming = !!(mode || tool);
-  const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>` : '';
+  const kc = aiming && ctx.ui.kc ? `<span class="ct-kcur" style="left:${pct(ctx.ui.kc[0])};top:${pct(ctx.ui.kc[1])}" aria-hidden="true"></span>${outilBord(tool) && m ? bordVise(ctx, m) : ''}` : '';
   const cls = tool ? ` tool-${tool.kind === 'tap' ? 'tap' : tool.kind === 'select' ? 'select' : 'paint'}` : !ctx.ui.ct && bd && (ctx.ui.bt === 'ruler' || ctx.ui.bt === 'tpl') ? ' tool-paint' : '';
   // 3.1 : teinte du moment du monde (au-dessus de la carte, sous les jetons) ; lecteur des effets après le rendu
   const tint = m && !ctx.ui.ct ? FX.teinteHtml() : '';
@@ -384,9 +384,9 @@ function editorBar(ctx, map) {
     ${historyBtns(ctx, ed)}
     ${ct === 'draw' ? selCard(ctx, map, ed) : ''}
     ${pal}${showTools ? `<div class="ct-tools" role="toolbar" aria-label="${th('cartes.tools')}" data-key="tools-${ct}">${tools}</div>` : ''}
-    ${showTools && (brush || erase || sym || tool?.plan) ? `<div class="ct-opts" data-key="opts">${erase}${PLX.toolOpts(ctx, tool)}${brush}${sym}</div>` : ''}
+    ${showTools && (brush || erase || sym || tool?.plan) ? `<div class="ct-opts" data-key="opts">${erase}${PLX.toolOpts(ctx, tool)}${outilBord(tool) ? bordOpts(ctx) : ''}${brush}${sym}</div>` : ''}
     <div class="ct-more" data-key="more">${extra}${ct === 'draw' && ED.palette(m, ctx.ui.pal) === 'plan' ? PLX.etageBtns(ctx, map, ed) : ''}</div>
-    <p class="hint small ct-kbd" data-key="hint">${th(hintKey)} <span class="ct-keys">${th(ct === 'draw' ? 'cartes.kbd2' : 'cartes.kbd')}</span></p></section>`;
+    <p class="hint small ct-kbd" data-key="hint">${th(hintKey)}${outilBord(tool) && m.kind === 'square' ? ` ${th('fc.bord.aide')}` : ''} <span class="ct-keys">${th(ct === 'draw' ? 'cartes.kbd2' : 'cartes.kbd')}</span></p></section>`;
 }
 /** Calage d'une grille sur l'image (ou sur le parchemin) : réglages en direct. */
 function calibPanel(ctx, map, ed) {
@@ -598,6 +598,39 @@ PL.installEchap((ctx) => curMap(ctx));
 
 // ------------------------------------------------------------ pose au clavier (B-16) et outils
 function kcOf(ctx) { return ctx.ui.kc || [0.5, 0.5]; }
+// 4.0 (finitions-c) : Mur fin et Porte/fenêtre au clavier : un bord de la case visée (haut, droite, bas, gauche), choisi
+// dans les options de l'outil ou par Alt + flèche ; Entrée (ou Espace) y pose le mur ou l'ouverture, comme un toucher.
+const BORDS = ['n', 'e', 's', 'w'];
+const BORD_FLECHE = { ArrowUp: 'n', ArrowRight: 'e', ArrowDown: 's', ArrowLeft: 'w' };
+const outilBord = (tool) => tool?.plan === 'wall' || tool?.plan === 'door';
+const bordDe = (ctx) => (BORDS.includes(ctx.ui.bord) ? ctx.ui.bord : 'n');
+/** Milieu du bord choisi de la case visée (fractions de la carte) : là où Entrée pose le mur ou l'ouverture. */
+function pointDuBord(ctx, m) {
+  const [x, y] = kcOf(ctx);
+  let i = cellAt(m, x * m.width, y * m.height);
+  if (i < 0) i = 0;
+  const [cx, cy] = cellCenter(m, i);
+  const b = bordDe(ctx), h = m.cell / 2;
+  const px = cx + (b === 'e' ? h : b === 'w' ? -h : 0), py = cy + (b === 's' ? h : b === 'n' ? -h : 0);
+  return { x: px / m.width, y: py / m.height };
+}
+/** Choix du bord (options de l'outil) : un groupe de boutons radio, nommé par une étiquette visible. */
+function bordOpts(ctx) {
+  const { th } = ctx, cur = bordDe(ctx);
+  return `<div class="ct-bordf"><span class="small muted" id="ct-bord-l">${th('fc.bord')}</span><div class="seg" role="radiogroup" aria-labelledby="ct-bord-l">${BORDS.map((b) => `<label><input type="radio" name="ct-bord" value="${b}" data-a="ct-bord"${b === cur ? ' checked' : ''}><span>${th('fc.bord.' + b)}</span></label>`).join('')}</div></div>`;
+}
+/** Le bord visé au clavier, dessiné sur la case (montré comme le réticule, quand la carte a le focus du clavier). */
+function bordVise(ctx, m) {
+  if (m.kind !== 'square') return '';
+  const [x, y] = kcOf(ctx);
+  let i = cellAt(m, x * m.width, y * m.height);
+  if (i < 0) i = 0;
+  const [cx, cy] = cellCenter(m, i);
+  const b = bordDe(ctx), h = m.cell / 2, horiz = b === 'n' || b === 's';
+  const left = (horiz ? cx - h : cx + (b === 'e' ? h : -h)) / m.width, top = (horiz ? cy + (b === 's' ? h : -h) : cy - h) / m.height;
+  const taille = horiz ? `width:${pct(m.cell / m.width)}` : `height:${pct(m.cell / m.height)}`;
+  return `<span class="ct-kbord" data-o="${horiz ? 'h' : 'v'}" style="left:${pct(left)};top:${pct(top)};${taille}" aria-hidden="true"></span>`;
+}
 function moveKc(ctx, map, m, dx, dy, big) {
   let [x, y] = kcOf(ctx);
   if (m && activeTool(ctx, m)) {
@@ -1134,8 +1167,14 @@ export default {
         const ed = ED.peekEditor(map.id);
         if (ed && ED.selection(ed)) { nudgeSel(ctx, map, ed, dirs[k][0], dirs[k][1], ev.shiftKey ? 5 : 1); return true; }
       }
+      // 4.0 (finitions-c) : Mur fin, Porte/fenêtre : Alt + flèche choisit le bord de la case visée (annoncé)
+      if (outilBord(tool) && m?.kind === 'square' && dirs[k] && ev.altKey) {
+        ctx.set({ bord: BORD_FLECHE[k] });
+        ctx.announce?.(ctx.t('fc.bord.vise', { bord: ctx.t('fc.bord.' + BORD_FLECHE[k]), cell: cellName(m, cellAt(m, kcOf(ctx)[0] * m.width, kcOf(ctx)[1] * m.height)) }));
+        return true;
+      }
       if (aiming && dirs[k]) { moveKc(ctx, map, m, dirs[k][0], dirs[k][1], ev.shiftKey); return true; }
-      if (aiming && (k === 'Enter' || k === ' ')) { const [x, y] = kcOf(ctx); applyAt(ctx, map, { x, y }, s); return true; }
+      if (aiming && (k === 'Enter' || k === ' ')) { const [x, y] = kcOf(ctx); applyAt(ctx, map, outilBord(tool) && m?.kind === 'square' ? pointDuBord(ctx, m) : { x, y }, s); return true; }
       if (dirs[k]) { stPan(id, -dirs[k][0] * 50, -dirs[k][1] * 50); return true; }
       if (k === '+' || k === '=') { stZoom(id, 1.25); return true; }
       if (k === '-' || k === '_') { stZoom(id, 1 / 1.25); return true; }
@@ -1308,6 +1347,7 @@ export default {
     },
     'ct-convert': (el, ctx) => { const map = curMap(ctx); const ed = map && ED.peekEditor(map.id); if (ed) convertSheet(ctx, map, ed); },
     'ct-brush': (el, ctx) => ctx.set({ brush: Number(el.value) || 1 }),
+    'ct-bord': (el, ctx) => ctx.set({ bord: BORDS.includes(el.value) ? el.value : 'n' }),
     'ct-sym': (el, ctx) => ctx.set({ sym: SYMBOLS.includes(el.value) ? el.value : 'star', symGm: el.value === 'trap' ? true : ctx.ui.symGm }),
     'ct-symgm': (el, ctx) => ctx.set({ symGm: el.checked }),
     'ct-asplayers': (el, ctx) => ctx.set({ asPlayers: el.checked }),

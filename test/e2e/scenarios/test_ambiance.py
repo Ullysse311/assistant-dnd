@@ -11,7 +11,7 @@
 3. Son bloqué tant que personne n'a touché l'écran (règle des navigateurs reproduite : Chrome sans interface l'ignore) :
    l'écran montre « Activer le son » et le MJ voit « Son bloqué » ; un toucher libère le son et l'écran joue ; écran en anglais sans mot français ; pré-écoute
    sur le téléphone du MJ ; panneau « Écran de table » de l'écran du MJ."""
-import io, math, os, re, shutil, struct, tempfile, wave
+import base64, io, math, os, re, shutil, struct, tempfile, wave
 from lib import test, new_page, settle, go, shot, no_overflow, assert_clean, PASSWORD, CHROME, CFG, nav_hrefs, _block_fonts
 
 CID = {}
@@ -154,13 +154,34 @@ def wait_bed_playing(p, src_part=None, pid='gdg-amb', timeout=12000):
                         arg=[pid, src_part], timeout=timeout)
 
 
+UPLOAD = """async ([url, name, b64]) => { const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const fd = new FormData(); fd.append('name', name); fd.append('file', new Blob([bin], { type: 'audio/wav' }), name);
+  const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'X-Grimoire': '1' }, body: fd }); return r.status; }"""
+
+
 def setup_library(pN):
-    """Trois fichiers et deux ambiances (pour les scénarios 2 et 3 : la première est faite à la main au scénario 1)."""
+    """Trois fichiers et deux ambiances pour les scénarios 2 et 3. Au scénario 1, le MJ les envoie et fait « Tavern » à la
+    main ; lancé seul (données neuves pour chaque lancement), le scénario les prépare par l'API, avec les mêmes réglages."""
     files = api(pN, 'GET', B() + '/ambiance')['body']['files']
-    if len(files) < 3:
-        return None
+    names = {f['name'] for f in files}
+    tmp = tempfile.mkdtemp(prefix='gdg-amb-')
+    try:
+        for n, freq, secs in (('tavern-loop', 220, 3.0), ('forest-night', 330, 3.0), ('door-creak', 880, 0.6)):
+            if n not in names:
+                with open(wav(tmp, n + '.wav', freq, secs), 'rb') as f:
+                    st = pN.evaluate(UPLOAD, [B() + '/ambiance/files', n + '.wav', base64.b64encode(f.read()).decode()])
+                assert st in (200, 201), f'envoi de {n} : {st}'
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    files = api(pN, 'GET', B() + '/ambiance')['body']['files']
     by = {f['name']: f['id'] for f in files}
     items = {a['name']: a for a in api(pN, 'GET', B() + '/ambiance')['body']['items']}
+    if 'Tavern' not in items:
+        r = api(pN, 'POST', B() + '/ambiance/items', {'name': 'Tavern', 'tracks': [
+            {'asset': by['tavern-loop'], 'role': 'bed', 'vol': 70, 'loop': True, 'fadeIn': 2, 'fadeOut': 2},
+            {'asset': by['door-creak'], 'role': 'fx', 'vol': 90, 'loop': False, 'fadeIn': 0, 'fadeOut': 0}]})
+        assert r['status'] == 201, r
+        items['Tavern'] = r['body']
     if 'Forest' not in items:
         r = api(pN, 'POST', B() + '/ambiance/items', {'name': 'Forest', 'tracks': [{'asset': by['forest-night'], 'role': 'bed', 'vol': 60, 'loop': True, 'fadeIn': 1, 'fadeOut': 2}]})
         assert r['status'] == 201, r

@@ -153,7 +153,7 @@ function classicCards(ctx) {
 
 const head1 = (ctx, title, sub = '') => `<header class="view-h" data-key="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 
-// 3.0 (VP1) : l'Atelier, chaque composant dans les huit familles de thèmes (#/atelier)
+// 3.0 (VP1) : l'Atelier, chaque composant dans chaque apparence (4.0, finitions-c) (#/atelier)
 const atelierCard = (ctx) => `<section class="card" aria-labelledby="aide-atelier" data-key="atelier"><div class="card-h"><h2 id="aide-atelier">${ctx.icon('brush')}${ctx.th('atelier.lien')}</h2></div>
     <p>${ctx.th('atelier.lien.desc')}</p><a class="btn" href="#/atelier">${ctx.th('atelier.title')}</a></section>`;
 function homeHtml(ctx, index, q) {
