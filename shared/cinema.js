@@ -4,7 +4,7 @@
 
    - État de la régie (un par campagne, gardé par le serveur dans l'état durable, scope « regie ») :
      { v: 1, seq, at, black, timer, camera: { mode, shot }, npc, show, queue: [élément], auto: { ambiance, tension, voice },
-       opening, credits }
+       opening, credits, scene }
      · black : écran noir (l'écran de table n'affiche plus rien d'autre qu'un noir doux) ;
      · timer : minuteur affiché à l'écran de table { endsAt, label, at } ;
      · camera : plan de l'écran de table sur la carte de combat ; mode « auto » (l'écran choisit) ou « director » (le MJ) ;
@@ -12,7 +12,10 @@
      · show : fiche montrée en grand par la régie (PNJ, lieu, document ou carte publiés) { id, at } ;
      · queue : ce qui sera montré ensuite (prochaine révélation, prochaine ambiance, prochain plan, prochaine réplique) ;
      · auto : ambiance qui suit la soirée (MJ11), ambiance qui réagit au combat (VP35), niveau de la voix partagé (VP37) ;
-     · opening : ouverture de la soirée { sessionId, at, place } ; credits : générique de fin rejoué { at }.
+     · opening : ouverture de la soirée { sessionId, at, place } ; credits : générique de fin rejoué { at } ;
+     · scene (4.0, immersion-scenes) : scène illustrée du plan de séance { plan, id, at, tv } : la scène en cours montrée
+       à la table (tv : plein écran à l'écran de table ; faux : « revenir à la carte », elle reste la scène en cours que
+       voient les joueurs).
    - Plans de caméra (VP34), « un grand moment par minute », tension du combat (VP35), décisions de l'ambiance qui suit
      la soirée (MJ11) : fonctions pures, testées dans test/shared/cinema.test.js. */
 
@@ -54,7 +57,7 @@ export const cleanLine = (v, max) => (typeof v === 'string' || typeof v === 'num
 
 /** État vide de la régie. */
 export function emptyRegie() {
-  return { v: REGIE_V, seq: 0, at: null, black: false, timer: null, camera: { mode: 'auto', shot: 'overview' }, npc: null, show: null, queue: [], auto: { ambiance: true, tension: true, voice: false }, opening: null, credits: null };
+  return { v: REGIE_V, seq: 0, at: null, black: false, timer: null, camera: { mode: 'auto', shot: 'overview' }, npc: null, show: null, queue: [], auto: { ambiance: true, tension: true, voice: false }, opening: null, credits: null, scene: null };
 }
 
 /** Identifiant court d'un élément de la file. @param {() => number} [rng] */
@@ -136,7 +139,14 @@ export function cleanRegie(s) {
     opening: isObj(s.opening) && isEntryId(s.opening.sessionId) && isIso(s.opening.at)
       ? { sessionId: s.opening.sessionId, at: s.opening.at, place: isObj(s.opening.place) && isEntryId(s.opening.place.id) && isIso(s.opening.place.at) ? { id: s.opening.place.id, at: s.opening.place.at } : null } : null,
     credits: isObj(s.credits) && isIso(s.credits.at) ? { at: s.credits.at } : null,
+    scene: cleanSceneShown(s.scene),
   };
+}
+const SCENE_ID_RE = /^[a-z0-9]{4,16}$/;
+/** Scène illustrée montrée (4.0, immersion-scenes) : { plan, id, at, tv } ou null. @param {any} v */
+export function cleanSceneShown(v) {
+  if (!isObj(v) || !isEntryId(v.plan) || typeof v.id !== 'string' || !SCENE_ID_RE.test(v.id) || !isIso(v.at)) return null;
+  return { plan: v.plan, id: v.id, at: v.at, tv: v.tv !== false };
 }
 
 // ------------------------------------------------------------ file de la régie

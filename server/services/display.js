@@ -18,7 +18,7 @@ import { forDisplay as pollForDisplay } from './polls.js';
 import { tvShown as sceneForDisplay } from './scenes.js';
 import { inviteIssuerOk } from './campaigns.js';
 import { isArchived } from '../lib/archived.js';
-import { forDisplay as regieForDisplay, shownForDisplay as regieShown } from './regie.js';
+import { forDisplay as regieForDisplay, shownForDisplay as regieShown, sceneForDisplay as regieScene } from './regie.js';
 import { portraitOf } from './characters.js';
 import { imageOf as visuelImage } from './visuels.js'; // 4.0 (finitions-b) : visuel d'un monstre sur l'écran
 import { graineDe, couleurJoueur } from '../../shared/portrait.js';
@@ -176,7 +176,7 @@ function revealedView(ctx, actor, assetUrl, session) {
   // 3.1 (lot 6, MJ10) : un document en morceaux se montre recollé (morceaux donnés à toute la table) ; chaque morceau
   // donné change revealedAt, donc rejoue la révélation de l'écran
   const m = e.type === 'handout' ? morceauxPourEcran(ctx, r) : null;
-  if (m) Object.assign(out, { id: m.id, title: m.title, body: m.body.slice(0, 4000), image: m.assetId && visibleAsset(ctx, actor.campaignId, m.assetId) ? assetUrl(m.assetId) : null });
+  if (m) Object.assign(out, { id: m.id, title: m.title, body: m.body.slice(0, 4000), image: m.assetId && visibleAsset(ctx, actor.campaignId, m.assetId) ? assetUrl(m.assetId) : null }, m.morceaux ? { morceaux: m.morceaux } : {});
   return out;
 }
 /**
@@ -237,19 +237,38 @@ function regionView(ctx, actor, assetUrl) {
   const assetId = (e.data || {}).assetId || (e.data || {}).image || null;
   return { id: e.id, title: e.title, data: rest, image: assetId && visibleAsset(ctx, actor.campaignId, assetId) ? assetUrl(assetId) : null };
 }
+/**
+ * 4.0 (immersion-scenes) : la scène illustrée prend tout l'écran si le MJ ne l'a pas retirée (« Revenir à la carte ») et
+ * si rien de plus récent ne la remplace (carte de combat mise à l'écran, combat lancé, document montré) ; null sinon.
+ */
+function sceneOnTv(ctx, cid, scn, board, revealed) {
+  if (!scn?.tv) return null;
+  const fight = ctx.db.prepare("SELECT created_at FROM combats WHERE campaign_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 1").get(cid);
+  const boardAt = board ? ctx.db.prepare("SELECT json_extract(data, '$.board.tvAt') AS t FROM entries WHERE id = ?").get(board.id)?.t : null;
+  const later = [boardAt, fight?.created_at, revealed?.revealedAt].some((t) => t && String(t) > scn.at);
+  if (later) return null;
+  const { tv: _t, ...out } = scn;
+  return out;
+}
 /** État de l'écran pour une ligne de jeton (ou l'aperçu de la régie) et une façon de nommer les fichiers. */
 function stateOf(ctx, row, assetUrl) {
   const actor = actorOf(row);
   const session = liveSession(ctx, actor.campaignId);
   const combat = combatView(ctx, actor, assetUrl);
-  const revealed = revealedNow(ctx, actor, assetUrl, session);
+  let revealed = revealedNow(ctx, actor, assetUrl, session);
+  const board = boardView(ctx, actor, assetUrl);
+  // 4.0 (immersion-scenes) : scène illustrée montrée plein écran ; une scène montrée efface ce qui avait été montré
+  // avant elle (« Revenir à la carte » ne fait pas revenir un vieux document)
+  const scn = regieScene(ctx, actor, assetUrl, session);
+  if (scn && revealed && String(revealed.revealedAt || '') < scn.at) revealed = null;
   return {
     campaign: { id: row.campaign_id, name: row.campaign_name, lang: actor.user.lang },
     label: row.label || '',
     session,
     combat,
     revealed,
-    board: boardView(ctx, actor, assetUrl),
+    board,
+    scene: sceneOnTv(ctx, actor.campaignId, scn, board, revealed),
     quote: quoteView(ctx, actor, session),
     // 3.0 (lot 4, MJ1, VP7, VP25, VP37) : régie (écran noir, minuteur, caméra, PNJ qui parle, ouverture, générique) et
     // carte de région de l'écran d'attente (seulement quand rien d'autre n'est montré pendant une soirée)
@@ -315,7 +334,10 @@ function diceOf(ctx, row) {
   return { settings, items, combat: !!fight, at };
 }
 
-/** Fichier du document ou de la carte révélés (ou portrait du lieu ou PNJ montré, 2.9) : seulement celui-là, publié au groupe. */
+/**
+ * Fichier du document ou de la carte révélés (ou portrait du lieu ou PNJ montré, 2.9) : seulement celui-là, publié au
+ * groupe ; ou l'image de la scène illustrée montrée (4.0).
+ */
 export function asset(ctx, token, assetId) {
   const row = resolve(ctx, token);
   const actor = actorOf(row);
@@ -330,7 +352,12 @@ export function asset(ctx, token, assetId) {
   // 3.1 (VP3) : photos publiées des personnages dans l'ordre du combat en cours
   const pcs = (combatView(ctx, actor, urls)?.order || []).map((x) => x.portrait?.image);
   const allowed = [rev?.image, brd?.image, rg?.npc?.image, rg?.opening?.place?.image, region?.image, ...pcs].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
-  const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId) : null;
+  // 4.0 (immersion-scenes) : l'image de la scène illustrée montrée par le MJ (fichier « au MJ » compris : la montrer à
+  // la table est son geste), seulement tant qu'elle est à l'écran
+  const scn = !allowed && want ? sceneOnTv(ctx, actor.campaignId, regieScene(ctx, actor, urls, session), brd, rev) : null;
+  const scene = !!scn?.image && scn.image.endsWith(`/assets/${encodeURIComponent(want)}`);
+  const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId)
+    : scene ? ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(want, actor.campaignId) : null;
   if (!a) throw notFound('Fichier introuvable.');
   return { file: `${ctx.config.uploadsDir}/${a.id}`, mime: a.mime, name: a.name, sha256: a.sha256 };
 }

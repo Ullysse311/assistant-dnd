@@ -19,6 +19,8 @@
    Une scène : { id, title, hook, place: id | null, npcs: [id], encounters: [id], handouts: [id], clues: [id],
      ambiance: id | null (3.0, lot 4, MJ11 : ambiance sonore lancée toute seule quand la scène commence),
      music: musique de la scène | null (4.0, chantier musique : lien Spotify ou YouTube, shared/musique.js cleanMusic),
+     image: id d'un fichier image de la campagne | null, caption: titre montré à la table (80 caractères) (4.0, chantier
+     immersion-scenes : scène illustrée, montrée plein écran à l'écran de table ; shared/immersion.js),
      notes, minutes (durée prévue), status: 'todo' | 'live' | 'played' | 'skipped' | 'slipped', startedAt,
      spent (secondes passées, scène en cours non comprise), playedAt, from, to }.
 
@@ -26,11 +28,12 @@
    recopié ; le serveur résout chaque lien avec les droits du lecteur. */
 
 import { cleanMusic } from './musique.js';
+import { CAPTION_MAX } from './immersion.js';
 
 export const PLAN_STATUS = Object.freeze(['draft', 'live', 'closed']);
 export const SCENE_STATUS = Object.freeze(['todo', 'live', 'played', 'skipped', 'slipped']);
 /** Bornes d'un plan (le serveur refuse au-delà ; la normalisation tronque une donnée ancienne). */
-export const LIMITS = Object.freeze({ scenes: 40, title: 120, hook: 500, notes: 4000, minutes: 600, npcs: 12, encounters: 4, handouts: 8, clues: 12, planClues: 40, found: 200, body: 20000 });
+export const LIMITS = Object.freeze({ scenes: 40, title: 120, hook: 500, notes: 4000, minutes: 600, npcs: 12, encounters: 4, handouts: 8, clues: 12, planClues: 40, found: 200, body: 20000, caption: CAPTION_MAX });
 /** Liens d'une scène → types d'entrée acceptés. */
 export const LINKS = Object.freeze({ place: Object.freeze(['place']), npcs: Object.freeze(['npc']), encounters: Object.freeze(['encounter']), handouts: Object.freeze(['handout']), clues: Object.freeze(['clue']) });
 export const LIST_LINKS = Object.freeze(['npcs', 'encounters', 'handouts', 'clues']);
@@ -80,6 +83,8 @@ export function cleanScene(s) {
     handouts: cleanIds(s.handouts, LIMITS.handouts), clues: cleanIds(s.clues, LIMITS.clues),
     ambiance: isEntryId(s.ambiance) ? s.ambiance : null,
     music: cleanMusic(s.music),
+    image: isEntryId(s.image) ? s.image : null,
+    caption: cleanLine(s.caption, LIMITS.caption),
     notes: cleanText(s.notes, LIMITS.notes), minutes: cleanMinutes(s.minutes),
     status: SCENE_STATUS.includes(s.status) ? s.status : 'todo',
     startedAt: isIso(s.startedAt) ? s.startedAt : null,
@@ -167,8 +172,9 @@ export function mergeEdit(prev, input, { rng } = {}) {
     used.add(id);
     const edited = {};
     for (const k of EDIT_FIELDS) edited[k] = raw[k];
-    // 4.0 (musique) : une scène envoyée sans `music` (client d'avant) garde sa musique
-    if ('music' in raw) edited.music = raw.music;
+    // 4.0 (musique) : une scène envoyée sans `music` (client d'avant) garde sa musique ; de même l'image et le titre
+    // montré à la table (4.0, immersion-scenes)
+    for (const k of ['music', 'image', 'caption']) if (k in raw) edited[k] = raw[k];
     const c = cleanScene({ ...(old || { status: 'todo', spent: 0 }), ...edited, id });
     if (c) scenes.push(c);
     if (scenes.length >= LIMITS.scenes) break;

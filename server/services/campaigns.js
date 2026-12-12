@@ -24,6 +24,7 @@ import { cleanFollowerRules } from '../../shared/followers.js';
 import { onMemberGone as pretiresRendus } from './pretires.js'; // 3.2 (JO8)
 import { refuserSiBac } from '../lib/bac.js'; // 3.2 (lot 10, UX7)
 import { cleanTrinketSettings } from '../../shared/babioles.js';
+import { cleanImmersionSettings } from '../../shared/immersion.js'; // 4.0 (immersion-scenes)
 
 /**
  * Réglages de campagne validés à l'écriture : la version de règles (settings.ruleset) doit être connue
@@ -74,6 +75,12 @@ export function checkSettings(settings, { creating = false } = {}) {
   if (s.classicFeats !== undefined && typeof s.classicFeats !== 'boolean') throw bad('Réglage « dons de la version » : oui ou non attendu.', 'bad_request');
   // 4.0 (visuels) : propositions de visuels des joueurs acceptées d'office (services/visuels.js)
   if (s.visualsAuto !== undefined && typeof s.visualsAuto !== 'boolean') throw bad('Réglage « visuels acceptés d’office » : oui ou non attendu.', 'bad_request');
+  // 4.0 (immersion-scenes) : scènes illustrées montrées dès leur début, mouvements à l'écran de table (remplace l'objet)
+  if (s.immersion !== undefined) {
+    const im = cleanImmersionSettings(s.immersion);
+    if (!im) throw bad('Réglages d’immersion invalides.', 'bad_request');
+    s.immersion = im;
+  }
   // vues proposées par le MJ (2.2) : seulement par leurs routes (services/layouts.js), jamais par les réglages
   delete s.layoutTemplates;
   // 3.2 (lot 10, UX7) : campagne d'essai : seulement par services/bacasable.js (jamais retirée ni posée par les réglages)
