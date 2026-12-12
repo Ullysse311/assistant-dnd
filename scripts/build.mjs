@@ -186,11 +186,14 @@ async function buildCss({ sources, zones, vues }) {
   const adir = path.join(sdir, 'apparences');
   const afichiers = fs.existsSync(adir) ? fs.readdirSync(adir).filter((f) => f.endsWith('.css') && !f.startsWith('_')).sort() : [];
   const dansApp = ['socle.css', `${APPARENCE_DEFAUT}.css`].filter((f) => afichiers.includes(f));
+  // composants communs (composants.css) : à la fin d'app.css, après les feuilles communes des écrans
+  const finApp = afichiers.includes('composants.css') ? ['composants.css'] : [];
   const parts = [
     `/* base.css */\n${base}`,
     ...dansApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),
     ...styles.filter((f) => zoneStyle.get(f) === SOCLE).map((f) => `/* styles/${f} */\n` + lire(sdir, f)),
     ...files.filter(commun).map((f) => `/* ${f} */\n` + lire(dir, f)),
+    ...finApp.map((f) => `/* styles/apparences/${f} */\n` + lire(adir, f)),
   ];
   const out = await mini(parts.join('\n'));
   fs.mkdirSync(DIST, { recursive: true });
@@ -216,7 +219,7 @@ async function buildCss({ sources, zones, vues }) {
   }
   const apparences = {};
   let ra = 100000;
-  for (const f of afichiers.filter((x) => !dansApp.includes(x))) {
+  for (const f of afichiers.filter((x) => !dansApp.includes(x) && !finApp.includes(x))) {
     const id = f.replace(/-perso\.css$|\.css$/, '');
     const rel = ecrireMorceau(`apparence-${f.replace(/\.css$/, '')}`, 'css', await mini(`/* styles/apparences/${f} */\n` + lire(adir, f)));
     rangs[rel] = f.endsWith('-perso.css') ? ra + 1000 : ra; ra++;

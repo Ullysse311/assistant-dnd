@@ -23,6 +23,7 @@ import { play } from '../core/sound.js';
 import { pickLive } from './_soiree-logic.js';
 import { POLL_LIMITS, DURATIONS, DEFAULT_DURATION, remainingS, clockText, BETWEEN } from '../../../shared/polls.js';
 import { pollSummary, presetOptions, POLL_ICONS } from './_sondage-logic.js';
+import { hooks as shellHooks } from '../core/shell.js';
 
 Object.assign(P, POLL_ICONS); // barres d'un sondage, QR code d'une invitation
 
@@ -199,6 +200,17 @@ export function pollBanner(ctx) {
       <button type="button" class="btn tb-btn" data-a="pl-later" data-id="${esc(p.id)}">${th('soir.init.later')}</button></div></section>`;
 }
 
+/** 4.0 (socle-v4) : sondage ouvert en pastille dans l'en-tête (plus de bandeau permanent) ; elle ouvre une feuille avec
+    la carte du sondage (voter, « Plus tard »). Mêmes conditions que l'ancien bandeau. */
+export function pollPill(ctx) {
+  if (isGuest(ctx) || ctx.campaign?.archivedAt || CARD_VIEWS.has(ctx.view?.id)) return '';
+  const p = usePoll(ctx);
+  if (!p || !p.open || !p.canVote || p.mine || later.has(p.id)) return '';
+  const clock = p.endsAt ? `<span class="num" role="timer"${timerAttrs(p, pollKey(ctx))}>${esc(clockNow(p))}</span>` : '';
+  return `<button type="button" class="top-pill pl-pill" data-key="pl-pill-${esc(p.id)}" data-a="pl-sheet" data-id="${esc(p.id)}" aria-haspopup="dialog" aria-label="${esc(`${t('pl.banner')}${t('ui.colon')}${p.question}`)}">${icon('plPoll')}<span>${th('pl.banner')}</span>${clock}</button>`;
+}
+shellHooks.pills = (ctx) => pollPill(ctx);
+
 // ------------------------------------------------------------ poser un sondage
 function optionRow(i, value = '') {
   const ph = i === 0 ? t('pl.optionPh1') : i === 1 ? t('pl.optionPh2') : '';
@@ -329,7 +341,18 @@ registerGlobalActions({
       if (e.status === 409 || e.status === 404) { toast(e.message || t('pl.gone'), { type: 'warn' }); store.invalidate(pollsBase(ctx.cid)); } else throw e;
     } finally { if (el.isConnected) el.disabled = false; }
   },
-  'pl-later': (el, ctx) => { later.add(el.dataset.id); ctx.set({}); },
+  'pl-later': (el, ctx) => { later.add(el.dataset.id); el.closest('dialog.sheet')?.querySelector('[data-close]')?.click(); ctx.set({}); },
+  // 4.0 (socle-v4) : la pastille de l'en-tête ouvre le sondage dans une feuille ; un vote la referme
+  'pl-sheet': (el, ctx) => {
+    const p = usePoll(ctx);
+    if (!p) return;
+    const s = sheet({
+      title: `${icon('plPoll')} ${th('pl.title')}`, cls: 'pl-sheet',
+      body: pollCardHtml(ctx, p, { key: 'pl-sh', storeKey: pollKey(ctx), card: false }),
+      foot: `<button type="button" class="btn ghost" data-a="pl-later" data-id="${esc(p.id)}">${th('soir.init.later')}</button>`,
+    });
+    s.el.addEventListener('click', (e) => { if (e.target.closest('[data-a="pl-vote"]')) setTimeout(() => s.close(true), 450); });
+  },
   'pl-close': async (el, ctx) => {
     el.disabled = true;
     try {

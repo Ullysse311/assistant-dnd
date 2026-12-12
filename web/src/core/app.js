@@ -21,7 +21,6 @@ import { preparerZone } from './paquets.js';
 import { wantTexts } from './i18n.js';
 import { themeReady } from './theme.js';
 import { installMotion, afterRender as motionAfterRender, vtBefore, vtAfter, vtDone, heroPending, setVibrate } from './motion.js';
-import { tableauHtml } from './motion-tableau.js';
 import { syncTilt } from './motion-lumiere.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
@@ -459,9 +458,9 @@ function renderView(r, view) {
     root.classList.toggle('bare', bare);
     if (!bare) shell.render(ctx);
     const main = document.getElementById('view');
-    // 3.0 (VP18) : tableau de l'espace en tête de l'écran (plans superposés, décoratif ; core/motion-tableau.js)
-    const tableau = bare ? '' : tableauHtml(root.dataset.space, view.id);
-    morph(main, `${tableau}<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
+    // 4.0 (socle-v4, contrat § 1.2 : plus de décor derrière les titres) : le tableau d'en-tête de la 3.0 (VP18,
+    // core/motion-tableau.js) n'est plus posé ; l'écran porte son espace (data-space) pour la feuille de l'apparence
+    morph(main, `<div class="view view-${esc(view.id)}" data-view="${esc(view.id)}" data-key="v-${esc(view.id)}">${html}</div>`);
     document.title = `${titrePrefixe()}${ctx.campaign && view.id !== 'campaigns' ? ctx.campaign.name + ' · ' : ''}${t(view.title || 'app.name')} · ${app.features?.identity?.name || t('app.short')}`; // 3.2 (AD10) : nom de l'instance
     if (r.hash !== lastHash) {
       const first = lastHash === null;

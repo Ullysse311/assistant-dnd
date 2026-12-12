@@ -22,6 +22,7 @@ let lastCtx = null;
  * Points d'extension posés par les écrans (évite les imports circulaires cœur ↔ vues) :
  * - bell(ctx) → HTML de la cloche ;
  * - banner(ctx) → HTML d'un bandeau fixe sous l'en-tête (« C'est à toi », « Tu es le prochain »), '' sinon ;
+ * - pills(ctx) → HTML de pastilles posées dans l'en-tête (4.0 : sondage ouvert, qui ouvre une feuille), '' sinon ;
  * - liveCombat(ctx) → vrai pendant un combat actif : l'espace « Ce soir » devient « Combat » (pastille) ;
  * - hudCharacter(ctx) → personnage montré par le bandeau (la fiche affichée), sinon le personnage actif ;
  * - afterRender(ctx, { bare }) → appelé après chaque rendu d'écran (bulle des tutoriels, views/_aide.js) ;
@@ -32,7 +33,7 @@ let lastCtx = null;
  *   core/fil.js, chargé avec le noyau de campagne).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null };
+export const hooks = { bell: null, banner: null, pills: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null };
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -154,20 +155,21 @@ export function render(ctx) {
   const mem = spaceMemory(ctx.cid);
   // points d'extension des écrans : bandeau de tour, combat en cours, bandeau du personnage (lectures suivies)
   const ext = store.track(() => {
-    let banner = '', live = false, hud = '', notice = '';
+    let banner = '', live = false, hud = '', notice = '', pills = '';
     // message à tous (2.7, A7) : partout, dans une campagne ou non
     if (ctx.me) { try { notice = noticeHtml(ctx); } catch (e) { console.error(e); notice = ''; } }
     if (ctx.cid && ctx.me) {
       try { banner = hooks.banner ? hooks.banner(ctx) || '' : ''; } catch (e) { console.error(e); banner = ''; }
+      try { pills = hooks.pills ? hooks.pills(ctx) || '' : ''; } catch (e) { console.error(e); pills = ''; }
       try { live = !!(hooks.liveCombat && hooks.liveCombat(ctx)); } catch (e) { console.error(e); live = false; }
       if (here && hudSpaces.includes(here.space.id)) {
         try { const c = hudCharacter(ctx, hooks.hudCharacter); hud = c ? hudHtml(ctx, c) : ''; } catch (e) { console.error(e); hud = ''; }
       }
     }
-    return { banner, live, hud, notice };
+    return { banner, live, hud, notice, pills };
   });
   shellDeps = ext.deps;
-  const { live, hud } = ext.result;
+  const { live, hud, pills } = ext.result;
   const banner = ext.result.notice + archivedBanner(ctx) + ext.result.banner;
   const root = document.getElementById('app');
   root?.classList.toggle('rail-wide', !!ctx.prefs?.railWide);
@@ -184,10 +186,16 @@ export function render(ctx) {
   // « ? » à côté du nom de l'écran : aide de l'écran affiché (action globale help-here, views/_aide.js ; touche ?)
   const helpBtn = ctx.cid && ctx.me && ctx.view && ctx.view.id !== 'aide' && appViews().some((v) => v.id === 'aide')
     ? `<button type="button" class="top-help" data-key="help" data-a="help-here" aria-label="${esc(t('aide.here.btn', { view: viewTitle }))} (?)" title="${esc(t('aide.here.btn', { view: viewTitle }))} (?)">${icon('question')}</button>` : '';
+  // 4.0 (socle-v4) : une seule barre de contexte. Le bandeau du personnage (écrans de jeu) et les pastilles (sondage)
+  // sont dans la rangée de l'en-tête : à côté du titre à l'ordinateur, en seconde ligne de l'en-tête au téléphone
+  // (CSS : grille de .top-row) ; la première ligne (48 px) se replie au défilement (installRepli)
+  topEl.classList.toggle('has-pills', !!pills);
   morph(topEl, `
     <div class="top-row" data-key="top-row">
       ${syncHtml()}
       <div class="top-t"><b>${esc(main)}</b><span class="top-sub"><small>${esc(viewTitle)}</small>${helpBtn}</span></div>
+      ${hud ? `<div class="top-hud" data-key="top-hud">${hud}</div>` : ''}
+      ${pills ? `<div class="top-pills" data-key="top-pills">${pills}</div>` : ''}
       <div class="top-r">
         ${ctx.bellHtml || ''}
         ${search ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" data-a="palette-open" data-prevent="1" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${icon('search')}</a>` : ''}
@@ -196,7 +204,8 @@ export function render(ctx) {
         <button type="button" class="btn ghost sm btn-claude hide-md" data-key="claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>
         ${ctx.me ? `<button type="button" class="iconbtn" data-key="menu" data-a="menu-open" aria-label="${th('fd.top.menu')}" title="${th('fd.top.menu')}">${icon('menu')}</button>` : ''}
       </div>
-    </div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}${hud ? `<div class="top-hud" data-key="top-hud">${hud}</div>` : ''}`);
+    </div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
+  installRepli();
 
   // ---------------- onglets de l'espace courant (et second rang pour un onglet à plusieurs écrans)
   const sub = document.getElementById('subnav');
@@ -262,6 +271,27 @@ export function render(ctx) {
     ${me ? `<div class="rail-user" data-key="user">${icon('user')}<span class="grow">${esc(me.displayName || me.username)}</span><button type="button" class="iconbtn sm" data-a="logout" aria-label="${th('auth.logout')}" title="${th('auth.logout')}">${icon('logout')}</button></div>` : ''}`);
   // 3.0 (UX2) : écran ouvert → récents et dernière visite de la rubrique (core/fil.js)
   if (ctx.cid && here && hooks.visit) { try { hooks.visit(ctx, here); } catch (e) { console.error(e); } }
+}
+
+/** 4.0 (socle-v4) : au téléphone, la première ligne de l'en-tête (48 px) se replie quand on descend et revient dès qu'on
+    remonte (data-replie sur #top) ; le bandeau du personnage et les pastilles restent. Une écoute passive. */
+let repli = false;
+function installRepli() {
+  if (repli || typeof window === 'undefined') return;
+  repli = true;
+  let y0 = window.scrollY, frame = 0;
+  window.addEventListener('scroll', () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const top = document.getElementById('top');
+      const y = window.scrollY;
+      if (!top) return;
+      if (y < 64 || y < y0 - 8) top.removeAttribute('data-replie');
+      else if (y > y0 + 8) top.setAttribute('data-replie', '');
+      if (Math.abs(y - y0) > 8) y0 = y;
+    });
+  }, { passive: true });
 }
 
 /** Onglets montrés d'un espace (3.0 : hooks.tabs pour un espace à hub), et le lien « Tout » qui les suit. */
