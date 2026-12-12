@@ -8,9 +8,9 @@
      permises : connues, révélées, vues quand la vision est active), ni sur les jetons (ils sont au-dessus ; écran de
      table : trous sous les jetons). La météo ne tombe que dehors (rue, cour : découpe au dehors du plan).
    - Arrêts : page cachée, carte hors de l'écran, hôte retiré, version fixe. Coût : canevas à la taille de la partie
-     visible (au plus 1,2 million de pixels), particules sans état (calculées depuis l'heure), 30 images par seconde
-     quand rien ne tombe ; mesure des images par seconde : qualité réduite, puis version fixe (appareil trop lent,
-     réglage « Automatique » : 30 jours). */
+     visible (au plus un million de pixels, un demi-million sur l'écran de table), particules sans état (calculées depuis
+     l'heure), 30 images par seconde quand rien ne tombe et au doigt ; mesure des images par seconde : qualité
+     réduite, puis version fixe (appareil trop lent, réglage « Automatique » : 30 jours). */
 import { QUALITES_VIE, decisionVie, doitTourner, intervalleVie } from '../core/vie-cartes-logique.js';
 import { vieReglage, marquerVieLente } from '../core/vie-cartes.js';
 import { casesDehors, casePermise } from './_carte-vie-logique.js';
