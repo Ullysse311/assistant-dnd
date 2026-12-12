@@ -733,4 +733,52 @@ export const cas = [
       'e2e:test_apres_session.py',
     ],
   },
+  // 4.0 (lot E, immersion-scenes) : scène illustrée, documents en grand, mode immersion du joueur
+  {
+    id: 'soiree.scene-illustree',
+    titre: { fr: 'Scène illustrée : image d’une scène du plan montrée en plein écran à la table, titre lisible, retour à la carte' },
+    acteur: 'mj',
+    etapes: [
+      'MJ → Scènes : choisir l’image de la scène (fichier « au MJ ») et le titre montré à la table',
+      'Lancer la session, commencer la scène : l’écran de table la montre en plein écran (caméra lente, titre sur un voile calculé)',
+      'Les téléphones des joueurs montrent « Scène en cours » ; Régie → « Revenir à la carte » la retire de l’écran',
+    ],
+    attendu: 'Seulement la scène en cours, pendant la session ; jamais le titre ni les notes du plan ; l’image n’est servie aux membres '
+      + 'que tant qu’elle est montrée (404 sinon), le fichier reste réservé aux MJ ; joueur ou invité : 403 sur le geste de la régie ; '
+      + 'image d’un autre joueur, son, PDF, image d’origine d’une carte sous brouillard : 400 bad_image ; animations réduites : image fixe et fondu',
+    elements: [
+      'route:GET /campaigns/:cid/regie/scene',
+      'route:GET /campaigns/:cid/regie/scene/image',
+      'route:POST /campaigns/:cid/regie',
+      'ecran:tv',
+      'aide:scene-illustree',
+    ],
+    verifie_par: [
+      'QA4',
+      'QA5',
+      'unit:test/server/immersion-scenes.test.js',
+      'unit:test/shared/immersion.test.js',
+      'e2e:test_immersion_scenes.py',
+    ],
+  },
+  {
+    id: 'soiree.immersion-joueur',
+    titre: { fr: 'Mode immersion du joueur : scène en cours, mon tour, fiche réduite et demandes de jet, plein écran sans menus' },
+    acteur: 'joueur',
+    etapes: [
+      'Mode Soirée → Immersion : plein écran, écran allumé, mode nuit',
+      'Le MJ demande un jet : la demande arrive en tête ; à mon tour, les pastilles (déplacement, action, action bonus, réaction) et « Fin de mon tour »',
+      'Sortir (bouton, Échap, poignée glissée vers le bas)',
+    ],
+    attendu: 'Rien de plus que ce que le joueur voit déjà (mêmes routes, mêmes droits) ; réglages « Immersion » du compte respectés, '
+      + 'animations réduites du système toujours appliquées',
+    elements: [
+      'ecran:immersion',
+      'aide:immersion',
+    ],
+    verifie_par: [
+      'unit:test/server/immersion-scenes.test.js',
+      'e2e:test_immersion_scenes.py',
+    ],
+  },
 ];

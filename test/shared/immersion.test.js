@@ -98,7 +98,7 @@ test('documents en grand : forme selon le type, l’image et la longueur ; lettr
   for (const pt of clipDechire('x', { cotes: '' }).slice(8, -1).split(', ')) assert.ok(pt.split(' ').some((v) => v === '0%' || v === '100%'), pt);
   const p = pose('doc1');
   assert.deepEqual(p, pose('doc1'));
-  assert.ok(Math.abs(p.rot) <= 2.2 && Math.abs(p.x) <= 12 && p.y <= -8 && p.y >= -24);
+  assert.ok(Math.abs(p.rot) <= 1.4 && Math.abs(p.x) <= 12 && p.y <= -8 && p.y >= -24);
   assert.equal(sceneCle({ plan: 'p', id: 's', at: 't' }), 'p:s:t');
   assert.equal(sceneCle(null), '');
 });

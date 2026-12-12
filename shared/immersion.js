@@ -168,7 +168,7 @@ export function clipDechire(seed, { cotes = 'tb', amp = 1.2, k = 18 } = {}) {
  */
 export function pose(seed) {
   const r = alea(`pose:${seed}`);
-  return { rot: r2((r() * 2 - 1) * 2.2), x: Math.round((r() * 2 - 1) * 12), y: Math.round(-8 - r() * 16) };
+  return { rot: r2((r() * 2 - 1) * 1.4), x: Math.round((r() * 2 - 1) * 12), y: Math.round(-8 - r() * 16) };
 }
 /** Clé d'une scène montrée (change à chaque nouvelle montée à l'écran). @param {any} s */
 export const sceneCle = (s) => (s && s.plan && s.id ? `${s.plan}:${s.id}:${s.at || ''}` : '');

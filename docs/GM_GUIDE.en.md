@@ -615,6 +615,18 @@ In the **Table screen** panel, **Dice on the table screen** part:
 - **Ambience settings**: in the **Ambient sound** screen, each ambience has **Starts on its own** (no, when the session opens, when combat starts) and each background track the **“Tension” layer** box; in the **Scenes** screen, each scene has its **Scene ambience**.
 - **Nothing on players' phones by default**: phones stay silent (the app's sound stays off until the player turns it on in their settings); only the table screen plays the ambience and its stings.
 
+### Illustrated scene and documents shown large
+<!-- aide: scene-illustree -->
+
+(4.0) A scene of your plan can have an image: when it starts, the table screen shows it full screen, with a slow camera move, and the title you chose for the table at the bottom of the image.
+
+- **Prepare**: in **GM → Scenes**, a scene's editor has **Scene image** (**Choose an image**: PNG, JPEG, WebP, GIF or AVIF; the file stays GM-only, players only see it once the scene is shown) and **Title shown to the table** (80 characters; empty: the name of the scene's place if it is published, or nothing). Your scene title and your notes never leave. Without an image, the portrait of the scene's published place is used.
+- **At the table**: when the scene starts in your plan, it shows on its own (**Show the scene as soon as it starts**, checked by default, in the **Illustrated scene** block of the **Control room** panel). Otherwise, **Show the scene** (only the plan's current scene). **Back to the map** removes it from the screen: it stays the **Current scene** on the players' phones. From one scene to the next, the previous image fades out; a next scene without an image leaves the screen to the map. A map shown, a fight that starts or an entry revealed after it go in front; the scene comes back when they leave. Ending the session clears it.
+- **Readable from three metres**: the title sits at the bottom of the image, in the screen's appearance fonts; a dark veil, computed from the image itself, guarantees its contrast (AA).
+- **Documents shown large**: a handout, a place or an NPC revealed (or shown from the control room) arrives on screen like an object laid on the table, in the material of the screen's appearance: sheet, parchment, pinned map, framed portrait. A long handout carries a wax seal that breaks **only once**, the first time it opens on that screen; a handout revealed in pieces shows the pieces received and the place of the missing ones. The text stays real text: readable from afar, by a screen reader, and selectable.
+- **Motion on the screen** (**Illustrated scene** block): uncheck it for still images and documents that appear without settling in. Reduced motion on the screen's device always turns these moves off (still image, simple fade).
+- Players follow the scene on their phone (**Current scene** card and **immersion mode**, see the player guide).
+
 ### Music: Spotify and YouTube (4.0)
 <!-- aide: musique settings/musique -->
 

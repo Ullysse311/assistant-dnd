@@ -341,6 +341,17 @@ When you roll in the app, a small card shows your dice tumbling, then the total,
 
 (3.0) When the GM starts the session, your screen shows “Previously…”: the published summary of the previous session, scrolling, then the starting point when the first scene begins. Tap the screen, **Skip** or **Esc** to dismiss it; it does not come back on this device. When a fight starts, the edges of the screen darken, a metal frame appears, the screen pulses twice and the initiative order arrives row by row; everything goes back to normal when the fight ends. With reduced motion (device settings or **Settings → Appearance**), nothing scrolls or pulses: the text appears at once and the switch is a simple fade. Your phone stays silent until you turn on the app's sound; it then plays a short chord when your character gains a level. On the table screen, the GM can also make an NPC speak, show a timer or black the screen out: nothing hidden or private ever appears there.
 
+### Current scene and immersion mode
+<!-- aide: immersion -->
+
+(4.0) When the GM shows an illustrated scene on the table screen, game night mode shows the **Current scene** card: its image and the title the GM chose for the table (an **On screen** pill while it is there). Nothing from the GM's plan shows up: neither their notes nor their scene title.
+
+- **Immersion** (header of game night mode, or the scene card): your phone goes full screen, with no menus, and stays on; the page switches to night so it doesn't dazzle the table (**Day** brings it back, on this device). From top to bottom: the GM's roll requests, your turn when it's yours, the current scene, then your short sheet: HP (**Damage**, **Heal**, **Temp HP**), conditions, concentration, spell slots and daily resources.
+- **Your turn**: four pills, **Movement** (with your speed), **Action**, **Bonus Action** and **Reaction**. Tap the one you use: it goes dark; whatever is still lit is what you have left. **End my turn** passes the hand. Outside your turn, your **Reaction** remains, with who is acting and your place in the order.
+- **Exit**: the **Exit** button, **Esc**, or swipe the handle at the top down.
+- **Settings → Appearance → Immersion**: **Camera moves on scenes** (the image drifts slowly) and **Animated document entrances** (a document settles in, a seal breaks), on your screens. With reduced motion (here or on the device), everything stays still.
+- You see nothing more than elsewhere: same rights and same actions as in your space and game night mode.
+
 ### Your 3D dice, your critical signature and the slow motion of the night
 
 - **3D dice** (3.0, **Settings → Dice look → Roll the dice in 3D**, on by default): your dice roll in 3D, bounce on the table and land on the result drawn by the server; the same die rolls, identically, for everyone and on the table screen. The result card waits for the dice to land. Without WebGL 2, on a device the app measured as too slow (**Try 3D again** gives it another chance) or with reduced motion, the drawn dice replace them: the dice look settings tell you why. Your real dice never roll on screen: they are already on the table.

@@ -1,0 +1,108 @@
+/* Mode immersion du joueur et « Scène en cours » des téléphones (4.0, lot E, chantier immersion-scenes ;
+   views/immersion.js, views/_scene-joueur.js). Téléphone d'abord (390 px), une colonne posée au centre au-delà.
+   Jetons du système 4.0 seulement (aucune couleur, taille ou ombre en dur) : la page suit l'apparence du membre ; le mode
+   immersion la passe en nuit (core/theme.js setPreview), « Jour » la rend. Cibles d’au moins --h-ctrl-l (44 px), chiffres en
+   --police-chiffres. Seuls transform et opacity s'animent ; animations réduites : rien ne bouge. */
+
+/* ------------------------------------------------------------ carte « Scène en cours » (mode Soirée) */
+.card.scn-j { padding: 0; overflow: hidden; display: grid; }
+.scn-j-cadre { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: var(--surface-3); }
+.scn-j-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.scn-j-txt { display: grid; gap: var(--esp-2); padding: var(--esp-3) var(--esp-4) var(--esp-4); }
+.scn-j-kicker { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--esp-2); color: var(--texte-2);
+  font-size: var(--t-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.scn-j-kicker .ic { width: 1.1em; height: 1.1em; color: var(--marque); }
+.scn-j-tv { text-transform: none; letter-spacing: 0; }
+.scn-j-titre { margin: 0; font-family: var(--police-titre); font-weight: var(--titre-graisse); letter-spacing: var(--titre-approche);
+  font-size: var(--t-xl); line-height: 1.15; overflow-wrap: anywhere; }
+.scn-j-txt > .btn { justify-self: start; }
+
+/* ------------------------------------------------------------ mode immersion : la page entière */
+#view:has(> .view-immersion) { padding: 0; }
+.view-immersion { max-width: none; }
+.imm { --imm-large: 34rem; min-height: 100dvh; width: 100%; max-width: var(--imm-large); margin-inline: auto; display: flex; flex-direction: column;
+  gap: var(--esp-4); padding: 0 max(var(--esp-4), env(safe-area-inset-right)) max(var(--esp-6), env(safe-area-inset-bottom)) max(var(--esp-4), env(safe-area-inset-left));
+  background: var(--fond); color: var(--texte); }
+.imm-muted { color: var(--texte-2); margin: 0; }
+
+/* barre du haut : poignée (glisser vers le bas pour sortir), titre, Jour/Nuit, Sortir */
+.imm-barre { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--esp-1) var(--esp-3);
+  margin-inline: calc(-1 * max(var(--esp-4), env(safe-area-inset-left))); padding: env(safe-area-inset-top) max(var(--esp-4), env(safe-area-inset-right)) var(--esp-2) max(var(--esp-4), env(safe-area-inset-left));
+  background: var(--fond); border-bottom: 1px solid var(--bord); }
+.imm-poignee { grid-column: 1 / -1; justify-self: center; display: grid; place-items: center; width: 6rem; min-height: var(--h-ctrl-l); touch-action: none; cursor: grab; }
+.imm-poignee > span { width: 2.75rem; height: .3rem; border-radius: var(--r-pilule); background: var(--bord-fort); }
+.imm-barre-l { min-width: 0; }
+.imm-h1 { margin: 0; font-family: var(--police-titre); font-weight: var(--titre-graisse); letter-spacing: var(--titre-approche); font-size: var(--t-l); line-height: 1.2; }
+.imm-ses { margin: 0; color: var(--texte-2); font-size: var(--t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.imm-barre-b { display: flex; gap: var(--esp-2); }
+.imm-barre-b .btn { min-height: var(--h-ctrl-l); }
+
+.imm-h2 { margin: 0; font-family: var(--police-titre); font-weight: var(--titre-graisse); letter-spacing: var(--titre-approche); font-size: var(--t-xl); line-height: 1.15; overflow-wrap: anywhere; }
+.imm-h3 { margin: 0; color: var(--texte-2); font-size: var(--t-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.imm-kicker { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: var(--esp-2); color: var(--texte-2);
+  font-size: var(--t-s); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.imm-kicker .ic { width: 1.1em; height: 1.1em; color: var(--marque); }
+.imm-kicker .pill { text-transform: none; letter-spacing: 0; }
+
+/* demandes de jet du MJ : le bandeau commun, en tête */
+.imm-demandes { display: grid; gap: var(--esp-2); }
+
+/* ------------------------------------------------------------ mon tour */
+.imm-tour { display: grid; gap: var(--esp-3); padding: var(--esp-4); border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--bord); }
+.imm-tour.imm-mien { border-color: var(--marque); box-shadow: var(--elev-2); }
+.imm-tour-h { margin: 0; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--esp-2); font-size: var(--t-l); }
+.imm-tour-h b { font-family: var(--police-titre); font-weight: var(--titre-graisse); letter-spacing: var(--titre-approche); }
+.imm-mien .imm-tour-h b { font-size: var(--t-2xl); color: var(--marque-texte); }
+.imm-reste { font-size: var(--t-s); }
+.imm-pastilles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-2); }
+.imm-pastilles.seule { grid-template-columns: minmax(0, 1fr); }
+.imm-pastille { display: grid; gap: var(--esp-1); align-content: start; text-align: start; min-height: 4.5rem; padding: var(--esp-3); border-radius: var(--r-2);
+  border: 2px solid var(--action); background: var(--action-doux); color: var(--texte); font: inherit; cursor: pointer;
+  transition: background-color var(--dur-2) var(--courbe), border-color var(--dur-2) var(--courbe); }
+.imm-pastille:hover:not(:disabled) { background: var(--action-doux-2); }
+.imm-p-nom { font-weight: 700; font-size: var(--t-m); line-height: 1.2; }
+.imm-p-detail { font-family: var(--police-chiffres); font-size: var(--t-l); line-height: 1; }
+.imm-p-etat { display: flex; align-items: center; gap: var(--esp-1); color: var(--action-texte); font-size: var(--t-s); font-weight: 600; }
+.imm-p-etat .ic { width: 1em; height: 1em; }
+/* pris : la pastille s'éteint (fond neutre, coche) ; le texte reste lisible (pas de rature) */
+.imm-pastille.pris { border-color: var(--bord-fort); border-style: dashed; background: var(--surface-2); color: var(--texte-2); }
+.imm-pastille.pris .imm-p-etat { color: var(--texte-2); }
+.imm-pastille:disabled { cursor: default; }
+.imm-fin { width: 100%; min-height: 3.25rem; justify-content: center; }
+
+/* ------------------------------------------------------------ scène en cours */
+.imm-scene { display: grid; overflow: hidden; border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--bord); }
+.imm-scene-cadre { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--surface-3); }
+.imm-scene-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+.imm-scene-txt { display: grid; gap: var(--esp-2); padding: var(--esp-3) var(--esp-4) var(--esp-4); }
+.imm-scene-t { margin: 0; font-family: var(--police-titre); font-weight: var(--titre-graisse); letter-spacing: var(--titre-approche);
+  font-size: var(--t-2xl); line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
+.imm-scene-vide { gap: var(--esp-2); padding: var(--esp-4); }
+.imm-scene-vide .imm-scene-t { font-size: var(--t-xl); }
+
+/* ------------------------------------------------------------ fiche réduite */
+.imm-fiche { display: grid; gap: var(--esp-4); padding: var(--esp-4); border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--bord); }
+.imm-pv { display: grid; gap: var(--esp-2); }
+.imm-pv-l { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--esp-2); }
+.imm-pv-n { font-family: var(--police-chiffres); font-size: var(--t-4xl); line-height: 1; color: var(--texte); }
+.imm-pv-m { color: var(--texte-2); font-size: var(--t-m); }
+.imm-pv-m b { color: var(--texte); }
+.imm-pv .bar { height: .75rem; }
+.imm-pv-b { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-2); }
+.imm-pv-b .btn[data-k="temp"] { grid-column: 1 / -1; }
+.imm-pv-b .btn { min-height: var(--h-ctrl-l); justify-content: center; padding-inline: var(--esp-2); }
+.imm-bloc { display: grid; gap: var(--esp-2); }
+.imm-sans { padding: var(--esp-4); border-radius: var(--r-3); background: var(--surface); border: 1px dashed var(--bord-fort); }
+.imm-pied { text-align: center; font-size: var(--t-s); margin-top: auto; padding-top: var(--esp-2); }
+
+/* tablette couchée, PC : deux colonnes (scène à gauche, le reste à droite) */
+@media (min-width: 60rem) {
+  .imm { --imm-large: 64rem; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-content: start; align-items: start; }
+  .imm-barre, .imm-demandes, .imm-pied { grid-column: 1 / -1; }
+  .imm-scene { grid-column: 1; grid-row: span 3; }
+  .imm-tour, .imm-fiche, .imm-sans { grid-column: 2; }
+}
+
+/* animations réduites : aucun fondu de couleur sur les pastilles */
+html[data-motion="reduced"] .imm-pastille, html[data-motion="none"] .imm-pastille { transition: none; }
+@media (prefers-reduced-motion: reduce) { .imm-pastille { transition: none; } }

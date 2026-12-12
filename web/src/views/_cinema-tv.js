@@ -15,6 +15,7 @@
    Rien de ce que l'écran ne reçoit déjà n'est montré ici : le serveur a déjà retiré le caché (services/display.js). */
 import { tvReduce, momentsBetween, gateMoment, timerLeft, fmtTimer, prologueMs, chooseShot, frameAround, camTransform } from '../../../shared/cinema.js';
 import { distinctionText } from '../../../shared/recap.js';
+import { DOC_TYPES } from '../../../shared/immersion.js';
 import { motionLevel } from '../core/theme.js';
 import { esc } from '../core/util.js';
 import { t, th } from '../core/i18n.js';
@@ -89,7 +90,10 @@ export function cinemaSync(key, s, { dice = null, lang = 'fr', preview = false }
   npcSync(s.regie?.npc || null);
   diceSync(dice, !prev);
   if (!prev) return; // écran rouvert : rien ne rejoue
-  for (const m of momentsBetween(prev, next)) if (m.kind !== 'npc') enqueue(m, s);
+  // 4.0 (immersion-scenes) : hors combat, un document, un lieu ou un PNJ montré fait sa propre entrée
+  // (views/_document-grand.js) : pas de parchemin par-dessus ; une carte révélée, ou une fiche en combat, garde le sien
+  const enGrand = !s.combat && DOC_TYPES.includes(s.revealed?.type);
+  for (const m of momentsBetween(prev, next)) if (m.kind !== 'npc' && !(m.kind === 'reveal' && enGrand)) enqueue(m, s);
   // lieu de départ connu après coup (première scène commencée pendant l'ouverture) : il suit le prologue
   if (next.place && next.place !== prev.place && next.opening === prev.opening) {
     const op = S.cur?.m.kind === 'opening' ? S.cur : null;

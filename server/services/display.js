@@ -24,6 +24,7 @@ import { imageOf as visuelImage } from './visuels.js'; // 4.0 (finitions-b) : vi
 import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 import { lumiereDuMonde } from '../../shared/lumiere.js';
 import { pourEcran as morceauxPourEcran } from './morceaux.js';
+import { immersionDe } from '../../shared/immersion.js'; // 4.0 (immersion-scenes)
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -282,6 +283,8 @@ function stateOf(ctx, row, assetUrl) {
     invite: inviteForDisplay(ctx, actor.campaignId),
     // 3.1 (lot 6, VP12) : lumière et météo du monde (heure de jeu, temps du jour : réglages publics de la campagne)
     monde: lumiereDuMonde(parseJson(row.campaign_settings)),
+    // 4.0 (immersion-scenes) : mouvements permis à l'écran par la campagne (scène, document qui se pose)
+    immersion: { mouvement: immersionDe(parseJson(row.campaign_settings)).tvMouvement },
     at: now(),
   };
 }

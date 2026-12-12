@@ -1,0 +1,10 @@
+/* Éditeur d'une scène du plan : « Image de la scène » (4.0, lot E, chantier immersion-scenes ;
+   views/_scene-illustration.js). Vignette au format de l'écran de table (16/9), bouton d'envoi, retrait. */
+.scn-ill-row { align-items: center; gap: var(--esp-2); }
+.scn-ill-vig { flex: 0 0 auto; display: grid; place-items: center; width: 8rem; aspect-ratio: 16 / 9; overflow: hidden;
+  border-radius: var(--r-2); background: var(--surface-3); border: 1px solid var(--bord); color: var(--texte-3); }
+.scn-ill-vig img { width: 100%; height: 100%; object-fit: cover; }
+.scn-ill-vig .ic { width: 1.5rem; height: 1.5rem; }
+.scn-ill-vide { border-style: dashed; }
+/* libellé du champ (pas un <label> : il nomme un groupe de boutons) au même poids que les autres libellés */
+.scn-ill > .lbl { font-weight: 700; font-size: var(--t-s); }

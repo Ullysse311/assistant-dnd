@@ -1,0 +1,12 @@
+/* Mouvement de caméra lent sur une image de scène (4.0, lot E, chantier immersion-scenes) : écran de table
+   (views/_scene-tv.js) et « Scène en cours » des téléphones (views/_scene-joueur.js). Trajet tiré de la clé de la scène
+   (shared/immersion.js kenBurns : --kb-*), aller-retour très lent ; seul transform s'anime. Animations réduites (appli ou
+   appareil) : image fixe. Le code ne pose .scn-kb que si les réglages le permettent (mouvementsPermis) ; ces règles
+   tiennent même si l'appareil change d'avis entre deux rendus. */
+.scn-kb { animation: scn-kb var(--kb-ms) ease-in-out infinite alternate; will-change: transform; }
+@keyframes scn-kb {
+  from { transform: translate(var(--kb-x0), var(--kb-y0)) scale(var(--kb-s0)); }
+  to { transform: translate(var(--kb-x1), var(--kb-y1)) scale(var(--kb-s1)); }
+}
+html[data-motion="reduced"] .scn-kb, html[data-motion="none"] .scn-kb { animation: none; transform: none; will-change: auto; }
+@media (prefers-reduced-motion: reduce) { .scn-kb { animation: none; transform: none; will-change: auto; } }

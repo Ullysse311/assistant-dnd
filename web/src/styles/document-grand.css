@@ -1,0 +1,139 @@
+/* Écran de table : document montré en grand (4.0, lot E, chantier immersion-scenes ; views/_document-grand.js).
+   Matière du document par les jetons de l'apparence : chaque apparence ne pose que des variables --doc-* (plus bas), le
+   dessin est le même partout. Papier, bords déchirés (clip-path calculé, reproductible), sceau de cire en deux moitiés,
+   cadre d'un portrait ou d'une vue. Le texte est du vrai texte, à l'échelle de l'écran (--tv-fs : lisible à 3 m).
+   Entrée : le document se pose (transform et opacity seulement), le sceau se brise une fois ; animations réduites :
+   simple fondu, sceau déjà brisé ; « aucune » : rien ne bouge. */
+:root, [data-apparence] {
+  --doc-papier: color-mix(in oklab, var(--surface) 78%, var(--avert-doux));
+  --doc-papier-bord: color-mix(in oklab, var(--doc-papier) 82%, var(--avert));
+  --doc-encre: var(--texte);
+  --doc-encre-2: var(--texte-2);
+  --doc-filet: var(--bord-2);
+  --doc-cadre: var(--avert-plein);
+  --doc-cire: var(--cire);
+  --doc-cire-reflet: color-mix(in oklab, var(--cire) 60%, var(--sur-marque));
+  --doc-cire-creux: color-mix(in oklab, var(--cire) 68%, var(--texte));
+  --doc-ombre: color-mix(in oklab, var(--texte) 34%, transparent);
+  --doc-police: var(--police-texte);
+  --doc-titre-police: var(--police-titre);
+  --doc-rayon: var(--r-1);
+  --doc-scotch: transparent;
+  --doc-clou: var(--bord-fort);
+}
+/* topo d'altitude : relevé précis, balisage rouge */
+[data-apparence="topo"] { --doc-papier: color-mix(in oklab, var(--surface) 92%, var(--avert-doux)); --doc-cadre: var(--marque); }
+/* taille-douce : papier d'épreuve, cadre au trait d'encre */
+[data-apparence="taille-douce"] { --doc-papier: color-mix(in oklab, var(--fond-2) 85%, var(--avert-doux)); --doc-cadre: var(--texte); --doc-filet: var(--texte-3); }
+/* codex : vélin, cadre doré */
+[data-apparence="codex"] { --doc-papier: color-mix(in oklab, var(--fond-2) 66%, var(--avert-doux)); --doc-cadre: var(--or-enluminure, var(--avert-plein)); }
+/* l'enseigne : parchemin d'auberge, plaque de laiton */
+[data-apparence="enseigne"] { --doc-papier: color-mix(in oklab, var(--surface) 70%, var(--avert-doux)); --doc-cadre: var(--avert-plein); --doc-clou: var(--avert-plein); }
+/* carnet de rôdeur : papier aquarelle, fiches scotchées */
+[data-apparence="carnet"] { --doc-papier: color-mix(in oklab, var(--surface) 88%, var(--succes-doux)); --doc-cadre: var(--succes); --doc-scotch: color-mix(in oklab, var(--avert-doux) 72%, transparent); }
+
+/* ------------------------------------------------------------ la table où le document se pose */
+.dg-zone { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+/* le document est posé sur la table de l'écran, pas dans un cadre : pas de fond ni de bord de panneau, rien de rogné */
+.tv-panel.dg-zone { background: none; border-color: transparent; box-shadow: none; overflow: visible; padding-top: 0; }
+.dg-table { display: grid; place-items: center; padding: 1.2vw 1vw 2vw; min-height: 0; }
+.dg-doc { position: relative; max-width: min(100%, 46em); width: 100%; transform: translate(var(--dg-x), 0) rotate(var(--dg-rot));
+  filter: drop-shadow(0 .5em .9em var(--doc-ombre)); }
+.dg-feuille { position: relative; background: var(--doc-papier); color: var(--doc-encre); font-family: var(--doc-police);
+  padding: 1.6em 2em 1.8em; border-radius: var(--doc-rayon);
+  box-shadow: inset 0 0 2.4em var(--doc-papier-bord); }
+.dg-titre { margin: 0 0 .5em; font-family: var(--doc-titre-police); font-weight: var(--titre-graisse, 700); font-size: 1.7em; line-height: 1.1;
+  color: var(--doc-encre); text-wrap: balance; overflow-wrap: anywhere; }
+.dg-texte { color: var(--doc-encre); line-height: 1.45; }
+.dg-texte p { margin: 0 0 .6em; }
+.dg-texte.dg-court { font-size: 1.3em; }
+.dg-texte.dg-moyen { font-size: 1.08em; }
+.dg-texte.dg-long { font-size: .92em; }
+@media (min-width: 1400px) { .dg-lettre .dg-texte.dg-long { column-count: 2; column-gap: 2em; column-rule: 1px solid var(--doc-filet); } }
+.dg-note { margin: -.3em 0 .6em; color: var(--doc-encre-2); font-size: .8em; letter-spacing: .06em; text-transform: uppercase; }
+.dg-img { display: block; width: 100%; height: auto; max-height: 44vh; object-fit: contain; }
+
+/* lettre : un peu plus étroite, sceau en bas à droite */
+.dg-doc.dg-lettre { max-width: min(100%, 40em); }
+.dg-vignette { float: right; width: 30%; margin: 0 0 .6em 1em; border: .12em solid var(--doc-cadre); }
+.dg-sceau { position: absolute; right: 7%; bottom: -1.2em; width: 3.6em; height: 3.6em; z-index: 1; }
+.dg-sceau svg { width: 100%; height: 100%; overflow: visible; }
+.dg-cire { fill: var(--doc-cire); stroke: var(--doc-cire-creux); stroke-width: 2; }
+.dg-empreinte { fill: none; stroke: var(--doc-cire-reflet); stroke-width: 5; stroke-linecap: round; }
+.dg-faille { fill: none; stroke: var(--doc-cire-creux); stroke-width: 1.5; opacity: 0; }
+.dg-sceau-g, .dg-sceau-d { transform-box: fill-box; transform-origin: 50% 100%; }
+/* sceau brisé : les deux moitiés s'écartent un peu (état posé sans animation) */
+.dg-brise .dg-sceau-g { transform: translate(-5%, 3%) rotate(-9deg); }
+.dg-brise .dg-sceau-d { transform: translate(5%, 4%) rotate(8deg); }
+/* première ouverture : le sceau entier se fend puis ses moitiés s'écartent */
+.dg-brise-joue .dg-sceau-g { animation: dg-brise-g 900ms var(--courbe-sortie) 900ms both; }
+.dg-brise-joue .dg-sceau-d { animation: dg-brise-d 900ms var(--courbe-sortie) 900ms both; }
+.dg-brise-joue .dg-faille { animation: dg-faille 700ms linear 700ms both; }
+@keyframes dg-brise-g { from { transform: none; } 30% { transform: translate(-1%, 0) rotate(-1deg); } to { transform: translate(-5%, 3%) rotate(-9deg); } }
+@keyframes dg-brise-d { from { transform: none; } 30% { transform: translate(1%, 0) rotate(1deg); } to { transform: translate(5%, 4%) rotate(8deg); } }
+@keyframes dg-faille { 0% { opacity: 0; } 40% { opacity: 1; } 100% { opacity: 0; } }
+
+/* lettre en morceaux : chaque morceau, déchiré en haut et en bas, rejoint les autres ; un manque reste en pointillés */
+.dg-morceaux { list-style: none; margin: 0; padding: 0; display: grid; gap: .15em; }
+.dg-morceau { background: var(--doc-papier); padding: .7em 1.2em; box-shadow: inset 0 0 1.6em var(--doc-papier-bord); }
+.dg-morceau .prose p { margin: 0; }
+.dg-morceaux.dg-court .dg-morceau { font-size: 1.25em; }
+.dg-morceaux.dg-long .dg-morceau { font-size: .95em; }
+.dg-morceau.dg-manque { background: none; box-shadow: none; border: .1em dashed var(--doc-filet); color: var(--doc-encre-2); text-align: center; font-size: .8em; padding: .5em; }
+.dg-morceau.dg-rejoint { animation: dg-rejoint 1100ms var(--courbe-sortie) 300ms both; }
+@keyframes dg-rejoint { from { opacity: 0; transform: translate(-1.6em, -.6em) rotate(-3deg); } 70% { opacity: 1; transform: translate(.1em, 0) rotate(.3deg); } to { opacity: 1; transform: none; } }
+
+/* carte au trésor : l'image sur le papier, cartouche du titre en bas */
+.dg-doc.dg-carte { max-width: min(100%, 52em); }
+.dg-carte .dg-feuille { padding: 1.2em; }
+.dg-carte .dg-img { border: .12em solid var(--doc-cadre); max-height: 50vh; }
+.dg-cartouche { margin: .5em auto 0; width: fit-content; max-width: 90%; padding: .2em .9em; text-align: center; font-size: 1.4em;
+  border-top: .1em solid var(--doc-cadre); border-bottom: .1em solid var(--doc-cadre); }
+.dg-legende { margin: .3em 0 0; text-align: center; color: var(--doc-encre-2); font-size: 1em; }
+
+/* affiche (avis de recherche) : titre en manchette, image encadrée, clous en haut */
+.dg-doc.dg-affiche { max-width: min(100%, 30em); }
+.dg-manchette { text-align: center; text-transform: uppercase; letter-spacing: .06em; font-size: 2em; border-bottom: .12em solid var(--doc-cadre); padding-bottom: .2em; }
+.dg-affiche .dg-cadre { border: .14em solid var(--doc-cadre); margin: 0 auto .7em; }
+.dg-affiche .dg-img { max-height: 40vh; }
+.dg-affiche .dg-texte { text-align: center; }
+.dg-doc.dg-affiche::before, .dg-doc.dg-affiche::after { content: ""; position: absolute; top: .7em; width: .55em; height: .55em; border-radius: var(--r-plein); background: var(--doc-clou); z-index: 1; }
+.dg-doc.dg-affiche::before { left: 1em; }
+.dg-doc.dg-affiche::after { right: 1em; }
+
+/* portrait d'un PNJ : cadre, plaque du nom ; le texte à côté sur grand écran */
+.dg-doc.dg-portrait { max-width: min(100%, 50em); }
+.dg-doc.dg-vue { max-width: min(100%, 52em); }
+.dg-portrait .dg-feuille, .dg-vue .dg-feuille { display: grid; gap: 1.2em; align-items: start; }
+@media (min-width: 1000px) { .dg-portrait .dg-feuille { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); } }
+.dg-portrait figure, .dg-vue figure { margin: 0; display: grid; gap: .5em; justify-items: center; }
+.dg-portrait .dg-cadre { border: .3em solid var(--doc-cadre); padding: .25em; background: var(--doc-papier-bord); }
+.dg-portrait .dg-img { max-height: 44vh; width: auto; max-width: 100%; }
+.dg-plaque { font-family: var(--doc-titre-police); font-weight: var(--titre-graisse, 700); font-size: 1.5em; text-align: center; padding: .1em .8em;
+  border: .08em solid var(--doc-cadre); border-radius: var(--doc-rayon); }
+.dg-vue .dg-cadre { border: .16em solid var(--doc-cadre); }
+.dg-vue .dg-img { max-height: 40vh; object-fit: cover; }
+.dg-vue .dg-texte { text-align: center; }
+.dg-vue figcaption.dg-titre { margin: 0; text-align: center; }
+
+/* carnet : un ruban adhésif en haut des fiches (transparent dans les autres apparences) */
+.dg-doc.dg-carte .dg-feuille::before, .dg-doc.dg-vue .dg-feuille::before, .dg-doc.dg-portrait .dg-feuille::before {
+  content: ""; position: absolute; top: -.4em; left: 50%; width: 5em; height: 1.2em; transform: translateX(-50%) rotate(-2deg); background: var(--doc-scotch); pointer-events: none; }
+
+/* ------------------------------------------------------------ entrée */
+.dg-doc.dg-entre { animation: dg-pose 1100ms var(--courbe-sortie) both; }
+.dg-doc.dg-fondu { animation: dg-fondu 500ms ease-out both; }
+@keyframes dg-pose {
+  from { opacity: 0; transform: translate(var(--dg-x), calc(var(--dg-y) * 4)) rotate(calc(var(--dg-rot) - 4deg)) scale(1.04); }
+  60% { opacity: 1; transform: translate(var(--dg-x), calc(var(--dg-y) * -.2)) rotate(calc(var(--dg-rot) + .4deg)) scale(1); }
+  to { opacity: 1; transform: translate(var(--dg-x), 0) rotate(var(--dg-rot)); }
+}
+@keyframes dg-fondu { from { opacity: 0; } to { opacity: 1; } }
+html[data-motion="reduced"] .dg-doc.dg-entre { animation-name: dg-fondu; animation-duration: 500ms; }
+html[data-motion="reduced"] .dg-brise-joue .dg-sceau-g, html[data-motion="reduced"] .dg-brise-joue .dg-sceau-d, html[data-motion="reduced"] .dg-brise-joue .dg-faille,
+html[data-motion="reduced"] .dg-morceau.dg-rejoint { animation: none; }
+html[data-motion="none"] .dg-doc.dg-entre, html[data-motion="none"] .dg-doc.dg-fondu, html[data-motion="none"] .dg-brise-joue *, html[data-motion="none"] .dg-morceau.dg-rejoint { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dg-doc.dg-entre { animation-name: dg-fondu; animation-duration: 500ms; }
+  .dg-brise-joue .dg-sceau-g, .dg-brise-joue .dg-sceau-d, .dg-brise-joue .dg-faille, .dg-morceau.dg-rejoint { animation: none; }
+}

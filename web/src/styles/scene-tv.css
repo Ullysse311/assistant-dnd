@@ -1,0 +1,48 @@
+/* Écran de table : scène illustrée plein écran (4.0, lot E, chantier immersion-scenes ; views/_scene-tv.js).
+   Le bloc porte l'apparence de l'écran en mode nuit (data-apparence + data-mode="nuit") : le titre prend --texte de nuit
+   et le voile --fond de nuit, quelle que soit l'apparence. L'opacité du voile (--scn-voile-a) est CALCULÉE par le
+   navigateur sur l'image (shared/immersion.js voileRequis : contraste AA du titre garanti). Tailles en multiples de
+   --tv-fs (lisible à 3 m, la miniature de la régie est le même écran réduit). Seuls transform et opacity s'animent ;
+   animations réduites : image fixe, simple fondu (--scn-fondu, un fondu d'opacité n'est pas un mouvement) ; « aucune » :
+   rien ne s'anime. */
+.tv.tv-scene { min-height: 100vh; }
+.scn-tv { --scn-fondu: 900ms; position: fixed; inset: 0; z-index: 40; overflow: hidden; background: var(--fond); color: var(--texte); font-size: var(--tv-fs); }
+.scn-tv-plans { position: absolute; inset: 0; }
+.scn-tv-plan { position: absolute; inset: 0; overflow: hidden; }
+.scn-tv-plan.scn-sort { z-index: 0; }
+.scn-tv-plan.scn-entre { z-index: 1; animation: scn-fondu var(--scn-fondu) var(--courbe-sortie) both; }
+.scn-tv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+/* mouvement de caméra lent (.scn-kb) : scene-camera.css, commun à l'écran de table et aux téléphones */
+@keyframes scn-fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scn-titre { from { opacity: 0; transform: translateY(.5em); } to { opacity: 1; transform: none; } }
+
+/* voile : plein (opacité calculée) sous toute la zone du titre, puis il s'efface vers le haut de l'image */
+.scn-tv-voile { position: absolute; inset: auto 0 0 0; height: 58%; z-index: 2; pointer-events: none;
+  background: linear-gradient(to top,
+    color-mix(in oklab, var(--fond) calc(var(--scn-voile-a) * 100%), transparent) 0%,
+    color-mix(in oklab, var(--fond) calc(var(--scn-voile-a) * 100%), transparent) 62%,
+    transparent 100%); }
+.scn-tv-bas { position: absolute; z-index: 3; left: 5vw; bottom: 7vh; max-width: 72vw; display: grid; gap: .35em;
+  animation: scn-titre calc(var(--scn-fondu) + 400ms) var(--courbe-sortie) calc(var(--scn-fondu) / 2) both; }
+.scn-tv-kicker { margin: 0; display: flex; align-items: center; gap: .6em; font-family: var(--police-texte); font-weight: 600;
+  font-size: 1em; letter-spacing: .14em; text-transform: uppercase; color: var(--texte); }
+/* filet de la marque de l'apparence (ornement seulement) */
+.scn-tv-kicker::after { content: ""; flex: 0 0 3em; height: .12em; background: var(--marque); border-radius: var(--r-1); }
+.scn-tv-titre { margin: 0; font-family: var(--police-titre); font-weight: var(--titre-graisse, 700); letter-spacing: var(--titre-approche, 0);
+  font-size: calc(var(--tv-fs) * 2.7); line-height: 1.04; color: var(--texte); text-wrap: balance; overflow-wrap: anywhere;
+  text-shadow: 0 .04em .35em color-mix(in oklab, var(--fond) 55%, transparent); }
+/* outils de l'écran (son, nuit, plein écran) : au survol ou au clavier seulement, l'image reste nue */
+.scn-tv-outils { position: absolute; z-index: 4; top: 2vh; right: 2vw; display: flex; gap: var(--esp-2); opacity: 0; transition: opacity var(--dur-3) var(--courbe); }
+.scn-tv:hover .scn-tv-outils, .scn-tv-outils:focus-within { opacity: 1; }
+.scn-tv-outils .tv-tools { display: flex; gap: var(--esp-2); }
+
+/* mouvements coupés par la campagne : image fixe, le titre arrive en fondu */
+.scn-tv.scn-fixe .scn-tv-bas { animation-name: scn-fondu; }
+/* animations réduites (appli ou appareil) : image fixe, simple fondu ; « aucune » : rien ne bouge */
+html[data-motion="reduced"] .scn-tv { --scn-fondu: 500ms; }
+html[data-motion="reduced"] .scn-tv-bas { animation-name: scn-fondu; }
+html[data-motion="none"] .scn-tv-plan.scn-entre, html[data-motion="none"] .scn-tv-bas { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .scn-tv { --scn-fondu: 500ms; }
+  .scn-tv-bas { animation-name: scn-fondu; }
+}

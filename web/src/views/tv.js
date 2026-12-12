@@ -36,6 +36,8 @@ import { pollSummary } from './_sondage-logic.js';
 import { tvAudioKey, tvAudioSync, tvAudioDrop, tvSoundButton, tvSoundAsk, tvAudioActions } from './_ambiance-tv.js'; // 2.9 (M11)
 import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraOf } from './_cinema-tv.js'; // 3.0 (lot 4)
 import { tvMusiqueKey, tvMusiqueSync, tvMusiqueDrop } from './_musique-tv.js'; // 4.0 (musique) : lecteur YouTube
+import { sceneTvHtml } from './_scene-tv.js'; // 4.0 (immersion-scenes) : scène illustrée plein écran
+import { docGrandHtml } from './_document-grand.js'; // 4.0 (immersion-scenes) : document montré en grand
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 import { appliquerLumiere, poserFond, lumiereVue } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
@@ -332,6 +334,9 @@ export default {
     // bilan de la soirée envoyé par le MJ : la page « Bilan de la soirée » prend tout l'écran (jusqu'à ce qu'il la retire
     // ou qu'une nouvelle soirée commence) ; le serveur l'a déjà réduit à ce que voit le groupe, sans les lignes retirées
     if (s.recap) return `<div class="tv tv-recap" data-key="tv">${head}<div class="tv-grid tv-solo rc-tvgrid">${tvRecapHtml(ctx, s.recap)}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;
+    // 4.0 (immersion-scenes) : scène illustrée plein écran (le serveur a déjà choisi ce qui passe devant) ; un sondage ou
+    // la pause du MJ la recouvrent
+    if (s.scene && !s.poll && !s.session?.paused) return sceneTvHtml(ctx, s, { tools });
     const turn = c ? `<section class="tv-panel tv-turn" aria-live="polite"><span class="tv-round">${th('soiree.combat.round', { n: c.round })}</span><p class="tv-big">${c.turn ? th('soir.tv.turnOf', { name: esc(c.turn.name) }) : th(c.started ? 'soiree.combat.waiting' : 'soir.tv.rollInit')}</p>${c.name ? `<p class="tv-muted">${esc(c.name)}</p>` : ''}</section>` : '';
     // guillemets de la langue de l'écran : « … » en français, “…” en anglais (QA MJ-18)
     const quote = s.quote ? `<section class="tv-panel tv-quote" aria-labelledby="tv-q-h"><h2 id="tv-q-h" class="sr">${th('soir.tv.quote')}</h2><blockquote><p>${th('q2.tv.quote', { text: s.quote.text })}</p>${s.quote.author ? `<footer>— ${esc(s.quote.author)}</footer>` : ''}</blockquote></section>` : '';
@@ -341,7 +346,8 @@ export default {
     // sondage éclair (2.8) : il prend la place du document ou de la carte le temps du vote et du résultat
     const poll = pollHtml(ctx, s.poll, keyOf(token));
     const board = poll ? '' : boardHtml(ctx, s.board, c, s);
-    const rev = poll ? '' : board || revealedHtml(ctx, s.revealed);
+    // 4.0 (immersion-scenes) : hors combat, un document, un lieu ou un PNJ montré arrive en grand, posé sur la table
+    const rev = poll ? '' : board || (c ? '' : docGrandHtml(ctx, s.revealed, s)) || revealedHtml(ctx, s.revealed);
     const read = board ? readHtml(ctx, s.board) : '';
     // 3.0 (VP7) : écran d'attente pendant la soirée (rien d'autre à montrer) : carte de région en parallaxe et citation
     const wait = !c && !rev && !poll && !paused && s.session ? waitHtml(ctx, s) : '';
