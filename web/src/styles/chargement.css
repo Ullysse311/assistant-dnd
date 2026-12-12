@@ -1,4 +1,4 @@
 /* 2.7 (chantier T2) : écran chargé à la demande — squelette pendant le chargement, message s'il échoue. */
 .lazy-wait { min-height: 120px; }
-.lazy-fail h1 { font-size: var(--fs-4); margin: 0 0 var(--esp-1); }
+.lazy-fail h1 { font-size: var(--t-20); font-weight: 600; margin: 0 0 var(--s-2); }
 .lazy-fail .row { flex-wrap: wrap; gap: var(--esp-2); }

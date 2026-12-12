@@ -10,16 +10,16 @@
 .umain.umain-d { right: max(16px, env(safe-area-inset-right)); }
 .umain.umain-g { left: max(16px, env(safe-area-inset-left)); flex-direction: row-reverse; }
 .umain.umain-off { opacity: 0; transform: translateY(24px); visibility: hidden; pointer-events: none; transition: transform var(--dur-2) var(--ease), opacity var(--dur-2), visibility 0s var(--dur-2); }
-.umain-fab { width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0; background: var(--brand); color: var(--brand-ink);
-  box-shadow: var(--elev-3); cursor: pointer; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+.umain-fab { width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0; background: var(--accent); color: var(--on-accent);
+  box-shadow: var(--e-3); cursor: pointer; touch-action: manipulation; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   transition: transform var(--dur-1) var(--ease), filter var(--dur-1); }
 .umain-fab .ic { width: 1.75rem; height: 1.75rem; }
-.umain-fab:hover { filter: brightness(1.06); }
-.umain-fab:active { transform: scale(.94); }
-.umain-plus { width: 44px; height: 44px; margin-bottom: var(--esp-2); border-radius: 50%; border: var(--border); display: grid; place-items: center; padding: 0;
-  background: var(--surface); color: var(--ink); box-shadow: var(--elev-2); cursor: pointer; touch-action: manipulation; }
+.umain-fab:hover { background: var(--accent-hover); }
+.umain-fab:active { transform: scale(.97); }
+.umain-plus { width: 44px; height: 44px; margin-bottom: var(--esp-2); border-radius: 50%; border: 0; display: grid; place-items: center; padding: 0;
+  background: var(--surface); color: var(--text); box-shadow: var(--e-2); cursor: pointer; touch-action: manipulation; }
 .umain-plus[hidden] { display: none; }
-.umain-fab:focus-visible, .umain-plus:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.umain-fab:focus-visible, .umain-plus:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* feuille « Autres actions » : grandes cibles, une par ligne */
 dialog.sheet.umain-sheet .sheet-b { display: flex; flex-direction: column; gap: var(--esp-2); }

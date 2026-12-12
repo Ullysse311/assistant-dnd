@@ -1,14 +1,15 @@
 /* Info-bulles et aperçus de règles (views/_peek.js) : liens vers une règle, aperçu au survol, au focus ou à l'appui long,
-   épinglable ; fiche complète à l'appui d'un lien au téléphone. */
+   épinglable ; fiche complète à l'appui d'un lien au téléphone. Charte haut de gamme 4.0 : surface, --r-3, --e-2
+   (épinglé : --e-3), sans bordure ; nom en sans 15/600. */
 .elink.srd, .srdref { color: inherit; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 a.elink.srd { color: var(--brand); }
 a.elink.srd:hover, .srdref:hover { text-decoration-style: solid; }
 button.srdref { display: inline; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: inherit; text-align: inherit; cursor: pointer; }
 .peek { position: fixed; inset: auto; margin: 0; z-index: 1500; width: max-content; max-width: min(360px, calc(100vw - 16px)); max-height: min(60vh, 420px); overflow: auto;
-  padding: var(--esp-3) var(--esp-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font-size: var(--t-s); line-height: 1.4; }
+  padding: var(--s-4) var(--s-4); border: 0; border-radius: var(--r-3); background: var(--surface); color: var(--text); box-shadow: var(--e-2); font-size: var(--t-14); line-height: 1.45; }
 .peek[hidden] { display: none; }
 .peek p { margin: 0 0 var(--esp-1); }
-.peek[role="dialog"] { box-shadow: var(--shadow), 0 0 0 2px var(--brand); }
+.peek[role="dialog"] { box-shadow: var(--e-3); }
 .peek-h { display: flex; align-items: flex-start; gap: var(--esp-1); }
 .peek-h .peek-kind { flex: 1; min-width: 0; padding-top: var(--esp-1); }
 .peek-h .iconbtn { flex: none; margin: -6px -8px 0 0; }
@@ -18,12 +19,12 @@ button.srdref { display: inline; border: 0; background: none; padding: 0; margin
 .peek-fx li { margin: 0 0 var(--esp-1); }
 .peek-f { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); margin-top: var(--esp-2); }
 .peek-f .peek-hint { margin: 0; }
-.peek-kind { font-size: var(--t-xs); letter-spacing: .03em; text-transform: uppercase; color: var(--muted); }
+.peek-kind { font-size: var(--t-12); font-weight: 500; letter-spacing: .02em; color: var(--text-3); }
 .peek-kind .pill { text-transform: none; letter-spacing: 0; }
-.peek-name { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: var(--t-m); }
+.peek-name { font-family: var(--sans); font-weight: 600; font-size: var(--t-15); }
 .peek-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--esp-2); margin: var(--esp-1) 0 var(--esp-2); }
 .peek-kv div { display: contents; }
-.peek-kv dt { color: var(--muted); }
+.peek-kv dt { color: var(--text-3); }
 .peek-kv dd { margin: 0; }
 .peek-text { line-height: 1.45; }
 .peek .peek-hint { margin: 0; }

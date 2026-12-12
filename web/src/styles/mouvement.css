@@ -100,28 +100,28 @@ dialog.sheet.mvt-flung { transition: transform var(--dur-2) var(--mvt-courbe-ent
    (core/motion.js : animation Web au changement), case cochée d'un trait de plume, onglet dont l'indicateur glisse
    comme un liquide (calque .mvt-liquid de core/motion.js), champ qui s'illumine au focus. */
 .btn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-2), filter var(--dur-2), box-shadow var(--mvt-duree-court); }
-.btn:active:not(:disabled) { transform: translateY(1px) scale(.97); transition-duration: var(--dur-1); box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 22%, transparent); }
+.btn:active:not(:disabled) { transform: scale(.97); transition-duration: var(--dur-1); }
 .iconbtn { transition: transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort), background-color var(--dur-1); }
-.iconbtn:active:not(:disabled) { transform: scale(.9); transition-duration: var(--dur-1); }
+.iconbtn:active:not(:disabled) { transform: scale(.94); transition-duration: var(--dur-1); }
 .chip:active { transform: scale(.95); transition-duration: var(--dur-1); }
 .chip { transition: background-color var(--dur-1), border-color var(--dur-1), transform var(--mvt-duree-moyen) var(--mvt-courbe-ressort); }
 
 /* case à cocher : un trait de plume (plein puis délié) qui se trace de gauche à droite */
 .check > input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r-2);
-  border: 2px solid var(--control-line); background: var(--surface); cursor: pointer; transition: background-color var(--mvt-duree-court), border-color var(--mvt-duree-court); }
-.check > input[type="checkbox"]::before { content: ""; width: 16px; height: 16px; background: var(--brand-ink);
+  border: 0; box-shadow: inset 0 0 0 1.5px var(--line-strong); background: var(--surface); cursor: pointer; transition: background-color var(--mvt-duree-court), box-shadow var(--mvt-duree-court); }
+.check > input[type="checkbox"]::before { content: ""; width: 16px; height: 16px; background: var(--on-accent);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 8.6c1.3.5 2.6 1.9 3.6 3.9.3.5.8.5 1.1 0C8.2 8.3 10.9 4.6 14.6 2.2c.3-.2.1-.6-.3-.5C10.6 3 7.9 6.3 5.9 10.1 5.1 8.7 3.6 7.6 2.1 7.4c-.6-.1-.9.9-.5 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.6 8.6c1.3.5 2.6 1.9 3.6 3.9.3.5.8.5 1.1 0C8.2 8.3 10.9 4.6 14.6 2.2c.3-.2.1-.6-.3-.5C10.6 3 7.9 6.3 5.9 10.1 5.1 8.7 3.6 7.6 2.1 7.4c-.6-.1-.9.9-.5 1.2z'/%3E%3C/svg%3E") center / contain no-repeat;
   clip-path: inset(0 100% 0 0); transition: clip-path var(--mvt-duree-moyen) var(--mvt-courbe-sortie); }
-.check > input[type="checkbox"]:checked { background: var(--brand); border-color: var(--brand); }
+.check > input[type="checkbox"]:checked { background: var(--accent); box-shadow: none; }
 .check > input[type="checkbox"]:checked::before { clip-path: inset(0 0 0 0); }
 .check > input[type="checkbox"]:disabled { opacity: .55; cursor: default; }
-.check > input[type="checkbox"]:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.check > input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (forced-colors: active) { .check > input[type="checkbox"] { appearance: auto; -webkit-appearance: checkbox; } .check > input[type="checkbox"]::before { display: none; } }
 
-/* champ qui s'illumine au focus : halo doux de la couleur de la marque, en plus du cadre de focus */
+/* champ qui s'illumine au focus : anneau de l'accent et halo doux (charte 4.0, contrat § 5 Formulaires) */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea) { transition: box-shadow var(--mvt-duree-moyen) var(--mvt-courbe-sortie), border-color var(--mvt-duree-court); }
-:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus, var(--brand)) 18%, transparent), 0 2px 16px color-mix(in srgb, var(--brand) 24%, transparent); }
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]), select, textarea):focus { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft); }
 
 /* indicateur d'onglet liquide (calque posé par core/motion.js le temps du passage, puis le vrai indicateur reprend) */
 .mvt-liquid { z-index: 60; pointer-events: none; border-radius: var(--r-2); background: var(--brand); transform-origin: 0 0; will-change: transform; }
@@ -131,16 +131,16 @@ dialog.sheet.mvt-flung { transition: transform var(--dur-2) var(--mvt-courbe-ent
 /* ------------------------------------------------------------ VP17 : lumière qui suit le geste
    --mvt-lx / --mvt-ly (0..1) : position de la lumière (souris, ou inclinaison du téléphone si la personne l’a voulu),
    écrite par core/motion-lumiere.js sur les seuls éléments qui la prennent (LIGHT_SEL), jamais sur :root.
-   Reflets discrets : bords dorés (filet de l'en-tête, ornements .c-dore), sceaux (emblème, cachets .c-cachet), lettrines,
+   Reflets discrets : filet de l'en-tête, sceau (emblème), lettrines,
    objets rares (reflet d'or) et légendaires (reflet holographique) ; cartes cliquables qui penchent sous la souris.
    Versions fixes : reflet posé au repos (pas de suivi) quand les animations sont réduites ou coupées. */
 #top::before { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--edge-h); z-index: 1; pointer-events: none;
   background: radial-gradient(30% 300% at calc(var(--mvt-lx) * 100%) 50%, color-mix(in srgb, var(--surface) 70%, transparent), transparent 70%);
   mix-blend-mode: soft-light; opacity: .9; }
-:is(.c-dore, .c-cachet, .rail-brand .emblem)::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+.rail-brand .emblem::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
   background: radial-gradient(60% 60% at calc(var(--mvt-lx) * 100%) calc(var(--mvt-ly) * 100%), color-mix(in srgb, var(--surface) 55%, transparent), transparent 70%);
   mix-blend-mode: soft-light; }
-:is(.c-dore, .c-cachet, .rail-brand .emblem) { position: relative; }
+.rail-brand .emblem { position: relative; }
 /* objets rares (data-rarity, Sac) : un reflet d'or qui glisse avec la lumière ; légendaires et artefacts : holographique */
 li[data-rarity] { position: relative; }
 li:is([data-rarity="rare"], [data-rarity="very-rare"])::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;

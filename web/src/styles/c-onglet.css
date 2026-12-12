@@ -1,8 +1,7 @@
-/* Composant « onglet » (3.0, VP1) : onglets de page (.ptabs, .ptab[aria-selected]) et sélecteurs segmentés (.seg, radios).
-   Définition dans base.css ; ici, la couche « Atelier » : l'onglet choisi est un signet en relief, le rail du sélecteur
-   est creusé dans la surface. L'indicateur qui glisse est un geste (mouvement.css). */
-:where(.ptab[aria-selected="true"]) { box-shadow: var(--reflet), var(--prof-1); }
-:where(.seg) { box-shadow: inset 0 1px 2px color-mix(in oklch, var(--ombre) 18%, transparent); }
+/* Composant « onglet » (3.0, VP1 ; charte haut de gamme 4.0 : premium-composants) : onglets de page (.ptabs,
+   .ptab[aria-selected]) et sélecteurs segmentés (.seg, radios). Définition dans base.css ; dessin de la charte (piste
+   --surface-3, actif --surface + --e-1 ; pilules au téléphone) dans apparences/composants.css. Le signet en relief et
+   le rail creusé de la 3.0 sont retirés. L'indicateur qui glisse est un geste (mouvement.css). */
 /* Barre du bas (3.0, VP16) : un libellé d'un mot (« Personnage », dix lettres) n'est jamais coupé au milieu ; s'il ne tient
    pas, il rapetisse avec la largeur de l'onglet. --libelle-chasse : largeur de dix lettres grasses, en em, dans la police
    de la famille (fichier de famille ; 5,8 couvre la plus large). */
