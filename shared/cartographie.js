@@ -295,11 +295,17 @@ export function base64(bytes) {
  * « data: ». rgb : [r, g, b] ; alpha : Uint8Array w × h. Blocs zlib non compressés (aucune bibliothèque).
  */
 export function pngAlpha(w, h, rgb, alpha) {
+  const rgba = new Uint8Array(w * h * 4);
+  for (let k = 0; k < w * h; k++) { rgba[k * 4] = rgb[0]; rgba[k * 4 + 1] = rgb[1]; rgba[k * 4 + 2] = rgb[2]; rgba[k * 4 + 3] = alpha[k]; }
+  return pngRGBA(w, h, rgba);
+}
+/** 4.0 (cartes-montagnes) : PNG en couleurs et opacité par pixel (rgba : Uint8Array w × h × 4), en adresse « data: ». */
+export function pngRGBA(w, h, rgba) {
   const raw = new Uint8Array(h * (1 + w * 4));
   for (let y = 0; y < h; y++) {
     const o = y * (1 + w * 4);
     raw[o] = 0;
-    for (let x = 0; x < w; x++) { const p = o + 1 + x * 4; raw[p] = rgb[0]; raw[p + 1] = rgb[1]; raw[p + 2] = rgb[2]; raw[p + 3] = alpha[y * w + x]; }
+    raw.set(rgba.subarray(y * w * 4, (y + 1) * w * 4), o + 1);
   }
   // zlib : en-tête, blocs « stockés » de 65 535 octets au plus, Adler-32
   const nb = Math.ceil(raw.length / 65535) || 1;

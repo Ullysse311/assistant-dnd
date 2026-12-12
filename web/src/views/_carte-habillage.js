@@ -9,6 +9,7 @@ import partsCartes from '../i18n/parts/cartes.js';
 import partsC42 from '../i18n/parts/cartes-v4-2.js';
 import partsVille from '../i18n/parts/lieux-ville.js';
 import { SYM4 } from './_carte-dessin.js';
+import { pastilleRelief } from './_carte-relief.js'; // 4.0 (cartes-montagnes) : relief en légende
 import { REGION_DEFAULTS } from '../../../shared/region.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
@@ -114,7 +115,9 @@ export function legende(m, { showGm = true } = {}) {
 const o2riv = (m) => /[mh]/.test(m.cells) && /[w]/.test(m.cells);
 
 /** Pastille d'une entrée de légende (repère 24 × 24). */
-function pastille(k) {
+function pastille(k, e) {
+  // 4.0 (cartes-montagnes) : montagnes et collines montrent leur dessin (à la manière de l'encre) sur leur teinte
+  if ((k === 't-m' || k === 't-h') && e) return `<rect class="ct-t-${k.slice(2)}" x="3" y="5" width="18" height="14" rx="2" stroke="var(--ct-ink)" stroke-opacity=".5" stroke-width="1"/><g transform="translate(0 1)">${pastilleRelief(e, k.slice(2))}</g>`;
   if (k.startsWith('t-')) return `<rect class="ct-t-${k.slice(2)}" x="3" y="5" width="18" height="14" rx="2" stroke="var(--ct-ink)" stroke-opacity=".5" stroke-width="1"/>`;
   if (k.startsWith('sym-')) return `<path class="c4-sym-h" stroke-width="4" d="${SYM4[k.slice(4)]}"/><path class="c4-sym${k === 'sym-trap' || k === 'sym-secret' ? ' gm' : ''}" stroke-width="1.6" d="${SYM4[k.slice(4)]}"/>`;
   switch (k) {
@@ -188,7 +191,7 @@ export function habillageHtml(m, e, o = {}) {
   const w = Math.max(largeurCartouche(e, titre), Math.min(320, wSous)), h = 50;
   const leg = legende(m, { showGm: o.showGm !== false });
   const lh = 20, lw = 176;
-  const legSvg = leg.length ? `<figure class="c4-hab-leg" aria-label="${esc(t('c4.leg.titre'))}"><svg viewBox="0 0 ${lw} ${leg.length * lh + 26}" width="${lw}" height="${leg.length * lh + 26}" role="img" aria-label="${esc(leg.map((x) => t(x.cle)).join(', '))}"><rect class="c4-cart" x="1" y="1" width="${lw - 2}" height="${leg.length * lh + 24}" rx="3" stroke-width="1.2"/><text class="c4-ltit" x="10" y="16" font-size="12">${esc(t('c4.leg.titre'))}</text>${leg.map((x, k) => `<g transform="translate(8 ${22 + k * lh}) scale(.75)">${pastille(x.k)}</g><text class="c4-ltxt" x="32" y="${f(36 + k * lh)}" font-size="12">${esc(t(x.cle))}</text>`).join('')}</svg></figure>` : '';
+  const legSvg = leg.length ? `<figure class="c4-hab-leg" aria-label="${esc(t('c4.leg.titre'))}"><svg viewBox="0 0 ${lw} ${leg.length * lh + 26}" width="${lw}" height="${leg.length * lh + 26}" role="img" aria-label="${esc(leg.map((x) => t(x.cle)).join(', '))}"><rect class="c4-cart" x="1" y="1" width="${lw - 2}" height="${leg.length * lh + 24}" rx="3" stroke-width="1.2"/><text class="c4-ltit" x="10" y="16" font-size="12">${esc(t('c4.leg.titre'))}</text>${leg.map((x, k) => `<g transform="translate(8 ${22 + k * lh}) scale(.75)">${pastille(x.k, e)}</g><text class="c4-ltxt" x="32" y="${f(36 + k * lh)}" font-size="12">${esc(t(x.cle))}</text>`).join('')}</svg></figure>` : '';
   return `<div class="c4-hab" style="${o.vars || ''}" data-key="c4-hab">${repli}
     <svg class="c4-hab-cart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(titre)}">${cartoucheSvg(e, titre, sous, w, h)}</svg>
     <svg class="c4-hab-rose" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">${roseSvg(e, 32, 36, 24, o)}</svg>
@@ -210,7 +213,7 @@ export function bandeauExport(m, e, W, o = {}) {
   let legSvg = '';
   leg.slice(0, 12).forEach((x, k) => {
     const cx = cw + 50 * u + Math.floor(k / parCol) * colW, cy = 24 * u + (k % parCol) * lh;
-    legSvg += `<g transform="translate(${f(cx)} ${f(cy)}) scale(${f(u * 0.85 * 10) / 10})">${pastille(x.k)}</g><text class="c4-ltxt" x="${f(cx + 26 * u)}" y="${f(cy + 15 * u)}" font-size="${f(15 * u)}">${esc(t(x.cle))}</text>`;
+    legSvg += `<g transform="translate(${f(cx)} ${f(cy)}) scale(${f(u * 0.85 * 10) / 10})">${pastille(x.k, e)}</g><text class="c4-ltxt" x="${f(cx + 26 * u)}" y="${f(cy + 15 * u)}" font-size="${f(15 * u)}">${esc(t(x.cle))}</text>`;
   });
   const svg = `<rect class="ct-bg" x="0" y="0" width="${f(W)}" height="${f(H)}"/><line class="c4-filet" x1="0" y1="${f(u)}" x2="${f(W)}" y2="${f(u)}" stroke-width="${f(2 * u)}"/>`
     + `<g transform="translate(${f(20 * u)} ${f(22 * u)}) scale(${f(cw / 330)})">${cartoucheSvg(e, titre, sousTitre(m, o), 330, 76)}</g>`

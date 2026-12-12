@@ -15,7 +15,7 @@ import { encreActive } from './_carte-encre.js';
 import { souterrainSvg, symbolesSvg, numerosSvg, sallesD, DESSIN_RULES, estGrotte } from './_carte-dessin.js';
 import { palOf } from '../../../shared/mapdata.js';
 import { echelleSvg, HABILLAGE_RULES } from './_carte-habillage.js';
-import { regionSvg, etiquettesRegion, REGION_RULES } from './_carte-region-dessin.js';
+import { regionSvg, etiquettesRegion, placementNoms, REGION_RULES } from './_carte-region-dessin.js';
 // 4.0 (cartes-v4-2) : matière du papier et cadre de la feuille, propres à chaque encre
 import { papierDefs, papierDessous, papierDessus, bordureSvg, PAPIER_RULES } from './_carte-papier.js';
 import { brouillardDefs, bordDoux, styleBrouillard, BROUILLARD_RULES } from './_carte-brouillard.js'; // 4.0 (cartes-v4-2) : brouillard de chaque encre
@@ -626,7 +626,11 @@ export function mapSvg(m, o = {}) {
   const carto = !BT && !VL && !o.overlay && palOf(m) === 'dungeon' && m.cells && /[.+~%>]/.test(m.cells) ? (estGrotte(m) ? 'grotte' : 'donjon') : '';
   const U = carto ? souterrainSvg(m, e, { key, view: o.view, showGm, lang: o.lang, t: o.t }) : null;
   const regionC = !o.overlay && palOf(m) === 'terrain' && m.cells && /[pfhmws]/.test(m.cells);
-  const RG = regionC ? regionSvg(m, e, { key, showGm }) : null;
+  // 4.0 (cartes-montagnes) : les noms d'une région sont placés avant le relief (aucun pic sous un nom)
+  const villages = [];
+  if (regionC && m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
+  const nomsRG = regionC ? placementNoms(m, { showGm, villages }) : null;
+  const RG = regionC ? regionSvg(m, e, { key, showGm, noms: nomsRG.boites }) : null;
   const parts = [];
   if (o.style) parts.push(`<style>${o.style}</style>`);
   const pat = `${key}-fp`;
@@ -672,9 +676,7 @@ export function mapSvg(m, o = {}) {
     numIds = VL.ids;
   } else if (RG) {
     parts.push(symbolesSvg(m, e, { showGm }));
-    const villages = [];
-    if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) villages.push(cellCenter(m, i));
-    parts.push(etiquettesRegion(m, e, { showGm, villages }));
+    parts.push(etiquettesRegion(m, e, { showGm, villages, place: nomsRG }));
     numIds = new Set((m.labels || []).map((l) => l.id));
   } else if (U) {
     parts.push(symbolesSvg(m, e, { showGm }));

@@ -1,11 +1,16 @@
 /* 4.0 (chantier cartes-v4) : le dessin géographique des régions (cartes à terrains), à l'encre de l'apparence. Masses de
-   terrain fondues (indicatrice lissée de chaque terrain + bruit → marching squares → Chaikin), côtes soulignées, relief
-   selon l'encre (ombrage d'Imhof à deux lumières et courbes en « topo », hachures en taille-douce, craie, lavis,
-   taupinières), rivières qui descendent jusqu'à la mer, un lac ou le bord (écoulement par inondation de priorité),
-   forêts, montagnes, collines et marais en tampons variés répartis par Poisson (Bridson), étiquettes hiérarchisées sans
-   collision. Les cases restent la règle du jeu (grille fine par-dessus). Calculé une fois par carte et par encre. */
-import { cellAt, cellCenter, neighbors, UNKNOWN } from '../../../shared/mapdata.js';
-import { isolignes, chaikin, bruiter, cheminD, poisson, fbm, h01, graine, aire, ecoulement, pngAlpha, placerEtiquettes, largeurTexte } from '../../../shared/cartographie.js';
+   terrain fondues (indicatrice lissée de chaque terrain + bruit → marching squares → Chaikin), côtes soulignées,
+   rivières qui descendent jusqu'à la mer, un lac ou le bord (écoulement par inondation de priorité), forêts et marais en
+   tampons variés répartis par Poisson (Bridson), étiquettes hiérarchisées sans collision. Les cases restent la règle du
+   jeu (grille fine par-dessus). Calculé une fois par carte et par encre.
+   4.0 (cartes-montagnes) : le relief n'est plus tamponné case à case. Un champ d'altitude continu (shared/relief.js)
+   suit les chaînes (cœur haut, contreforts plus bas vers la plaine) ; le sol est ombré à la lumière nord-ouest de la
+   carte, puis les sommets et les croupes sont dessinés de profil, de l'arrière vers l'avant, à la manière de l'encre
+   (_carte-relief.js). Les rivières passent entre les sommets ; noms, symboles et villages restent dégagés. */
+import { cellAt, cellCenter, neighbors, UNKNOWN, FEAT, featMask } from '../../../shared/mapdata.js';
+import { isolignes, chaikin, bruiter, cheminD, poisson, fbm, h01, graine, aire, ecoulement, placerEtiquettes, largeurTexte } from '../../../shared/cartographie.js';
+import { champRelief, formesRelief, derriereRelief } from '../../../shared/relief.js';
+import { maniereRelief, solRelief, formesSvg, cotesSommets } from './_carte-relief.js';
 import { esc } from '../core/util.js';
 import { COINS_HABILLAGE } from '../../../shared/mapgen.js';
 
@@ -13,29 +18,28 @@ const f = (v) => String(Math.round(v * 10) / 10);
 const TER = ['p', 'f', 'h', 'm', 'w', 's'];
 /** Altitude relative de chaque terrain (eau au plus bas, montagne au plus haut). */
 const ALT = { w: 0, s: 0.18, p: 0.3, f: 0.38, h: 0.62, m: 1 };
-const hexRgb = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
 
-/** Champs lissés des terrains sur un réseau de pas `pas` : { nx, ny, pas, champs: { code: Float32Array }, alt }. */
-function champs(m, sd) {
+/** Champs lissés des terrains sur un réseau de pas `pas` : { nx, ny, pas, S, ch: { code: Float32Array } }
+ * (exporté pour les essais du relief). */
+export function champsTerrains(m, sd) {
   const S = m.kind === 'square' ? m.cell : m.cell * 1.6;
   const pas = S / 3;
   const nx = Math.ceil(m.width / pas) + 1, ny = Math.ceil(m.height / pas) + 1;
   const ch = {}; for (const c of TER) ch[c] = new Float32Array(nx * ny);
-  const alt = new Float32Array(nx * ny);
   const OFF = [[0, 0], [0.38, 0], [-0.38, 0], [0, 0.38], [0, -0.38], [0.27, 0.27], [-0.27, -0.27], [0.27, -0.27], [-0.27, 0.27], [0.62, 0.1], [-0.62, -0.1], [0.1, -0.62], [-0.1, 0.62]];
-  const nz = fbm(sd, 3), nzA = fbm(sd + 99, 4);
+  const nz = fbm(sd, 3);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = i * pas, y = j * pas, k = j * nx + i;
     const wob = (nz(x / (S * 1.1), y / (S * 1.1)) - 0.5) * S * 0.7;
-    let tot = 0, a = 0;
+    let tot = 0;
     for (const [dx, dy] of OFF) {
       const c = cellAt(m, x + dx * S + wob, y + dy * S - wob);
       const code = c >= 0 ? m.cells[c] : null;
-      if (code && ch[code]) { ch[code][k]++; a += ALT[code]; tot++; }
+      if (code && ch[code]) { ch[code][k]++; tot++; }
     }
-    if (tot) { for (const c of TER) ch[c][k] /= OFF.length; alt[k] = a / tot + (nzA(x / (S * 0.9), y / (S * 0.9)) - 0.5) * 0.22; }
+    if (tot) for (const c of TER) ch[c][k] /= OFF.length;
   }
-  return { nx, ny, pas, ch, alt, S };
+  return { nx, ny, pas, ch, S };
 }
 const anneaux = (F, champ, niveau, sd, S) => isolignes(champ, F.nx, F.ny, niveau, { pas: F.pas, bord: 0 })
   .filter((c) => c.ferme && c.pts.length > 4 && Math.abs(aire(c.pts)) > S * S * 0.25)
@@ -45,40 +49,6 @@ const echant = (F, champ, x, y) => {
   const i = Math.floor(fx), j = Math.floor(fy), tx = fx - i, ty = fy - j, k = j * F.nx + i;
   return (champ[k] * (1 - tx) + champ[k + 1] * tx) * (1 - ty) + (champ[k + F.nx] * (1 - tx) + champ[k + F.nx + 1] * tx) * ty;
 };
-
-// ------------------------------------------------------------ relief
-/** Ombrage d'Imhof (deux lumières : chaude au nord-ouest, froide à 25° de là) en deux images d'opacité. */
-function imhof(F, e, W, H) {
-  const { nx, ny, alt } = F;
-  const ombre = new Uint8Array(nx * ny), lum = new Uint8Array(nx * ny);
-  const z = 9; // exagération du relief
-  const L1 = [-0.62, -0.58, 0.53], L2 = [-0.33, -0.75, 0.57];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const a = (ii, jj) => alt[Math.max(0, Math.min(ny - 1, jj)) * nx + Math.max(0, Math.min(nx - 1, ii))];
-    const dx = (a(i + 1, j) - a(i - 1, j)) * z, dy = (a(i, j + 1) - a(i, j - 1)) * z;
-    const n = Math.hypot(dx, dy, 1), N = [-dx / n, -dy / n, 1 / n];
-    const s = 0.6 * (N[0] * L1[0] + N[1] * L1[1] + N[2] * L1[2]) + 0.4 * (N[0] * L2[0] + N[1] * L2[1] + N[2] * L2[2]);
-    const flat = 0.62; // éclairement d'un plat
-    const k = j * nx + i;
-    if (s < flat) ombre[k] = Math.min(105, Math.round((flat - s) * 190 * (0.35 + alt[k])));
-    else lum[k] = Math.min(90, Math.round((s - flat) * 220));
-  }
-  const nuit = e.mode === 'nuit';
-  const sh = pngAlpha(nx, ny, nuit ? [0, 0, 0] : hexRgb(e.biomes.montagneOmbre).map((v) => Math.round(v * 0.45)), ombre);
-  const li = pngAlpha(nx, ny, nuit ? hexRgb(e.biomes.montagne) : [255, 255, 255], lum);
-  return `<image class="c4-imhof cv-ombre" href="${sh}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none"/><image class="c4-imhof cv-clair" href="${li}" x="0" y="0" width="${f(W)}" height="${f(H)}" preserveAspectRatio="none" opacity="${nuit ? 0.35 : 0.75}"/>`;
-}
-/** Courbes de niveau (maîtresse toutes les 5) ; éclairées façon Tanaka la nuit. */
-function courbes(F) {
-  let d = '', dm = '';
-  for (let k = 1; k < 20; k++) {
-    const lv = 0.25 + k * 0.045;
-    const list = isolignes(F.alt, F.nx, F.ny, lv, { pas: F.pas, bord: 0 }).filter((c) => c.pts.length > 6).map((c) => cheminD(chaikin(c.pts, 2, c.ferme), c.ferme)).join('');
-    if (k % 5 === 0) dm += list; else d += list;
-  }
-  const S = F.S;
-  return `<path class="c4-niv" stroke-width="${f(S * 0.018)}" d="${d}"/><path class="c4-niv m" stroke-width="${f(S * 0.034)}" d="${dm}"/>`;
-}
 
 // ------------------------------------------------------------ tampons (vus de profil, à l'encre)
 function arbre(st, x, y, r, k) {
@@ -97,17 +67,6 @@ function arbre(st, x, y, r, k) {
   for (let a = 0; a < 7; a++) { const t = (a / 7) * Math.PI * 2, q = r * (0.8 + 0.3 * h01(k * 13 + a + v)); c += `${a ? 'L' : 'M'}${f(x + Math.cos(t) * q)} ${f(y - r * 0.5 + Math.sin(t) * q * 0.9)}`; }
   return { c: c + 'Z', d: `M${f(x)} ${f(y + r * 0.35)}v${f(r * 0.4)}` };
 }
-function montagne(st, x, y, r, k) {
-  const w = r * (1 + 0.35 * h01(k * 3 + 5)), h = r * (1.1 + 0.5 * h01(k * 11 + 2)), px = x + (h01(k * 17) - 0.5) * w * 0.3;
-  if (st === 'taupiniere') return { c: `M${f(x - w)} ${f(y)}Q${f(x - w * 0.9)} ${f(y - h * 1.2)} ${f(x)} ${f(y - h)}Q${f(x + w * 0.9)} ${f(y - h * 1.2)} ${f(x + w)} ${f(y)}Z`, o: `M${f(x + w * 0.2)} ${f(y - h * 0.8)}Q${f(x + w * 0.7)} ${f(y - h * 0.7)} ${f(x + w * 0.75)} ${f(y - h * 0.1)}`, d: '' };
-  const c = `M${f(x - w)} ${f(y)}L${f(px)} ${f(y - h)}L${f(x + w)} ${f(y)}Z`;
-  const o = `M${f(px)} ${f(y - h)}L${f(x + w)} ${f(y)}L${f(px + (x - px) * 0.3 + w * 0.05)} ${f(y)}Z`;
-  let d = '';
-  if (st === 'hachures') for (let q = 1; q < 6; q++) { const t = q / 6; d += `M${f(px + (x + w - px) * t)} ${f(y - h + h * t)}L${f(px + (x + w - px) * t - w * 0.25)} ${f(y - h + h * t + h * 0.25 * (1 - t) + h * 0.1)}`; }
-  if (st === 'craie' || st === 'lavis') d += `M${f(px - w * 0.25)} ${f(y - h * 0.55)}l${f(w * 0.25)} ${f(h * 0.12)}l${f(w * 0.2)} ${f(-h * 0.1)}`;
-  return { c, o, d };
-}
-
 // ------------------------------------------------------------ rivières
 /** Rivières (lignes en unités de carte, flux) : l'eau descend de case en case jusqu'à l'eau ou au bord. */
 export function rivieres(m, sd) {
@@ -165,16 +124,51 @@ export function rivieres(m, sd) {
 
 // ------------------------------------------------------------ assemblage
 const CACHE = new Map();
-/** Couches géographiques d'une région : { fond (sous la grille), dessus (tampons, rivières), etiquettes }. */
+/** Points des routes d'une carte de terrain (centres des cases routières et de leurs liaisons) : les pics s'en écartent. */
+function pointsRoutes(m, S) {
+  const out = [];
+  if (!m.feat) return out;
+  const route = (i) => (featMask(m.feat[i]) & FEAT.road) !== 0;
+  for (let i = 0; i < m.n; i++) {
+    if (!route(i) || m.cells[i] === UNKNOWN) continue;
+    const [x, y] = cellCenter(m, i);
+    out.push([x, y]);
+    for (const j of neighbors(m, i)) {
+      if (j < i || !route(j)) continue;
+      const [x2, y2] = cellCenter(m, j);
+      const n = Math.max(1, Math.ceil(Math.hypot(x2 - x, y2 - y) / (S * 0.15)));
+      for (let q = 1; q < n; q++) out.push([x + ((x2 - x) * q) / n, y + ((y2 - y) * q) / n]);
+    }
+  }
+  return out;
+}
+/** Boîtes des symboles et des villages (les pics ne s'y posent pas). */
+function boitesSymboles(m, S, showGm) {
+  const out = [], r = S * 0.4;
+  for (const s of m.symbols || []) {
+    if (!(s.i >= 0 && s.i < m.n) || m.cells[s.i] === UNKNOWN || (s.gm && !showGm)) continue;
+    const [x, y] = cellCenter(m, s.i);
+    out.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r });
+  }
+  if (m.feat) for (let i = 0; i < m.n; i++) if (m.cells[i] !== UNKNOWN && (featMask(m.feat[i]) & FEAT.village)) { const [x, y] = cellCenter(m, i); out.push({ x: x - r, y: y - r, w: 2 * r, h: 2 * r }); }
+  return out;
+}
+/**
+ * Couches géographiques d'une région : { fond (sous la grille), dessus (rivières, relief, forêts) }. o.noms : boîtes des
+ * noms posés (placementNoms) : aucun pic dessous.
+ */
 export function regionSvg(m, e, o = {}) {
   const key = String(o.key || 'm').replace(/[^\w-]/g, '');
-  const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${m.gen?.seed || ''}|${o.showGm}`;
+  const noms = o.noms || [];
+  // 4.0 (cartes-montagnes) : les noms posés comptent (le relief s'écarte d'eux)
+  const sigNoms = noms.map((b) => `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.w)}`).join(';');
+  const sig = `${e.cle}|${m.kind}|${m.cols}|${m.rows}|${m.cell}|${m.orient}|${m.gen?.seed || ''}|${o.showGm}|${sigNoms}`;
   // 4.0 (cartes-v4-2) : une entrée par carte ET par encre (revenir à une encre déjà dessinée ne recalcule rien)
   const ck = `${key}|${e.cle}`;
   const hit = CACHE.get(ck);
-  if (hit && hit.sig === sig && hit.cells === m.cells) return hit.res;
+  if (hit && hit.sig === sig && hit.cells === m.cells && hit.feat === m.feat && hit.symbols === m.symbols) return hit.res;
   const sd = graine(`${m.gen?.seed || key}|region`);
-  const F = champs(m, sd);
+  const F = champsTerrains(m, sd);
   const S = F.S, W = m.width, H = m.height;
   const fond = [`<rect class="c4-t c4-t-p" x="0" y="0" width="${f(W)}" height="${f(H)}"/>`];
   // grain de la plaine
@@ -190,12 +184,31 @@ export function regionSvg(m, e, o = {}) {
       // côte : lignes d'eau qui s'éloignent du rivage, puis l'eau, puis le trait de côte
       fond.push(`<path class="c4-cote-h" stroke-width="${f(S * 0.42)}" stroke-opacity=".12" d="${d}"/><path class="c4-cote-h" stroke-width="${f(S * 0.2)}" stroke-opacity=".22" d="${d}"/>`);
       fond.push(`<path class="c4-t c4-t-w" fill-rule="evenodd" d="${d}"/><path class="c4-cote" stroke-width="${f(S * 0.045)}" d="${d}"/>`);
+    } else if (c === 'h' || c === 'm') {
+      // 4.0 (cartes-montagnes) : collines et montagnes fondues dans la plaine (trois seuils, de plus en plus couvrants),
+      // jamais une pièce découpée posée sur la carte
+      const bord = anneaux(F, F.ch[c], 0.28, sd + c.charCodeAt(0), S), coeur = anneaux(F, F.ch[c], 0.62, sd + c.charCodeAt(0), S);
+      if (bord.length) fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".35" fill-rule="evenodd" d="${bord.map((p) => cheminD(p, true)).join('')}"/>`);
+      fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".5" fill-rule="evenodd" d="${d}"/>`);
+      if (coeur.length) fond.push(`<path class="c4-t c4-t-${c}" fill-opacity=".8" fill-rule="evenodd" d="${coeur.map((p) => cheminD(p, true)).join('')}"/>`);
     } else fond.push(`<path class="c4-t c4-t-${c}" fill-rule="evenodd" d="${d}"/>`);
   }
-  // relief
-  if (e.relief === 'imhof') fond.push(imhof(F, e, W, H), courbes(F));
-  else if (e.relief === 'lavis') fond.push(`<g opacity=".55">${imhof(F, e, W, H)}</g>`);
-  // tampons
+  // rivières d'abord (lignes lissées) : elles creusent leur vallée et les pics s'en écartent
+  // trois largeurs (ruisseau, rivière, fleuve) : un chemin par largeur, quel que soit le nombre de cours d'eau
+  const R = rivieres(m, sd);
+  const riv = R.lignes.map((l) => {
+    // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
+    // (points intermédiaires d'abord : un cours d'eau de quelques cases alignées doit pouvoir se courber)
+    const dense = l.pts.flatMap((a, k) => (k === l.pts.length - 1 ? [a] : [0, 1, 2].map((j) => [a[0] + ((l.pts[k + 1][0] - a[0]) * j) / 3, a[1] + ((l.pts[k + 1][1] - a[1]) * j) / 3])));
+    return { pts: chaikin(bruiter(bruiter(dense, S * 0.5, sd + 11, S * 1.6, false), S * 0.08, sd + 12, S * 0.4, false), 3, false), q: Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9)) };
+  });
+  // 4.0 (cartes-montagnes) : relief dessiné (shared/relief.js) : champ d'altitude continu, puis pics et croupes de profil
+  const RF = champRelief(F, sd, { rivieres: riv.map((l) => l.pts) });
+  const obstacles = noms.concat(boitesSymboles(m, S, o.showGm !== false));
+  const M = maniereRelief(e);
+  const monde = m.gen?.type === 'world';
+  const formes = M.formes ? formesRelief(F, RF, { sd, W, H, obstacles, couloirs: riv.flatMap((l) => l.pts).concat(pointsRoutes(m, S)), echelle: monde ? 0.82 : 1 }) : [];
+  fond.push(solRelief(RF, F, e));
   const dessus = [];
   const dans = (c, s) => (x, y) => echant(F, F.ch[c], x, y) >= s;
   const marais = poisson(W, H, S * 0.42, sd + 5, { accept: dans('s', 0.5) });
@@ -210,49 +223,35 @@ export function regionSvg(m, e, o = {}) {
   let dv = '';
   vagues.forEach(([x, y]) => { const r = S * 0.14; dv += `M${f(x - r)} ${f(y)}q${f(r * 0.5)} ${f(-r * 0.6)} ${f(r)} 0t${f(r)} 0`; });
   if (dv) dessus.push(`<path class="c4-vague" stroke-width="${f(S * 0.022)}" d="${dv}"/>`);
-  // rivières (sous les tampons de relief)
-  // trois largeurs (ruisseau, rivière, fleuve) : un chemin par largeur, quel que soit le nombre de cours d'eau
-  const R = rivieres(m, sd);
+  // rivières (sous le relief : elles passent entre les pics, jamais par-dessus)
   const parLargeur = new Map();
-  for (const l of R.lignes) {
-    // 4.0 (cartes-v4-2) : méandres plus amples (une rivière ne suit jamais une colonne de cases)
-    // (points intermédiaires d'abord : un cours d'eau de quelques cases alignées doit pouvoir se courber)
-    const dense = l.pts.flatMap((a, k) => (k === l.pts.length - 1 ? [a] : [0, 1, 2].map((j) => [a[0] + ((l.pts[k + 1][0] - a[0]) * j) / 3, a[1] + ((l.pts[k + 1][1] - a[1]) * j) / 3])));
-    const pts = chaikin(bruiter(bruiter(dense, S * 0.5, sd + 11, S * 1.6, false), S * 0.08, sd + 12, S * 0.4, false), 3, false);
-    const q = Math.min(2, Math.floor(Math.sqrt(l.flux / R.T) * 0.9));
-    parLargeur.set(q, (parLargeur.get(q) || '') + cheminD(pts, false));
-  }
+  for (const l of riv) parLargeur.set(l.q, (parLargeur.get(l.q) || '') + cheminD(l.pts, false));
   for (const [q, d] of [...parLargeur].sort((a, b) => a[0] - b[0])) dessus.push(`<path class="c4-riv" stroke-width="${f(S * [0.05, 0.085, 0.13][q])}" d="${d}"/>`);
-  // collines, montagnes, forêts : de l'arrière vers l'avant
-  const coll = poisson(W, H, S * 0.62, sd + 8, { accept: dans('h', 0.55) }).map((p) => ['h', ...p]);
-  const mont = poisson(W, H, S * 0.5, sd + 9, { accept: dans('m', 0.5) }).map((p) => ['m', ...p]);
-  // 4.0 (cartes-v4-2) : forêt topographique clairsemée (la teinte dit la forêt, quelques signes suffisent)
-  const arb = poisson(W, H, S * (e.arbre === 'points' ? 0.46 : 0.3), sd + 10, { accept: dans('f', 0.5) }).map((p) => ['f', ...p]);
-  const tous = [...coll, ...mont, ...arb].sort((a, z) => a[2] - z[2] || a[1] - z[1]);
-  let dc = '', dcd = '', tc = '', td = '', mc = '', mo = '', md = '';
-  tous.forEach(([t, x, y], k) => {
-    if (t === 'h') { const r = S * 0.3; dc += `M${f(x - r)} ${f(y)}Q${f(x)} ${f(y - r * 1.2)} ${f(x + r)} ${f(y)}`; dcd += `M${f(x + r * 0.25)} ${f(y - r * 0.35)}l${f(r * 0.12)} ${f(r * 0.3)}M${f(x + r * 0.55)} ${f(y - r * 0.15)}l${f(r * 0.1)} ${f(r * 0.2)}`; } else if (t === 'm') {
-      // 4.0 (cartes-v4-2) : sommets plus hauts au cœur de la chaîne, contreforts plus bas sur ses bords
-      const coeur = Math.max(0, Math.min(1, (echant(F, F.ch.m, x, y) - 0.5) * 2));
-      const g = montagne(e.montagne, x, y, S * 0.42 * (0.62 + 0.75 * coeur + 0.25 * h01(k * 13 + 1)), k);
-      mc += g.c; mo += g.o; md += g.d;
-    } else { const g = arbre(e.arbre, x, y, S * (e.arbre === 'points' ? 0.085 : 0.17) * (0.8 + 0.4 * h01(k * 5)), k); tc += g.c; td += g.d; }
+  // relief : pics et croupes (topo : cotes des sommets seulement), de l'arrière vers l'avant
+  if (M.formes) dessus.push(formesSvg(formes, e, S, key));
+  else if (M.sommets) dessus.push(cotesSommets(RF, obstacles));
+  // forêts (4.0 cartes-v4-2 : topographique clairsemée) ; un arbre caché par un pic devant lui n'est pas dessiné
+  const cache = formes.length ? derriereRelief(formes, S) : null;
+  const arb = poisson(W, H, S * (e.arbre === 'points' ? 0.46 : 0.3), sd + 10, { accept: dans('f', 0.5) });
+  let tc = '', td = '';
+  arb.forEach(([x, y], k) => {
+    if (cache && cache(x, y, S * 0.05)) return;
+    const g = arbre(e.arbre, x, y, S * (e.arbre === 'points' ? 0.085 : 0.17) * (0.8 + 0.4 * h01(k * 5)), k);
+    tc += g.c; td += g.d;
   });
-  if (dc) dessus.push(`<path class="c4-coll" stroke-width="${f(S * 0.035)}" d="${dc}"/><path class="c4-coll" stroke-width="${f(S * 0.025)}" d="${dcd}"/>`);
-  if (mc) dessus.push(`<path class="c4-mont" stroke-width="${f(S * 0.035)}" d="${mc}"/><path class="c4-mont-o cv-ombre" d="${mo}"/><path class="c4-mont-d" stroke-width="${f(S * 0.022)}" d="${md}"/><path class="c4-mont-l" stroke-width="${f(S * 0.035)}" d="${mc}"/>`);
   if (tc || td) dessus.push(`<path class="c4-arbre${e.arbre === 'craie' ? ' craie' : ''}" stroke-width="${f(S * 0.03)}" d="${tc}"/><path class="c4-arbre-d" stroke-width="${f(S * (e.arbre === 'points' ? 0.07 : 0.03))}" d="${td}"/>`);
-  const res = { fond: fond.join(''), dessus: dessus.join('') };
+  const res = { fond: fond.join(''), dessus: dessus.join(''), formes };
   CACHE.delete(ck);
-  CACHE.set(ck, { sig, cells: m.cells, res });
+  CACHE.set(ck, { sig, cells: m.cells, feat: m.feat, symbols: m.symbols, res });
   if (CACHE.size > 16) CACHE.delete(CACHE.keys().next().value);
   return res;
 }
 
 /**
- * Étiquettes d'une région, hiérarchisées et sans collision : villages (texte droit), zones (capitales espacées,
- * plus grandes), eaux (italique, couleur de l'eau) ; une étiquette du MJ n'est jamais cachée.
+ * Place des noms d'une région, hiérarchisés et sans collision (voir etiquettesRegion) : { placed, items, src, garde,
+ * boites } ; boites : les boîtes des noms gardés (le relief s'en écarte, 4.0 cartes-montagnes).
  */
-export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
+export function placementNoms(m, { showGm = true, villages = [] } = {}) {
   const S = m.kind === 'square' ? m.cell : m.cell * 1.6;
   const items = [], src = [];
   for (const l of m.labels || []) {
@@ -277,7 +276,6 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
   for (const [a0, b0, a1, b1] of COINS_HABILLAGE) obs.push({ x: a0 * m.width, y: b0 * m.height, w: (a1 - a0) * m.width, h: (b1 - b0) * m.height });
   obs.push({ x: 0, y: ye, w: Math.min(m.width * 0.5, fe * 0.55 * 40 + fe * 2.5), h: m.height - ye });
   const placed = placerEtiquettes(items, obs, { x: 0, y: 0, w: m.width, h: m.height });
-  let out = '';
   const poses = [];
   const ordre = placed.map((p, k) => k).sort((a, b) => items[b].prio - items[a].prio || a - b);
   const garde = new Set();
@@ -290,6 +288,17 @@ export function etiquettesRegion(m, e, { showGm = true, villages = [] } = {}) {
     if (!items[k].libre && [...poses, obs[obs.length - 1]].some((q) => b.x < q.x + q.w && b.x + b.w > q.x && b.y < q.y + q.h && b.y + b.h > q.y)) continue;
     poses.push(b); garde.add(k);
   }
+  return { placed, src, garde, boites: poses };
+}
+
+/**
+ * Étiquettes d'une région, hiérarchisées et sans collision : villages (texte droit), zones (capitales espacées,
+ * plus grandes), eaux (italique, couleur de l'eau) ; une étiquette du MJ n'est jamais cachée. o.place : placement déjà
+ * calculé (placementNoms) pour les mêmes noms.
+ */
+export function etiquettesRegion(m, e, { showGm = true, villages = [], place = null } = {}) {
+  const { placed, src, garde } = place || placementNoms(m, { showGm, villages });
+  let out = '';
   placed.forEach((p, k) => {
     if (!garde.has(k)) return;
     const { l, fs, zone, k: kind } = src[k];
@@ -311,11 +320,12 @@ export const REGION_RULES = `
 .c4-herbe{fill:none;stroke:var(--ct-g-p);stroke-opacity:.6;stroke-linecap:round}
 .c4-vague{fill:none;stroke:var(--ct-wave);stroke-opacity:.7;stroke-linecap:round}
 .c4-riv{fill:none;stroke:var(--ct-river);stroke-linecap:round;stroke-linejoin:round}
-.c4-coll{fill:none;stroke:var(--ct-g-h);stroke-linecap:round}
-.c4-mont{fill:var(--ct-t-m);stroke:none}
-.c4-mont-o{fill:var(--ct-mountsh);fill-opacity:.55}
-.c4-mont-d{fill:none;stroke:var(--ct-mount);stroke-linecap:round}
-.c4-mont-l{fill:none;stroke:var(--ct-mount);stroke-linejoin:round;stroke-linecap:round}
+.c4-rel-f,.c4-rel-fc,.c4-rel-n,.c4-rel-o,.c4-rel-oc{stroke:none}
+.c4-rel-t,.c4-rel-t2,.c4-rel-h,.c4-rel-a,.c4-rel-r,.c4-rel-hs{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.c4-rel-hs{stroke:var(--ct-mount);stroke-opacity:.75}
+.c4-rel-roc{fill:none;stroke:var(--ct-mount);stroke-opacity:.5;stroke-linecap:round}
+.c4-rel-roc.c{stroke-opacity:.3}
+.c4-cote-s{fill:var(--ct-mount);fill-opacity:.85;stroke:none}
 .c4-arbre{fill:var(--ct-treebg);stroke:var(--ct-tree);stroke-linejoin:round}
 .c4-arbre.craie{fill:none;stroke-dasharray:5 1.5}
 .c4-arbre-d{fill:none;stroke:var(--ct-tree);stroke-linecap:round}
