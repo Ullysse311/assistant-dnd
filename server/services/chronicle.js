@@ -135,7 +135,8 @@ export function gather(ctx, row, { lang = 'fr', off = campaignOff(ctx, row.campa
 /** Résumé du personnage pour l'en-tête de la chronique, selon ce que le lecteur voit de la fiche. */
 function head(row, access) {
   const s = parseJson(row.sheet);
-  const out = { id: row.id, name: row.name, status: row.status, ownerId: row.owner_id, ownerName: row.owner_name, access, portrait: s.portrait || null, ...(s.hors ? { hors: true } : {}) };
+  const out = { id: row.id, name: row.name, status: row.status, ownerId: row.owner_id, ownerName: row.owner_name, access, portrait: s.portrait || null };
+  if (s.hors) out.hors = true; // 4.0 (table-joueurs-2) : en-tête « hors Grimoire »
   if (access !== 'name') {
     const classes = (Array.isArray(s.classes) ? s.classes : []).map((c) => ({ id: c.id, level: c.level, subclass: c.subclass || null }));
     Object.assign(out, { species: s.species || null, classes, level: s.level ?? classes.reduce((n, c) => n + (Number(c.level) || 0), 0) });

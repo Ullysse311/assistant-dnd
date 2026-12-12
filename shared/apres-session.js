@@ -235,7 +235,7 @@ export function reperer(texte, index, { ignorer = [] } = {}) {
  * Pose les liens : la première occurrence de chaque cible devient [[entry:<id>|<nom tel qu'écrit>]] (titres les plus
  * longs d'abord, sans chevauchement, jamais dans le code ni dans un lien déjà posé).
  * @param {string} texte
- * @param {{ id: string, title: string }[]} cibles
+ * @param {{ id: string, title: string, type?: string }[]} cibles
  * @returns {{ texte: string, lies: string[] }}
  */
 export function lier(texte, cibles) {

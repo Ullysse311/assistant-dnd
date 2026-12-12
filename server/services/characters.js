@@ -110,7 +110,7 @@ export function horsModifiable(actor, row) {
 /**
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {import('../lib/types.js').Actor} actor
- * @param {{ owner?: string, status?: string }} [options]
+ * @param {{ owner?: string, status?: string, avecHors?: boolean }} [options] avecHors : garder les personnages hors Grimoire avec `owner`
  */
 export function list(ctx, actor, { owner, status, avecHors } = {}) {
   const where = ['c.campaign_id = ?']; const p = [actor.campaignId];
