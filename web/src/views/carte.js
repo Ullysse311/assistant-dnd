@@ -1312,7 +1312,16 @@ export default {
     },
     'map-pin-del': async (el, ctx) => { const p = findPin(ctx, el.dataset.id); if (p) await deletePin(ctx, p); },
     // 4.0 (lieux-ville) : entrer dans un lieu notable (sa fiche, créée au besoin ; plus tard son plan : _lieu-entrer.js)
-    'lv-entrer': async (el, ctx) => { const p = findPin(ctx, el.dataset.id); if (p) await LV.entrerLieu(ctx, p, curMap(ctx)); },
+    'lv-entrer': async (el, ctx) => {
+      const p = findPin(ctx, el.dataset.id);
+      if (!p) return;
+      // repère déjà relié à un bâtiment généré : on y entre ; lieu sans intérieur encore : « Générer un lieu » réglé sur lui
+      const lien = p.data?.entryId;
+      if (lien && allMaps(ctx).some((x) => x.id === lien)) { ctx.go(ctx.href({ cid: ctx.cid, view: 'carte', id: lien })); return; }
+      const preset = isGm(ctx) ? LV.presetBatiment(p, LX.TYPES_BATIMENT, LX.VARIANTES) : null;
+      if (preset) { LX.lieuSheet(ctx, { allMaps }, { pin: p, preset }); return; }
+      await LV.entrerLieu(ctx, p, curMap(ctx));
+    },
     'map-publish': async (el, ctx) => {
       const m = findMap(ctx, el.dataset.id);
       if (!m || !(await confirmPublish(ctx, ctx.t('mj.map.publishConfirm')))) return;

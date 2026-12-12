@@ -10,12 +10,11 @@
    puis liée au repère (data.entryId : services/cartes.js guardPinWrite vérifie que l'auteur la lit). Un repère déjà lié
    (à une fiche ou à une carte) ouvre ce qu'il lie.
 
-   POINT DE BRANCHEMENT (orchestrateur, après le chantier lieux-batiments) : le générateur d'intérieurs
-   (shared/lieux.js : genererBatiment({ type, variante, taille, graine })) se branche dans `cibleLieu` ci-dessous :
-   au lieu de créer une fiche « place », créer une carte « map » dont data est le plan généré pour pin.data.lieu (même
-   graine : même bâtiment), visibilité « gm », la ranger dans l'atlas (data.level 'dungeon' ; le repère qui y mène la
-   met sous la ville) et renvoyer { id, vue: 'carte' } pour l'ouvrir. Le lien du repère, les droits et le bouton ne
-   changent pas. Rien d'autre de ce fichier n'a à bouger. */
+   BRANCHEMENT (intégration 4.0) : pour une taverne, une boutique, une maison ou un temple, « Entrer » sur un repère
+   pas encore lié ouvre la feuille « Générer un lieu » (views/_carte-lieu.js) réglée par `presetBatiment` : même type,
+   variante, taille, graine et nom que le lieu de la ville, donc le même bâtiment à chaque fois. « Préparer » ou
+   « Ouvrir en jeu » crée les cartes du bâtiment, et le repère mène ensuite à son rez-de-chaussée (le bâtiment se range
+   sous la ville dans l'atlas). Un château (pas encore de générateur d'intérieur) garde la fiche du wiki ci-dessous. */
 import { esc } from '../core/util.js';
 import { P, MOTIFS, motif } from '../core/icons.js';
 import { isGm, refreshEntries, patchData } from './_mj.js';
@@ -29,6 +28,22 @@ export const iconeLieu = (lieu) => ICONES_VAR[lieu?.variante] || ICONES[lieu?.ty
 export function pictoLieu(ctx, lieu) {
   const n = iconeLieu(lieu);
   return P[n] ? ctx.icon(n) : MOTIFS.includes(n) ? motif(n, 'ic lv-motif') : ctx.icon('pin');
+}
+
+/** Variante du générateur de bâtiments (shared/lieux.js) pour une variante de lieu de ville. */
+const VARIANTE_BATIMENT = { magie: 'curiosites' };
+const TAILLE_BATIMENT = { petite: 's', moyenne: 'm', grande: 'l' };
+/**
+ * Réglages de la feuille « Générer un lieu » pour un repère de lieu notable pas encore lié (même graine : même
+ * bâtiment) ; null si le lieu n'a pas de générateur d'intérieur (château) ou si le repère mène déjà quelque part.
+ * types : TYPES_BATIMENT ; variantes : VARIANTES (shared/lieux.js), passés par l'appelant.
+ */
+export function presetBatiment(pin, types, variantes) {
+  if (!estLieu(pin) || pin.data.entryId) return null;
+  const l = pin.data.lieu;
+  if (!types.includes(l.type)) return null;
+  const v = VARIANTE_BATIMENT[l.variante] || l.variante;
+  return { type: l.type, variante: (variantes[l.type] || []).includes(v) ? v : variantes[l.type][0], taille: TAILLE_BATIMENT[l.taille] || 'm', graine: String(l.graine || '').slice(0, 40), nom: String(pin.title || l.nom || '').slice(0, 120) };
 }
 
 /** Le repère est-il un lieu notable de ville ? */

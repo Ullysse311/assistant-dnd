@@ -2,7 +2,9 @@
 """4.0 (chantier lieux-ville) contre le VRAI serveur (run.py --real). Le MJ (noah, anglais, PC 1366) génère un bourg
 depuis l'écran des cartes (source « Town or village », taille, graine ; le titre reprend le nom du bourg), les lieux
 notables deviennent des repères cachés ; il range le bourg dans l'atlas (une région y mène, niveau « ville ») ;
-« Entrer » sur le repère d'une taverne crée la fiche privée du lieu, la lie au repère et l'ouvre. En jeu : un jeton sur
+« Entrer » sur le repère d'une taverne ouvre « Générer un lieu » réglé sur elle (même nom, même graine) ; « Préparer »
+crée le bâtiment et le repère y mène ensuite ; sur un château (sans intérieur généré), « Entrer » crée la fiche privée
+du lieu, la lie au repère et l'ouvre. En jeu : un jeton sur
 la place, une partie révélée ; le joueur (julien, français, téléphone 390) voit la ville révélée et son jeton, jamais
 les repères cachés (écran et API) ; écran de table 1920 × 1080. Filtre commun : « lieux-ville »."""
 import re
@@ -62,7 +64,7 @@ def pins_of(p, B, mid):
     return api(p, 'GET', f'{B}/entries?type=pin&parent={mid}&limit=500&full=1')['body']['items']
 
 
-@test('lieux-ville : le MJ génère un bourg, le range dans l’atlas et le joue ; « Entrer » ouvre la fiche du lieu ; le joueur ne voit jamais les repères cachés', real=True)
+@test('lieux-ville : le MJ génère un bourg, le range dans l’atlas et le joue ; « Entrer » génère l’intérieur d’une taverne (puis y mène) ou ouvre la fiche d’un château ; le joueur ne voit jamais les repères cachés', real=True)
 def t_ville(b):
     cn, pn, cid = ouvrir(b, 'noah', 1366, 900, 'en')
     B = f'/api/campaigns/{cid}'
@@ -100,7 +102,8 @@ def t_ville(b):
         assert pn.locator('.ct-pz svg .vl-rue').count() >= 1
         pn.locator('.ct-pz').scroll_into_view_if_needed(); settle(pn, 400)
         shot(pn, 'lieux_ville_mj_1366_en')
-        # ---- « Entrer » sur la taverne : fiche privée créée, liée au repère, ouverte
+        # ---- « Entrer » sur la taverne : la feuille « Générer un lieu » s'ouvre réglée sur ce lieu (type, nom, graine :
+        # toujours le même bâtiment) ; « Préparer » crée le bâtiment en privé, et le repère mène ensuite à son rez-de-chaussée
         tav = next(p for p in pins if p['data']['lieu']['type'] == 'taverne')
         pn.click(f'.mj-pin[data-id="{tav["id"]}"]')
         btn = pn.locator(f'[data-key="det-{tav["id"]}"] [data-a="lv-entrer"]')
@@ -108,23 +111,55 @@ def t_ville(b):
         box = btn.bounding_box()
         assert box['height'] >= 35.5, box
         btn.click()
-        pn.wait_for_function("location.hash.includes('/wiki/')", timeout=8000); settle(pn, 800)
-        pn.wait_for_function(f"document.querySelector('.view-wiki')?.textContent.includes({tav['title']!r})", timeout=8000)
-        fid = pn.evaluate("location.hash.split('/').pop()")
-        made.append(fid)
-        fiche = api(pn, 'GET', f'{B}/entries/{fid}')['body']
-        assert fiche['type'] == 'place' and fiche['visibility'] == 'private' and fiche['title'] == tav['title'], fiche
-        assert fiche['data']['map']['mapId'] == mid
+        pn.wait_for_selector('.lieu-new [data-lieu-prev] svg', timeout=8000); settle(pn, 600)
+        assert pn.input_value('.lieu-new [name="lnom"]') == tav['title']
+        assert pn.input_value('.lieu-new [name="lseed"]') == tav['data']['lieu']['graine'][:40]
+        assert pn.locator('.lieu-new input[name="ltype"][value="taverne"]').is_checked()
+        shot(pn, 'lieux_ville_entrer_1366_en')
+        pn.click('.lieu-new [data-lieu-prep]')
+        pn.wait_for_function("() => !document.querySelector('.lieu-new')", timeout=20000); settle(pn, 800)
         lie = api(pn, 'GET', f'{B}/entries/{tav["id"]}')['body']
-        assert lie['data']['entryId'] == fid, lie['data']
-        # un deuxième « Entrer » ouvre la même fiche (aucune copie)
+        rdc = lie['data']['entryId']
+        assert rdc, lie['data']
+        bat = api(pn, 'GET', f'{B}/entries/{rdc}')['body']
+        assert bat['type'] == 'map' and bat['visibility'] == 'private' and bat['title'] == tav['title'], (bat['type'], bat['visibility'], bat['title'])
+        g = bat['data']['gen']
+        assert g['type'] == 'building' and g['bt'] == 'taverne' and g['seed'] == tav['data']['lieu']['graine'][:40], g
+        # un deuxième « Entrer » mène au rez-de-chaussée (aucune feuille, aucune copie)
         go(pn, f'#/c/{cid}/carte/{mid}')
         pn.wait_for_selector(f'.mj-pin[data-id="{tav["id"]}"]', timeout=8000); settle(pn, 400)
         pn.click(f'.mj-pin[data-id="{tav["id"]}"]')
         pn.locator(f'[data-key="det-{tav["id"]}"] [data-a="lv-entrer"]').click()
+        pn.wait_for_function(f"location.hash.endsWith('{rdc}')", timeout=8000); settle(pn, 400)
+        assert pn.locator('.lieu-new').count() == 0
+        cartes = api(pn, 'GET', f'{B}/entries?type=map&limit=500')['body']['items']
+        assert sum(1 for x in cartes if x['title'] == tav['title']) == 1
+        # ---- un château (pas encore d'intérieur généré) : « Entrer » crée la fiche privée du lieu, la lie au repère, l'ouvre
+        cha = api(pn, 'POST', f'{B}/entries', {'type': 'pin', 'title': 'Castle e2e', 'parentId': mid, 'visibility': 'gm', 'data': {'x': 0.31, 'y': 0.33, 'entryId': None, 'revealed': False, 'kind': 'pin', 'lieu': {'type': 'chateau', 'variante': 'manoir', 'taille': 'grande', 'graine': 'lce2e', 'nom': 'Castle e2e'}}})['body']
+        made.append(cha['id'])
+        go(pn, f'#/c/{cid}/carte/{mid}')
+        pn.wait_for_selector(f'.mj-pin[data-id="{cha["id"]}"]', timeout=8000); settle(pn, 400)
+        pn.click(f'.mj-pin[data-id="{cha["id"]}"]')
+        pn.locator(f'[data-key="det-{cha["id"]}"] [data-a="lv-entrer"]').click()
+        pn.wait_for_function("location.hash.includes('/wiki/')", timeout=8000); settle(pn, 800)
+        pn.wait_for_function("document.querySelector('.view-wiki')?.textContent.includes('Castle e2e')", timeout=8000)
+        fid = pn.evaluate("location.hash.split('/').pop()")
+        made.append(fid)
+        fiche = api(pn, 'GET', f'{B}/entries/{fid}')['body']
+        assert fiche['type'] == 'place' and fiche['visibility'] == 'private' and fiche['title'] == 'Castle e2e', fiche
+        assert fiche['data']['map']['mapId'] == mid
+        lie = api(pn, 'GET', f'{B}/entries/{cha["id"]}')['body']
+        assert lie['data']['entryId'] == fid, lie['data']
+        # un deuxième « Entrer » ouvre la même fiche (aucune copie)
+        go(pn, f'#/c/{cid}/carte/{mid}')
+        pn.wait_for_selector(f'.mj-pin[data-id="{cha["id"]}"]', timeout=8000); settle(pn, 400)
+        # le repère peut être resté choisi depuis le premier passage : on ne le clique que si son détail n'est pas ouvert
+        if not pn.locator(f'[data-key="det-{cha["id"]}"] [data-a="lv-entrer"]').count():
+            pn.click(f'.mj-pin[data-id="{cha["id"]}"]')
+        pn.locator(f'[data-key="det-{cha["id"]}"] [data-a="lv-entrer"]').click()
         pn.wait_for_function(f"location.hash.endsWith('{fid}')", timeout=8000)
         places = api(pn, 'GET', f'{B}/entries?type=place&limit=500')['body']['items']
-        assert sum(1 for x in places if x['title'] == tav['title']) == 1
+        assert sum(1 for x in places if x['title'] == 'Castle e2e') == 1
         # ---- atlas : une région mène au bourg, rangé au niveau « ville »
         reg = api(pn, 'POST', f'{B}/entries', {'type': 'map', 'title': 'The Vale e2e', 'visibility': 'group', 'data': {'level': 'region', 'grid': {'kind': 'hex', 'cols': 12, 'rows': 8, 'cell': 20, 'orient': 'flat', 'cells': 'p96'}}})['body']
         made.append(reg['id'])

@@ -26,6 +26,8 @@ import { charsKey } from './_mj-pj.js';
 import { refreshEntries, confirmPublish, patchData } from './_mj.js';
 import { seeded } from './_mj-tables.js';
 
+// pour « Entrer » d'un lieu de ville (carte.js → views/_lieu-entrer.js presetBatiment)
+export { TYPES_BATIMENT, VARIANTES };
 const AMB = ['clock', 'bright', 'dim', 'dark'];
 const tablesKey = (ctx) => ctx.path('/entries?type=table&owner=me&limit=200&full=1');
 const newTokId = () => `t${Date.now().toString(36).slice(-6)}${Math.random().toString(36).slice(2, 7)}`;
@@ -61,8 +63,10 @@ function lire(f) {
  */
 export function lieuSheet(ctx, env, o = {}) {
   const { th, icon } = ctx;
-  const type0 = 'taverne', var0 = 'taverne', t0 = 'm';
-  const v0 = { type: type0, variante: var0, taille: t0, options: optionsParDefaut(type0, var0, t0), graine: ED.randomSeedSafe() };
+  // o.preset (repère d'un lieu de ville, views/_lieu-entrer.js presetBatiment) : type, variante, taille, graine et nom du lieu
+  const pr = o.preset && TYPES_BATIMENT.includes(o.preset.type) ? o.preset : null;
+  const type0 = pr ? pr.type : 'taverne', var0 = pr && VARIANTES[type0].includes(pr.variante) ? pr.variante : VARIANTES[type0][0], t0 = pr && TAILLES.includes(pr.taille) ? pr.taille : 'm';
+  const v0 = { type: type0, variante: var0, taille: t0, options: optionsParDefaut(type0, var0, t0), graine: pr?.graine || ED.randomSeedSafe() };
   const s = sheet({
     title: `${icon('home')} ${th('lieu.new')}`, wide: true, cls: 'ct-newmap lieu-new',
     body: `<form class="form one ct-genf lieu-form" novalidate><p class="hint">${th('lieu.newHint')}</p>
@@ -78,7 +82,8 @@ export function lieuSheet(ctx, env, o = {}) {
   const f = s.el.querySelector('form');
   const champs = f.querySelector('[data-lieu-champs]');
   const nomEl = () => f.querySelector('[name="lnom"]');
-  let nomTouche = false;
+  let nomTouche = !!pr?.nom;
+  if (pr?.nom) nomEl().value = pr.nom;
   let niveau = 0;
   let cur = null; // { choix, res, contenu }
   // tables du MJ (rumeurs) : lues une fois, le tirage reste reproductible par graine

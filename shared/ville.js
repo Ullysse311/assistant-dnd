@@ -497,7 +497,7 @@ export function genererVille(o = {}) {
   if (veutTemple) {
     const dims = { hameau: [3, 4, 0, 0], village: [4, 7, 5, 4], bourg: [4.6, 9, 7, 5], ville: [5.4, 11, 9, 6] }[taille];
     const [tw, tl, pl, pd] = dims;
-    const ordre = principales.map((r, k) => k).sort((a, b) => (a === 0) - (b === 0) || a - b);
+    const ordre = principales.map((r, k) => k).sort((a, b) => Number(a === 0) - Number(b === 0) || a - b);
     for (const k of ordre) {
       if (temple) break;
       const rue = principales[k];
