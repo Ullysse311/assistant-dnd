@@ -172,7 +172,8 @@ def t_themes(b):
         login(p)
         cid = p.evaluate("location.hash.split('/')[2]")
         go(p, f'#/c/{cid}/fiche'); settle(p, 900)
-        p.wait_for_selector('#top .hud', timeout=8000)
+        # 4.0 premium : au PC, le bandeau du personnage est dans la carte « moi » de la barre latérale
+        p.wait_for_selector('#top .hud, #rail .hud', timeout=8000)
         for th in ALL:
             set_prefs(p, theme=th)
             settle(p, 150)

@@ -7,12 +7,10 @@ const K = {
   'coq.side.app': ['Navigation', 'Navigation'],
   'coq.find.long': ['Rechercher ou lancer une commande (Ctrl+K)', 'Search or run a command (Ctrl+K)'],
   'coq.live': ['En jeu', 'Live'],
-  'coq.live.long': ['session en cours', 'session in progress'],
   'coq.table': ['À la table', 'At the table'],
   'coq.table.hp': ['{cur} / {max} PV', '{cur} / {max} HP'],
   'coq.table.more': ['et {n} de plus', 'and {n} more'],
   'coq.moi.sheet': ['Ouvrir la fiche de {name}', 'Open {name}’s sheet'],
-  'coq.moi.none': ['Aucun personnage actif', 'No active character'],
 };
 
 const fr = {}, en = {};

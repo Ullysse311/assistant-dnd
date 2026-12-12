@@ -126,7 +126,7 @@ def t_spaces_phone(b):
     ctx.close()
 
 
-@test('fondations : rail compact du PC (72 px, dépliable), onglets d’espace, en-tête', real=True)
+@test('fondations : barre latérale du PC (256 px, repliable en rail de 72 px), onglets d’espace, en-tête', real=True)
 def t_spaces_pc(b):
     ctx, p = new_page(b, w=1366, h=900, real=True)
     login(p, 'noah')
@@ -135,22 +135,26 @@ def t_spaces_pc(b):
     try:
         rail = p.evaluate("Array.from(document.querySelectorAll('#rail .rail-nav .rail-i')).map((a) => a.dataset.space)")
         assert rail == ['soir', 'perso', 'compagnie', 'marches', 'mj', 'plus'], rail
+        # 4.0 premium : barre latérale ouverte (256 px) dès 1000 px, repliable en rail compact de 72 px
+        w = p.evaluate("document.getElementById('rail').getBoundingClientRect().width")
+        assert 250 <= w <= 257, w
+        view(p, 'preparation')
+        assert 'Prep*' in stabs(p), stabs(p)
+        assert p.locator('#top #subnav .stab.on').inner_text().strip() == 'Prep', 'onglet courant dans l’en-tête'
+        snap(p, 'fd_rail_wide_1366')
+        p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
         w = p.evaluate("document.getElementById('rail').getBoundingClientRect().width")
         assert 70 <= w <= 73, w
         # libellés courts sur une ligne dans le rail compact
         tall = p.evaluate("Array.from(document.querySelectorAll('#rail .rail-nav .rail-i > span')).filter((s) => s.getBoundingClientRect().height > 22).map((s) => s.textContent)")
         assert not tall, f'libellés sur deux lignes : {tall}'
-        view(p, 'preparation')
         assert 'Prep*' in stabs(p), stabs(p)
-        p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
-        assert p.locator('#rail .rail-sub .rail-s.on').inner_text().strip() == 'Prep'
-        snap(p, 'fd_rail_wide_1366')
-        p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
         snap(p, 'fd_rail_1366')
+        p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
         no_overflow(p, 'rail')
         clean(p); assert_clean(p, 'rail PC')
     finally:
-        api(p, 'PATCH', '/api/me', {'prefs': {**before, 'railWide': before.get('railWide', False)}})
+        api(p, 'PATCH', '/api/me', {'prefs': {**before, 'navReplie': before.get('navReplie')}})
     ctx.close()
 
 

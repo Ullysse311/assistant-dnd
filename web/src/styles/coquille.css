@@ -9,7 +9,7 @@
 #app { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
 #app > .main { display: flex; flex-direction: column; min-height: 100dvh; min-width: 0; }
 #rail, #app.bare #top, #app.bare #tabs { display: none; }
-#app .sr, #top #sync > b, #rail .hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#app .sr, #sync > b, #rail .hud-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #top .top-t b, #top .top-t small, #rail .rail-camp-t b, #rail .rail-i > span, #rail .rail-perso-t b, #rail .rail-moi-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* verre : en-tête et barre du bas */
 #top, #tabs { background: color-mix(in oklch, var(--bg) 82%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(14px); backdrop-filter: saturate(1.4) blur(14px);
@@ -32,17 +32,19 @@
 #top.has-sub { --h-sub: 3rem; }
 #top.has-hud { --h-hud: 8rem; }
 #top.has-banner { --h-ban: 19rem; }
-#top::after, #top .top-row > .top-help { display: none; }
-#top .top-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "sync titre pills actions" "sub sub sub sub" "hud hud hud hud";
+#top::after { display: none; }
+#top .top-row { display: grid; grid-template-columns: auto minmax(0, max-content) auto minmax(auto, 1fr) max-content; grid-template-areas: "sync titre help pills actions" "sub sub sub sub sub" "hud hud hud hud hud";
   align-items: center; gap: 0 var(--s-1); min-height: 56px; --focus: var(--accent); --focus-halo: transparent; }
 #top .top-row > #sync { grid-area: sync; } #top .top-row > .top-t { grid-area: titre; } #top .top-row > .top-pills { grid-area: pills; }
-#top .top-row > .top-r { grid-area: actions; } #top .top-row > #subnav { grid-area: sub; } #top .top-row > .top-hud { grid-area: hud; }
+#top .top-row > .top-r { grid-area: actions; } #top .top-row > .top-help { grid-area: help; } #top .top-row > .top-pills { justify-self: end; } #top .top-row > #subnav { grid-area: sub; } #top .top-row > .top-hud { grid-area: hud; }
 #top .top-t { display: flex; flex-direction: column; min-width: 0; padding: var(--s-1) 2px; line-height: 1.2; }
 #top .top-t b { font: 600 var(--t-15)/1.2 var(--sans); color: var(--text); }
 #top .top-t small { font-size: var(--t-12); color: var(--text-3); opacity: 1; }
-@container top (max-width: 21rem) { #top .top-t b, #top .top-t small { white-space: normal; overflow-wrap: break-word; } }
+/* très petit téléphone : le titre passe sous la ligne des actions plutôt que d'être coupé à quelques lettres */
+@container top (max-width: 21rem) { #top .top-row { grid-template-areas: "sync . help pills actions" "titre titre titre titre titre" "sub sub sub sub sub" "hud hud hud hud hud"; } #top .top-t { padding-top: 0; } }
 #top .top-r { display: flex; align-items: center; gap: 2px; margin-left: auto; }
-#top .top-help { color: var(--text-3); }
+#top .top-help { color: var(--text-3); min-width: 28px; min-height: 28px; }
+#top .top-help::before { content: ""; position: absolute; inset: -8px; }
 #top .top-pills { display: flex; gap: var(--s-1); }
 #top .top-pill { position: relative; display: inline-flex; align-items: center; gap: var(--s-1); min-height: 32px; padding: 0 var(--s-2); border: 1px solid var(--accent-line); border-radius: var(--r-plein);
   background: var(--surface); color: var(--text); font: 600 var(--t-12)/1 var(--sans); white-space: nowrap; cursor: pointer; }
@@ -72,6 +74,9 @@
   #top[data-replie] { transform: translateY(var(--repli, -100%)); }
   #top .top-pill > span:not(.num) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   #top .top-pill { min-width: 44px; min-height: 44px; justify-content: center; }
+  /* mode une main (core/pouce.js) : en-tête plus bas, titre et nom de l'écran gardés */
+  html.une-main #top .top-row { min-height: 44px; }
+  html.une-main #top .top-t { padding-block: 1px; line-height: 1.1; }
   html:has(#top.has-hud) { scroll-padding-top: max(68px, min(calc(7.5rem + 16px), (100vh - 28rem) * 1000)); }
 }
 
@@ -116,7 +121,6 @@
   #app:not(.bare) #view { padding: var(--s-6) var(--s-7) var(--s-9); }
   #top { padding: 0 var(--s-6) 0 var(--s-7); --h-sub: 0rem; --h-hud: 0rem; }
   #top .top-row { display: flex; gap: var(--s-2); }
-  #top .top-row > .top-help { display: inline-grid; }
   #top :is(.iconbtn, .top-help) { min-width: 34px; min-height: 34px; }
   #top .iconbtn .ic { width: 18px; height: 18px; }
   #top .top-t { padding: 0; }
@@ -163,7 +167,7 @@
   #rail #sync { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; min-width: 36px; color: var(--text-3); font: 500 var(--t-12)/1 var(--sans); }
   #rail #sync .emblem { display: none; }
   #rail #sync > i { position: static; width: 8px; height: 8px; box-shadow: 0 0 0 3px var(--ok-soft); }
-  #rail #sync > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-weight: 500; }
+  #rail #sync > b { font-weight: 500; }
   #rail .rail-toggle, #rail .rail-reg { min-width: 34px; min-height: 34px; color: var(--text-3); }
 
   /* barre latérale ouverte (256 px) : campagne, recherche, libellés en ligne, « À la table », carte « moi » */

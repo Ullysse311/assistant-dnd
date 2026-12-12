@@ -89,7 +89,7 @@ const viewHref = (ctx, id) => href({ cid: ctx.cid, view: id === 'dashboard' ? ''
 /** Libellé d'un écran dans son espace (« Ce soir » est l'espace : l'écran de séance s'y appelle « Séance »). */
 export const viewLabel = (v) => (['dashboard', 'session', 'moi'].includes(v.id) ? t('fd.tab.' + v.id) : t(v.navTitle || v.title));
 /**
- * Écrans épinglés (2.2, préférence de campagne `navPins`) : raccourcis dans le rail du PC et en tête du menu ☰.
+ * Écrans épinglés (2.2, préférence de campagne `navPins`) : raccourcis dans la barre latérale du PC et en tête du menu « … ».
  * Seuls les écrans encore permis au rôle sont gardés, dans l'ordre choisi.
  */
 export function pinnedViews(ctx) {
@@ -112,7 +112,7 @@ export function pinsSheetBody(ctx) {
   }).join('')}</ul></section>`).join('');
   return `<p class="muted small">${th('pin.intro', { n: LIMITS.pins })}</p>${full ? `<p class="hint small">${th('pin.full', { n: LIMITS.pins })}</p>` : ''}${order}${groups}`;
 }
-/** Raccourcis épinglés du menu ☰ (pastilles), avec « Épingler… ». */
+/** Raccourcis épinglés du menu « … » (pastilles), avec « Épingler… ». */
 export function pinsMenuHtml(ctx) {
   const pins = pinnedViews(ctx);
   const cur = ctx.view?.id;
@@ -252,9 +252,9 @@ export function render(ctx) {
     }
     // rail compact (72 px) : libellé court (« Perso »), le nom complet en infobulle ; barre latérale ou barre : nom complet
     const short = cls2 === 'rail-i' && !ouverte && !dot ? t('fd.space.' + s.id + '.short') : label;
-    // session en cours : pastille « En jeu » sur Ce soir (barre latérale ouverte ; ailleurs, un point et le mot lu)
+    // session en cours : pastille « En jeu » sur Ce soir (barre latérale ouverte) ; ailleurs, un point vert (l'accueil le dit)
     const pastille = s.id === 'soir' && enJeu && !dot
-      ? (cls2 === 'rail-i' && ouverte ? `<span class="pastille"><i class="point" aria-hidden="true"></i>${th('coq.live')}</span>` : `<i class="tab-dot en-jeu" aria-hidden="true"></i><span class="sr"> · ${th('coq.live.long')}</span>`) : '';
+      ? (cls2 === 'rail-i' && ouverte ? `<span class="pastille"><i class="point" aria-hidden="true"></i>${th('coq.live')}</span>` : '<i class="tab-dot en-jeu" aria-hidden="true"></i>') : '';
     return `<a class="${cls2}${dot ? ' tab-live' : ''}${on ? ' on' : ''}" data-key="sp-${s.id}" data-space="${s.id}" href="${esc(viewHref(ctx, to))}"${on ? ' aria-current="page"' : ''}${short !== label ? ` title="${esc(label)}"` : ''}>${spaceIcon(s)}<span>${esc(short)}</span>${dot}${pastille}</a>`;
   };
   // hors campagne : liste des campagnes et réglages du compte

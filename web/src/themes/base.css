@@ -222,7 +222,6 @@ html:not([data-input="key"]) [tabindex="-1"]:focus-visible, html:not([data-input
 .emblem svg { width: 64%; height: 64%; }
 .emblem.lg { width: 72px; height: 72px; }
 .emblem.xl { width: 96px; height: 96px; }
-.rail .emblem { box-shadow: 0 0 0 2px var(--motif-color); }
 
 /* indicateur de synchro (#sync) : styles/coquille.css */
 @keyframes pulse { 50% { opacity: .45; } }
@@ -533,7 +532,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px
 }
 /* pastille « combat en cours » sur l'onglet Combat (téléphone) et dans le rail (PC) */
 .tab-dot { position: absolute; top: 7px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 0 2px var(--tab-bg); animation: pulse 1.6s 3; }
-.rail-i .tab-dot { position: static; margin-left: auto; flex: none; box-shadow: none; }
 
 /* Pavé de PV (core/hppad.js) : grosses touches, Entrée valide */
 .hppad { display: flex; flex-direction: column; gap: var(--esp-3); }

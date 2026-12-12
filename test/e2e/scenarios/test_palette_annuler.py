@@ -331,9 +331,11 @@ def wait_pref(p, key, value):
     raise AssertionError(f'préférence {key} != {value}')
 
 
-# hauteur de la première ligne de l'en-tête (titre, actions) : jusqu'au bandeau du personnage s'il est dessous
-PREMIERE_LIGNE = """() => { const r = document.querySelector('#top .top-row'); const h = r.querySelector(':scope > .top-hud');
-  const top = r.getBoundingClientRect().top; return (h && h.offsetParent && h.getBoundingClientRect().top > top + 8 ? h.getBoundingClientRect().top : r.getBoundingClientRect().bottom) - top; }"""
+# hauteur de la première ligne de l'en-tête (titre, actions) : jusqu'aux onglets de l'espace ou au bandeau du personnage
+# s'ils sont dessous (4.0 premium : les pilules de l'espace sont dans l'en-tête, entre la première ligne et le bandeau)
+PREMIERE_LIGNE = """() => { const r = document.querySelector('#top .top-row'); const top = r.getBoundingClientRect().top;
+  const sous = Array.from(r.querySelectorAll(':scope > #subnav, :scope > .top-hud')).filter((e) => e.offsetParent && e.getBoundingClientRect().top > top + 8).map((e) => e.getBoundingClientRect().top);
+  return (sous.length ? Math.min(...sous) : r.getBoundingClientRect().bottom) - top; }"""
 
 
 @test('mode une main (UX15) : réglage du compte, bouton sous le pouce selon l’écran (PV, noter, tour suivant du MJ), appui long, Maj+F10, gaucher, caché pendant la saisie, jamais sur l’écran de table', real=True)

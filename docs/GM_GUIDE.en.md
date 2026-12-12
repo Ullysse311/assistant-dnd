@@ -9,7 +9,7 @@ For whoever runs the game (ideally on a computer) and for the server administrat
 ## 1. Your GM space
 <!-- aide: ecran-mj preparation generateurs settings/campagne mj -->
 
-A sixth space, **GM**, appears for you: **GM screen**, **Sound** (§ 6), **Prep**, **Scenes** (§ 2), **Encounters**, **Generators**. On a phone it takes the place of **More** in the bottom bar (More moves to the **☰** menu).
+A sixth space, **GM**, appears for you: **GM screen**, **Sound** (§ 6), **Prep**, **Scenes** (§ 2), **Encounters**, **Generators**. On a phone it takes the place of **More** in the bottom bar (More moves to the **…** menu).
 
 Tapping the **GM** space opens its **hub** (3.0): one card per screen (GM screen, Prep, Scenes, Encounters, Generators, Sound…) with its counts (questions for the GM, reveals and encounters ready, scenes…), the **Resume** card back to the last screen you opened, four tabs pinned as you choose and the others behind **All**, like the players' Company hub (player guide, "Hubs, pinned tabs, breadcrumb and recents"). Players have no access to it (the server refuses).
 
@@ -57,7 +57,7 @@ The **GM screen** is arranged like your Home (see "Customizing your interface" i
 ### Your campaign from start to finish: create, archive, clone, hand over, export
 <!-- aide: cycle-campagne -->
 
-**Creating your campaign** (2.6): if the administrator gave you the right to create campaigns (§ 9, "Self-service GMs, quotas and campaigns on this server"), the **Create my campaign** button appears on the campaigns screen (the **☰** menu → **Switch campaign**). A name, the language of shared content, and the campaign opens on **Settings → Campaign**: you are its GM. Then pick the rules version (**Game settings**) and invite your table (**Invitations**). The right sets how many **active** campaigns you can run at once: an archived campaign no longer counts. At the limit, the button is replaced by the reason ("Limit reached: 1 active campaign(s) out of 1…").
+**Creating your campaign** (2.6): if the administrator gave you the right to create campaigns (§ 9, "Self-service GMs, quotas and campaigns on this server"), the **Create my campaign** button appears on the campaigns screen (the **…** menu → **Switch campaign**). A name, the language of shared content, and the campaign opens on **Settings → Campaign**: you are its GM. Then pick the rules version (**Game settings**) and invite your table (**Invitations**). The right sets how many **active** campaigns you can run at once: an archived campaign no longer counts. At the limit, the button is replaced by the reason ("Limit reached: 1 active campaign(s) out of 1…").
 
 **Asking to host your campaign** (3.2): without that right, the **Ask to host my campaign** button (campaigns screen) sends the administrator your campaign's name, the number of players and a note. You follow your request's status in the same place (**Withdraw** while it waits); accepted, **Create my campaign** appears with the quotas given; refused, you read the administrator's note. The answer also comes by email if the server sends email, otherwise as a notice in the bell.
 
@@ -180,7 +180,7 @@ Your library keeps at most 500 items and 64 MB of images. Deleting your account 
 ### The campaign trash
 <!-- aide: corbeille -->
 
-A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete stays there for 30 days, as for players (see "Undo, redo and the trash" in the player guide). Besides what is yours, you see under **Shown to the group** the pages the table could see when someone deleted them (a player's too), with who did it: **Restore** puts them back as they were, with the same visibility. You never delete a player's page for good: only its author can, and they see "hidden by …" when you removed it. What a player kept private, showed to the GM only or to a chosen few never appears there for you. A nightly task (**corbeille.vider**, 3 a.m.) erases what is older than 30 days.
+A single trash for the whole campaign (3.0, **… → Trash**). What you delete stays there for 30 days, as for players (see "Undo, redo and the trash" in the player guide). Besides what is yours, you see under **Shown to the group** the pages the table could see when someone deleted them (a player's too), with who did it: **Restore** puts them back as they were, with the same visibility. You never delete a player's page for good: only its author can, and they see "hidden by …" when you removed it. What a player kept private, showed to the GM only or to a chosen few never appears there for you. A nightly task (**corbeille.vider**, 3 a.m.) erases what is older than 30 days.
 
 ## 2. Session and gestures to the phones
 <!-- aide: session voyage -->

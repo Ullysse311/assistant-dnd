@@ -2,7 +2,7 @@
 // thèmes Registre, ambiance de nuit, animations. Textes neutres (pas d'accord au masculin : « ta fiche est prête »).
 export default {
   fr: {
-    // espaces (barre d'onglets du téléphone, rail du PC)
+    // espaces (barre d'onglets du téléphone, barre latérale du PC)
     'fd.space.soir': 'Ce soir',
     'fd.space.perso': 'Personnage',
     'fd.space.compagnie': 'Compagnie',
@@ -68,10 +68,10 @@ export default {
     'fd.tour.title': 'Visite de l’interface',
     'fd.tour.step': 'Écran {i} sur {n}',
     'fd.tour.1.t': 'Cinq espaces, tout est rangé',
-    'fd.tour.1.b': 'En bas de l’écran (à gauche sur PC) : Ce soir, Personnage, Compagnie, Marches et Plus (MJ pour la personne qui mène). Chaque espace range ses écrans en onglets, juste sous l’en-tête.',
+    'fd.tour.1.b': 'En bas de l’écran au téléphone, dans la barre latérale au PC : Ce soir, Personnage, Compagnie, Marches et Plus (MJ pour la personne qui mène). Chaque espace range ses écrans en onglets, dans l’en-tête.',
     'fd.tour.1.c': 'Les anciens liens et les favoris marchent toujours.',
     'fd.tour.2.t': 'Ton personnage toujours en vue',
-    'fd.tour.2.b': 'Le bandeau en haut de Ce soir et de Personnage montre les PV, la CA, les états, la concentration, les emplacements et l’inspiration. Touche les PV pour noter des dégâts ou des soins.',
+    'fd.tour.2.b': 'Le bandeau en haut de Ce soir et de Personnage (au PC, dans ta carte en bas de la barre latérale) montre les PV, la CA, les états, la concentration, les emplacements et l’inspiration. Touche les PV pour noter des dégâts ou des soins.',
     'fd.tour.2.c': 'La fiche commence par l’essentiel ; photo, historique et réglages sont dans le menu « ⋯ ».',
     'fd.tour.3.t': 'Et aussi',
     'fd.tour.3.a': 'Recherche en un geste (loupe de l’en-tête ou touche « / »), commandes avec Ctrl+K.',
@@ -165,10 +165,10 @@ export default {
     'fd.tour.title': 'Tour of the interface',
     'fd.tour.step': 'Screen {i} of {n}',
     'fd.tour.1.t': 'Five spaces, everything in its place',
-    'fd.tour.1.b': 'At the bottom of the screen (on the left on a computer): Tonight, Character, Company, Marches and More (GM for whoever runs the game). Each space keeps its screens as tabs, just under the header.',
+    'fd.tour.1.b': 'At the bottom of the screen on a phone, in the sidebar on a computer: Tonight, Character, Company, Marches and More (GM for whoever runs the game). Each space keeps its screens as tabs, in the header.',
     'fd.tour.1.c': 'Old links and bookmarks still work.',
     'fd.tour.2.t': 'Your character, always in view',
-    'fd.tour.2.b': 'The band at the top of Tonight and Character shows hit points, AC, conditions, concentration, spell slots and inspiration. Tap the hit points to record damage or healing.',
+    'fd.tour.2.b': 'The band at the top of Tonight and Character (on a computer, in your card at the bottom of the sidebar) shows hit points, AC, conditions, concentration, spell slots and inspiration. Tap the hit points to record damage or healing.',
     'fd.tour.2.c': 'The sheet starts with what matters; photo, history and settings live in the “⋯” menu.',
     'fd.tour.3.t': 'Also new',
     'fd.tour.3.a': 'Search in one tap (magnifier in the header, or the “/” key); commands with Ctrl+K.',

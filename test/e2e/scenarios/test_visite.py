@@ -435,7 +435,10 @@ def t_archivee(b):
         cr, pr, _ = open_as(b, 'remy', w=390, h=844)
         try:
             pr.wait_for_selector('#top .cv-archbar', timeout=8000)
+            # 4.0 premium : la barre de commande est rangée dans le menu « … » de l'en-tête
+            pr.click('#top [data-a="menu-open"]'); pr.wait_for_selector('dialog.sheet[open] .menu-sheet', timeout=3000)
             assert pr.locator('[data-a="cmd-open"]').count() == 0, 'barre de commande dans une campagne archivée'
+            pr.keyboard.press('Escape'); pr.wait_for_timeout(300)
             checks = [('carnet', '[data-form="c-add"], [data-a="c-focus"]'), ('wiki', '[data-a="wk-new"]'), ('quetes', '[data-a="wk-q-new"]'),
                       ('moi', '[data-form="moi-note"]'), ('fiche', '[data-a="esp-new-char"], [data-a="f-edit"], [data-a="f-short"], [data-a="f-res"]'),
                       ('expeditions', '[data-a="exp-new"]'), ('documents', '[data-a="doc-new"]')]

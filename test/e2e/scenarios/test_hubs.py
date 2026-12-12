@@ -122,9 +122,9 @@ def t_hub_mj(b):
     # la barre : un clic sur l'espace courant ramène au hub
     p.click('#rail .rail-i[data-space="mj"]'); settle(p, 600)
     assert p.evaluate('location.hash').endswith('/mj'), p.evaluate('location.hash')
-    # rail déplié : les onglets épinglés et « All »
+    # rail replié comme barre latérale ouverte (4.0 premium) : les onglets épinglés et « All » restent dans l'en-tête
     p.click('#rail [data-a="rail-toggle"]'); settle(p, 500)
-    rs = p.evaluate("Array.from(document.querySelectorAll('#rail .rail-sub .rail-s')).map((a) => a.innerText.trim())")
+    rs = p.evaluate("Array.from(document.querySelectorAll('#top #subnav .stab')).map((a) => a.innerText.trim())")
     assert rs[-1] == 'All' and len(rs) == 5, rs
     p.click('#rail [data-a="rail-toggle"]'); settle(p, 400)
     # au PC, le fil d'Ariane dès deux maillons quand il part d'un hub
