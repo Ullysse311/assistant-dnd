@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'web', 'fonts');
@@ -55,56 +56,137 @@ const SOUS_ENSEMBLES = {
 };
 const slug = (f) => f.toLowerCase().replace(/\s+/g, '-');
 
-fs.mkdirSync(OUT, { recursive: true });
-for (const f of fs.readdirSync(OUT)) if (f.endsWith('.woff2') || /^fonts(-[\w-]+)?\.css$/.test(f)) fs.rmSync(path.join(OUT, f));
-const tete = '/* Généré par scripts/fonts.mjs — polices SIL OFL 1.1 (voir LICENCES.md) */\n';
-const lic = ['# Polices', '', 'Toutes les polices de ce dossier sont sous licence SIL Open Font License 1.1 (https://openfontlicense.org), distribuées par Fontsource (https://fontsource.org).', ''];
-let n = 0, bytes = 0;
-const PREMIERE = Object.keys(POLICES)[0];
-for (const [app, familles] of Object.entries(POLICES)) {
-  let css = tete;
-  for (const [family, def] of Object.entries(familles)) {
-    const s = slug(family);
-    // police variable (axes au-delà de la graisse) : un fichier par sous-ensemble, paquet @fontsource-variable/<slug>
-    if (!Array.isArray(def)) {
-      const vdir = path.join(path.dirname(NM), '@fontsource-variable', s);
-      for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
-        const file = `${s}-${sub}-${def.variable}-normal.woff2`;
-        const src = path.join(vdir, 'files', file);
-        if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src} (npm i -D @fontsource-variable/${s})`);
-        fs.copyFileSync(src, path.join(OUT, file));
-        bytes += fs.statSync(src).size; n++;
-        css += `@font-face{font-family:'${family}';font-style:normal;font-weight:${def.graisses};font-display:swap;src:url(/fonts/${file}) format('woff2-variations'),url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
-      }
-      const vpkg = JSON.parse(fs.readFileSync(path.join(vdir, 'package.json'), 'utf8'));
-      lic.push(`- ${family} (variable) — ${vpkg.license || 'OFL-1.1'} — ${vpkg.author?.name || vpkg.author || ''}`.trim());
-      continue;
+// Tables d'un fichier WOFF2 rangées par numéro (spécification W3C, « Known Table Tags »), jusqu'à « name » (le reste
+// n'est pas lu : la table des noms est toujours parmi les premières dans les fichiers de Fontsource).
+const WOFF2_TAGS = ['cmap', 'head', 'hhea', 'hmtx', 'maxp', 'name', 'OS/2', 'post', 'cvt ', 'fpgm', 'glyf', 'loca', 'prep', 'CFF ', 'VORG', 'EBDT', 'EBLC', 'gasp', 'hdmx', 'kern', 'LTSH', 'PCLT', 'VDMX', 'vhea', 'vmtx', 'BASE', 'GDEF', 'GPOS', 'GSUB', 'EBSC', 'JSTF', 'MATH', 'CBDT', 'CBLC', 'COLR', 'CPAL', 'SVG ', 'sbix', 'acnt', 'avar', 'bdat', 'bloc', 'bsln', 'cvar', 'fdsc', 'feat', 'fmtx', 'fvar', 'gvar', 'hsty', 'just', 'lcar', 'mort', 'morx', 'opbd', 'prop', 'trak', 'Zapf', 'Silf', 'Glat', 'Gloc', 'Feat', 'Sill'];
+
+/**
+ * Mention de droits d'auteur écrite dans la police elle-même (table « name », entrée 0, Windows/Unicode), lue dans un
+ * fichier WOFF2 sans dépendance (zlib de Node pour Brotli). Chaîne vide si le fichier ne se lit pas.
+ * @param {Buffer} b
+ */
+export function droitsWoff2(b) {
+  try {
+    if (b.toString('latin1', 0, 4) !== 'wOF2') return '';
+    const nb = b.readUInt16BE(12);
+    let p = 48;
+    const base128 = () => { let v = 0; for (let i = 0; i < 5; i++) { const x = b[p++]; v = v * 128 + (x & 127); if (!(x & 128)) return v; } return v; };
+    const tables = [];
+    for (let i = 0; i < nb; i++) {
+      const f = b[p++];
+      let tag = WOFF2_TAGS[f & 63];
+      if ((f & 63) === 63) { tag = b.toString('latin1', p, p + 4); p += 4; }
+      const longueur = base128();
+      const version = (f >> 6) & 3;
+      const transformee = tag === 'glyf' || tag === 'loca' ? version === 0 : version !== 0;
+      tables.push({ tag, longueur: transformee ? base128() : longueur });
     }
-    const [normal = [], italic = []] = def;
-    const dir = path.join(pkgDir(s), 'files');
-    if (!fs.existsSync(dir)) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
-    for (const [style, weights] of [['normal', normal], ['italic', italic]]) {
-      for (const w of weights) {
-        for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
-          const file = `${s}-${sub}-${w}-${style}.woff2`;
-          const src = path.join(dir, file);
-          if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src}`);
-          fs.copyFileSync(src, path.join(OUT, file));
-          bytes += fs.statSync(src).size; n++;
-          css += `@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+    const donnees = zlib.brotliDecompressSync(b.subarray(p));
+    let o = 0;
+    for (const t of tables) {
+      if (t.tag === 'name') {
+        const nm = donnees.subarray(o, o + t.longueur);
+        const n = nm.readUInt16BE(2), debut = nm.readUInt16BE(4);
+        for (let i = 0; i < n; i++) {
+          const r = 6 + i * 12;
+          if (nm.readUInt16BE(r) !== 3 || nm.readUInt16BE(r + 6) !== 0) continue;
+          const l = nm.readUInt16BE(r + 8), at = debut + nm.readUInt16BE(r + 10);
+          let txt = '';
+          for (let k = 0; k + 1 < l; k += 2) txt += String.fromCharCode(nm.readUInt16BE(at + k));
+          return txt.trim();
         }
+        return '';
       }
+      o += t.longueur;
     }
-    const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'package.json'), 'utf8'));
-    // titulaire des droits : métadonnées Fontsource (attribution de la licence) quand elles existent, sinon l'auteur du paquet
-    let meta = null;
-    try { meta = JSON.parse(fs.readFileSync(path.join(pkgDir(s), 'metadata.json'), 'utf8')); } catch (e) { meta = null; }
-    const holder = String(meta?.license?.attribution || '').split(/\s+\S+\.ttf:/)[0].trim() || pkg.author?.name || pkg.author || '';
-    lic.push(`- ${family} — ${meta?.license?.type || pkg.license || 'OFL-1.1'} — ${holder}`.trim());
-  }
-  fs.writeFileSync(path.join(OUT, app === PREMIERE ? 'fonts.css' : `fonts-${app}.css`), css);
+  } catch { /* fichier illisible : pas de mention */ }
+  return '';
 }
 
-// une famille commune à deux apparences (Shantell Sans) : une seule ligne
-fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.filter((l, i) => !l.startsWith('- ') || lic.indexOf(l) === i).join('\n') + '\n');
-console.log(`${n} fichiers de police (${Math.round(bytes / 1024)} Ko) et fonts.css écrits dans web/fonts/`);
+/**
+ * Titulaire des droits d'une famille, pour LICENCES.md : l'attribution des métadonnées Fontsource (première phrase, sans
+ * la répétition par fichier « Famille-Style.ttf: … ») ; quand Fontsource n'en a pas, ou n'y a mis que l'auteur du paquet
+ * (« Google Inc. », qui publie le paquet mais ne détient pas les droits), la mention écrite dans la police elle-même.
+ * L'auteur du paquet n'est jamais pris pour le titulaire.
+ * @param {{ pkg: any, meta: any, fichier: string }} o pkg : package.json, meta : metadata.json (ou null), fichier : un .woff2 copié
+ */
+export function titulaire({ pkg, meta, fichier }) {
+  const auteur = String(pkg?.author?.name || pkg?.author || '').trim();
+  const attrib = String(meta?.license?.attribution || '').split(/\s+\S+\.ttf:/)[0].trim();
+  if (attrib && attrib !== auteur) return attrib;
+  const dansLaPolice = fichier && fs.existsSync(fichier) ? droitsWoff2(fs.readFileSync(fichier)) : '';
+  return dansLaPolice || attrib || '';
+}
+
+/** Lit le package.json et le metadata.json (facultatif) d'un paquet Fontsource. */
+function lirePaquet(dir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  let meta = null;
+  try { meta = JSON.parse(fs.readFileSync(path.join(dir, 'metadata.json'), 'utf8')); } catch { meta = null; }
+  return { pkg, meta };
+}
+
+/** Écrit web/fonts : fichiers woff2 (une copie par famille, même partagée par deux apparences), fonts*.css, LICENCES.md. */
+export function generer() {
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const f of fs.readdirSync(OUT)) if (f.endsWith('.woff2') || /^fonts(-[\w-]+)?\.css$/.test(f)) fs.rmSync(path.join(OUT, f));
+  const tete = '/* Généré par scripts/fonts.mjs — polices SIL OFL 1.1 (voir LICENCES.md) */\n';
+  const lic = ['# Polices', '', 'Toutes les polices de ce dossier sont sous licence SIL Open Font License 1.1 (https://openfontlicense.org), distribuées par Fontsource (https://fontsource.org).', ''];
+  /** familles déjà traitées : leurs règles @font-face (reprises telles quelles par une autre apparence) */
+  const faites = new Map();
+  let n = 0, bytes = 0;
+  const PREMIERE = Object.keys(POLICES)[0];
+  const copier = (src, file) => {
+    if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src}`);
+    fs.copyFileSync(src, path.join(OUT, file));
+    bytes += fs.statSync(src).size; n++;
+  };
+  for (const [app, familles] of Object.entries(POLICES)) {
+    let css = tete;
+    for (const [family, def] of Object.entries(familles)) {
+      if (faites.has(family)) { css += faites.get(family); continue; } // famille commune : déjà copiée et citée
+      const s = slug(family);
+      let regles = '';
+      let dir, premier = '', variable = false;
+      if (!Array.isArray(def)) {
+        // police variable (axes au-delà de la graisse) : un fichier par sous-ensemble, paquet @fontsource-variable/<slug>
+        variable = true;
+        dir = path.join(path.dirname(NM), '@fontsource-variable', s);
+        for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
+          const file = `${s}-${sub}-${def.variable}-normal.woff2`;
+          const src = path.join(dir, 'files', file);
+          if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src} (npm i -D @fontsource-variable/${s})`);
+          copier(src, file);
+          premier ||= path.join(OUT, file);
+          regles += `@font-face{font-family:'${family}';font-style:normal;font-weight:${def.graisses};font-display:swap;src:url(/fonts/${file}) format('woff2-variations'),url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+        }
+      } else {
+        const [normal = [], italic = []] = def;
+        dir = pkgDir(s);
+        if (!fs.existsSync(path.join(dir, 'files'))) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
+        for (const [style, weights] of [['normal', normal], ['italic', italic]]) {
+          for (const w of weights) {
+            for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
+              const file = `${s}-${sub}-${w}-${style}.woff2`;
+              copier(path.join(dir, 'files', file), file);
+              premier ||= path.join(OUT, file);
+              regles += `@font-face{font-family:'${family}';font-style:${style};font-weight:${w};font-display:swap;src:url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+            }
+          }
+        }
+      }
+      const { pkg, meta } = lirePaquet(dir);
+      lic.push(`- ${family}${variable ? ' (variable)' : ''} — ${meta?.license?.type || pkg.license || 'OFL-1.1'} — ${titulaire({ pkg, meta, fichier: premier })}`.trim());
+      faites.set(family, regles);
+      css += regles;
+    }
+    fs.writeFileSync(path.join(OUT, app === PREMIERE ? 'fonts.css' : `fonts-${app}.css`), css);
+  }
+  fs.writeFileSync(path.join(OUT, 'LICENCES.md'), lic.join('\n') + '\n');
+  return { n, bytes, familles: faites.size };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { n, bytes, familles } = generer();
+  console.log(`${n} fichiers de police (${familles} familles, ${Math.round(bytes / 1024)} Ko) et fonts.css écrits dans web/fonts/`);
+}
