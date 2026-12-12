@@ -9,7 +9,7 @@ import { TEMPLATES, activePage, applyTemplate, addPage, widgetFrame, templatePre
 import { has } from '../core/i18n.js';
 import { closeAllSheets } from '../core/dom.js';
 import { flushPrefs } from '../core/prefs.js';
-import { useMoment, momentHtml, soireeModeHtml, holdWake } from './_soiree-mode.js';
+import { useMoment, momentHtml, soireeModeHtml, holdWake, liveHeros } from './_soiree-mode.js';
 import { feedbackAskHtml } from './_securite.js';
 import { readyCardHtml } from './_pret.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7) : horloges montrées à la table
@@ -109,8 +109,12 @@ export default {
     const greet = greeting(ctx);
     const back = m.moment === 'live' && m.here && ctx.role !== 'gm' ? `<button type="button" class="btn primary" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>` : '';
     // 3.2 (VP10) : hors du mode « Personnaliser », l'en-tête est la couverture de la campagne (mêmes boutons, à portée)
-    const head = `${editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
-      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${back}${headButtons(ctx, DASH, d, { editing })}` })}${editing ? '' : momentHtml(ctx, m) + absenceCardHtml(ctx) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '')}`;
+    // 4.0 premium (premium-ecrans) : la session en cours se pose sur la carte héroïque (panneau givré : mêmes gestes, d'où
+    // « Mode Soirée » n'y est qu'une fois) ; les cartes du moment (sondage, absence, prêt…) à côté des derniers événements
+    const live = editing ? null : liveHeros(ctx, m);
+    const colonne = editing ? '' : momentHtml(ctx, m, { heros: !!live }) + absenceCardHtml(ctx) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '');
+    const head = editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
+      <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${live ? '' : back}${headButtons(ctx, DASH, d, { editing })}`, live, colonne });
 
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>

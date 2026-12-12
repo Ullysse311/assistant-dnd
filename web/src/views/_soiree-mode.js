@@ -72,8 +72,31 @@ const dashChosen = (s) => !!s && ls.get(DASH_KEY, null) === s.id;
 
 const card = (key, title, iconName, body, extra = '') => `<section class="card sv-card" data-key="${key}" aria-labelledby="${key}-h"><div class="card-h"><h2 id="${key}-h">${icon(iconName)}<span>${title}</span></h2>${extra}</div>${body}</section>`;
 
-/** Carte « Avant la soirée » / « Après la soirée » en tête du tableau de bord. */
-export function momentHtml(ctx, m) {
+/**
+ * 4.0 premium (premium-ecrans) : la session en cours pour le panneau givré de la carte héroïque de l'accueil
+ * (_couverture.js) : les mêmes gestes que la carte « Une session est en cours » (Je suis là, gestes du MJ, Mode Soirée,
+ * sondage, plus discret : il passe en dernier), et les personnages présents. null hors session (ou pour un invité).
+ */
+export function liveHeros(ctx, m) {
+  if (!m || m.moment !== 'live' || !m.live || ctx.role === 'guest') return null;
+  const s = m.live;
+  const gm = S.isGm(ctx);
+  const p = pauseOf(s);
+  const gest = gm ? `<button type="button" class="btn" data-a="sv-pause" data-on="${p ? '0' : '1'}">${icon(p ? 'flame' : 'clock')}<span>${th(p ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : '';
+  const actions = `${m.here || gm ? '' : `<button type="button" class="btn primary" data-a="sv-join">${icon('user')}<span>${th('soiree.session.join')}</span></button>`}
+      ${gest}<button type="button" class="btn${m.here && !gm ? ' primary' : ''}" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button>${askButton(ctx, { cls: 'btn ghost' })}`;
+  const ids = new Set(s.data?.characters || []);
+  return {
+    titre: s.title, depuis: p ? p.at : s.data?.startedAt || s.createdAt, pause: !!p,
+    texte: m.here || gm ? '' : th('pe.live.hint'), actions, presents: S.useChars(ctx).list.filter((c) => ids.has(c.id)),
+  };
+}
+
+/**
+ * Carte « Avant la soirée » / « Après la soirée » en tête du tableau de bord. heros : la session en cours est déjà
+ * posée sur la carte héroïque de l'accueil (liveHeros) : seules les cartes qui l'accompagnent restent ici.
+ */
+export function momentHtml(ctx, m, { heros = false } = {}) {
   if (!m) return '';
   // 3.2 (JO10) : sondages entre deux sessions (ouverts ou tout juste clos), pour tous les membres, invité compris (sans vote)
   // 3.2 (JO8) : prétirés (le choisir, le rendre ; pour le MJ : les reprendre, les donner)
@@ -87,7 +110,7 @@ export function momentHtml(ctx, m) {
     const gest = gm ? `<button type="button" class="btn" data-a="sv-pause" data-on="${p ? '0' : '1'}">${icon(p ? 'flame' : 'clock')}<span>${th(p ? 'soir.gm.resume' : 'soir.gm.pause')}</span></button><button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : '';
     const body = `<p>${gm ? esc(s.title) : th('soir.mo.liveText', { title: s.title })}</p><div class="row sv-gmbtns">${m.here || gm ? '' : `<button type="button" class="btn primary" data-a="sv-join">${icon('user')}<span>${th('soiree.session.join')}</span></button>`}
       ${gest}${askButton(ctx)}<button type="button" class="btn${m.here && !gm ? ' primary' : ''}" data-a="sv-mode" data-to="soir">${icon('campfire')}<span>${th('soir.mode.back')}</span></button></div>`;
-    return card('sv-moment', th('soir.mo.live'), 'campfire', body) + pollSlotHtml(ctx, { key: 'mo-poll' }) + voiceCardHtml(ctx, { sessionId: s.id }) + between;
+    return (heros ? '' : card('sv-moment', th('soir.mo.live'), 'campfire', body)) + pollSlotHtml(ctx, { key: 'mo-poll' }) + voiceCardHtml(ctx, { sessionId: s.id }) + between;
   }
   const { esc: e } = ctx;
   const items = [];
