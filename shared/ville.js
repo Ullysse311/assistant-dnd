@@ -161,9 +161,12 @@ const at = (G, x, y) => { const i = Math.floor(x * Q), j = Math.floor(y * Q); re
 
 /** Rectangle orienté : origine a, axes t (façade) et n (profondeur), largeur f, profondeur d → 4 coins. */
 const rect = (a, t, n, f, d) => [a, [a[0] + t[0] * f, a[1] + t[1] * f], [a[0] + t[0] * f + n[0] * d, a[1] + t[1] * f + n[1] * d], [a[0] + n[0] * d, a[1] + n[1] * d]];
-/** Le rectangle (rentré de `marge`) ne touche-t-il que des demi-cases qui passent test(k) ? */
-function libreRect(G, a, t, n, f, d, test, marge = 0.12) {
+/** Le rectangle (rentré de `marge`) ne touche-t-il que des demi-cases qui passent test(k) ? (bord : tout sur la carte ; un champ peut en sortir) */
+/** Tous les sommets sur la carte (une marge d'une demi-case au bord) : rien ne se pose hors de la grille. */
+const dansCarte = (G, pts) => pts.every((p) => p[0] >= 0.5 && p[1] >= 0.5 && p[0] <= G.W / Q - 0.5 && p[1] <= G.H / Q - 0.5);
+function libreRect(G, a, t, n, f, d, test, marge = 0.12, bord = true) {
   const pts = rect(a, t, n, f, d);
+  if (bord && !dansCarte(G, pts)) return false;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
   return boite(G, x0, y0, x1, y1, (q, x, y) => {
@@ -174,6 +177,7 @@ function libreRect(G, a, t, n, f, d, test, marge = 0.12) {
 }
 /** Le quadrilatère convexe (rentré vers son centre) ne touche-t-il que des demi-cases qui passent test(k) ? */
 function libreQuad(G, poly, test, marge = 0.16) {
+  if (!dansCarte(G, poly)) return false;
   const c = centre(poly);
   const in2 = poly.map((p) => { const v = [p[0] - c[0], p[1] - c[1]], l = lg(v) || 1, k = Math.max(0, (l - marge) / l); return [c[0] + v[0] * k, c[1] + v[1] * k]; });
   return polygone(G, in2, (q) => (test(q) ? undefined : false)) !== false;
@@ -674,14 +678,17 @@ export function genererVille(o = {}) {
     // rue jusqu'à la porte du château (depuis la rue la plus proche)
     const vers = [gp[0] - n[0] * 1.2, gp[1] - n[1] * 1.2];
     const pts = [vers];
+    let bloque = false;
     for (let s = 1; s < 26; s += 0.5) {
       const x = [vers[0] - n[0] * s, vers[1] - n[1] * s];
       const q = at(G, x[0], x[1]);
       if (q < 0 || G.eau[q]) break;
+      // jamais à travers le temple ni une maison : le château garde alors sa porte sur le terrain libre
+      if (G.bat[q] || G.res[q] === 2) { bloque = true; break; }
       pts.push(x);
       if (G.rue[q] || G.place[q] === 1) break;
     }
-    if (pts.length > 2) ajouterRue(pts, 3, wS, { chateau: true });
+    if (pts.length > 2 && !bloque) ajouterRue(pts, 3, wS, { chateau: true });
   }
   if (temple) bats.push({ poly: temple.poly, type: 'temple', t: temple.t, n: temple.n, c: temple.c, tour: temple.tour });
   // halle couverte au milieu de la grand-place (ville, bourg)
@@ -798,7 +805,7 @@ export function genererVille(o = {}) {
         const sw = sole === 'pre' ? rnd(3.5, 6) : sole === 'potager' ? rnd(1.6, 2.6) : rnd(2, 3.6);
         const a = [c[0] + t[0] * x - n[0] * len / 2, c[1] + t[1] * x - n[1] * len / 2];
         const l2 = len * rnd(0.82, 1);
-        if (R() < 0.85 && libreRect(G, a, t, n, sw, l2, libreChamp, 0.25)) {
+        if (R() < 0.85 && libreRect(G, a, t, n, sw, l2, libreChamp, 0.25, false)) {
           const poly = rect(a, t, n, sw, l2).map((q2) => [q2[0] + (R() - 0.5) * 0.35, q2[1] + (R() - 0.5) * 0.35]);
           polygone(G, poly, (q) => { G.champ[q] = 1; });
           const k = R() < 0.12 ? (sole === 'ble' ? 'pre' : 'ble') : sole;
@@ -1004,9 +1011,32 @@ export function genererVille(o = {}) {
   const rang = new Map(ordreB.map((i, k) => [i, k]));
   for (const l of lieux) l.b = rang.get(l.b);
   const plat = (pts) => pts.flatMap((p) => [I(p[0]), I(p[1])]);
+  // une rue secondaire ou une ruelle qui bute contre un mur, une tour ou un pignon s'arrête avant : les bouts posés sur
+  // une case bâtie (« # ») sont retirés du dessin (les cases restent la règle)
+  const bati = (p) => cells[ci(p)] === '#';
+  const rogner = (r) => {
+    if (r.k < 3) return r.pts;
+    const L = longueur(r.pts), pas = 0.25;
+    let s0 = 0, s1 = L;
+    while (s0 < L && bati(surLigne(r.pts, s0).p)) s0 += pas;
+    while (s1 > s0 && bati(surLigne(r.pts, s1).p)) s1 -= pas;
+    if (s1 - s0 < 1.5) return null;
+    if (s0 === 0 && s1 === L) return r.pts;
+    const out = [surLigne(r.pts, s0).p];
+    let acc = 0;
+    for (let k = 1; k < r.pts.length; k++) {
+      acc += lg([r.pts[k][0] - r.pts[k - 1][0], r.pts[k][1] - r.pts[k - 1][1]]);
+      if (acc > s0 && acc < s1) out.push(r.pts[k]);
+    }
+    out.push(surLigne(r.pts, s1).p);
+    return out;
+  };
+  const ruesV = rues.map((r) => ({ r, pts: rogner(r) })).filter((x) => x.pts);
+  const gardees = new Set(ruesV.map((x) => x.r.id));
+  for (let k = labels.length - 1; k >= 0; k--) if (labels[k].k === 'r' && !gardees.has(labels[k].r)) labels.splice(k, 1);
   const ville = {
     v: 1, t: taille, e: eau, m: enceinte,
-    rues: rues.map((r) => ({ id: r.id, k: r.k, w: I(r.w), p: plat(r.pts) })),
+    rues: ruesV.map(({ r, pts }) => ({ id: r.id, k: r.k, w: I(r.w), p: plat(pts) })),
     places: [{ k: 'marche', p: plat(marche) }, ...(temple?.parvis ? [{ k: 'parvis', p: plat(temple.parvis) }] : []), ...(chateau ? [{ k: 'cour', p: plat(rect(chateau.a, chateau.t, chateau.n, chateau.f, chateau.d)) }] : [])],
     bat: ordreB.map((i) => bats[i]).map((b) => ({ p: plat(b.poly), ...(b.type ? { t: b.type } : {}), ...(b.q ? { q: QCODE[b.q] } : {}) })),
     murs: murs.map((m) => ({ k: m.k, p: plat(m.pts) })),
