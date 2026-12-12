@@ -14,7 +14,7 @@ import { cellAt, UNKNOWN } from '../../../shared/mapdata.js';
 import { isolignes, chaikin, cheminD, poisson, h01, graine, largeurTexte } from '../../../shared/cartographie.js';
 import { encreVille } from '../../../shared/ville-encres.js';
 import { esc } from '../core/util.js';
-import { COINS_HABILLAGE } from '../../../shared/mapgen.js';
+import { COINS_HABILLAGE } from '../../../shared/mapgen-base.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const pts = (flat) => { const o = []; for (let k = 0; k + 1 < (flat?.length || 0); k += 2) o.push([flat[k], flat[k + 1]]); return o; };

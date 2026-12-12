@@ -12,7 +12,7 @@ import { isolignes, chaikin, bruiter, cheminD, poisson, fbm, h01, graine, aire, 
 import { champRelief, formesRelief, derriereRelief } from '../../../shared/relief.js';
 import { maniereRelief, solRelief, formesSvg, cotesSommets } from './_carte-relief.js';
 import { esc } from '../core/util.js';
-import { COINS_HABILLAGE } from '../../../shared/mapgen.js';
+import { COINS_HABILLAGE } from '../../../shared/mapgen-base.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);
 const TER = ['p', 'f', 'h', 'm', 'w', 's'];

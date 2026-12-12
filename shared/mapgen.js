@@ -8,30 +8,12 @@ import { carryDetails } from './rooms.js';
 import { nomLieu } from './cartographie.js';
 import { genererEtage, fusionnerPlan } from './lieux.js';
 import { genererVille, TAILLES_VILLE, DIM_VILLE, EAUX_VILLE, ENCEINTES_VILLE } from './ville.js';
+import { hashSeed, rng, COINS_HABILLAGE, GEN_ALGO } from './mapgen-base.js';
 
 // ------------------------------------------------------------ hasard reproductible
-/** Empreinte 32 bits d'une chaîne (xmur3). */
-export function hashSeed(str) {
-  let h = 1779033703 ^ String(str).length;
-  for (let i = 0; i < String(str).length; i++) { h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
-  h = Math.imul(h ^ (h >>> 16), 2246822507);
-  h = Math.imul(h ^ (h >>> 13), 3266489909);
-  return (h ^= h >>> 16) >>> 0;
-}
-/** Générateur pseudo-aléatoire (mulberry32) : nombres dans [0, 1). */
-export function rng(seed) {
-  let a = typeof seed === 'number' ? seed >>> 0 : hashSeed(seed);
-  const next = () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  next.int = (n) => Math.floor(next() * n);
-  next.pick = (arr) => arr[Math.floor(next() * arr.length)];
-  return next;
-}
+// 4.0 (poids-2) : hashSeed, rng, COINS_HABILLAGE et GEN_ALGO vivent dans shared/mapgen-base.js (petit module, sans les
+// générateurs : le dessin des cartes et le nommage s'en servent sans emporter lieux, ville et château) ; réexportés ici.
+export { hashSeed, rng, COINS_HABILLAGE, GEN_ALGO };
 /** Graine lisible au hasard (6 caractères). */
 export function randomSeed(rand = Math.random) {
   const A = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -60,12 +42,6 @@ let uid = 0;
 const mkId = (r, p) => `${p}${(++uid).toString(36)}${Math.floor(r() * 1e8).toString(36)}`.slice(0, 20);
 
 // ------------------------------------------------------------ donjon
-/**
- * 4.0 (cartes-v4-2, génération 3) : coins de la feuille laissés à l'habillage (cartouche en haut à gauche, rose en haut
- * à droite, légende en bas à droite, échelle en bas à gauche) : aucune salle n'y est posée, leurs numéros restent visibles.
- * En fractions de la carte : [x0, y0, x1, y1].
- */
-export const COINS_HABILLAGE = Object.freeze([[0, 0, 0.34, 0.14], [0.88, 0, 1, 0.17], [0.78, 0.64, 1, 1], [0, 0.92, 0.3, 1]]);
 function dungeon(R, cols, rows, density, geo, algo = 2) {
   const n = cols * rows;
   const c = new Array(n).fill(SQ.rock);
@@ -515,8 +491,6 @@ function hexRegion(R, cols, rows, density, orient, kind = 'hex') {
 // ------------------------------------------------------------ 4.0 (cartes-v4) : finitions de la génération 2
 /** Génération demandée (1 à GEN_ALGO) ; défaut : la courante. */
 const algoDe = (a) => (Number.isInteger(a) && a >= 1 && a <= GEN_ALGO ? a : GEN_ALGO);
-/** Version courante des générateurs (gen.algo) ; une carte sans gen.algo vient de la génération 1 (avant la 4.0). */
-export const GEN_ALGO = 3;
 /**
  * Donjon, génération 2 : portes verrouillées (symbole « lock », vu des joueurs) et portes secrètes (la porte devient
  * mur, symbole « secret » du MJ ; seulement sur une boucle : tout reste accessible). Tirage à part (rng « portes »),

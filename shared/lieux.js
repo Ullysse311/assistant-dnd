@@ -27,7 +27,7 @@
    (cheminée, chandeliers, lanternes), les pièces nommées (salles `rooms` du MJ et étiquettes `k: 'p'` posées dans la
    place libre de la pièce). Le rez-de-chaussée a la rue et la cour en cases praticables ; un étage et un sous-sol ont de
    la roche (« # ») autour des murs. Seules opérations utilisées pour décider : + − × ÷, plancher (comme mapgen.js). */
-import { rng, hashSeed, GEN_ALGO } from './mapgen.js';
+import { rng, hashSeed, GEN_ALGO } from './mapgen-base.js';
 import { MAP_V, gridExtent, gridInfo } from './mapdata.js';
 import { MOBILIER, PLAN_LIMITS, edgeBlocksMove } from './plan.js';
 import { planChateau, cadreChateau, optionsChateau, VARIANTES_CHATEAU } from './lieux-chateau.js';

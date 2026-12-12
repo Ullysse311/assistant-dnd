@@ -17,7 +17,7 @@
      jetées, champs { k, p, s } ; format complet et projection des joueurs : shared/mapdata.js ;
    - lieux : lieux notables { id, x, y (fractions de la carte), lieu: { type, variante, taille, graine, nom } }, posés
      par le client en repères (entrées « pin » enfants de la carte, cachés aux joueurs à la création). */
-import { rng, hashSeed } from './mapgen.js';
+import { rng, hashSeed } from './mapgen-base.js';
 import { bruit2 } from './cartographie.js';
 import * as N from './ville-noms.js';
 

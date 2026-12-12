@@ -2,7 +2,7 @@
    seulement : Bridson 2007, Chaikin 1974, « marching squares », inondation par priorité de Barnes et al., placement
    d'étiquettes à positions candidates). Logique pure, sans DOM, déterministe : même entrée, même sortie, sur tout moteur.
    Testé par test/shared/cartographie.test.js. Utilisé par le rendu des cartes (views/_carte-dessin.js). */
-import { rng, hashSeed } from './mapgen.js';
+import { rng, hashSeed } from './mapgen-base.js';
 
 // ------------------------------------------------------------ hasard et bruit
 /** Hachage entier → [0, 1) (reproductible, rapide). */

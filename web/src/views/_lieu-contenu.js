@@ -7,7 +7,7 @@
    Markdown de la fiche du lieu. Tout ce qui est créé à partir d'ici est privé au MJ tant qu'il ne publie pas. */
 import { personName, generate as tableMj, seeded } from './_mj-tables.js';
 import { findTable, rollTable } from '../../../shared/gmtables.js';
-import { hashSeed } from '../../../shared/mapgen.js';
+import { hashSeed } from '../../../shared/mapgen-base.js';
 import { RULESETS } from '../../../shared/rulesets.js';
 import { contenuChateau, nomCreature, texteSuggestion } from './_lieu-chateau.js';
 
