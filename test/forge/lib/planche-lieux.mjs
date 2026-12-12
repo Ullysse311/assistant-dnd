@@ -52,11 +52,11 @@ for (const l of lieux) {
       const t1 = performance.now();
       const svg = mapSvg(m, { key: `${type}-${variante}-${n}-${a}-${md}`, view: brouillard ? 'player' : 'full', encre: e, lang, attrs: `width="${largeur}" height="${Math.round((largeur * m.height) / m.width)}"` });
       const ms = Math.round(performance.now() - t1);
-      figs.push(`<figure id="${type}-${variante}-${taille}--n${n < 0 ? 'm' + -n : n}--${a}--${md}" style="background:${e.papier.fond};position:relative;width:${largeur}px"><figcaption>${type} ${variante} ${taille} n${n} ${a} ${md} ${ms} ms</figcaption>${svg}</figure>`);
+      figs.push(`<figure id="${type}-${variante}-${taille}--n${n < 0 ? 'm' + -n : n}--${a}--${md}" style="background:${e.papier.fond};position:relative;width:${largeur}px" title="${type} ${variante} ${taille} n${n} ${a} ${md} ${ms} ms" data-ms="${ms}">${svg}</figure>`);
     }
   }
 }
 const html = `<!doctype html><html lang="${lang}"><meta charset="utf-8"><style>${polices}
-body{margin:0;background:#222;font:14px system-ui;color:#ddd}figure{margin:0 0 8px;display:inline-block;padding:0}figcaption{position:absolute;bottom:0;left:0;z-index:5;color:#888;font-size:11px;padding:2px 6px;background:#0008}.ct-svg{display:block}${SVG_RULES}</style><body>${figs.join('\n')}</body></html>`;
+body{margin:0;background:#222;font:14px system-ui;color:#ddd}figure{margin:0 0 8px;display:inline-block;padding:0}.ct-svg{display:block}${SVG_RULES}</style><body>${figs.join('\n')}</body></html>`;
 writeFileSync(join(sortie, 'planche.html'), html);
 console.log(join(sortie, 'planche.html'), figs.length, JSON.stringify(temps));
