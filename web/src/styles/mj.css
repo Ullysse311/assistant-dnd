@@ -202,6 +202,8 @@
   background: var(--brand); color: var(--brand-ink); cursor: pointer; box-shadow: 0 3px 10px rgb(0 0 0 / .35);
   transform: translate(-50%, -100%) rotate(-45deg) scale(calc(1 / var(--pz-s, 1))); transform-origin: 50% 100%; }
 .mj-pin > .ic { transform: rotate(45deg); width: 1.2rem; height: 1.2rem; }
+/* 4.0 (lieux-ville) : emblème d'un lieu (dessin 48 × 48) au même trait que les icônes (24 × 24) */
+.ic.lv-motif { stroke-width: 3.6; }
 .mj-pin-path { background: var(--surface); color: var(--brand); border-color: var(--brand); }
 .mj-pin-zone { background: var(--surface); color: var(--brand); border-color: var(--brand); width: 34px; height: 34px; border-radius: 50%; transform: translate(-50%, -50%) scale(calc(1 / var(--pz-s, 1))); transform-origin: 50% 50%; }
 .mj-pin-zone > .ic { transform: none; }

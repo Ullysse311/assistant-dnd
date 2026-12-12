@@ -60,6 +60,14 @@ const dedans = (x, y, p) => {
   return o;
 };
 const centre = (p) => { let x = 0, y = 0; for (let k = 0; k < p.length; k += 2) { x += p[k]; y += p[k + 1]; } return [(2 * x) / p.length, (2 * y) / p.length]; };
+function separes(A, B) {
+  for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+    const a = P[i], b = P[(i + 1) % P.length], n = [b[1] - a[1], a[0] - b[0]];
+    const pa = A.map((p) => p[0] * n[0] + p[1] * n[1]), pb = B.map((p) => p[0] * n[0] + p[1] * n[1]);
+    if (Math.max(...pa) <= Math.min(...pb) || Math.max(...pb) <= Math.min(...pa)) return true;
+  }
+  return false;
+}
 /** Polygone rentré vers son centre (facteur f). */
 const rentre = (p, f) => { const [cx, cy] = centre(p); return p.map((v, k) => (k % 2 ? cy + (v - cy) * f : cx + (v - cx) * f)); };
 
@@ -132,6 +140,9 @@ test('ville : aucun bâtiment sur une rue ni dans l’eau ; les places restent o
         assert.ok(!b, `${t}/${s}/${e} : la rue ${r.id} traverse un bâtiment (${Math.round(x / U)}, ${Math.round(y / U)})`);
       }
     }
+    // aucun bâtiment n'en recouvre un autre (polygones convexes rentrés de 10 %, axes séparateurs)
+    const conv = m.ville.bat.filter((b) => !b.t || b.t === 'logis').map((b) => { const q = rentre(b.p, 0.9); const P = []; for (let k = 0; k < q.length; k += 2) P.push([q[k], q[k + 1]]); return P; });
+    for (let i = 0; i < conv.length; i++) for (let j = i + 1; j < conv.length; j++) assert.ok(separes(conv[i], conv[j]), `${t}/${s}/${e} : deux maisons l’une sur l’autre`);
     for (const b of m.ville.bat) {
       const [x, y] = centre(b.p);
       assert.ok(x > 0 && y > 0 && x < m.cols * U && y < m.rows * U, `${t}/${s}/${e} : bâtiment hors de la carte`);
@@ -172,6 +183,7 @@ test('ville : lieux notables selon la taille (repères prêts pour les intérieu
       assert.ok(VARIANTES_LIEU[type].includes(variante), `${type}/${variante}`);
       assert.ok(TAILLES_LIEU.includes(taille));
       assert.ok(typeof graine === 'string' && graine.length > 0 && !graines.has(graine)); graines.add(graine);
+      assert.ok(!graine.includes(s), 'la graine d’un lieu ne trahit pas celle de la carte (repère révélé aux joueurs)');
       assert.ok(typeof nom === 'string' && nom.length > 1 && nom.length <= 160);
       // le repère est sur un bâtiment ou contre lui (jamais au milieu de l'eau)
       const i = Math.floor(l.y * m.rows) * m.cols + Math.floor(l.x * m.cols);

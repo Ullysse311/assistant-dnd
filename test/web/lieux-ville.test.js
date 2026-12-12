@@ -7,7 +7,7 @@ import { generate, modelToData } from '../../shared/mapgen.js';
 import { decodeMap, projectMapData } from '../../shared/mapdata.js';
 import { encreDe, toutesEncres } from '../../shared/encres.js';
 import { TAILLES_VILLE } from '../../shared/ville.js';
-import { mapSvg } from '../../web/src/views/_carte-render.js';
+import { mapSvg, cellsPath, cellsContour } from '../../web/src/views/_carte-render.js';
 import { villeSvg } from '../../web/src/views/_carte-ville-dessin.js';
 import { legende, echelleSvg, habillageHtml } from '../../web/src/views/_carte-habillage.js';
 
@@ -78,6 +78,28 @@ test('ville : habillage (échelle de 3 m, légende « ville », FR et EN)', () =
   assert.match(fr, /Village/); assert.match(fr, /Maisons/);
   assert.match(en, /Village/); assert.match(en, /Houses/);
   assert.ok(legende(modele('ville', 'habillage')).some((x) => x.k === 'v-mur'), 'muraille en légende d’une ville');
+});
+
+test('brouillard d’une ville : un seul contour (aucune couture entre les rangées), même surface que les bandes', () => {
+  const m = { kind: 'square', cols: 12, rows: 9, cell: 10, ox: 0, oy: 0 };
+  const aire = (d) => [...d.matchAll(/M([^Z]+)Z/g)].reduce((s, x) => {
+    const P = x[1].split('L').map((q) => q.trim().split(' ').map(Number));
+    let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return s + a / 2;
+  }, 0);
+  const rect = (i) => { const c = i % 12, r = (i - c) / 12; return c >= 2 && c < 9 && r >= 1 && r < 7; };
+  assert.equal(cellsContour(m, rect), 'M20 10L90 10L90 70L20 70Z', 'un rectangle de cases : quatre coins');
+  const trou = (i) => rect(i) && i !== 4 * 12 + 5;
+  const d = cellsContour(m, trou);
+  assert.equal((d.match(/M/g) || []).length, 2, 'un trou : deux boucles');
+  assert.equal(Math.abs(aire(d)), 7 * 6 * 100 - 100, 'surface (le trou tourne à l’envers)');
+  // forme quelconque : même surface que les bandes
+  const R = (i) => ((i * 7919) % 13) < 6;
+  const bandes = [...cellsPath(m, R).matchAll(/M/g)].length;
+  assert.ok(bandes > 0);
+  let n = 0; for (let i = 0; i < 108; i++) if (R(i)) n++;
+  assert.equal(Math.round(aire(cellsContour(m, R))), n * 100);
+  assert.equal(cellsContour(m, () => false), '');
 });
 
 test('ville : un joueur sous le brouillard ne reçoit et ne voit que la partie révélée', () => {

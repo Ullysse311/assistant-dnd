@@ -522,6 +522,52 @@ function mursRelief(m) {
 }
 
 // ------------------------------------------------------------ zones (brouillard, sélection)
+/**
+ * 4.0 (lieux-ville) : contour d'un ensemble de cases carrées (boucles fermées, coins seulement), sans les arêtes
+ * intérieures : un trou fait de bandes (cellsPath) laisse voir une couture claire entre deux rangées, très visible sur
+ * le dessin serré d'une ville. Même surface que cellsPath, en règle evenodd comme en nonzero (les bords d'un trou
+ * tournent à l'envers). Grille d'hexagones : cellsPath.
+ */
+export function cellsContour(m, test) {
+  if (m.kind !== 'square') return cellsPath(m, test);
+  const C = m.cols, R = m.rows, V = C + 1;
+  const dans = (c, r) => c >= 0 && r >= 0 && c < C && r < R && test(r * C + c);
+  // arêtes orientées (la case de l'ensemble à droite, sens des aiguilles d'une montre à l'écran) : sommet → suivants
+  const suite = new Map();
+  const arete = (a, b) => { const l = suite.get(a); if (l) l.push(b); else suite.set(a, [b]); };
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+    if (!test(r * C + c)) continue;
+    const p = r * V + c;
+    if (!dans(c, r - 1)) arete(p, p + 1);
+    if (!dans(c + 1, r)) arete(p + 1, p + 1 + V);
+    if (!dans(c, r + 1)) arete(p + 1 + V, p + V);
+    if (!dans(c - 1, r)) arete(p + V, p);
+  }
+  const xy = (v) => `${f(m.ox + (v % V) * m.cell)} ${f(m.oy + Math.floor(v / V) * m.cell)}`;
+  const out = [];
+  for (const depart of [...suite.keys()].sort((a, b) => a - b)) {
+    while (suite.get(depart)?.length) {
+      const pts = [depart];
+      let v = depart;
+      for (let garde = 0; garde < 4 * C * R + 4; garde++) {
+        const l = suite.get(v);
+        if (!l?.length) break;
+        v = l.shift();
+        if (v === depart) break;
+        pts.push(v);
+      }
+      // coins seulement (deux arêtes de même direction se suivent : le point du milieu tombe)
+      const n = pts.length, coins = [];
+      for (let k = 0; k < n; k++) {
+        const a = pts[(k + n - 1) % n], b = pts[k], c = pts[(k + 1) % n];
+        if (b - a !== c - b) coins.push(b);
+      }
+      if (coins.length > 2) out.push(`M${coins.map(xy).join('L')}Z`);
+    }
+  }
+  return out.join('');
+}
+
 /** Chemin couvrant un ensemble de cases (bandes pour les carrés, polygones pour les hexagones). */
 export function cellsPath(m, test) {
   const out = [];
@@ -649,7 +695,8 @@ export function mapSvg(m, o = {}) {
     if (o.view === 'player') {
       // tout est brouillard (bords compris), sauf les cases révélées (trous, règle evenodd)
       const shown = (i) => m.cells[i] !== UNKNOWN && m.rev[i] === 'r';
-      const d = `M0 0H${f(W)}V${f(H)}H0Z${cellsPath(m, shown)}`;
+      // 4.0 (lieux-ville) : la ville révélée se découpe d'un seul contour (aucune couture entre les rangées)
+      const d = `M0 0H${f(W)}V${f(H)}H0Z${VL ? cellsContour(m, shown) : cellsPath(m, shown)}`;
       // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
       const edge = cellsBorder(m, shown);
       // 3.1 (VP8) : volutes le long du bord (du brouillard en plus, jamais en moins : rien ne se voit dessous)

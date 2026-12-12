@@ -17,12 +17,19 @@
    met sous la ville) et renvoyer { id, vue: 'carte' } pour l'ouvrir. Le lien du repère, les droits et le bouton ne
    changent pas. Rien d'autre de ce fichier n'a à bouger. */
 import { esc } from '../core/util.js';
+import { P, MOTIFS, motif } from '../core/icons.js';
 import { isGm, refreshEntries, patchData } from './_mj.js';
 
 /** Icône du repère d'un lieu notable (jeu d'icônes de l'appli), par variante puis par type. */
-const ICONES = { taverne: 'chope', boutique: 'bag', maison: 'home', temple: 'bougie', chateau: 'castle' };
+const ICONES = { taverne: 'chope', boutique: 'coffre', maison: 'home', temple: 'bougie', chateau: 'castle' };
 const ICONES_VAR = { forge: 'enclume', magie: 'baguette', libraire: 'livre', armurier: 'sword', apothicaire: 'fleur', auberge: 'chope' };
+/** Nom de l'image d'un lieu : une icône (core/icons.js P) ou un emblème dessiné (MOTIFS : chope, enclume, bougie…). */
 export const iconeLieu = (lieu) => ICONES_VAR[lieu?.variante] || ICONES[lieu?.type] || 'pin';
+/** Image d'un lieu (repère, détail) : icône de l'interface, sinon emblème au même trait. */
+export function pictoLieu(ctx, lieu) {
+  const n = iconeLieu(lieu);
+  return P[n] ? ctx.icon(n) : MOTIFS.includes(n) ? motif(n, 'ic lv-motif') : ctx.icon('pin');
+}
 
 /** Le repère est-il un lieu notable de ville ? */
 export const estLieu = (pin) => !!(pin?.data?.lieu && typeof pin.data.lieu === 'object' && pin.data.lieu.type);
@@ -39,7 +46,7 @@ export function resumeLieu(ctx, lieu) {
 export function boutonEntrer(ctx, pin) {
   if (!peutEntrer(ctx, pin)) return '';
   const l = pin.data.lieu;
-  return `<p class="lv-entrer small">${ctx.icon(iconeLieu(l))} ${esc(resumeLieu(ctx, l))}</p><p class="lv-entrer"><button type="button" class="btn sm primary" data-a="lv-entrer" data-id="${esc(pin.id)}" aria-label="${esc(ctx.t('lv.entrer.titre', { nom: pin.title }))}">${ctx.icon('right')}<span>${esc(ctx.t('lv.entrer'))}</span></button></p>`;
+  return `<p class="lv-entrer small">${pictoLieu(ctx, l)} ${esc(resumeLieu(ctx, l))}</p><p class="lv-entrer"><button type="button" class="btn sm primary" data-a="lv-entrer" data-id="${esc(pin.id)}" aria-label="${esc(ctx.t('lv.entrer.titre', { nom: pin.title }))}">${ctx.icon('right')}<span>${esc(ctx.t('lv.entrer'))}</span></button></p>`;
 }
 
 /**

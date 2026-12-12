@@ -174,12 +174,15 @@ export function habillageHtml(m, e, o = {}) {
   const repli = `<button type="button" class="c4-hab-btn" data-a="c4-hab" aria-pressed="${!o.replie}" aria-label="${esc(t(o.replie ? 'c4.hab.montrer' : 'c4.hab.replier'))}" title="${esc(t(o.replie ? 'c4.hab.montrer' : 'c4.hab.replier'))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${o.replie ? 'M4 4h16v16H4zM4 9h16M9 9v11' : 'M6 6l12 12M18 6L6 18'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
   if (o.replie) return `<div class="c4-hab replie" style="${o.vars || ''}" data-key="c4-hab">${repli}</div>`;
   const titre = String(o.titre || '').slice(0, 60);
-  const w = Math.max(150, Math.min(320, titre.length * 9 + 60)), h = 50;
+  // 4.0 (lieux-ville) : le cadre d'une ville s'élargit aussi pour son sous-titre (« Market town, 112 × 84 squares of 10 ft »)
+  const sous = sousTitre(m, o);
+  const wSous = genreCarte(m) === 'ville' ? Math.ceil(sous.length * 50 * 0.36 * 0.62 * 0.56 + 26) : 0;
+  const w = Math.max(150, Math.min(320, Math.max(titre.length * 9 + 60, wSous))), h = 50;
   const leg = legende(m, { showGm: o.showGm !== false });
   const lh = 20, lw = 176;
   const legSvg = leg.length ? `<figure class="c4-hab-leg" aria-label="${esc(t('c4.leg.titre'))}"><svg viewBox="0 0 ${lw} ${leg.length * lh + 26}" width="${lw}" height="${leg.length * lh + 26}" role="img" aria-label="${esc(leg.map((x) => t(x.cle)).join(', '))}"><rect class="c4-cart" x="1" y="1" width="${lw - 2}" height="${leg.length * lh + 24}" rx="3" stroke-width="1.2"/><text class="c4-ltit" x="10" y="16" font-size="12">${esc(t('c4.leg.titre'))}</text>${leg.map((x, k) => `<g transform="translate(8 ${22 + k * lh}) scale(.75)">${pastille(x.k)}</g><text class="c4-ltxt" x="32" y="${f(36 + k * lh)}" font-size="12">${esc(t(x.cle))}</text>`).join('')}</svg></figure>` : '';
   return `<div class="c4-hab" style="${o.vars || ''}" data-key="c4-hab">${repli}
-    <svg class="c4-hab-cart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(titre)}">${cartoucheSvg(e, titre, sousTitre(m, o), w, h)}</svg>
+    <svg class="c4-hab-cart" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(titre)}">${cartoucheSvg(e, titre, sous, w, h)}</svg>
     <svg class="c4-hab-rose" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true">${roseSvg(e, 32, 36, 24, o)}</svg>
     ${legSvg}</div>`;
 }

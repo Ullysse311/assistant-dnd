@@ -17,7 +17,7 @@
      jetées, champs { k, p, s } ; format complet et projection des joueurs : shared/mapdata.js ;
    - lieux : lieux notables { id, x, y (fractions de la carte), lieu: { type, variante, taille, graine, nom } }, posés
      par le client en repères (entrées « pin » enfants de la carte, cachés aux joueurs à la création). */
-import { rng } from './mapgen.js';
+import { rng, hashSeed } from './mapgen.js';
 import { bruit2 } from './cartographie.js';
 import * as N from './ville-noms.js';
 
@@ -187,6 +187,24 @@ function marquerRect(G, a, t, n, f, d, fn) {
   return polygone(G, pts, fn);
 }
 
+/** Deux polygones convexes sont-ils séparés (un axe sépare leurs projections ; un contact compte comme séparé) ? */
+function separes(A, B) {
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], n = [b[1] - a[1], a[0] - b[0]];
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (const p of A) { const d = p[0] * n[0] + p[1] * n[1]; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const p of B) { const d = p[0] * n[0] + p[1] * n[1]; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      if (a1 <= b0 || b1 <= a0) return true;
+    }
+  }
+  return false;
+}
+
+/** Graine d'un lieu notable : tirée de celle de la ville sans la laisser lire (un joueur voit le repère révélé ; la
+    graine de la carte, qui redonnerait tout le plan, reste au MJ). */
+const grainLieu = (seed, k) => `l${(hashSeed(`${seed}|lieu|${k}`) >>> 0).toString(36)}${k}`;
+
 // ------------------------------------------------------------ le générateur
 /**
  * Génère un hameau, un village, un bourg ou une ville. o : { taille, cols, rows, density (0..1), seed, eau (auto, aucune,
@@ -204,6 +222,23 @@ export function genererVille(o = {}) {
   const rnd = (a, b) => a + R() * (b - a);
   const nz = (k) => bruit2(Math.floor(R() * 2147483647));
   const G = grilleFine(cols, rows);
+  // emprises des bâtiments posés (seaux de 4 cases) : la grille fine laisse passer un coin entre deux demi-cases ; un
+  // bâtiment n'en recouvre jamais un autre (test des axes séparateurs, polygones convexes, contact permis)
+  const seaux = new Map();
+  const boiteP = (poly) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of poly) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); } return [Math.floor(x0 / 4), Math.floor(y0 / 4), Math.floor(x1 / 4), Math.floor(y1 / 4)]; };
+  const enregistrer = (poly) => { const [i0, j0, i1, j1] = boiteP(poly); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * 4096 + i; const l = seaux.get(k); if (l) l.push(poly); else seaux.set(k, [poly]); } };
+  const chevauche = (poly) => {
+    const c = centre(poly);
+    const P2 = poly.map((p) => { const v = [p[0] - c[0], p[1] - c[1]], l = lg(v) || 1, k = Math.max(0, (l - 0.08) / l); return [c[0] + v[0] * k, c[1] + v[1] * k]; });
+    const [i0, j0, i1, j1] = boiteP(P2);
+    const vus = new Set();
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) for (const Q of seaux.get(j * 4096 + i) || []) {
+      if (vus.has(Q)) continue;
+      vus.add(Q);
+      if (!separes(P2, Q)) return true;
+    }
+    return false;
+  };
   const W = cols, H = rows, M = Math.min(W, H);
 
   // ---------------------------------------------------- eau et enceinte : choix
@@ -490,6 +525,7 @@ export function genererVille(o = {}) {
           const poly = [nef[0], nef[1], nef[2], ...abside, nef[3]];
           if (parvis) polygone(G, parvis, (q) => { G.place[q] = 2; G.res[q] = 2; });
           polygone(G, poly, (q) => { G.bat[q] = 1; G.res[q] = 2; });
+          enregistrer(poly);
           temple = { poly, parvis, p, n, t, c: centre(nef), rue: rue.id, tour: taille === 'ville' || taille === 'bourg' };
           break;
         }
@@ -655,6 +691,7 @@ export function genererVille(o = {}) {
   const poser = (a, t, n, f, d, extra = {}) => {
     const poly = rect(a, t, n, f, d);
     polygone(G, poly, (q) => { G.bat[q] = 1; });
+    enregistrer(poly);
     bats.push({ poly, t, n, f, d, ...extra });
   };
   // château : enceinte propre, donjon, tours d'angle, cour
@@ -719,10 +756,11 @@ export function genererVille(o = {}) {
         const ba = [fa[0] + na[0] * d, fa[1] + na[1] * d], bb = [fb[0] + nb[0] * d, fb[1] + nb[1] * d];
         if (lg([bb[0] - ba[0], bb[1] - ba[1]]) < f * 0.5) continue; // intérieur d'un virage serré
         const poly = [fa, fb, bb, ba];
-        if (libreQuad(G, poly, libre)) { pose = { poly, d }; break; }
+        if (libreQuad(G, poly, libre) && !chevauche(poly)) { pose = { poly, d }; break; }
       }
       if (pose) {
         polygone(G, pose.poly, (q) => { G.bat[q] = 1; });
+        enregistrer(pose.poly);
         const t = unit([fb[0] - fa[0], fb[1] - fa[1]]);
         bats.push({ poly: pose.poly, t, n: unit([na[0] + nb[0], na[1] + nb[1]]), f: lg([fb[0] - fa[0], fb[1] - fa[1]]), d: pose.d, rue: o2.rue });
         s += f + (R() < vide ? rnd(P.ecart[0], P.ecart[1]) : 0);
@@ -776,8 +814,9 @@ export function genererVille(o = {}) {
       if (lg([fb2[0] - fa2[0], fb2[1] - fa2[1]]) < 1.5) continue;
       for (let d = rnd(2.2, 4); d >= 1.6; d -= 0.4) {
         const poly = [fa2, fb2, [fb2[0] + gb[0] * d, fb2[1] + gb[1] * d], [fa2[0] + ga[0] * d, fa2[1] + ga[1] * d]];
-        if (libreQuad(G, poly, libreBat([1]), 0.2)) {
+        if (libreQuad(G, poly, libreBat([1]), 0.2) && !chevauche(poly)) {
           polygone(G, poly, (q) => { G.bat[q] = 1; });
+          enregistrer(poly);
           bats.push({ poly, t: b.t, n: b.n, f: lg([fb2[0] - fa2[0], fb2[1] - fa2[1]]), d, annexe: true });
           break;
         }
@@ -906,7 +945,7 @@ export function genererVille(o = {}) {
     const c = centreB(b);
     const k = lieux.length + 1;
     const nom = N.nomNotable(RN, lang, type, variante, { ville: nomV, port: b.q === 'port' });
-    lieux.push({ id: `l${k}`, x: Math.round((c[0] / W) * 10000) / 10000, y: Math.round((c[1] / H) * 10000) / 10000, b: i, lieu: { type, variante, taille: tl || tailleB(b), graine: `${seed}-${k}`, nom } });
+    lieux.push({ id: `l${k}`, x: Math.round((c[0] / W) * 10000) / 10000, y: Math.round((c[1] / H) * 10000) / 10000, b: i, lieu: { type, variante, taille: tl || tailleB(b), graine: grainLieu(seed, k), nom } });
     b.lieu = k;
   };
   const tl = taille;

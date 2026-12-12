@@ -218,7 +218,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
     // 4.0 (cartes-v4-2) : un repère qui mène à une carte de l'atlas se dessine (blason, tour, porte, globe) à l'encre, nom dessous
     const rep = k === 'pin' ? AT.repereDessine(ctx, p) : null;
     const lieu = !rep && k === 'pin' && LV.estLieu(p);
-    const corps = rep ? `${rep.svg}<span class="at-rep-nom" aria-hidden="true">${esc(p.title)}</span>` : ctx.icon(lieu ? LV.iconeLieu(p.data.lieu) : k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin');
+    const corps = rep ? `${rep.svg}<span class="at-rep-nom" aria-hidden="true">${esc(p.title)}</span>` : lieu ? LV.pictoLieu(ctx, p.data.lieu) : ctx.icon(k === 'path' ? 'mjRoute' : k === 'zone' ? 'mjZone' : 'pin');
     return `<button type="button" class="mj-pin mj-pin-${k}${rep ? ` at-repere at-repere-${rep.niveau}` : ''}${lieu ? ' lv-repere' : ''}${hiddenPin(p) ? ' hid' : ''}${p.id === sel ? ' sel' : ''}" style="left:${pct(x)};top:${pct(y)}" data-a="map-pin" data-id="${esc(p.id)}" aria-label="${esc(p.title)}${hiddenPin(p) ? ` (${th(p.visibility === 'gm' ? 'mj.map.hiddenShort' : 'vis.private')})` : ''}" title="${esc(p.title)}">${corps}${hiddenPin(p) ? `<i class="mj-pin-hid">${ctx.icon('eyeoff')}</i>` : ''}</button>`;
   }).join('');
   const draftDots = draft.map(([x, y], i) => `<span class="mj-dot-draft" style="left:${pct(x)};top:${pct(y)}" aria-hidden="true">${i + 1}</span>`).join('');
