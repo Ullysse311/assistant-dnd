@@ -69,8 +69,9 @@
 .couv-fond > .couv-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; transform: scale(1.02); }
 /* la grille des hexagones s'efface (la carte reste lisible comme une image ; elle se lit en entier dans Cartes) */
 .couv-svg .c4-hexg { stroke-opacity: .45; }
-/* un voile très léger à gauche : le relief se lit, le panneau se détache */
-.couv-heros::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+/* un voile très léger à gauche : le relief se lit, le panneau se détache ; pas sur une petite carte entière (marge de
+   papier, --marge > 0) : le papier nu resterait grisé */
+.couv-heros::after { content: ""; position: absolute; inset: 0 auto 0 0; width: max(0px, 100% - var(--marge, 0px) * 1000); z-index: 1; pointer-events: none;
   background: linear-gradient(90deg, color-mix(in oklch, var(--ombre) 12%, transparent), transparent 55%); }
 .couv-heros-vide::after, .couv-heros-attente::after { content: none; }
 .couv-heros-attente .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
