@@ -211,6 +211,8 @@ A single trash for the whole campaign (3.0, **☰ → Trash**). What you delete 
    - **Publish to the journal**: a note shared with the group (links to the quests and loot it mentions), editable afterwards like any note; players are notified and read it from **Session → Previously…** or **Session recaps**. Removing or restoring a line afterwards also updates the journal, unless you edited the text by hand (it is then kept, only the figures follow). Before it is published, players see nothing.
    - **Statistics** (tab of **Session recaps**): every session of the campaign as tiles and charts (rolls, d20 average against the expected 10.5, damage, creatures defeated, gold, play time; **See the figures** under each chart), and one card per player.
 
+8. **After the session** (4.0, tab of **Session**): anyone (you as well as a player) pastes their notes or starts again from a voice note; names already known are linked, new ones suggested by kind, and what is ticked becomes shared pages, the summary going to the session journal (see the player guide). Nothing "GM" or private to someone else is shown or linked for a player; you also see your "GM" pages when spotting, but the journal (read by the whole table) only links shared pages.
+
 ### Announcements on Discord (3.2)
 <!-- aide: discord -->
 

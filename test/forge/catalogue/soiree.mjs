@@ -707,4 +707,30 @@ export const cas = [
       'e2e:test_notifications_horsligne.py',
     ],
   },
+  // 4.0 (table-joueurs-2) : nourrir la campagne après une session, sans IA
+  {
+    id: 'soiree.apres-session',
+    titre: { fr: 'Après la session : coller ses notes, relier les noms connus, créer les nouveaux en lot, compléter le journal' },
+    acteur: 'joueur',
+    etapes: [
+      'Ce soir → Session → Après la session (ou depuis la fin de la session et Précédemment…)',
+      'Choisir la session terminée ; coller ses notes, ou choisir une de ses notes vocales et taper à côté',
+      'Repérer les noms : relire les noms connus reliés et les nouveaux proposés par type',
+      'Décocher, corriger un nom ou un type, puis Créer et compléter le journal (confirmation)',
+      'Même chose dans une campagne tenue par les joueurs, en simple joueur',
+    ],
+    attendu: 'Rien n’est écrit avant la confirmation ; pages créées communes et collaboratives, une page de même titre reprise et non doublée ; liens du journal vers des pages communes seulement (jamais le privé d’un autre ni une page « MJ ») ; membres, personnages et MJ hors Grimoire jamais proposés ; session en cours : 409 ; invité, écran de table, lecture seule : 403 ; note vocale d’un autre : 404',
+    elements: [
+      'route:POST /campaigns/:cid/sessions/:id/apres',
+      'route:POST /campaigns/:cid/sessions/:id/apres/creer',
+      'ecran:session',
+      'aide:apres-session',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/apres-session.test.js',
+      'unit:test/web/apres-session.test.js',
+      'e2e:test_apres_session.py',
+    ],
+  },
 ];

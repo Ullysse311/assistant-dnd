@@ -211,6 +211,8 @@ Une seule corbeille pour toute la campagne (3.0, **☰ → Corbeille**). Ce que 
    - **Publier dans le journal** : une note publiée au groupe (liens vers les quêtes et le butin cités), modifiable ensuite comme toute note ; les joueurs sont prévenus et le relisent depuis **Session → Précédemment…** ou **Bilans de session**. Retirer ou remettre une ligne ensuite met aussi le journal à jour, sauf si tu as modifié le texte à la main (il est alors gardé, seuls les chiffres suivent). Avant publication, les joueurs ne voient rien.
    - **Statistiques** (onglet de **Bilans de session**) : toutes les sessions de la campagne en tuiles et en graphiques (jets, moyenne du d20 face aux 10,5 attendus, dégâts, créatures vaincues, or, temps de jeu ; **Voir les chiffres** sous chaque graphique), et une carte par joueur.
 
+8. **Après la session** (4.0, onglet de **Session**) : chacun (toi comme un joueur) colle ses notes ou repart d'une note vocale ; les noms déjà connus sont reliés, les nouveaux proposés par type, et ce qui est coché devient des pages communes, le résumé allant au journal de la session (voir le guide du joueur). Rien de « MJ » ni de privé d'un autre n'est montré ni relié à un joueur ; toi, tu vois aussi tes pages « MJ » dans le repérage, mais le journal (lu par toute la table) ne relie que des pages communes.
+
 ### Annonces sur Discord (3.2)
 <!-- aide: discord -->
 
