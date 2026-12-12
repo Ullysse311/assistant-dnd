@@ -181,6 +181,8 @@
 :root #view .esp-roll .roll-n, :root .esp-roll .roll-n { font-family: var(--heros-chiffre-police); font-size: var(--t-heros); line-height: .9; letter-spacing: -.02em; }
 /* titres de page : le haut de l'échelle, dans la police de titre */
 :root .view-h h1, :root .wk-head h1 { font-family: var(--police-titre); font-size: var(--t-titre-page); font-weight: var(--titre-graisse, 700); line-height: 1.05; }
+/* au téléphone, la tête d'une page du wiki partage sa ligne avec l'image : un cran plus bas, sans couper un mot */
+@media (max-width: 599px) { :root .wk-head h1 { font-size: var(--t-2xl); hyphens: auto; } }
 /* caractéristiques : une bande compacte (six colonnes séparées d'un filet), plus de tuiles encadrées */
 :root .esp-abils, :root .fd-col .esp-abils, :root .esp-grid .esp-abils { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0; }
 :root .esp-abil { gap: 0; padding: 0 var(--esp-1); }

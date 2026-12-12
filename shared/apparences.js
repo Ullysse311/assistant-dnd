@@ -84,8 +84,8 @@ export const APPARENCES = [
     polices: { titre: 'Texturina', texte: 'Alegreya' },
     modeParDefaut: 'jour',
     modes: {
-      jour: { fond: '#eceae2', surface: '#f6f5f0', texte: '#231c17', texte2: '#5b5047', neutre: '#6e6458', marque: '#b0261c', danger: '#9e1b12', succes: '#2c6f61', avert: '#c08a1e', info: '#24479a', magie: '#6a3d8f', pv: '#2c6f61' },
-      nuit: { fond: '#1b1510', surface: '#251e17', texte: '#f0e6d2', texte2: '#c8b9a0', neutre: '#7c6e5c', marque: '#c23b28', marqueTexte: '#ff9d8a', danger: '#ff8f80', succes: '#8fcfbd', avert: '#e4bd62', info: '#a9bcf6', magie: '#d0b0ee', pv: '#8fcfbd' },
+      jour: { fond: '#eceae2', surface: '#f6f5f0', texte: '#231c17', texte2: '#544940', neutre: '#6e6458', marque: '#b0261c', danger: '#9e1b12', succes: '#2c6f61', avert: '#c08a1e', info: '#24479a', magie: '#6a3d8f', pv: '#2c6f61' },
+      nuit: { fond: '#1b1510', surface: '#251e17', texte: '#f0e6d2', texte2: '#c8b9a0', neutre: '#7c6e5c', marque: '#c23b28', marqueTexte: '#ffb2a3', danger: '#ff8f80', succes: '#8fcfbd', avert: '#e4bd62', info: '#a9bcf6', magie: '#d0b0ee', pv: '#8fcfbd' },
     },
     accents: ACCENTS_CODEX,
   },
