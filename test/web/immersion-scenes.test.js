@@ -79,7 +79,7 @@ test('mode immersion : écran sans menus, chargé à la demande, mêmes gestes q
 test('écran de table : la scène montrée ne s’affiche qu’à partir de l’état de l’écran, le titre en vrai texte', () => {
   const tv = lire('web/src/views/tv.js');
   assert.ok(tv.includes("if (s.scene && !s.poll && !s.session?.paused) return sceneTvHtml(ctx, s, { tools });"));
-  assert.ok(tv.includes("board || (c ? '' : docGrandHtml(ctx, s.revealed, s)) || revealedHtml(ctx, s.revealed)"), 'en combat : la fiche compacte');
+  assert.ok(tv.includes("board || (c ? '' : docGrandHtml(ctx, s.revealed, s)) || revealedHtml(ctx, s.revealed, s)"), 'en combat : la fiche compacte');
   const scn = lire('web/src/views/_scene-tv.js');
   assert.match(scn, /<h1 id="scn-tv-t" class="scn-tv-titre">/);
   assert.match(scn, /aria-live="polite"/);
