@@ -100,10 +100,6 @@
 .lay-start .check { min-height: 44px; }
 
 /* ------------------------------------------------------------ écrans épinglés */
-.rail-pins { display: flex; flex-direction: column; gap: 2px; }
-.rail-pins-h { font-size: var(--t-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--nav-ink); padding: var(--esp-1) var(--esp-3) 2px; }
-.rail-pin.on { box-shadow: inset 3px 0 0 var(--brand); background: color-mix(in srgb, var(--nav-ink) 7%, transparent); }
-#app:not(.rail-wide) .rail-pins-h { text-align: center; padding: var(--esp-1) 2px 2px; }
 .nav-pins { display: flex; flex-wrap: wrap; gap: var(--esp-1); }
 .nav-pins a { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 44px; padding: 0 var(--esp-3); border-radius: var(--r-plein); border: var(--border); background: var(--surface); color: var(--ink); text-decoration: none; font-weight: 600; }
 .nav-pins a[aria-current="page"] { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }

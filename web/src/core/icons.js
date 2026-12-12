@@ -73,7 +73,6 @@ export const P = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   night: 'M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10zM16 3.5v2M15 4.5h2M20 8v1.6M19.2 8.8h1.6',
   tour: 'M4 5h11l5 5v9H4zM15 5v5h5M8 13h8M8 16.5h5',
-  hudSlot: 'M12 3.5l6.5 8.5-6.5 8.5L5.5 12zM12 8.5l2.7 3.5-2.7 3.5L9.3 12z',
   hudConc: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 12h.01',
   // les 15 états du SRD (forme distincte, toujours avec le mot à côté)
   condBlinded: 'M3 12c2.7-3.8 5.7-5.7 9-5.7s6.3 1.9 9 5.7M3 12c2.7 3.8 5.7 5.7 9 5.7M4 4l16 16',

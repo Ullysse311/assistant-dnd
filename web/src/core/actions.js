@@ -10,10 +10,10 @@ import { app, views, widgets, signOut } from './app.js';
 import { route, href, go, onRoute } from './router.js';
 import { undo, canUndo, lastUndoLabel, undoItem, onPush, redo, canRedo, lastRedoLabel, setUndoScope, clearUndo } from './undo.js';
 import { api } from './api.js';
-import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews, hooks as shellHooks } from './shell.js';
+import { syncDetails, renderSync, siteMapHtml, pinsMenuHtml, pinsSheetBody, pinnedViews, navDisposition, hooks as shellHooks } from './shell.js';
 import { moveInList, LIMITS } from '../../../shared/listes.js';
 import { esc } from './util.js';
-import { icon } from './icons.js';
+import { icon, lucide } from './icons.js';
 import { setLang } from './i18n.js';
 import { getMe, setUserPrefs, userPrefs, onPrefs } from './prefs.js';
 import { play } from './sound.js';
@@ -26,28 +26,30 @@ import { viewOn } from './modules.js';
 import { noticeActions } from './notices.js';
 import { ecranNettoye } from '../../../shared/ecran-claude.js'; // 3.1 (IA6) : Claude qui voit l'écran
 
-/** Menu de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude. */
+/** Menu « … » de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude,
+    barre de commande (4.0 premium : venue de l'en-tête, même action cmd-open et même nom). */
 function menuSheet(ctx) {
   const me = getMe();
   const night = ambient();
   const row = (inner) => `<div class="menu-row">${inner}</div>`;
   const body = `<div class="menu-sheet">
-    ${me ? `<p class="menu-user">${icon('user')}<b>${esc(me.displayName || me.username)}</b>${ctx.campaign ? `<span class="muted"> · ${esc(ctx.campaign.name)}</span>` : ''}</p>` : ''}
+    ${me ? `<p class="menu-user">${lucide('user-round')}<b>${esc(me.displayName || me.username)}</b>${ctx.campaign ? `<span class="muted"> · ${esc(ctx.campaign.name)}</span>` : ''}</p>` : ''}
     <section class="menu-sec" aria-labelledby="menu-d"><h3 class="nav-more-h" id="menu-d">${esc(t('fd.menu.display'))}</h3>
-      ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${icon('night')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
-      ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${icon('undo')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}
-      ${canRedo() ? row(`<button type="button" class="btn block menu-i" data-a="redo">${icon('redo')}<span>${esc(t('undo.redoLabel', { label: lastRedoLabel() }))}</span></button>`) : ''}
-      ${ctx.cid && ctx.role !== 'guest' ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'corbeille' }))}">${icon('trash')}<span>${esc(t('trash.menu'))}</span></a>`) : ''}</section>
-    ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${icon('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
+      ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${lucide('moon')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
+      ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${lucide('undo-2')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}
+      ${canRedo() ? row(`<button type="button" class="btn block menu-i" data-a="redo">${lucide('redo-2')}<span>${esc(t('undo.redoLabel', { label: lastRedoLabel() }))}</span></button>`) : ''}
+      ${ctx.cid && ctx.role !== 'guest' ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'corbeille' }))}">${lucide('trash-2')}<span>${esc(t('trash.menu'))}</span></a>`) : ''}</section>
+    ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${lucide('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
     ${ctx.cid && shellHooks.recentsMenu ? shellHooks.recentsMenu(ctx) : ''}
     ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
     <section class="menu-sec">
-      ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${icon('spark')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
-      ${ctx.cid && views.has('aide') ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'aide' }))}">${icon('question')}<span>${esc(t('aide.menu'))}</span></a>`) : ''}
-      ${row(`<button type="button" class="btn block ghost menu-i" data-a="tour-open">${icon('tour')}<span>${esc(t('fd.menu.tour'))}</span></button>`)}
-      ${ctx.cid ? row(`<a class="btn block ghost menu-i" href="#/campaigns">${icon('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a>`) : ''}
-      ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="logout">${icon('logout')}<span>${esc(t('auth.logout'))}</span></button>`) : ''}</section></div>`;
-  const s = sheet({ title: `${icon('menu')} ${esc(t('fd.menu.title'))}`, body, cls: 'menu-sheet-d' });
+      ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${lucide('sparkles')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
+      ${ctx.cid && ctx.role !== 'guest' && !ctx.campaign?.archivedAt ? row(`<button type="button" class="btn block ghost menu-i" data-a="cmd-open">${lucide('terminal')}<span>${esc(t('nav.command'))} <kbd>Ctrl+K</kbd></span></button>`) : ''}
+      ${ctx.cid && views.has('aide') ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'aide' }))}">${lucide('circle-help')}<span>${esc(t('aide.menu'))}</span></a>`) : ''}
+      ${row(`<button type="button" class="btn block ghost menu-i" data-a="tour-open">${lucide('compass')}<span>${esc(t('fd.menu.tour'))}</span></button>`)}
+      ${ctx.cid ? row(`<a class="btn block ghost menu-i" href="#/campaigns">${lucide('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a>`) : ''}
+      ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="logout">${lucide('log-out')}<span>${esc(t('auth.logout'))}</span></button>`) : ''}</section></div>`;
+  const s = sheet({ title: `${lucide('ellipsis')} ${esc(t('fd.menu.title'))}`, body, cls: 'menu-sheet-d' });
   // un choix ferme le menu (lien, ou action qui ouvre autre chose) ; l'ambiance de nuit le laisse ouvert
   s.el.addEventListener('click', (e) => {
     const el = e.target.closest('a[href], [data-a]');
@@ -157,7 +159,8 @@ const GLOBAL = {
   ...noticeActions, // message à tous : fermer chez soi (2.7, A7)
   /** 1.x : « Plus » ouvrait la liste des écrans ; c'est maintenant le menu de l'en-tête. */
   'nav-more': (el, ctx) => menuSheet(ctx),
-  'rail-toggle': () => { setUserPrefs({ railWide: !userPrefs().railWide }); },
+  // 4.0 premium : la barre latérale se replie en rail de 72 px (et se rouvre) ; le choix vaut pour tous les écrans larges
+  'rail-toggle': () => { setUserPrefs({ navReplie: navDisposition(userPrefs()) === 'ouverte' }); },
   'ambient-toggle': (el) => {
     const on = !ambient();
     setAmbient(on);

@@ -3,7 +3,8 @@
      themeFollowsCharacter, textSize (s|m|l|xl), density (comfy|compact), sounds, defaultVisibility (private|group),
      tabs (1.x : onglets visibles, dans l'ordre ; relu tant que hiddenTabs n'existe pas), hiddenTabs (2.0 : écrans retirés
      de leur espace), termsStyle (bilingual|french|english : termes de jeu en français), motion (normal|reduced|none),
-     railWide (rail du PC déplié), tour20 (visite des nouveautés de la 2.0 vue), units (auto|ft|m : distances selon la
+     navReplie (4.0 premium : barre latérale du PC ; null automatique, true repliée en rail de 72 px, false ouverte ;
+     l'ancien railWide n'est plus lu), tour20 (visite des nouveautés de la 2.0 vue), units (auto|ft|m : distances selon la
      langue, en pieds ou en mètres ; core/units.js), seenVersion (dernière version dont les nouveautés ont été
      proposées : views/_aide.js), oneHand (3.0, UX15 : mode « une main », bouton d'action flottant et en-tête compact ;
      core/pouce.js), oneHandSide (right|left : côté du bouton), beginner (3.1, JO6 : mode débutant, core/debutant.js),
@@ -16,7 +17,7 @@ import { api } from './api.js';
 import { store } from './store.js';
 import { ls, debounce } from './util.js';
 
-export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', railWide: false, units: 'auto', oneHand: false, oneHandSide: 'right', beginner: false, bigTargets: false, colorblind: false, voiceCommands: false };
+export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', navReplie: null, units: 'auto', oneHand: false, oneHandSide: 'right', beginner: false, bigTargets: false, colorblind: false, voiceCommands: false };
 export const CAMPAIGN_DEFAULTS = { dashboard: null, activeCharacter: null };
 
 let me = null;

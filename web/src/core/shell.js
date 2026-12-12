@@ -1,10 +1,11 @@
-/* Coquille 2.0 : en-tête (sceau et synchro, campagne, cloche, recherche, menu), bandeau du personnage (HUD) sous
-   l'en-tête, onglets de l'espace courant (#subnav), barre de cinq espaces en bas (téléphone) et rail compact à
-   gauche (PC ≥ 900 px, 72 px, dépliable à 248 px). Les espaces et leurs onglets viennent de core/spaces.js, filtrés
-   par rôle et par le réglage « écrans masqués » (prefs.hiddenTabs, ou l'ancien prefs.tabs relu). */
+/* Coquille (4.0 premium, design/premium/contrat.md § 5) : barre latérale du PC (256 px dès 1000 px, repliable en rail
+   de 72 px ; campagne, recherche, espaces, épinglés, « À la table », carte « moi »), en-tête givré (fil d'Ariane,
+   onglets de l'espace courant #subnav, actions, menu « … »), et au téléphone en-tête, pilules et barre de cinq espaces
+   en bas. Les espaces et leurs onglets viennent de core/spaces.js, filtrés par rôle et par le réglage « écrans
+   masqués » (prefs.hiddenTabs, ou l'ancien prefs.tabs relu) ; les règles pures sont dans core/coquille.js. */
 import { esc, ls } from './util.js';
 import { t, th, fmtNum, has } from './i18n.js';
-import { icon, emblem } from './icons.js';
+import { icon, emblem, lucide } from './icons.js';
 import { morph } from './dom.js';
 import { href } from './router.js';
 import { api } from './api.js';
@@ -16,6 +17,7 @@ import { hudHtml, hudCharacter, hudSpaces } from './hud.js';
 import { cleanIdList, LIMITS } from '../../../shared/listes.js';
 import { offViewIds } from './modules.js';
 import { noticeHtml } from './notices.js';
+import { disposition, ICONES_ESPACES } from './coquille.js';
 
 let lastCtx = null;
 /**
@@ -30,10 +32,12 @@ let lastCtx = null;
  * - crumbs(ctx, here) → HTML du fil d'Ariane ; visit(ctx, here) → écran ouvert (récents, visites des rubriques) ;
  *   recentsMenu(ctx) → section « Récents » du menu ; tabs(ctx, space, here) → onglets montrés (espace à hub : les
  *   épinglés et le courant) ; tabsTail(ctx, space, here, rail) → lien « Tout » d'un espace à hub (3.0, UX2 :
- *   core/fil.js, chargé avec le noyau de campagne).
+ *   core/fil.js, chargé avec le noyau de campagne) ;
+ * - 4.0 premium (core/coquille-table.js, noyau) : table(ctx) → section « À la table » de la barre latérale ;
+ *   portrait(ctx, c) → portrait de la carte « moi » ; enJeu(ctx) → vrai pendant une session en cours (pastille).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, pills: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null };
+export const hooks = { bell: null, banner: null, pills: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null, table: null, portrait: null, enJeu: null };
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -145,99 +149,97 @@ function archivedBanner(ctx) {
   return `<section class="tb-turn cv-archbar" data-key="cv-archbar" aria-labelledby="cv-archbar-t"><div class="tb-txt">${icon('lock')}<b id="cv-archbar-t">${th('cv.archived.banner')}</b><span>${th('cv.archived.sub')}</span></div>${manage}</section>`;
 }
 
+// ------------------------------------------------------------ disposition (4.0 premium)
+const mq = (q) => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(q) : null);
+const MQ_PC = mq('(min-width: 900px)');
+const MQ_LARGE = mq('(min-width: 1000px)');
+for (const m of [MQ_PC, MQ_LARGE]) m?.addEventListener?.('change', () => lastCtx?.render?.());
+/** Disposition de la coquille pour ces préférences et la fenêtre : 'tel', 'compacte' (rail de 72 px) ou 'ouverte' (256 px). */
+export const navDisposition = (prefs) => disposition(prefs, !!MQ_PC?.matches, !!MQ_LARGE?.matches);
+const spaceIcon = (s) => (ICONES_ESPACES[s.id] ? lucide(ICONES_ESPACES[s.id]) : icon(s.icon));
+const roleKey = (ctx) => (ctx.role === 'gm' ? 'gm' : ctx.role === 'guest' ? 'guest' : 'player');
+
 // ------------------------------------------------------------ rendu
-/** Dessine l'en-tête, le bandeau, les onglets de l'espace, la barre et le rail pour le contexte courant. */
+/**
+ * Dessine la coquille pour le contexte courant (4.0 premium, design/premium/contrat.md § 5) :
+ * - téléphone (< 900 px) : en-tête (sceau et synchro, écran et campagne, recherche, annuler, cloche, menu « … »), pilules
+ *   de l'espace (#subnav) puis bandeau du personnage dans l'en-tête, barre de cinq espaces en bas (#tabs) ;
+ * - PC : barre latérale (#rail : campagne, recherche, espaces, épinglés, « À la table », carte « moi » avec le bandeau,
+ *   synchro et repli) ou rail compact de 72 px ; en-tête givré d'une ligne : fil d'Ariane, onglets segmentés, aide de
+ *   l'écran, pastilles, puis jour/nuit, annuler, cloche, Claude et menu « … » (la barre de commande y est rangée).
+ */
 export function render(ctx) {
   lastCtx = ctx;
   const info = themeInfo(currentTheme());
   const spaces = spacesOf(ctx);
   const here = ctx.cid ? locate(spaces, ctx.view?.id) : null;
   const mem = spaceMemory(ctx.cid);
+  const dispo = navDisposition(ctx.prefs);
+  const tel = dispo === 'tel', ouverte = dispo === 'ouverte';
   // points d'extension des écrans : bandeau de tour, combat en cours, bandeau du personnage (lectures suivies)
   const ext = store.track(() => {
-    let banner = '', live = false, hud = '', notice = '', pills = '';
+    let banner = '', live = false, hud = '', notice = '', pills = '', table = '', moi = null, enJeu = false;
     // message à tous (2.7, A7) : partout, dans une campagne ou non
     if (ctx.me) { try { notice = noticeHtml(ctx); } catch (e) { console.error(e); notice = ''; } }
     if (ctx.cid && ctx.me) {
       try { banner = hooks.banner ? hooks.banner(ctx) || '' : ''; } catch (e) { console.error(e); banner = ''; }
       try { pills = hooks.pills ? hooks.pills(ctx) || '' : ''; } catch (e) { console.error(e); pills = ''; }
       try { live = !!(hooks.liveCombat && hooks.liveCombat(ctx)); } catch (e) { console.error(e); live = false; }
-      if (here && hudSpaces.includes(here.space.id)) {
-        try { const c = hudCharacter(ctx, hooks.hudCharacter); hud = c ? hudHtml(ctx, c) : ''; } catch (e) { console.error(e); hud = ''; }
+      try { enJeu = !!(hooks.enJeu && hooks.enJeu(ctx)); } catch (e) { console.error(e); enJeu = false; }
+      try { moi = hudCharacter(ctx, hooks.hudCharacter); } catch (e) { console.error(e); moi = null; }
+      // le bandeau : dans la carte « moi » de la barre latérale ouverte (partout), sinon dans l'en-tête des espaces de jeu
+      if (moi && (ouverte || (here && hudSpaces.includes(here.space.id)))) {
+        try { hud = hudHtml(ctx, moi, { key: ouverte ? 'hud-moi' : 'hud', nuit: tel }); } catch (e) { console.error(e); hud = ''; }
       }
+      if (ouverte && hooks.table) { try { table = hooks.table(ctx) || ''; } catch (e) { console.error(e); table = ''; } }
     }
-    return { banner, live, hud, notice, pills };
+    return { banner, live, hud, notice, pills, table, moi, enJeu };
   });
   shellDeps = ext.deps;
-  const { live, hud, pills } = ext.result;
+  const { live, hud, pills, table, moi, enJeu } = ext.result;
   const banner = ext.result.notice + archivedBanner(ctx) + ext.result.banner;
   const root = document.getElementById('app');
-  root?.classList.toggle('rail-wide', !!ctx.prefs?.railWide);
-  if (root) root.dataset.space = here?.space.id || '';
+  root?.classList.toggle('rail-wide', ouverte);
+  if (root) { root.dataset.space = here?.space.id || ''; root.dataset.nav = dispo; }
 
-  // ---------------- en-tête : la campagne en titre, l'écran en sous-titre (le vrai titre de page, h1, est dans la vue)
+  // ---------------- en-tête
   const topEl = document.getElementById('top');
-  topEl.classList.toggle('has-banner', !!banner);
-  topEl.classList.toggle('has-hud', !!hud);
   const viewTitle = t(ctx.view?.title || 'app.name');
   const main = ctx.campaign?.name || t('app.name');
   const undoLabel = canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('undo.none');
   const search = ctx.cid && appViews().some((v) => v.id === 'recherche');
   // « ? » à côté du nom de l'écran : aide de l'écran affiché (action globale help-here, views/_aide.js ; touche ?)
+  const helpLabel = `${esc(t('aide.here.btn', { view: viewTitle }))} (?)`;
   const helpBtn = ctx.cid && ctx.me && ctx.view && ctx.view.id !== 'aide' && appViews().some((v) => v.id === 'aide')
-    ? `<button type="button" class="top-help" data-key="help" data-a="help-here" aria-label="${esc(t('aide.here.btn', { view: viewTitle }))} (?)" title="${esc(t('aide.here.btn', { view: viewTitle }))} (?)">${icon('question')}</button>` : '';
-  // 4.0 (socle-v4) : une seule barre de contexte. Le bandeau du personnage (écrans de jeu) et les pastilles (sondage)
-  // sont dans la rangée de l'en-tête : à côté du titre à l'ordinateur, en seconde ligne de l'en-tête au téléphone
-  // (CSS : grille de .top-row) ; la première ligne (48 px) se replie au défilement (installRepli)
+    ? `<button type="button" class="top-help" data-key="help" data-a="help-here" aria-label="${helpLabel}" title="${helpLabel}">${lucide('circle-help')}</button>` : '';
+  const sub = subnavHtml(ctx, here, mem, live);
+  const hudTop = hud && !ouverte ? hud : '';
+  const night = document.documentElement.dataset.ambient === 'night';
+  const bell = (ctx.bellHtml || '').replace(icon('bell'), lucide('bell'));
+  // un bouton d'icône de l'en-tête : nom accessible et infobulle identiques
+  const ib = (key, a, label, ic, more = '') => `<button type="button" class="iconbtn" data-key="${key}" data-a="${a}" aria-label="${label}" title="${label}"${more}>${lucide(ic)}</button>`;
+  topEl.classList.toggle('has-banner', !!banner);
+  topEl.classList.toggle('has-hud', !!hudTop);
   topEl.classList.toggle('has-pills', !!pills);
-  morph(topEl, `
-    <div class="top-row" data-key="top-row">
-      ${syncHtml()}
-      <div class="top-t"><b>${esc(main)}</b><span class="top-sub"><small>${esc(viewTitle)}</small>${helpBtn}</span></div>
-      ${hud ? `<div class="top-hud" data-key="top-hud">${hud}</div>` : ''}
-      ${pills ? `<div class="top-pills" data-key="top-pills">${pills}</div>` : ''}
-      <div class="top-r">
-        ${ctx.bellHtml || ''}
-        ${search ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" data-a="palette-open" data-prevent="1" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${icon('search')}</a>` : ''}
-        ${ctx.cid && ctx.role !== 'guest' && !ctx.campaign?.archivedAt ? `<button type="button" class="iconbtn hide-sm" data-key="cmd" data-a="cmd-open" aria-label="${th('nav.command')} (Ctrl+K)" title="${th('nav.command')} (Ctrl+K)">${icon('terminal')}</button>` : ''}
-        <button type="button" class="iconbtn" data-key="undo" data-a="undo" aria-label="${esc(undoLabel)}" title="${esc(undoLabel)}"${canUndo() ? '' : ' disabled'}>${icon('undo')}</button>
-        <button type="button" class="btn ghost sm btn-claude hide-md" data-key="claude" data-a="claude" aria-label="${th('claude.open')}">${icon('spark')}<span>${th('claude.name')}</span></button>
-        ${ctx.me ? `<button type="button" class="iconbtn" data-key="menu" data-a="menu-open" aria-label="${th('fd.top.menu')}" title="${th('fd.top.menu')}">${icon('menu')}</button>` : ''}
-      </div>
-    </div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
+  topEl.classList.toggle('has-sub', !!sub.html);
+  topEl.classList.toggle('sans-onglets', !sub.tabs);
+  morph(topEl, `<div class="top-row" data-key="top-row">${tel ? syncHtml() : ''}<div class="top-t" data-key="titre"><b>${esc(viewTitle)}</b><small>${esc(main)}</small></div>${sub.html}${helpBtn}`
+    + (pills ? `<div class="top-pills" data-key="top-pills">${pills}</div>` : '')
+    + `<div class="top-r" data-key="top-r">`
+    + (search && !ouverte ? `<a class="iconbtn" data-key="find" href="${esc(href({ cid: ctx.cid, view: 'recherche' }))}" data-a="palette-open" data-prevent="1" aria-label="${th('fd.top.search')} (/)" title="${th('fd.top.search')} (/)">${lucide('search')}</a>` : '')
+    + (tel ? '' : ib('night', 'ambient-toggle', th('fd.top.night'), 'sun-moon', ` aria-pressed="${night}"`))
+    + ib('undo', 'undo', esc(undoLabel), 'undo-2', canUndo() ? '' : ' disabled') + bell
+    + (tel ? '' : `<button type="button" class="btn-claude" data-key="claude" data-a="claude" aria-label="${th('claude.open')}">${lucide('sparkles')}<span>${th('claude.name')}</span></button>`)
+    + (ctx.me ? ib('menu', 'menu-open', th('fd.top.menu'), 'ellipsis') : '')
+    + `</div>${hudTop ? `<div class="top-hud" data-key="top-hud">${hudTop}</div>` : ''}</div>${banner ? `<div class="top-banner" data-key="top-banner">${banner}</div>` : ''}`);
+  const subEl = document.getElementById('subnav');
+  if (subEl) {
+    // l'onglet courant reste visible dans la bande qui défile
+    requestAnimationFrame(() => { const on = subEl.querySelector('.stab.on'); const row = subEl.querySelector('.subnav-tabs'); if (on && row && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - 16; });
+  }
   installRepli();
 
-  // ---------------- onglets de l'espace courant (et second rang pour un onglet à plusieurs écrans)
-  const sub = document.getElementById('subnav');
-  if (sub) {
-    // 3.0 (UX2) : fil d'Ariane sous l'en-tête (core/fil.js) ; au téléphone, seulement à partir de trois maillons (CSS)
-    let crumbs = '';
-    if (here && hooks.crumbs) { try { crumbs = hooks.crumbs(ctx, here) || ''; } catch (e) { console.error(e); crumbs = ''; } }
-    const tabsOn = !!(here && here.space.tabs.length > 1 || here?.tab?.views.length > 1);
-    const showSub = tabsOn || !!crumbs;
-    sub.hidden = !showSub;
-    sub.classList.toggle('crumbs-only', !tabsOn);
-    if (!tabsOn && showSub) morph(sub, `<div class="subnav-in" data-key="sn-crumbs">${crumbs}</div>`);
-    else if (showSub) {
-      const cur = ctx.view?.id;
-      const s = here.space;
-      // 3.0 (UX2) : espace à hub (Compagnie, MJ) : les onglets épinglés, l'onglet courant, puis « Tout » (le hub)
-      const stabs = shownOf(ctx, s, here).map((tab) => {
-        const on = here.tab && tab.id === here.tab.id;
-        const to = on ? tab.views[0].id : tabLanding(tab, mem);
-        const dot = live && tab.views.some((v) => v.id === 'combat') ? `<i class="tab-dot" aria-hidden="true"></i><span class="sr"> · ${th('table.tab.live')}</span>` : '';
-        return `<a class="stab${on ? ' on' : ''}" data-key="st-${esc(tab.id)}" href="${esc(viewHref(ctx, to))}"${on ? ` aria-current="${tab.views.length > 1 && cur !== tab.views[0].id ? 'true' : 'page'}"` : ''}><span>${esc(tabLabel(ctx, tab))}</span>${dot}</a>`;
-      }).join('') + tailOf(ctx, s, here, false);
-      const group = here.tab && here.tab.views.length > 1
-        ? `<div class="subnav-seg" data-key="sg-${esc(here.tab.id)}" role="group" aria-label="${esc(t('fd.nav.groupOf', { tab: tabLabel(ctx, here.tab) }))}">${here.tab.views.map((v) => `<a class="sseg${v.id === cur ? ' on' : ''}" data-key="sv-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${th(v.navTitle || v.title)}</span></a>`).join('')}</div>` : '';
-      morph(sub, `<div class="subnav-in" data-key="sn-${esc(s.id)}">${crumbs}<div class="subnav-tabs" data-key="tabs">${stabs}</div>${group}</div>`);
-      sub.setAttribute('aria-label', t('fd.nav.tabsOf', { space: spaceLabel(s.id) }));
-      // l'onglet courant reste visible dans la bande qui défile
-      requestAnimationFrame(() => { const on = sub.querySelector('.stab.on'); const row = sub.querySelector('.subnav-tabs'); if (on && row && (on.offsetLeft < row.scrollLeft || on.offsetLeft + on.offsetWidth > row.scrollLeft + row.clientWidth)) row.scrollLeft = on.offsetLeft - 16; });
-    } else morph(sub, '');
-  }
-
-  // ---------------- barre du téléphone et rail du PC : les espaces
+  // ---------------- barre du téléphone et barre latérale du PC : les espaces
   const spaceItem = (s, cls2) => {
     const on = here?.space.id === s.id;
     // l'espace courant ramène à son premier écran ; un autre espace rouvre son dernier écran
@@ -248,33 +250,69 @@ export function render(ctx) {
       const combat = s.tabs.find((tab) => tab.views.some((v) => v.id === 'combat'));
       if (combat) { to = 'combat'; label = t('nav.combat'); dot = `<i class="tab-dot" aria-hidden="true"></i><span class="sr"> · ${th('table.tab.live')}</span>`; }
     }
-    // rail compact (72 px) : libellé court (« Perso »), le nom complet en infobulle ; déplié ou barre : nom complet
-    const short = cls2 === 'rail-i' && !ctx.prefs?.railWide && !dot ? t('fd.space.' + s.id + '.short') : label;
-    return `<a class="${cls2}${dot ? ' tab-live' : ''}${on ? ' on' : ''}" data-key="sp-${s.id}" data-space="${s.id}" href="${esc(viewHref(ctx, to))}"${on ? ' aria-current="page"' : ''}${short !== label ? ` title="${esc(label)}"` : ''}>${icon(s.icon)}<span>${esc(short)}</span>${dot}</a>`;
+    // rail compact (72 px) : libellé court (« Perso »), le nom complet en infobulle ; barre latérale ou barre : nom complet
+    const short = cls2 === 'rail-i' && !ouverte && !dot ? t('fd.space.' + s.id + '.short') : label;
+    // session en cours : pastille « En jeu » sur Ce soir (barre latérale ouverte ; ailleurs, un point et le mot lu)
+    const pastille = s.id === 'soir' && enJeu && !dot
+      ? (cls2 === 'rail-i' && ouverte ? `<span class="pastille"><i class="point" aria-hidden="true"></i>${th('coq.live')}</span>` : `<i class="tab-dot en-jeu" aria-hidden="true"></i><span class="sr"> · ${th('coq.live.long')}</span>`) : '';
+    return `<a class="${cls2}${dot ? ' tab-live' : ''}${on ? ' on' : ''}" data-key="sp-${s.id}" data-space="${s.id}" href="${esc(viewHref(ctx, to))}"${on ? ' aria-current="page"' : ''}${short !== label ? ` title="${esc(label)}"` : ''}>${spaceIcon(s)}<span>${esc(short)}</span>${dot}${pastille}</a>`;
   };
+  // hors campagne : liste des campagnes et réglages du compte
+  const horsCampagne = (cls2) => `<a class="${cls2}" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${lucide('castle')}<span>${th('nav.campaigns')}</span></a><a class="${cls2}" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${lucide('settings')}<span>${th('nav.settings')}</span></a>`;
   const tabsEl = document.getElementById('tabs');
   tabsEl.setAttribute('aria-label', t('nav.main'));
-  morph(tabsEl, ctx.cid ? barSpaces(spaces).map((s) => spaceItem(s, 'tab')).join('')
-    : `<a class="tab" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="tab" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`);
+  morph(tabsEl, ctx.cid ? barSpaces(spaces).map((s) => spaceItem(s, 'tab')).join('') : horsCampagne('tab'));
 
   const me = ctx.me;
-  const wide = !!ctx.prefs?.railWide;
-  const railSub = (s) => (wide && here?.space.id === s.id && s.tabs.length > 1
-    ? `<div class="rail-sub" data-key="rs-${s.id}">${shownOf(ctx, s, here).map((tab) => { const on = here.tab && tab.id === here.tab.id; return `<a class="rail-s${on ? ' on' : ''}" data-key="rst-${esc(tab.id)}" href="${esc(viewHref(ctx, on ? tab.views[0].id : tabLanding(tab, mem)))}"${on ? ' aria-current="true"' : ''}>${esc(tabLabel(ctx, tab))}</a>`; }).join('')}${tailOf(ctx, s, here, true)}</div>` : '');
-  morph(document.getElementById('rail'), `
-    <a class="rail-brand" href="${ctx.cid ? esc(href({ cid: ctx.cid })) : '#/campaigns'}" data-key="brand" aria-label="${esc(ctx.campaign?.name || t('app.name'))}">${emblem(info.motif)}<span><b>${th('app.name')}</b>${ctx.campaign ? `<small>${esc(ctx.campaign.name)}</small>` : ''}</span></a>
-    <nav class="rail-nav" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? spaces.map((s) => spaceItem(s, 'rail-i') + railSub(s)).join('') + railPins(ctx)
-      : `<a class="rail-i" href="#/campaigns"${ctx.view?.id === 'campaigns' ? ' aria-current="page"' : ''}>${icon('castle')}<span>${th('nav.campaigns')}</span></a><a class="rail-i" href="#/settings"${ctx.view?.id === 'settings' ? ' aria-current="page"' : ''}>${icon('gear')}<span>${th('nav.settings')}</span></a>`}</nav>
-    <div class="rail-sep" data-key="sep"></div>
-    <button type="button" class="rail-i rail-toggle" data-key="rtog" data-a="rail-toggle" aria-expanded="${wide}" aria-label="${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}" title="${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}">${icon(wide ? 'chevl' : 'chev')}<span>${th(wide ? 'fd.rail.collapse' : 'fd.rail.expand')}</span></button>
-    ${ctx.cid ? `<a class="rail-i" data-key="camps" href="#/campaigns" title="${th('nav.switchCampaign')}">${icon('castle')}<span>${th('nav.switchCampaign')}</span></a>` : ''}
-    ${me ? `<div class="rail-user" data-key="user">${icon('user')}<span class="grow">${esc(me.displayName || me.username)}</span><button type="button" class="iconbtn sm" data-a="logout" aria-label="${th('auth.logout')}" title="${th('auth.logout')}">${icon('logout')}</button></div>` : ''}`);
+  const railEl = document.getElementById('rail');
+  railEl.setAttribute('aria-label', t(ctx.cid ? 'coq.side' : 'coq.side.app'));
+  const role = th('role.' + roleKey(ctx));
+  const camp = `<a class="rail-camp" data-key="camp" href="#/campaigns"${ctx.cid ? ` title="${th('nav.switchCampaign')}"` : ''}>${emblem(info.motif)}<span class="rail-camp-t">`
+    + (ctx.cid ? `<b>${esc(main)}</b><small>${role}</small></span>${lucide('chevrons-up-down', 'rail-chev')}<span class="sr"> — ${th('nav.switchCampaign')}</span></a>`
+      : `<b>${th('app.name')}</b>${me ? `<small>${esc(me.displayName || me.username)}</small>` : ''}</span></a>`);
+  const find = search ? `<button type="button" class="rail-find" data-key="rfind" data-a="palette-open" title="${th('coq.find.long')}">${lucide('search')}<span>${th('fd.top.search')}</span><kbd aria-hidden="true">Ctrl K</kbd></button>` : '';
+  // carte « moi » (barre latérale ouverte) : portrait, nom (vers la fiche), réglages, puis le bandeau (PV, CA, inspiration…)
+  const moiHtml = ouverte && ctx.cid && me ? `<div class="rail-moi" data-key="moi" role="group" aria-label="${th('table.me.title')}"><div class="rail-moi-h">`
+    + (moi && hooks.portrait ? hooks.portrait(ctx, moi) : `<span class="rail-moi-av" aria-hidden="true">${lucide('user-round')}</span>`)
+    + (moi ? `<a class="rail-moi-t" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: moi.id }))}" title="${esc(t('coq.moi.sheet', { name: moi.name }))}"><b>${esc(moi.name)}</b><small>${th('table.me.title')}</small></a>`
+      : `<span class="rail-moi-t"><b>${esc(me.displayName || me.username)}</b><small>${role}</small></span>`)
+    + `<a class="iconbtn rail-reg" data-key="reg" href="${esc(href({ cid: ctx.cid, view: 'settings' }))}" aria-label="${th('nav.settings')}" title="${th('nav.settings')}">${lucide('settings')}</a></div>${hud}</div>` : '';
+  const replier = th(ouverte ? 'fd.rail.collapse' : 'fd.rail.expand');
+  morph(railEl, `${camp}${find}<nav class="rail-nav" aria-label="${th('nav.main')}" data-key="railnav">${ctx.cid ? spaces.map((s) => spaceItem(s, 'rail-i')).join('') + railPins(ctx, ouverte) : horsCampagne('rail-i')}</nav>`
+    + `${table}<div class="rail-sep" data-key="sep"></div>${moiHtml}<div class="rail-pied" data-key="pied">${tel ? '' : syncHtml()}`
+    + `<button type="button" class="rail-toggle" data-key="rtog" data-a="rail-toggle" aria-expanded="${ouverte}" aria-label="${replier}" title="${replier}">${lucide('panel-left')}</button></div>`);
   // 3.0 (UX2) : écran ouvert → récents et dernière visite de la rubrique (core/fil.js)
   if (ctx.cid && here && hooks.visit) { try { hooks.visit(ctx, here); } catch (e) { console.error(e); } }
 }
 
-/** 4.0 (socle-v4) : au téléphone, la première ligne de l'en-tête (48 px) se replie quand on descend et revient dès qu'on
-    remonte (data-replie sur #top) ; le bandeau du personnage et les pastilles restent. Une écoute passive. */
+/**
+ * Onglets de l'espace courant (#subnav, dans l'en-tête) : fil d'Ariane, onglets (pilules au téléphone, contrôle
+ * segmenté au PC) et second rang d'un onglet à plusieurs écrans. Renvoie { html, tabs }.
+ */
+function subnavHtml(ctx, here, mem, live) {
+  // 3.0 (UX2) : fil d'Ariane (core/fil.js) ; au téléphone, seulement à partir de trois maillons (CSS)
+  let crumbs = '';
+  if (here && hooks.crumbs) { try { crumbs = hooks.crumbs(ctx, here) || ''; } catch (e) { console.error(e); crumbs = ''; } }
+  const tabsOn = !!((here && here.space.tabs.length > 1) || here?.tab?.views.length > 1);
+  if (!tabsOn && !crumbs) return { html: '', tabs: false };
+  if (!tabsOn) return { html: `<nav class="subnav crumbs-only" id="subnav" data-key="subnav"><div class="subnav-in" data-key="sn-crumbs">${crumbs}</div></nav>`, tabs: false };
+  const cur = ctx.view?.id;
+  const s = here.space;
+  // 3.0 (UX2) : espace à hub (Compagnie, MJ) : les onglets épinglés, l'onglet courant, puis « Tout » (le hub)
+  const stabs = shownOf(ctx, s, here).map((tab) => {
+    const on = here.tab && tab.id === here.tab.id;
+    const to = on ? tab.views[0].id : tabLanding(tab, mem);
+    const dot = live && tab.views.some((v) => v.id === 'combat') ? `<i class="tab-dot" aria-hidden="true"></i><span class="sr"> · ${th('table.tab.live')}</span>` : '';
+    return `<a class="stab${on ? ' on' : ''}" data-key="st-${esc(tab.id)}" href="${esc(viewHref(ctx, to))}"${on ? ` aria-current="${tab.views.length > 1 && cur !== tab.views[0].id ? 'true' : 'page'}"` : ''}><span>${esc(tabLabel(ctx, tab))}</span>${dot}</a>`;
+  }).join('') + tailOf(ctx, s, here);
+  const group = here.tab && here.tab.views.length > 1
+    ? `<div class="subnav-seg" data-key="sg-${esc(here.tab.id)}" role="group" aria-label="${esc(t('fd.nav.groupOf', { tab: tabLabel(ctx, here.tab) }))}">${here.tab.views.map((v) => `<a class="sseg${v.id === cur ? ' on' : ''}" data-key="sv-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}"${v.id === cur ? ' aria-current="page"' : ''}>${icon(v.icon || 'grid')}<span>${th(v.navTitle || v.title)}</span></a>`).join('')}</div>` : '';
+  return { html: `<nav class="subnav" id="subnav" data-key="subnav" aria-label="${esc(t('fd.nav.tabsOf', { space: spaceLabel(s.id) }))}"><div class="subnav-in" data-key="sn-${esc(s.id)}">${crumbs}<div class="subnav-tabs" data-key="tabs">${stabs}</div>${group}</div></nav>`, tabs: true };
+}
+
+/** 4.0 (socle-v4, premium) : au téléphone, l'en-tête se replie quand on descend et revient dès qu'on remonte
+    (data-replie sur #top) : la première ligne et les pilules s'effacent, le bandeau du personnage (ou le bandeau de
+    tour) reste ; sans eux, tout l'en-tête s'efface. Le décalage est mesuré (--repli). Une écoute passive. */
 let repli = false;
 function installRepli() {
   if (repli || typeof window === 'undefined') return;
@@ -288,7 +326,11 @@ function installRepli() {
       const y = window.scrollY;
       if (!top) return;
       if (y < 64 || y < y0 - 8) top.removeAttribute('data-replie');
-      else if (y > y0 + 8) top.setAttribute('data-replie', '');
+      else if (y > y0 + 8 && !top.hasAttribute('data-replie')) {
+        const reste = top.querySelector(':scope > .top-row > .top-hud') || top.querySelector(':scope > .top-banner');
+        top.style.setProperty('--repli', `${-(reste instanceof HTMLElement ? reste.offsetTop : top.offsetHeight)}px`);
+        top.setAttribute('data-replie', '');
+      }
       if (Math.abs(y - y0) > 8) y0 = y;
     });
   }, { passive: true });
@@ -296,14 +338,13 @@ function installRepli() {
 
 /** Onglets montrés d'un espace (3.0 : hooks.tabs pour un espace à hub), et le lien « Tout » qui les suit. */
 const shownOf = (ctx, s, here) => (s.hub && hooks.tabs ? hooks.tabs(ctx, s, here) : s.tabs);
-const tailOf = (ctx, s, here, rail) => (s.hub && hooks.tabsTail ? hooks.tabsTail(ctx, s, here, rail) : '');
+const tailOf = (ctx, s, here) => (s.hub && hooks.tabsTail ? hooks.tabsTail(ctx, s, here) : '');
 
-/** Écrans épinglés dans le rail du PC (sous les espaces). */
-function railPins(ctx) {
+/** Écrans épinglés dans la barre latérale du PC (sous les espaces). */
+function railPins(ctx, ouverte) {
   const pins = pinnedViews(ctx);
   if (!pins.length) return '';
-  const wide = !!ctx.prefs?.railWide;
-  return `<div class="rail-pins" data-key="rail-pins" role="group" aria-label="${th('pin.title')}"><span class="rail-pins-h" aria-hidden="true">${th(wide ? 'pin.title' : 'pin.short')}</span>${pins.map((v) => `<a class="rail-i rail-pin${ctx.view?.id === v.id ? ' on' : ''}" data-key="rp-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}" title="${esc(viewLabel(v))}">${icon(v.icon || 'grid')}<span>${esc(viewLabel(v))}</span></a>`).join('')}</div>`;
+  return `<div class="rail-pins" data-key="rail-pins" role="group" aria-label="${th('pin.title')}"><span class="rail-pins-h" aria-hidden="true">${th(ouverte ? 'pin.title' : 'pin.short')}</span>${pins.map((v) => `<a class="rail-i rail-pin${ctx.view?.id === v.id ? ' on' : ''}" data-key="rp-${esc(v.id)}" href="${esc(viewHref(ctx, v.id))}" title="${esc(viewLabel(v))}">${icon(v.icon || 'grid')}<span>${esc(viewLabel(v))}</span></a>`).join('')}</div>`;
 }
 
 /** Écrans « en trop » (1.x) : sans objet en 2.0, gardé pour compatibilité. */

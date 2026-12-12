@@ -10,7 +10,7 @@
    une toutes les 15 s, et en quittant la page) pour ne pas écrire à chaque changement d'écran. */
 import { esc, ls } from './util.js';
 import { t, th } from './i18n.js';
-import { icon } from './icons.js';
+import { icon, lucide } from './icons.js';
 import { href } from './router.js';
 import { api } from './api.js';
 import { store } from './store.js';
@@ -57,7 +57,7 @@ export function crumbsHtml(ctx, crumbs) {
   const items = crumbs.map((c, i) => {
     const last = i === crumbs.length - 1;
     const inner = c.href && !last ? `<a href="${esc(c.href)}">${esc(c.label)}</a>` : `<span${last ? ' aria-current="page"' : ''}>${esc(c.label)}</span>`;
-    return `<li data-key="cr-${i}">${i ? `<span class="crumb-sep" aria-hidden="true">${icon('chev')}</span>` : ''}${inner}</li>`;
+    return `<li data-key="cr-${i}">${i ? `<span class="crumb-sep" aria-hidden="true">${lucide('chevron-right')}</span>` : ''}${inner}</li>`;
   }).join('');
   // data-hub : le premier maillon est un hub (c-fil.css : au PC, deux maillons ne se montrent que vers un hub, ailleurs
   // ils répéteraient la barre des espaces et les onglets)
@@ -143,7 +143,7 @@ export function recentsMenuHtml(ctx) {
     const base = v?.hubOf ? t('fd.space.' + v.hubOf) : v ? viewLabel(v) : t('nav.wiki');
     return r.t ? { main: r.t, sub: base } : { main: base, sub: '' };
   };
-  return `<section class="menu-sec" aria-labelledby="menu-r"><h3 class="nav-more-h" id="menu-r">${icon('clock')}<span>${th('nav.recents')}</span></h3><ul class="list nav-recents" data-key="nav-recents">${list.map((r, i) => {
+  return `<section class="menu-sec" aria-labelledby="menu-r"><h3 class="nav-more-h" id="menu-r">${lucide('history')}<span>${th('nav.recents')}</span></h3><ul class="list nav-recents" data-key="nav-recents">${list.map((r, i) => {
     const l = label(r);
     const v = all.get(r.v);
     return `<li data-key="rc-${i}"><a class="li-link" href="${esc(viewHref(ctx, r.v, r.id ? { id: r.id } : {}))}">${icon(v?.icon || 'book')}<span class="grow"><span class="t">${esc(l.main)}</span>${l.sub ? `<span class="s">${esc(l.sub)}</span>` : ''}</span></a></li>`;
@@ -156,10 +156,7 @@ hooks.visit = noteVisit;
 hooks.recentsMenu = recentsMenuHtml;
 // onglets d'un espace à hub : les épinglés (et l'onglet courant), puis « Tout », dernier, qui mène au hub
 hooks.tabs = (ctx, s, here) => shownTabs(s, ctx.cprefs?.hubPins, here?.tab?.id).map(({ tab }) => tab);
-hooks.tabsTail = (ctx, s, here, rail) => {
+hooks.tabsTail = (ctx, s, here) => {
   const on = !here?.tab;
-  const cur = on ? ' aria-current="page"' : '';
-  return rail
-    ? `<a class="rail-s rail-s-tout${on ? ' on' : ''}" data-key="rst-tout" href="${esc(viewHref(ctx, s.id))}"${cur}>${icon('grid')}<span>${th('hub.all')}</span></a>`
-    : `<a class="stab stab-tout${on ? ' on' : ''}" data-key="st-tout" href="${esc(viewHref(ctx, s.id))}"${cur}>${icon('grid')}<span>${th('hub.all')}</span></a>`;
+  return `<a class="stab stab-tout${on ? ' on' : ''}" data-key="st-tout" href="${esc(viewHref(ctx, s.id))}"${on ? ' aria-current="page"' : ''}>${lucide('layout-grid')}<span>${th('hub.all')}</span></a>`;
 };

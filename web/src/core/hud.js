@@ -13,7 +13,7 @@
    plus dans le socle (écran de connexion léger) ; le noyau de campagne (src/noyau.js) le branche par setHudRules()
    avant le premier écran de campagne. */
 import { t, th, termText } from './i18n.js';
-import { icon, conditionIcon } from './icons.js';
+import { icon, lucide, conditionIcon } from './icons.js';
 import { esc } from './util.js';
 import { href, go } from './router.js';
 import { openHpPad, hpAction } from './hppad.js';
@@ -42,8 +42,9 @@ export function hudCharacter(ctx, pick) {
 const tone = (cur, max) => { const p = max ? cur / max : 1; return cur <= 0 ? 'bad' : p <= 0.25 ? 'bad' : p <= 0.5 ? 'warn' : 'ok'; };
 const pct = (n, max) => (max ? Math.max(0, Math.min(100, Math.round((100 * n) / max))) : 0);
 
-/** HTML du bandeau. o.key : clé de réconciliation (morph). */
-export function hudHtml(ctx, c, { key = 'hud' } = {}) {
+/** HTML du bandeau. o.key : clé de réconciliation (morph) ; o.nuit : false quand l'en-tête porte déjà le bouton jour/nuit
+    (4.0 premium : au PC, l'en-tête a son bouton ; le bandeau le garde au téléphone). */
+export function hudHtml(ctx, c, { key = 'hud', nuit = true } = {}) {
   if (!c?.sheet || !R) return '';
   const { derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName } = R;
   let d;
@@ -68,12 +69,12 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   const wild = wildFormOf(c.sheet)?.creature;
   const acN = wild ? wild.ac : d.ac;
   const acWhy = wild ? ` · ${termText('Wild Shape', 'Forme sauvage')}${t('ui.colon')}${creatureName(wild, ctx.lang)}` : '';
-  const acInner = `${icon(wild ? 'crPaw' : 'shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">${esc(acN)}</b></span>`;
+  const acInner = `${wild ? icon('crPaw') : lucide('shield')}<span><small>${th('fd.hud.ac')}</small><b class="num">${esc(acN)}</b></span>`;
   const ac = ctx.role !== 'guest'
     ? `<button type="button" class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" data-a="g1-explain" data-k="ac" data-char="${esc(c.id)}">${acInner}<span class="sr">${esc(` — ${t('fd.hud.acLong', { n: acN })}${acWhy} — ${t('fd.hud.acTap')}`)}</span></button>`
     : `<span class="hud-stat hud-ac${wild ? ' hud-ac-wild' : ''}" role="img" aria-label="${esc(t('fd.hud.acLong', { n: acN }) + acWhy)}">${acInner}</span>`;
   const insp = !!c.sheet.inspiration;
-  const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}"${own ? '' : ' disabled'} aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${icon('star')}</button>`;
+  const inspEl = `<button type="button" class="hud-stat hud-insp${insp ? ' on' : ''}" data-a="hud-insp" data-id="${esc(c.id)}"${own ? '' : ' disabled'} aria-pressed="${insp}" aria-label="${esc(t(insp ? 'fd.hud.inspOn' : 'fd.hud.inspOff'))}" title="${esc(termText('Heroic Inspiration', 'Inspiration héroïque'))}"${own ? '' : ' disabled'}>${lucide('star')}</button>`;
   // emplacements : total disponible (sorts) et magie de pacte, détail dans le nom accessible
   const slots = (d.slots || []).reduce((a, s) => ({ n: a.n + (Number(s.available) || 0), m: a.m + (Number(s.max) || 0) + (Number(s.extra) || 0) }), { n: 0, m: 0 });
   const pact = d.pact?.max ? d.pact : null;
@@ -81,9 +82,9 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
   if (slots.m) slotParts.push(t('fd.hud.slotsLong', { n: slots.n, max: slots.m }));
   if (pact) slotParts.push(t('fd.hud.pactLong', { n: pact.available, max: pact.max }));
   const slotsEl = slots.m || pact
-    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'sorts', id: c.id }))}">${icon('hudSlot')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span><span class="sr">${esc(` — ${slotParts.join(' · ')}`)}</span></a>` : '';
+    ? `<a class="hud-stat hud-slots" href="${esc(href({ cid: ctx.cid, view: 'sorts', id: c.id }))}">${lucide('wand-sparkles')}<span><small>${th('fd.hud.slots')}</small><b class="num">${slots.m ? `${slots.n}/${slots.m}` : ''}${slots.m && pact ? '·' : ''}${pact ? `${pact.available}/${pact.max}` : ''}</b></span><span class="sr">${esc(` — ${slotParts.join(' · ')}`)}</span></a>` : '';
   const night = document.documentElement.dataset.ambient === 'night';
-  const nightEl = `<button type="button" class="hud-stat hud-night${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}" aria-label="${th('fd.top.night')}" title="${th('fd.top.night')}">${icon('night')}</button>`;
+  const nightEl = `<button type="button" class="hud-stat hud-night${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}" aria-label="${th('fd.top.night')}" title="${th('fd.top.night')}">${lucide('moon')}</button>`;
   // second rang : seulement ce qui existe (états, épuisement, concentration, 0 PV)
   const states = [];
   for (const x of d.conditions || []) {
@@ -104,7 +105,7 @@ export function hudHtml(ctx, c, { key = 'hud' } = {}) {
     states.push(`<a class="hud-chip hud-zero${d.dead ? ' q1-hud-dead' : ''}" href="${esc(href({ cid: ctx.cid, view: 'fiche', id: c.id, ...(d.dead ? { params: { at: 'mort' } } : {}) }))}">${icon(d.dead ? 'skull' : 'condUnconscious')}<span>${esc(word)}${d.dead || d.stable ? '' : ` · ${esc(t('fd.hud.saves', { ok: ds.success || 0, ko: ds.failure || 0 }))}`}</span></a>`);
   }
   return `<section class="hud" data-key="${esc(key)}" aria-label="${esc(t('fd.hud.label', { name }))}">
-    <div class="hud-main">${hpEl}<div class="hud-stats">${ac}${inspEl}${slotsEl}${nightEl}</div></div>
+    <div class="hud-main">${hpEl}<div class="hud-stats">${ac}${inspEl}${slotsEl}${nuit ? nightEl : ''}</div></div>
     ${states.length ? `<div class="hud-states" data-key="hud-states">${states.join('')}</div>` : ''}</section>`;
 }
 
