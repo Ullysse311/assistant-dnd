@@ -41,7 +41,7 @@ function menuSheet(ctx) {
       ${ctx.cid && ctx.role !== 'guest' ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'corbeille' }))}">${lucide('trash-2')}<span>${esc(t('trash.menu'))}</span></a>`) : ''}</section>
     ${ctx.cid && ctx.role !== 'guest' ? `<section class="menu-sec" aria-labelledby="menu-p"><h3 class="nav-more-h" id="menu-p">${lucide('pin')}<span>${esc(t('pin.title'))}</span></h3>${pinsMenuHtml(ctx)}</section>` : ''}
     ${ctx.cid && shellHooks.recentsMenu ? shellHooks.recentsMenu(ctx) : ''}
-    ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3><nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
+    ${ctx.cid ? `<section class="menu-sec" aria-labelledby="menu-g"><h3 class="nav-more-h" id="menu-g">${esc(t('fd.menu.go'))}</h3>${views.has('recherche') ? row(`<button type="button" class="btn block ghost menu-i" data-a="palette-open">${lucide('search')}<span>${esc(t('pf.menu.search'))}</span></button>`) : ''}<nav class="nav-more" aria-label="${esc(t('fd.menu.go'))}">${siteMapHtml(ctx)}</nav></section>` : ''}
     <section class="menu-sec">
       ${ctx.cid ? row(`<button type="button" class="btn block ghost menu-i" data-a="claude">${lucide('sparkles')}<span>${esc(t('claude.open'))}</span></button>`) : ''}
       ${ctx.cid && ctx.role !== 'guest' && !ctx.campaign?.archivedAt ? row(`<button type="button" class="btn block ghost menu-i" data-a="cmd-open">${lucide('terminal')}<span>${esc(t('nav.command'))} <kbd>Ctrl+K</kbd></span></button>`) : ''}

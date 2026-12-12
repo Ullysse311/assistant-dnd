@@ -42,6 +42,23 @@ export function hudCharacter(ctx, pick) {
 const tone = (cur, max) => { const p = max ? cur / max : 1; return cur <= 0 ? 'bad' : p <= 0.25 ? 'bad' : p <= 0.5 ? 'warn' : 'ok'; };
 const pct = (n, max) => (max ? Math.max(0, Math.min(100, Math.round((100 * n) / max))) : 0);
 
+/**
+ * 4.0 (premium-finitions) : la carte « moi » de la barre latérale du PC en une ligne, comme le prototype
+ * (« 27 / 33 PV, CA 14 » et une mini-barre) ; le bandeau complet reste dans l'en-tête de Ce soir et de Personnage.
+ * Rend { texte, pct, ton } (ton : 'ok', 'warn' ou 'bad'), ou null sans fiche lisible ni moteur de règles.
+ */
+export function hudLigne(ctx, c) {
+  if (!c?.sheet || !R) return null;
+  let d;
+  try { d = R.derive(c.sheet); } catch (e) { return null; }
+  const hp = d.hp || { current: 0, max: 0, temp: 0 };
+  const cur = Number(hp.current) || 0, max = Number(hp.max) || 0, temp = Number(hp.temp) || 0;
+  // en Forme sauvage, la CA est celle de la bête (comme le bandeau)
+  const wild = R.wildFormOf?.(c.sheet)?.creature;
+  const ac = wild ? wild.ac : d.ac;
+  return { texte: t(temp ? 'pf.moi.ligneTemp' : 'pf.moi.ligne', { cur, max, temp, ac }), pct: pct(cur, max), ton: tone(cur, max) };
+}
+
 /** HTML du bandeau. o.key : clé de réconciliation (morph) ; o.nuit : false quand l'en-tête porte déjà le bouton jour/nuit
     (4.0 premium : au PC, l'en-tête a son bouton ; le bandeau le garde au téléphone). */
 export function hudHtml(ctx, c, { key = 'hud', nuit = true } = {}) {

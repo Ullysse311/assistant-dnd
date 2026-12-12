@@ -34,13 +34,14 @@
 mark { background: color-mix(in srgb, var(--accent, var(--brand)) 38%, var(--surface)); color: var(--ink); border-radius: var(--r-1); padding: 0 1px; }
 
 /* puce de visibilité */
-.wk-vis { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 32px; padding: 0 var(--esp-2); border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: var(--t-s); font-weight: 700; line-height: 1.2; overflow-wrap: break-word; font-family: inherit; }
+.wk-vis { display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 32px; padding: 0 var(--esp-2); border-radius: var(--pill); border: 0; background: var(--surface-2); color: var(--text); font-size: var(--t-s); font-weight: 600; line-height: 1.2; overflow-wrap: break-word; font-family: inherit; }
 button.wk-vis { cursor: pointer; min-height: 40px; }
-button.wk-vis:hover { background: var(--surface2); }
+button.wk-vis:hover { background: var(--surface-3); }
 .wk-vis .ic { width: 1rem; height: 1rem; }
-.wk-vis-private { border: var(--priv-border); background: var(--priv-bg); }
-.wk-vis-gm { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }
-.wk-vis-group { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+/* l'état se lit par le fond doux (contrat : pas d'anneau) ; l'icône et le nom le disent aussi */
+.wk-vis-gm { background: var(--mid-soft); }
+.wk-vis-group { background: var(--ok-soft); }
+button:is(.wk-vis-gm, .wk-vis-group):hover { background: color-mix(in oklch, currentColor 8%, var(--surface-2)); }
 .wk-visopt { display: block; cursor: pointer; }
 .wk-visopt input { position: absolute; opacity: 0; }
 .wk-visopt > span { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--esp-2); align-items: center; padding: var(--esp-2) var(--esp-3); border: 1px solid var(--line); border-radius: var(--radius); min-height: 52px; }
@@ -53,7 +54,8 @@ button.wk-vis:hover { background: var(--surface2); }
 .wk-visseg .seg { width: fit-content; }
 
 /* portraits */
-.wk-portrait { width: 52px; height: 52px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: var(--portrait-radius, 12px); background: var(--surface2); color: var(--brand); border: 1px solid var(--line); }
+/* 4.0 (premium-finitions) : sans anneau, une plaque à plat (prototype .vignette) */
+.wk-portrait { width: 52px; height: 52px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: var(--portrait-radius, 12px); background: var(--surface-3); color: var(--text-2); border: 0; }
 .wk-portrait img { width: 100%; height: 100%; object-fit: cover; }
 .wk-portrait .ic { width: 1.5rem; height: 1.5rem; }
 .wk-portrait.sm { width: 40px; height: 40px; }
@@ -481,17 +483,19 @@ a.wk-act:hover { background: var(--surface2); }
 :root .wk-page .wk-aside { gap: var(--s-6); }
 :root .wk-page .wk-privbox > * { padding: var(--s-5); border: 0; border-radius: var(--r-4); background: color-mix(in oklch, var(--accent-soft) 70%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent-soft); }
 :root .wk-page .wk-aside .card.wk-links { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
-:root .wk-page .wk-links > .card-h { margin: 0 0 var(--s-1); padding: 0; border: 0; min-height: 36px; }
-:root .wk-page .wk-links > .card-h h2, :root .wk-page .wk-links .wk-h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-family: var(--sans); font-size: var(--t-13); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-3); }
-:root .wk-page .wk-links .wk-h3 { margin-top: var(--s-5); }
-:root .wk-page .wk-links :is(h2, .wk-h3) .ic { width: 16px; height: 16px; }
-:root .wk-page .wk-links .list > li { padding: 0; border: 0; background: none; }
-:root .wk-page .wk-links .list a.li-link { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 48px; padding: var(--s-2) var(--s-2); margin: 0 calc(-1 * var(--s-2)); border-radius: var(--r-3); color: var(--text); text-decoration: none; }
-:root .wk-page .wk-links .list a.li-link:hover { background: var(--surface-2); }
-:root .wk-page .wk-links .list a.li-link .t { font-size: var(--t-15); font-weight: 500; }
-:root .wk-page .wk-links .list a.li-link .t .ic { width: 16px; height: 16px; color: var(--text-3); vertical-align: -3px; }
-:root .wk-page .wk-links .list a.li-link .s { font-size: var(--t-13); color: var(--text-3); }
-:root .wk-page .wk-links .small.muted { font-size: var(--t-14); color: var(--text-3); }
+/* (premium-finitions) sélecteurs portés à .wk-aside .card.wk-links : la règle commune des titres de section
+   (traitements.css) passait encore devant ce petit titre gris du prototype (« Liens », 13/500) */
+:root .wk-page .wk-aside .card.wk-links > .card-h { margin: 0 0 var(--s-1); padding: 0; border: 0; min-height: 36px; }
+:root .wk-page .wk-aside .card.wk-links > .card-h h2, :root .wk-page .wk-aside .card.wk-links .wk-h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-family: var(--sans); font-size: var(--t-13); font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+:root .wk-page .wk-aside .card.wk-links .wk-h3 { margin-top: var(--s-5); }
+:root .wk-page .wk-aside .card.wk-links :is(h2, .wk-h3) .ic { width: 16px; height: 16px; }
+:root .wk-page .wk-aside .card.wk-links .list > li { padding: 0; border: 0; background: none; }
+:root .wk-page .wk-aside .card.wk-links .list a.li-link { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 48px; padding: var(--s-2) var(--s-2); margin: 0 calc(-1 * var(--s-2)); border-radius: var(--r-3); color: var(--text); text-decoration: none; }
+:root .wk-page .wk-aside .card.wk-links .list a.li-link:hover { background: var(--surface-2); }
+:root .wk-page .wk-aside .card.wk-links .list a.li-link .t { font-size: var(--t-15); font-weight: 500; }
+:root .wk-page .wk-aside .card.wk-links .list a.li-link .t .ic { width: 16px; height: 16px; color: var(--text-3); vertical-align: -3px; }
+:root .wk-page .wk-aside .card.wk-links .list a.li-link .s { font-size: var(--t-13); color: var(--text-3); }
+:root .wk-page .wk-aside .card.wk-links .small.muted { font-size: var(--t-14); color: var(--text-3); }
 
 @media (max-width: 719.98px) {
   :root .wk-page .wk-head-row { gap: var(--s-4); }
@@ -501,7 +505,7 @@ a.wk-act:hover { background: var(--surface2); }
 }
 /* encart de carte (lieu, lieu d'un PNJ ; _soir-heros.js encartCarte) : la carte du monde cadrée sur le nom, un repère au
    centre, « Voir sur la carte » en verre ; même cadrage CSS que la carte héroïque (couverture.css .couv-fond) */
-.wk-encart { position: relative; height: 168px; margin: 0; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--surface-3); box-shadow: var(--e-1); }
+.wk-encart { position: relative; height: 168px; margin: 0; border-radius: var(--r-4); overflow: hidden; isolation: isolate; background: var(--couv-papier, var(--surface-3)); box-shadow: var(--e-1); }
 .wk-encart > .couv-fond { --fx: .5; --fy: .5; }
 .wk-encart-attente > .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
 .wk-encart-pied { position: absolute; z-index: 1; left: calc(var(--l) + var(--px, .5) * var(--lw)); top: calc(var(--h) + var(--py, .5) * var(--lh)); width: 34px; height: 34px; margin: -17px 0 0 -17px;

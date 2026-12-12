@@ -27,29 +27,43 @@ export function tier() {
   return w ? tierOf(w.innerWidth, w.innerHeight) : 'phone';
 }
 
-/* ------------------------------------------------------------ fiche (UX3 : trois colonnes au PC, UX4 : deux à la tablette)
+/* ------------------------------------------------------------ fiche (UX3 : au PC, UX4 : deux colonnes à la tablette)
    Les sections gardent leurs éléments et attributs ; seule leur place change. Dans chaque colonne, l'ordre choisi par le
    joueur (« Réorganiser la fiche ») est respecté. Une section inconnue (ajoutée plus tard) va dans la colonne des
-   actions. */
-/** Colonne de chaque section de la fiche : identité et caractéristiques ; combat et actions ; sorts et sac. */
+   actions. 4.0 premium (premium-finitions, prototype 02-fiche-atlas-jour) : au PC, les vitaux en rangée, la bande des
+   six caractéristiques sur toute la largeur, puis deux colonnes (compétences et détail | attaques, ressources, sorts,
+   équipement) au lieu de trois colonnes étroites. */
+/** Colonne de chaque section de la fiche (tablette) : identité et caractéristiques ; combat et actions ; sorts et sac. */
 export const FICHE_COLS = Object.freeze({
   abil: 'id', skills: 'id', bonuses: 'id', details: 'id', feats: 'id', xp: 'id', chron: 'id',
   atks: 'combat', actfeats: 'combat', rest: 'combat', creatures: 'combat', say: 'combat',
   magic: 'sac', res: 'sac', equip: 'sac',
 });
+/** Place de chaque section au PC : la bande des caractéristiques, la colonne de gauche (compétences et détail), celle de droite. */
+export const FICHE_PC = Object.freeze({
+  abil: 'bande', skills: 'id', bonuses: 'id', details: 'id', feats: 'id', xp: 'id', chron: 'id',
+  atks: 'combat', res: 'combat', actfeats: 'combat', magic: 'combat', equip: 'combat', rest: 'combat', creatures: 'combat', say: 'combat',
+});
 /** Ordre par défaut dans les colonnes (tant que le joueur n'a pas réordonné sa fiche) : caractéristiques avant l'XP. */
 const COL_ORDER = ['abil', 'skills', 'feats', 'bonuses', 'details', 'xp', 'chron', 'atks', 'actfeats', 'rest', 'say', 'creatures', 'magic', 'res', 'equip'];
+/** Au PC, colonne de droite comme le prototype : attaques, ressources, aptitudes, sorts, équipement, puis le reste. */
+const PC_ORDER = ['abil', 'skills', 'feats', 'bonuses', 'details', 'xp', 'chron', 'atks', 'res', 'actfeats', 'magic', 'equip', 'rest', 'creatures', 'say'];
 /**
  * Répartit les sections (identifiants, dans l'ordre du joueur) en colonnes selon le palier :
- * PC → [identité, combat, sorts et sac] ; tablette → [combat puis sorts et sac, identité] ; téléphone → null (une colonne,
- * ordre inchangé). custom : le joueur a choisi un ordre (gardé dans chaque colonne) ; sinon, l'ordre propre aux colonnes.
+ * PC → [bande des caractéristiques, compétences et détail, actions, sorts et sac] ; tablette → [combat puis sorts et
+ * sac, identité] ; téléphone → null (une colonne, ordre inchangé). custom : le joueur a choisi un ordre (gardé dans
+ * chaque colonne) ; sinon, l'ordre propre aux colonnes.
  */
 export function ficheColumns(t, ids, { custom = false } = {}) {
   if (t !== 'pc' && t !== 'tablet') return null;
-  const rank = (id) => { const i = COL_ORDER.indexOf(id); return i < 0 ? COL_ORDER.length : i; };
+  const ordre = t === 'pc' ? PC_ORDER : COL_ORDER;
+  const rank = (id) => { const i = ordre.indexOf(id); return i < 0 ? ordre.length : i; };
   const list = custom ? ids : [...ids].sort((a, b) => rank(a) - rank(b));
+  if (t === 'pc') {
+    const de = (col) => list.filter((id) => (FICHE_PC[id] || 'combat') === col);
+    return [{ id: 'bande', ids: de('bande') }, { id: 'id', ids: de('id') }, { id: 'combat', ids: de('combat') }];
+  }
   const of = (col) => list.filter((id) => (FICHE_COLS[id] || 'combat') === col);
-  if (t === 'pc') return [{ id: 'id', ids: of('id') }, { id: 'combat', ids: of('combat') }, { id: 'sac', ids: of('sac') }];
   return [{ id: 'combat', ids: [...of('combat'), ...of('sac')] }, { id: 'id', ids: of('id') }];
 }
 

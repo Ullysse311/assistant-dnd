@@ -309,16 +309,17 @@ export function placementNoms(m, { showGm = true, villages = [] } = {}) {
 /**
  * Étiquettes d'une région, hiérarchisées et sans collision : villages (texte droit), zones (capitales espacées,
  * plus grandes), eaux (italique, couleur de l'eau) ; une étiquette du MJ n'est jamais cachée. o.place : placement déjà
- * calculé (placementNoms) pour les mêmes noms.
+ * calculé (placementNoms) pour les mêmes noms ; o.garder(l) : ne dessiner que ces noms (les noms révélés passent
+ * par-dessus le brouillard, voir mapSvg). Graisse 600 et halo de 0,24 corps (premium-finitions : 700 et 0,3 pesaient).
  */
-export function etiquettesRegion(m, e, { showGm = true, villages = [], place = null } = {}) {
+export function etiquettesRegion(m, e, { showGm = true, villages = [], place = null, garder = null } = {}) {
   const { placed, src, garde } = place || placementNoms(m, { showGm, villages });
   let out = '';
   placed.forEach((p, k) => {
-    if (!garde.has(k)) return;
+    if (!garde.has(k) || (garder && !garder(src[k].l))) return;
     const { l, fs, zone, k: kind } = src[k];
     const cls = kind === 'w' ? 'c4-et eau' : kind === 'c' ? 'c4-et zone royaume' : zone ? 'c4-et zone' : 'c4-et';
-    out += `<text class="${cls}${l.gm ? ' gm' : ''}" x="${f(p.x)}" y="${f(p.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.3)}"${zone ? ` letter-spacing="${f(fs * (kind === 'c' ? 0.32 : 0.18))}"` : ''}>${esc(zone && kind !== 'w' ? String(l.text).toUpperCase() : l.text)}</text>`;
+    out += `<text class="${cls}${l.gm ? ' gm' : ''}" x="${f(p.x)}" y="${f(p.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.24)}"${zone ? ` letter-spacing="${f(fs * (kind === 'c' ? 0.32 : 0.18))}"` : ''}>${esc(zone && kind !== 'w' ? String(l.text).toUpperCase() : l.text)}</text>`;
   });
   return out;
 }
@@ -345,9 +346,9 @@ export const REGION_RULES = `
 .c4-arbre.craie{fill:none;stroke-dasharray:5 1.5}
 .c4-arbre-d{fill:none;stroke:var(--ct-tree);stroke-linecap:round}
 .c4-hexg{fill:none;stroke:var(--ct-ink);stroke-opacity:.16}
-.c4-et{fill:var(--ct-label);stroke:var(--ct-halo);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:700;text-anchor:middle;dominant-baseline:central}
+.c4-et{fill:var(--ct-label);stroke:var(--ct-halo);paint-order:stroke;stroke-linejoin:round;font-family:var(--ct-font-title);font-weight:600;text-anchor:middle;dominant-baseline:central}
 .c4-et.zone{fill-opacity:.82;font-family:var(--ct-font);font-weight:600}
-.c4-et.royaume{fill-opacity:.62;font-family:var(--ct-font-title,var(--ct-font));font-weight:700}
+.c4-et.royaume{fill-opacity:.62;font-family:var(--ct-font-title,var(--ct-font));font-weight:600}
 .c4-et.eau{fill:var(--ct-wlabel);font-family:var(--ct-font);font-style:italic;font-weight:600}
 .c4-et.gm{fill:var(--ct-gm);font-style:italic}
 .c4-roads{fill:none;stroke-linecap:round;stroke-linejoin:round}

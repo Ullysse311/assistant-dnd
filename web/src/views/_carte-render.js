@@ -427,7 +427,7 @@ function baseLayers(m, o) {
     // routes et villages à l'encre : balisage, double trait gravé, craie, pointillés, trait
     const st = e.route, rw = R * 0.1;
     const road = (attrs, alias) => { skip.delete('roads'); emit('roads', attrs, alias); skip.add('roads'); };
-    if (st === 'double') { road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * 1.7)}"`, 'rd1'); road(`class="c4-roads c4-road-in" stroke-width="${f(rw * 0.7)}"`, 'rd2'); } else road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * (st === 'balisage' ? 1 : 0.9))}"${st === 'balisage' ? ` stroke-dasharray="${f(R * 0.3)} ${f(R * 0.14)}"` : st === 'pointilles' ? ` stroke-dasharray="0.1 ${f(R * 0.22)}" stroke-width="${f(rw * 1.3)}"` : st === 'craie' ? ` stroke-dasharray="${f(R * 0.4)} ${f(R * 0.08)}"` : ''}`, 'rd1');
+    if (st === 'double') { road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * 1.7)}"`, 'rd1'); road(`class="c4-roads c4-road-in" stroke-width="${f(rw * 0.7)}"`, 'rd2'); } else road(`class="c4-roads c4-road-ink" stroke-width="${f(rw * (st === 'balisage' ? 1 : st === 'pointilles' ? 1.3 : 0.9))}"${st === 'balisage' ? ` stroke-dasharray="${f(R * 0.3)} ${f(R * 0.14)}"` : st === 'pointilles' ? ` stroke-dasharray="0.1 ${f(R * 0.22)}"` : st === 'craie' ? ` stroke-dasharray="${f(R * 0.4)} ${f(R * 0.08)}"` : ''}`, 'rd1');
     skip.delete('houses'); emit('houses', `class="c4-house" stroke-width="${f(R * 0.06)}"`); skip.add('houses');
   }
   emit('water', carto ? `class="c4-eau" stroke-width="${f(S * 0.03)}"` : 'class="ct-wat"');
@@ -670,13 +670,21 @@ export function mapSvg(m, o = {}) {
   if (VIE?.svg) parts.push(VIE.svg);
   // symboles et étiquettes
   let numIds = null;
+  const surBrouillard = !!m.fogOn && o.view === 'player' && !!m.rev;
+  const nomRevele = (l) => { const ci = cellAt(m, l.x, l.y); return ci >= 0 && m.rev[ci] === 'r'; };
+  const apresBrouillard = [];
   if (VL) {
     parts.push(symbolesSvg(m, e, { showGm }));
     parts.push(VL.etiquettes);
     numIds = VL.ids;
   } else if (RG) {
     parts.push(symbolesSvg(m, e, { showGm }));
-    parts.push(etiquettesRegion(m, e, { showGm, villages, place: nomsRG }));
+    // 4.0 (premium-finitions) : vue des joueurs sous brouillard : les noms des cases révélées passent par-dessus le
+    // brouillard (son bord doux et le « non levé » de l'encre topo ne couvrent jamais un nom), les autres restent dessous
+    if (surBrouillard) {
+      parts.push(etiquettesRegion(m, e, { showGm, villages, place: nomsRG, garder: (l) => !nomRevele(l) }));
+      apresBrouillard.push(etiquettesRegion(m, e, { showGm, villages, place: nomsRG, garder: nomRevele }));
+    } else parts.push(etiquettesRegion(m, e, { showGm, villages, place: nomsRG }));
     numIds = new Set((m.labels || []).map((l) => l.id));
   } else if (U) {
     parts.push(symbolesSvg(m, e, { showGm }));
@@ -698,7 +706,7 @@ export function mapSvg(m, o = {}) {
     const ci = cellAt(m, l.x, l.y);
     if (ci >= 0 && m.cells[ci] === UNKNOWN) continue;
     const fs = S * (LS[l.size] || LS[2]);
-    parts.push(`<text class="ct-label${l.gm ? ' gm' : ''}" x="${f(l.x)}" y="${f(l.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.22)}">${escX(l.text)}</text>`);
+    (surBrouillard && nomRevele(l) ? apresBrouillard : parts).push(`<text class="ct-label${l.gm ? ' gm' : ''}" x="${f(l.x)}" y="${f(l.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.22)}">${escX(l.text)}</text>`);
   }
   // 4.0 (cartes-v4) : échelle graphique dans la carte (juste à tout zoom), sauf aperçu réduit ou image dessous
   if (!o.overlay && o.echelle !== false) parts.push(echelleSvg(m, e, { t: o.t, lang: o.lang, milles: o.milles }));
@@ -728,6 +736,7 @@ export function mapSvg(m, o = {}) {
       if (d) parts.push(`<path class="ct-fog ct-fade" data-key="fade-${escX(o.recent.id)}" stroke-width="${f(S * 0.34)}" d="${d}"/>`);
     }
   }
+  if (apresBrouillard.length) parts.push(...apresBrouillard);
   // 4.0 (cartes-v4-2) : cadre de la feuille (au bord de la carte, par-dessus le brouillard)
   if (!o.overlay && o.cadre !== false) parts.push(bordureSvg(key, e, m));
   if (o.preview) {

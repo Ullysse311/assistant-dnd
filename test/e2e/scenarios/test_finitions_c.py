@@ -7,7 +7,7 @@
 - --on-solid : l'encre des états pleins est celle du rôle --sur-etat (contrôlé), dans chaque apparence.
 - premium-socle : plus de crans de matière (une matière enregistrée est ignorée) ; le ruban de la créature découverte
   de Sylve tenait à la matière et disparaît, son geste d'épingle reste."""
-from lib import test, new_page, login, settle, set_prefs, go, no_overflow, assert_clean, shot
+from lib import test, new_page, login, settle, set_prefs, go, no_overflow, assert_clean, shot, cocher
 
 APPS = ['topo', 'taille-douce', 'codex', 'enseigne', 'carnet']
 NOM = 'Bartholomew Fizzlewick-Ombrage'
@@ -180,7 +180,7 @@ def t_creature_decouverte(b):
             g.wait_for_selector('.wk-srd-stats .ou-statblock', timeout=10000); settle(g, 300)
             avant = g.evaluate(GESTE, '.wk-srd-stats')
             assert avant['geste'] == 'decouverte' and not avant['joue'], f'MJ, fiche ouverte avant de révéler : {avant}'
-            g.check('.wk-srd [data-a="wk-srd-reveal"]')
+            cocher(g, '.wk-srd [data-a="wk-srd-reveal"]')
             g.wait_for_selector('.wk-srd-stats.geste-joue[data-geste="decouverte"]', timeout=3000)
             m = g.evaluate(GESTE, '.wk-srd-stats')
             assert m['anim'] == 'topo-decouverte', f'MJ (Topo) : geste de sa fiche ouverte : {m}'

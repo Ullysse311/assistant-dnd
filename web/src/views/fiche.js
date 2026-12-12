@@ -610,15 +610,23 @@ function sectionsHtml(ctx, c, d, o = {}) {
   return parts.map((x) => x.html).join('') + note;
 }
 /**
- * 3.0 (UX3, UX4) : fiche complète en colonnes à partir de la tablette (core/mise-en-page.js) — PC : identité et
- * caractéristiques, combat et actions (PV en tête, pavé compact), sorts et sac ; tablette : combat puis sorts et sac,
- * identité. Mêmes sections, mêmes attributs, dans l'ordre du joueur à l'intérieur de chaque colonne. null au téléphone.
+ * 3.0 (UX3, UX4) : fiche complète en colonnes à partir de la tablette (core/mise-en-page.js). PC (4.0 premium,
+ * premium-finitions, prototype 02-fiche-atlas-jour) : les vitaux en rangée (tuile des PV, tuiles CA, initiative,
+ * vitesse…, états), la bande des six caractéristiques sur toute la largeur, puis deux colonnes (compétences et détail |
+ * attaques, ressources, sorts, équipement) ; tablette : combat puis sorts et sac, identité. Mêmes sections, mêmes
+ * attributs, dans l'ordre du joueur à l'intérieur de chaque colonne. null au téléphone.
  */
-function columnsHtml(ctx, c, d, { lead, top, open }) {
+function columnsHtml(ctx, c, d, { lead, top, open, vitaux, apres }) {
   const { parts, note } = sectionParts(ctx, c, d, { open });
-  const cols = ficheColumns(tier(), parts.map((x) => x.id), { custom: secPrefs(ctx).order.length > 0 });
+  const t = tier();
+  const cols = ficheColumns(t, parts.map((x) => x.id), { custom: secPrefs(ctx).order.length > 0 });
   if (!cols) return null;
   const byId = new Map(parts.map((x) => [x.id, x.html]));
+  if (t === 'pc') {
+    const [bande, ...deux] = cols;
+    const html = deux.map((col) => `<div class="fd-col fd-col-${col.id}" data-key="col-${col.id}">${col.ids.map((id) => byId.get(id)).join('')}${col.id === 'combat' ? note : ''}</div>`).join('');
+    return `<div class="esp-grid fd-cols fd-pc" data-mode="full" data-cols="2" data-key="grid-pc">${top}${vitaux}${apres}${bande.ids.length ? `<div class="fd-bande" data-key="bande">${bande.ids.map((id) => byId.get(id)).join('')}</div>` : ''}${html}</div>`;
+  }
   const html = cols.map((col) => `<div class="fd-col fd-col-${col.id}" data-key="col-${col.id}">${col.id === 'combat' ? lead : ''}${col.ids.map((id) => byId.get(id)).join('')}${col.id === 'combat' ? note : ''}</div>`).join('');
   return `<div class="esp-grid fd-cols" data-mode="full" data-cols="${cols.length}" data-key="grid-cols-${cols.length}">${top}${html}</div>`;
 }
@@ -686,7 +694,11 @@ function render(ctx) {
     // l'essentiel d'abord : PV et états (bandeau + carte) ; puis les sections dans l'ordre du joueur (2.2), par défaut
     // attaques, magie, ressources, repos, puis jets et détails
     const open = at === 'magie' ? 'magic' : null;
-    main = columnsHtml(ctx, c, d, { lead: `${vitals}${deathSaves(ctx, c, d)}${rollMode}`, top: cmd, open })
+    // PC : la tuile des PV et, à côté, les tuiles (CA, initiative, vitesse, maîtrise, perception passive, dés de vie) et
+    // les états ; mêmes boutons et data-a que le bloc des vitaux de la tablette et du téléphone
+    const vitaux = `<section class="card esp-card esp-vitals fd-vitaux" data-key="vitals" aria-labelledby="vt-h"><div class="fd-pv"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><button type="button" class="pill g1-acpill" data-a="g1-explain" data-k="ac">${th('w.perso.ac')} ${d.ac}<span class="sr"> — ${th('g1.ex.tap', { what: explainLabel('ac'), value: d.ac })}</span></button></div>
+      ${hpBlock(ctx, c, d)}</div><div class="fd-tuiles">${statsRow(ctx, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${rollMode}</div></section>${offersHtml(ctx, c, { key: 'g1-offers' })}${wildFormHtml(ctx, c)}`;
+    main = columnsHtml(ctx, c, d, { lead: `${vitals}${deathSaves(ctx, c, d)}${rollMode}`, top: cmd, open, vitaux, apres: deathSaves(ctx, c, d) })
       || `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
       ${sectionsHtml(ctx, c, d, { open })}</div>`;
   }

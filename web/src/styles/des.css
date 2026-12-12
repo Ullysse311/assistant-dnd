@@ -143,9 +143,11 @@
 .dz-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 2px; }
 .dz-custom input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .dz-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--esp-2); }
-.dz-style { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1); min-height: 44px; padding: var(--esp-2) var(--esp-1); border: 2px solid var(--line); border-radius: var(--radius); cursor: pointer; text-align: center; font-size: var(--t-s); }
+/* 4.0 (premium-finitions) : tuiles à plat, anneau d'accent au choix (prototype .choix) */
+.dz-style { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1); min-height: 44px; padding: var(--esp-2) var(--esp-1); border: 0; border-radius: var(--r-3); background: var(--surface-2); cursor: pointer; text-align: center; font-size: var(--t-13); transition: background-color var(--dur-1) var(--ease); }
+.dz-style:hover { background: var(--surface-3); }
 .dz-style input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.dz-style:has(input:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); font-weight: 700; }
+.dz-style:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-line); color: var(--accent-text); font-weight: 600; }
 .dz-style:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .dz-stile { width: 52px; height: 52px; }
 .dz-stile .dz-svg { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .3)); }
@@ -169,9 +171,10 @@
 @media (prefers-reduced-motion: reduce) { .d3-voile { animation: none; } }
 /* réglages des dés : signatures du critique */
 .dz-sigs { display: flex; flex-wrap: wrap; gap: var(--esp-2, 8px); }
-.dz-sig { position: relative; display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 44px; padding: 0 var(--esp-3, 12px); border-radius: var(--r-plein); border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
+.dz-sig { position: relative; display: inline-flex; align-items: center; gap: var(--esp-1); min-height: 44px; padding: 0 var(--esp-3, 12px); border-radius: var(--r-plein); border: 0; background: var(--surface-2); cursor: pointer; transition: background-color var(--dur-1) var(--ease); }
+.dz-sig:hover { background: var(--surface-3); }
 .dz-sig input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.dz-sig:has(input:checked) { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); background: color-mix(in oklch, var(--brand) 10%, var(--surface)); }
+.dz-sig:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-line); color: var(--accent-text); }
 .dz-sig:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dz-sig-ic { width: 14px; height: 14px; border-radius: 50%; background: var(--sig, var(--brand)); flex: none; }
 /* 3.0 (VP36) : « Revoir » dans l'historique des jets */

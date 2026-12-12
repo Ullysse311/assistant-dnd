@@ -120,10 +120,10 @@ a:hover { text-decoration-color: currentColor; }
 @media (max-width: 899px) {
   :root .chip { min-height: 44px; border-block: 6px solid transparent; background-clip: padding-box; }
 }
-/* onglets de page (role=tablist) : segmentés au PC (piste --surface-3, actif --surface + --e-1) ; pilules au téléphone,
-   l'active en --text plein */
+/* onglets de page (role=tablist) : segmentés au PC (piste --surface-3, actif --surface + --e-1 ; 36 px de haut, comme le
+   petit bouton : cible du PC) ; pilules au téléphone, l'active en --text plein */
 :root .ptabs { display: flex; gap: 2px; padding: 3px; border: 0; border-radius: var(--r-3); background: var(--surface-3); width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
-:root .ptab { position: relative; min-height: 30px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-2); font-size: var(--t-14); font-weight: 500; box-shadow: none; white-space: nowrap; transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease); }
+:root .ptab { position: relative; min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-2); font-size: var(--t-14); font-weight: 500; box-shadow: none; white-space: nowrap; transition: color var(--dur-1) var(--ease), background-color var(--dur-1) var(--ease); }
 :root .ptab:hover { color: var(--text); background: transparent; }
 :root .ptab[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--e-1); }
 :root .ptab[aria-selected="true"]::after { display: none; }
@@ -132,19 +132,12 @@ a:hover { text-decoration-color: currentColor; }
   :root .ptab { min-height: 44px; padding: 0 14px; border-block: 6px solid transparent; border-radius: var(--r-plein); background: var(--surface-3); background-clip: padding-box; }
   :root .ptab[aria-selected="true"] { background: var(--text); color: var(--bg); box-shadow: none; }
 }
-/* onglets de la sous-navigation (coquille : chantier premium-coquille) : soulignés de l'accent */
-.stab { border-radius: 0; color: var(--text-2); font-size: var(--t-14); font-weight: 500; }
-.stab:hover { background: transparent; color: var(--text); }
-.stab.on { color: var(--text); }
-.stab.on::after { left: var(--s-3); right: var(--s-3); bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); }
 /* bande d'onglets qui défile : fondu au bord et indication qu'il y en a d'autres */
-.subnav-tabs, :root .ptabs, .chips.scroll, .subnav-seg {
+:root .ptabs, .chips.scroll, .subnav-seg {
   mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), #0000);
 }
-.subnav-tabs[data-fin], :root .ptabs[data-fin] { mask-image: none; -webkit-mask-image: none; }
+:root .ptabs[data-fin] { mask-image: none; -webkit-mask-image: none; }
 @media (min-width: 900px) { :root .ptabs:not([data-fin]) { mask-image: none; -webkit-mask-image: none; } }
-.subnav { border-bottom: 1px solid var(--line); background: var(--bg); padding-top: 0; }
-.subnav-tabs { gap: 0; }
 
 /* ------------------------------------------------------------ champs et menus déroulants (40 px, 44 au téléphone) */
 :root :is(input[type=text], input[type=password], input[type=email], input[type=search], input[type=number], input[type=date], input[type=time], input[type=url], input[type=datetime-local], input:not([type]), select, textarea) {

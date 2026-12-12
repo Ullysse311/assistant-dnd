@@ -2,7 +2,8 @@
    campagne (core/coquille-table.js) ; testées par test/web/premium-coquille.test.js.
    - aLaTable(persos, live) : les personnages « À la table » (présents à la session en cours, sinon les personnages
      actifs des joueurs) ;
-   - pvDe(c) : la part de PV à montrer (chiffres si la fiche est lisible, sinon l'état de santé). */
+   - pvDe(c) : la part de PV à montrer (chiffres si la fiche est lisible, sinon l'état de santé) ;
+   - classesDe(c) : classes et niveaux d'un personnage de la liste (4.0, premium-finitions : « Moine 4 » sous son nom). */
 
 /** Part de la barre de PV selon l'état de santé (fiche illisible : personnage d'un autre joueur). */
 const PART_ETAT = { unhurt: 100, hurt: 70, bloodied: 35, down: 0, dead: 0 };
@@ -39,4 +40,16 @@ export function aLaTable(persos, live, max = 5) {
     out = list.filter((c) => !c.pregen && (!c.status || c.status === 'active') && c.kind !== 'npc' && c.type !== 'npc');
   }
   return { persos: out.slice(0, max), reste: Math.max(0, out.length - max), live: !!(ids && ids.length) };
+}
+
+/**
+ * Classes et niveaux d'un personnage de la liste (résumé du serveur : classes [{ id, level, en?, fr? }], sinon ceux de
+ * sa fiche lisible) : [{ id, level, en, fr }] ; en/fr seulement pour une classe classique (2014) nommée par le serveur.
+ * @param {any} c
+ * @returns {{ id: string, level: number, en: string, fr: string }[]}
+ */
+export function classesDe(c) {
+  const src = Array.isArray(c?.classes) && c.classes.length ? c.classes : Array.isArray(c?.sheet?.classes) ? c.sheet.classes : [];
+  return src.filter((x) => x && typeof x.id === 'string' && x.id)
+    .map((x) => ({ id: x.id, level: Math.max(0, Math.floor(Number(x.level) || 0)), en: typeof x.en === 'string' ? x.en : '', fr: typeof x.fr === 'string' ? x.fr : '' }));
 }

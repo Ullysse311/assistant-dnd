@@ -140,7 +140,7 @@
 :root :is(.card.empty, .c-vide, .empty) .btn.primary:hover { background: var(--action-doux); }
 
 /* ------------------------------------------------------------ dés : le résultat est le héros, les dés sont dessinés */
-:root .so-result { min-height: 128px; border-radius: var(--r-3); background: var(--fond-2); border: 1px solid var(--bord); padding: var(--esp-4); }
+:root .so-result { min-height: 128px; border-radius: var(--r-3); background: var(--fond-2); border: 0; padding: var(--esp-4); }
 :root .so-result .so-total { font-family: var(--police-chiffres); font-size: var(--t-4xl); line-height: 1; font-variant-numeric: tabular-nums; }
 :root .so-result-empty { color: var(--texte-2); font-size: var(--t-s); }
 :root .so-die { flex-direction: column; gap: var(--esp-1); min-height: 64px; padding: var(--esp-2) var(--esp-1); font-variant-numeric: tabular-nums; }
@@ -170,7 +170,8 @@
 :root .hp-k.hp-add, :root[data-ambient="night"] .hp-k.hp-add { color: var(--texte); }
 
 /* ---- visite : états « choisi » que la règle commune des boutons cerclés ou des puces écrasait (icône à 1:1) */
-:root .iconbtn.bordered.hub-pin.on { background: var(--action-doux); color: var(--action-texte); border-color: var(--action); box-shadow: inset 0 0 0 1px var(--action); }
+/* épingle du hub enfoncée : fond doux de l'accent sans anneau, comme les autres bascules (composants.css) */
+:root .iconbtn.bordered.hub-pin.on { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; box-shadow: none; }
 :root .ss-tabs .chip.on { background: var(--action-doux); color: var(--texte); border-color: var(--action); }
 @media (max-width: 899px) { :root .chip { min-width: var(--h-ctrl); justify-content: center; } }
 /* identité de l'instance (connexion, réglages de l'administrateur) : le disque prend la couleur principale de l'instance ;

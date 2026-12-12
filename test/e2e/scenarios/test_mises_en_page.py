@@ -41,6 +41,15 @@ def open_as(b, user, w, h, lang='fr'):
     return ctx, p
 
 
+# premium-finitions : texte coupé par des points de suspension (ou une ligne serrée) dans la vue, hors texte pour lecteurs d'écran
+TRONQUES = """() => Array.from(document.querySelectorAll('#view *')).filter((e) => {
+  if ((!e.offsetParent && getComputedStyle(e).position !== 'fixed') || e.closest('.sr') || !(e.textContent || '').trim()) return false;
+  const cs = getComputedStyle(e);
+  if (cs.textOverflow !== 'ellipsis' && cs.webkitLineClamp === 'none') return false;
+  return e.scrollWidth > e.clientWidth + 1 || (cs.webkitLineClamp !== 'none' && e.scrollHeight > e.clientHeight + 1);
+}).map((e) => e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0] + ' « ' + e.textContent.trim().slice(0, 40) + ' »')"""
+
+
 def resize(p, w, h, ms=700):
     p.set_viewport_size({'width': w, 'height': h})
     settle(p, ms)
@@ -62,32 +71,40 @@ def side_tabs(p):
     assert v['x'] >= t['width'] - 1, (v, t)
 
 
-@test('mises en page : fiche en trois colonnes au PC (1366), deux à la tablette (1024), une au téléphone ; tout visible, sans débordement', real=True)
+@test('mises en page : fiche au PC (1366) en rangée des vitaux, bande des caractéristiques et deux colonnes, deux colonnes à la tablette (1024), une au téléphone ; tout visible, rien de tronqué, sans débordement', real=True)
 def t_fiche(b):
     ctx, p = open_as(b, 'julien', 390, 844)
     c = cid(p)
     go(p, f'#/c/{c}/fiche'); p.wait_for_selector('.esp-grid[data-key="grid-full"]', timeout=10000); settle(p, 600)
     phone = p.evaluate("Array.from(document.querySelectorAll('.esp-grid[data-mode=\"full\"] > section.esp-card')).map((s) => s.dataset.key).filter(Boolean)")
     assert len(phone) >= 8 and p.locator('.fd-cols').count() == 0, phone
-    # PC : trois colonnes côte à côte (identité, combat, sorts et sac), mêmes sections, rien de masqué
+    # PC (4.0 premium-finitions, prototype 02-fiche-atlas-jour) : vitaux en rangée, bande des six caractéristiques sur
+    # toute la largeur, puis deux colonnes côte à côte (compétences et détail | actions, sorts et sac) ; mêmes sections
     resize(p, 1366, 900)
-    p.wait_for_selector('.fd-cols[data-cols="3"]', timeout=6000); settle(p, 500)
+    p.wait_for_selector('.fd-cols.fd-pc[data-cols="2"]', timeout=6000); settle(p, 500)
     cols = p.evaluate("Array.from(document.querySelectorAll('.fd-cols > .fd-col')).map((c) => c.className)")
-    assert [x.split()[-1] for x in cols] == ['fd-col-id', 'fd-col-combat', 'fd-col-sac'], cols
-    assert len(set(lefts(p, '.fd-cols > .fd-col'))) == 3, lefts(p, '.fd-cols > .fd-col')
-    pc = p.evaluate("Array.from(document.querySelectorAll('.fd-cols > .fd-col > section.esp-card')).map((s) => s.dataset.key).filter(Boolean)")
+    assert [x.split()[-1] for x in cols] == ['fd-col-id', 'fd-col-combat'], cols
+    assert len(set(lefts(p, '.fd-cols > .fd-col'))) == 2, lefts(p, '.fd-cols > .fd-col')
+    pc = p.evaluate("Array.from(document.querySelectorAll('.fd-cols > .fd-col > section.esp-card, .fd-cols > .fd-bande > section.esp-card, .fd-cols > section.esp-card')).map((s) => s.dataset.key).filter(Boolean)")
     assert sorted(pc) == sorted(phone), (pc, phone)
     hidden = p.evaluate("Array.from(document.querySelectorAll('.fd-cols section.esp-card')).filter((s) => !s.offsetHeight || getComputedStyle(s).display === 'none').length")
     assert hidden == 0, hidden
-    # caractéristiques dans la première colonne, PV en tête de la colonne du combat ; commandes de la fiche gardées
-    assert p.locator('.fd-col-id > section[data-key="abil"]').count() == 1 and p.locator('.fd-col-combat > section[data-key="vitals"]').count() == 1
-    assert p.evaluate("document.querySelector('.fd-col-combat').firstElementChild.matches('section, div')")
+    # caractéristiques dans la bande, sur toute la largeur de la fiche ; PV en tête, leurs tuiles à côté ; commandes gardées
+    assert p.locator('.fd-bande > section[data-key="abil"]').count() == 1 and p.locator('.fd-cols > section.fd-vitaux[data-key="vitals"]').count() == 1
+    g, band = box(p, '.fd-cols.fd-pc'), box(p, '.fd-bande .esp-abils')
+    assert band['width'] >= g['width'] - 2, (band, g)
+    pv, tiles = box(p, '.fd-vitaux > .fd-pv'), box(p, '.fd-vitaux > .fd-tuiles')
+    assert tiles['x'] > pv['x'] + pv['width'] - 2 and abs(tiles['y'] - pv['y']) < 4, (pv, tiles)
+    assert p.locator('.fd-vitaux .g1-kv[data-k="ac"]').count() == 1 and p.locator('.fd-vitaux .g1-acpill').count() == 1
     assert p.locator('#esp-cmd-fiche').count() == 1
+    assert box(p, '.fd-bande')['y'] > pv['y'] and box(p, '.fd-col-id')['y'] > box(p, '.fd-bande')['y']
     no_overflow(p, 'fiche 1366')
+    tronques = p.evaluate(TRONQUES)
+    assert not tronques, tronques
     SHOTS.append(shot(p, 'mep_fiche_1366', full_page=True))
     # tablette : deux colonnes (combat puis sorts et sac, identité)
     resize(p, 1024, 768)
-    p.wait_for_selector('.fd-cols[data-cols="2"]', timeout=6000); settle(p, 400)
+    p.wait_for_selector('.fd-cols[data-cols="2"]:not(.fd-pc)', timeout=6000); settle(p, 400)
     assert len(set(lefts(p, '.fd-cols > .fd-col'))) == 2
     tab = p.evaluate("Array.from(document.querySelectorAll('.fd-cols > .fd-col > section.esp-card')).map((s) => s.dataset.key).filter(Boolean)")
     assert sorted(tab) == sorted(phone), (tab, phone)

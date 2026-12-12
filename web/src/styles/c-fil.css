@@ -19,6 +19,5 @@
   .subnav.crumbs-only:has(.crumbs[data-depth="2"][data-hub]) { display: block; }
 }
 /* « Tout » : dernier onglet d'un espace à hub (Compagnie, MJ) */
-.stab-tout .ic, .rail-s-tout .ic { width: 1.05rem; height: 1.05rem; flex: none; }
-.rail-s-tout { gap: var(--esp-2); }
+.stab-tout .ic { width: 1.05rem; height: 1.05rem; flex: none; }
 @media print { .crumbs { display: none; } }

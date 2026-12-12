@@ -12,6 +12,9 @@
 .pr-sheet { position: relative; box-sizing: border-box; width: 210mm; padding: 10mm 8mm; background: #fff; color: #111; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
   font-family: var(--police-texte, "Source Sans 3", system-ui, sans-serif); /* 4.0 (socle-v4) : polices de l'apparence (les anciennes ne sont plus livrées) */ font-size: 8.5pt; line-height: 1.25; zoom: var(--pr-zoom, 1); flex: none; text-align: left; }
 .pr-sheet * { color: inherit; }
+/* (premium-finitions) traduction d'un terme (« (Classe d'armure) ») : gris de la feuille, pas le --text-3 de l'apparence
+   (clair de nuit : 2,9:1 sur la feuille blanche) */
+.pr-sheet .term-fr { color: #444; }
 .pr-sheet h2, .pr-sheet h3, .pr-sheet h4 { font-family: var(--police-titre, "Pathway Extreme", system-ui, sans-serif); font-weight: 600; color: #111; }
 .pr-sheet.pr-cards { height: 297mm; }
 .pr-sheet.pr-flow { min-height: 297mm; }

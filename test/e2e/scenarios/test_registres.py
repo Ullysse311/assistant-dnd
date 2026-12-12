@@ -5,7 +5,7 @@ regroupement par adresse, lien avec une réserve), phrases « à dire » calcul�
 Captures : test/e2e/shots/registres_*.png (390 et 1366 px, FR et EN)."""
 import json
 import re
-from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean
+from lib import test, new_page, login, settle, go, shot, no_overflow, assert_clean, cocher
 
 GHOST = 'ghost-e2e-registres'
 
@@ -267,7 +267,7 @@ def t_bestiaire(b):
         # le MJ montre les statistiques depuis la fiche
         g.evaluate(f"location.hash = '#/c/{c}/wiki/{e['id']}'"); settle(g, 1500)
         g.wait_for_selector('.wk-srd [data-a="wk-srd-reveal"]')
-        g.check('.wk-srd [data-a="wk-srd-reveal"]'); settle(g, 1200)
+        cocher(g, '.wk-srd [data-a="wk-srd-reveal"]'); settle(g, 1200)
         assert api(g, 'GET', f'/api/campaigns/{c}/entries/{e["id"]}')['body']['data']['srdShown'] is True
         go(p, f'#/c/{c}/regles'); go(p, f'#/c/{c}/wiki/{e["id"]}'); settle(p, 1500)
         p.click('.wk-srd [data-a="wk-srd-show"]'); settle(p, 1200)

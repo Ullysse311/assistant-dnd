@@ -132,31 +132,33 @@
   color: var(--section-titre-couleur); letter-spacing: var(--section-titre-approche);
 }
 
-/* ------------------------------------------------------------ 2. section : une carte, titre dans la sans, sans filet */
-:root :is(.bloc-section, #view .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty), .wk-article) {
+/* ------------------------------------------------------------ 2. section : une carte, titre dans la sans, sans filet
+   (premium-finitions : #view sous :where(), pour qu'une règle d'écran écrite exprès, « :root .view-fiche … », passe
+   devant ce traitement commun au lieu de devoir surenchérir par l'identifiant) */
+:root :is(.bloc-section, :where(#view) .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty), .wk-article) {
   background: var(--section-fond); border: var(--section-bord); border-radius: var(--section-rayon); box-shadow: var(--section-ombre);
   padding: var(--section-pad);
 }
-:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h {
+:root :where(#view) :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h {
   align-items: center; padding-bottom: 0; margin-bottom: var(--s-4); border-bottom: 0; background: none;
 }
-:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) {
+:root :where(#view) :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) {
   display: flex; align-items: center; gap: var(--s-2);
   font-family: var(--section-titre-police); font-size: var(--section-titre-taille); font-weight: var(--section-titre-graisse);
   color: var(--section-titre-couleur); letter-spacing: var(--section-titre-approche);
 }
-:root #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) > .ic { color: var(--section-titre-icone); width: 18px; height: 18px; }
+:root :where(#view) :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty)) > .card-h :is(h2, h3) > .ic { color: var(--section-titre-icone); width: 18px; height: 18px; }
 /* une carte dans une carte : un seul niveau d'élévation (contrat) ; la carte intérieure devient un aplat */
-:root #view :is(.card, .bloc-section, .bloc-heros) :is(.card, .bloc-section):not(.empty) { background: var(--accessoire-fond); box-shadow: none; border-radius: var(--r-3); }
+:root :where(#view) :is(.card, .bloc-section, .bloc-heros) :is(.card, .bloc-section):not(.empty) { background: var(--accessoire-fond); box-shadow: none; border-radius: var(--r-3); }
 /* les sections d'une colonne respirent entre elles */
-:root #view :is(.esp-grid, .fd-col, .fd-cols, .so-grid) { row-gap: var(--section-ecart); }
+:root :where(#view) :is(.esp-grid, .fd-col, .fd-cols, .so-grid) { row-gap: var(--section-ecart); }
 
 /* ------------------------------------------------------------ 3. accessoire */
 :root :is(.bloc-accessoire, .card.inner, .card.flat, .card.accessoire) {
   background: var(--accessoire-fond); border: var(--accessoire-bord); border-radius: var(--accessoire-rayon); box-shadow: var(--accessoire-ombre);
 }
 :root .bloc-accessoire { padding: var(--accessoire-pad); }
-:root #view .kv > div, :root #view .kv > .g1-kv { background: var(--accessoire-fond); border: var(--accessoire-bord); border-radius: var(--accessoire-rayon); box-shadow: var(--accessoire-ombre); }
+:root :where(#view) .kv > div, :root :where(#view) .kv > .g1-kv { background: var(--accessoire-fond); border: var(--accessoire-bord); border-radius: var(--accessoire-rayon); box-shadow: var(--accessoire-ombre); }
 
 /* ------------------------------------------------------------ héros : les chiffres qui parlent fort */
 /* PV : chiffre vedette 56/700 tabulaire, jauge de 8 px, état dit en mot (une puce) */

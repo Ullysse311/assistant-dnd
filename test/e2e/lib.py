@@ -118,6 +118,24 @@ def settle(page, ms=250):
     page.evaluate('() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
 
 
+def cocher(cible, sel=None, coche=True, timeout=10000):
+    """Coche (ou décoche) une case et attend que son état tienne. `.check()` de Playwright clique puis relit l'état
+    aussitôt : sous charge, l'écran se redessine entre les deux (case remplacée par le rendu, ou relue depuis le magasin
+    avant la réponse du serveur) et l'appel échoue (« Clicking the checkbox did not change its state ») alors que le
+    clic a porté. Ici : un seul clic, puis l'état attendu, relu sur la case à jour, jusqu'à `timeout` ; jamais de second
+    clic (il annulerait le premier). Même exigence que `.check()` : la case finit dans l'état voulu, sinon l'essai échoue.
+    cible : une page (avec sel) ou un Locator."""
+    loc = cible.locator(sel) if sel is not None else cible
+    loc.wait_for(state='visible', timeout=timeout)
+    if loc.is_checked() != coche:
+        loc.click()
+    fin = time.time() + timeout / 1000
+    while loc.is_checked() != coche:
+        if time.time() > fin:
+            raise AssertionError(f"case {'cochée' if coche else 'décochée'} attendue : {sel or loc}")
+        time.sleep(0.1)
+
+
 def go(page, h):
     page.evaluate(f'location.hash = {json.dumps(h)}')
     settle(page, 350)
