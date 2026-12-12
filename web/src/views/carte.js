@@ -20,23 +20,23 @@ import { installStage, stStyle, stZoom, stReset, stFocus, stFit, stPoint, stJust
 import * as FX from '../core/carte-fx/index.js';
 import { decodeSight } from '../../../shared/vision.js';
 import { cellulesVuesD } from './_carte-veil.js';
-import { mapSvg, modelOf, mapStats } from './_carte-render.js';
-import * as ED from './_carte-edit.js';
+import { modelOf, mapStats } from './_carte-modele.js';
+// 4.0 (poids-2) : moteur de dessin demandé dès l'arrivée de la vue (l'écran s'affiche, la carte le rejoint), éditeur
+// (pinceaux, générateurs, lieux) chargé au geste qui l'ouvre : la vue reste sous son plafond de poids
+import { moteurCarte, chargerMoteurCarte } from './_carte-moteur-pont.js';
+import { ED, LX, GEN, chargerEditeur, editeurPret, attendreEditeur } from './_carte-editeur-pont.js';
 import * as BD from './_carte-board.js';
 import * as RG from './_carte-region.js';
 import * as DJ from './_carte-donjon.js';
 import * as AT from './_carte-atlas.js'; // 3.1 (lot 6, MJ5) : atlas à plusieurs niveaux
-import { generate, modelToData, genGrid, handmade } from '../../../shared/mapgen.js';
 import { projectMapData, decodeMap, cellName, cellAt, cellCenter, isFogged, hasGrid, UNKNOWN, HEX, SQ, FEAT, featMask, SYMBOLS, HEX_TERRAINS, publicImageOf, palOf, stepCell, rleEncode } from '../../../shared/mapdata.js';
 import { moduleOn } from '../core/modules.js';
 import { alleger } from '../core/alleger.js'; // 3.2 (SV8) : images allégées
 // 4.0 (plans-lieux) : plans de bâtiments (mobilier, sols, étages) et import Universal VTT
 import { MOBILIER } from '../../../shared/plan.js';
 import * as PLX from './_carte-plan-ed.js';
-import * as LX from './_carte-lieu.js'; // 4.0 (lieux-batiments) : « Générer un lieu » (taverne, boutique, maison, temple)
 // 4.0 (cartes-v4) : encre de l'apparence, habillage (cartouche, rose, légende) posé sur le cadre de la carte
 import { encreActive, surChangementEncre } from './_carte-encre.js';
-import { habillageHtml } from './_carte-habillage.js';
 // 4.0 (immersion-cartes) : vie des cartes (météo, heure, feux, eau, fumées)
 import { vieCartes } from './_carte-vie-pont.js';
 import { modeVieAppareil } from '../core/vie-cartes.js';
@@ -45,7 +45,9 @@ import { varsEncre } from '../../../shared/encres.js';
 import { getLang } from '../core/i18n.js';
 import * as PL from './_carte-plein.js'; // 4.0 (cartes-v4-2) : carte plein cadre
 import * as LV from './_lieu-entrer.js'; // 4.0 (lieux-ville) : lieux notables d'une ville, « Entrer »
-import { varsVille } from '../../../shared/ville-encres.js';
+
+// 4.0 (poids-2) : le moteur de dessin part dès que la vue arrive (il la rejoint un instant après son premier rendu)
+chargerMoteurCarte();
 
 // icônes des outils (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -106,6 +108,10 @@ function saveOffline(ctx, maps, pinsByMap) {
   } catch (e) { /* stockage plein : pas de copie */ }
 }
 const loadOffline = (ctx) => { const k = offKey(ctx); return k ? ls.get(k, null) : null; };
+
+/** 4.0 (poids-2) : geste qui a besoin de l'éditeur : il l'attend (parti dès le doigt posé) ; échec : message clair,
+ *  rien d'autre ne change. */
+const avecEditeur = (fn) => async (...args) => ((await chargerEditeur()) ? fn(...args) : undefined);
 
 function currentMap(ctx, maps) {
   // une adresse #/c/…/carte/<id> (lien, notification) choisit la carte, même si une autre était ouverte
@@ -207,8 +213,10 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const vus = vieOk && !gmVue && bd?.b?.vision?.on && bd.b.sight ? decodeSight(bd.b.sight, m.n) : null;
   const VM = vieOk ? vieCartes() : null;
   const VIE = VM ? VM.preparerVie(m, { lumiere: lumiereCourante(), board: bd?.b || null, vus, sight: bd?.b?.sight || '', mode: modeVieAppareil() }) : null;
-  if (m) {
-    grid = mapSvg(m, {
+  // 4.0 (poids-2) : moteur de dessin pas encore arrivé : le cadre (proportions du modèle) attend, vide, le dessin
+  const M = m ? moteurCarte() : null;
+  if (M) {
+    grid = M.mapSvg(m, {
       vie: VIE ? VIE.svg : null,
       key: `v-${map.id}`, view: s.view, overlay: !!imgSrc || !!map.data?.image, showGm: s.view === 'full',
       relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
@@ -216,7 +224,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
       attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), milles: (m.gen?.type !== 'world' || rg?.r?.on ? rg?.r?.miles : 0) || undefined, // monde : échelle du monde tant que la carte de région n'est pas activée
     });
-  } else if (!imgSrc) {
+  } else if (!m && !imgSrc) {
     grid = `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
   }
   const legacy = `<svg class="mj-map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -254,7 +262,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
   const plein = PL.pleinActif();
   const cadre = plein ? `--c42-ar:${(W / H).toFixed(4)}` : `aspect-ratio:${W} / ${H};width:min(100%, calc(var(--ct-h, 72vh) * ${(W / H).toFixed(4)}))`;
   return `<div class="mj-map-stage${mode ? ' mode-' + mode : ''}" data-key="stage-${esc(map.id)}${plein ? '-plein' : ''}">
-    <div class="ct-pz mj-pz-map${cls}${plein ? ' c42-libre' : ''}"${relief ? ' data-relief="1"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="${cadre}">
+    <div class="ct-pz mj-pz-map${cls}${plein ? ' c42-libre' : ''}"${relief ? ' data-relief="1"' : ''}${m && !M ? ' aria-busy="true"' : ''} data-ct="${esc(id)}" tabindex="0" data-keys="ct" role="application" aria-roledescription="${th('mj.map.roledesc')}" aria-label="${th('mj.map.stageLabel', { title: map.title })}" aria-describedby="ct-desc" style="${cadre}">
       <div class="mj-pz-layer" style="${stStyle(id)}${m && !imgSrc ? ';' + varsEncre(encreActive()) : ''}">${img}${grid}${tint}${hote}${!ctx.ui.ct && rg ? RG.layerHtml(ctx, map, m, rg) : ''}${legacy}${markers}${!ctx.ui.ct && bd ? BD.layerHtml(ctx, map, m, bd) : ''}${draftDots}${kc}</div>
       ${m && !imgSrc && !map.data?.image ? habillage(ctx, map, m, s) : ''}
     </div></div>`;
@@ -266,6 +274,9 @@ const habReplie = () => { try { return globalThis.localStorage?.getItem(HAB_CLE)
 let encreSuivie = false;
 function habillage(ctx, map, m, s) {
   if (!encreSuivie) { encreSuivie = true; surChangementEncre(() => app.render()); }
+  const M = moteurCarte();
+  if (!M) return ''; // 4.0 (poids-2) : posé avec le dessin, quand le moteur arrive
+  const { habillageHtml, varsVille } = M;
   const e = encreActive();
   return habillageHtml(m, e, { titre: map.title, t: ctx.t, lang: getLang(), replie: habReplie(), showGm: s.view === 'full', vars: varsEncre(e) + (m.ville ? ';' + varsVille(e) : '') });
 }
@@ -573,7 +584,7 @@ async function suivreLieux(ctx, map, ed) {
   if (ed.lvSig === sig) return;
   ed.lvSig = sig;
   try {
-    const lieux = generate(g).lieux || [];
+    const lieux = GEN.generate(g).lieux || [];
     const n = await LV.poserLieux(ctx, map, lieux, ctx.store.get(pinsKey(ctx, map.id))?.items || []);
     if (n) ctx.toast(ctx.t('lv.lieux.maj', { n }), { type: 'ok' });
   } catch (e) { ctx.toast(e.message, { type: 'error' }); }
@@ -991,8 +1002,8 @@ function newMapSheet(ctx) {
         after = { ct: 'draw' };
       } else if (['dungeon', 'cave', 'hex', 'world', 'town'].includes(srcV)) {
         const p = ED.readGen(f);
-        const m = generate(p);
-        data = modelToData(m, { fog });
+        const m = GEN.generate(p);
+        data = GEN.modelToData(m, { fog });
         after = fog ? { ct: 'fog', tool: 'area' } : {};
         if (m.lieux?.length) after.lieux = m.lieux;
       }
@@ -1025,7 +1036,7 @@ function regenSheet(ctx, map, ed) {
   const kinds = g.type === 'town' ? ['town'] : ['dungeon', 'cave', 'hex', 'world'];
   const type = kinds.includes(g.type) ? g.type : palOf(ed.m) === 'terrain' ? 'hex' : 'dungeon';
   const sizeOf = (t) => Object.entries(ED.GEN_SIZES[t] || {}).find(([, [c, r]]) => c === ed.m.cols && r === ed.m.rows)?.[0] || 'm';
-  const hm = handmade(ed.m);
+  const hm = GEN.handmade(ed.m);
   const manual = hm.labels + hm.symbols + hm.notes;
   const keepSeg = `<fieldset class="field full"><legend>${th('cartes.regen.keep')}</legend><div class="seg ct-keep">${[['items', 'cartes.regen.items'], ['cells', 'cartes.regen.cells'], ['none', 'cartes.regen.none']].map(([v, k]) => `<label><input type="radio" name="keep" value="${v}"${v === 'items' ? ' checked' : ''}><span>${th(k)}</span></label>`).join('')}</div><span class="hint" data-keephint>${th('cartes.regen.itemsHint', { n: manual })}</span></fieldset>`;
   const s = sheet({
@@ -1051,7 +1062,7 @@ function regenSheet(ctx, map, ed) {
     const p = ED.readGen(f);
     let keep = f.querySelector('input[name="keep"]:checked')?.value || 'items';
     if (keep === 'none' && !(await ctx.confirm(ctx.t('cartes.regen.noneQ'), { danger: true, ok: ctx.t('cartes.regen.noneOk') }))) return;
-    const sameGeo = genGrid(p) === ed.m.kind && p.cols === ed.m.cols && p.rows === ed.m.rows && (ed.m.kind !== 'hex' || (p.orient || 'flat') === ed.m.orient);
+    const sameGeo = GEN.genGrid(p) === ed.m.kind && p.cols === ed.m.cols && p.rows === ed.m.rows && (ed.m.kind !== 'hex' || (p.orient || 'flat') === ed.m.orient);
     if (keep === 'cells' && !sameGeo) keep = 'items';
     const kept = ED.regenerate(ed, p, keep);
     s.close(true);
@@ -1081,7 +1092,7 @@ function convertSheet(ctx, map, ed) {
     prev.fogOn = false;
     const box = f.querySelector('[data-prev]');
     box.style.aspectRatio = `${prev.width} / ${prev.height}`;
-    box.innerHTML = mapSvg(prev, { key: 'conv-prev', view: 'full', showGm: true, overlay: !!m.image });
+    box.innerHTML = moteurCarte()?.mapSvg(prev, { key: 'conv-prev', view: 'full', showGm: true, overlay: !!m.image }) || '';
     f.querySelector('[data-prevtxt]').textContent = ctx.t('cartes.conv.previewTxt', { cols: prev.cols, rows: prev.rows });
   };
   f.addEventListener('change', draw);
@@ -1149,6 +1160,11 @@ function renderView(ctx) {
   const pins = pq.data?.items || [];
   if (!offline && q.data && pq.data) saveOffline(ctx, maps, { [map.id]: pins });
   if (ctx.ui.ct && !canDraw(ctx, map)) ctx.ui.ct = '';
+  // 4.0 (poids-2) : état d'édition sans l'éditeur (chargé au geste) : l'écran l'attend, comme un écran à la demande
+  if (ctx.ui.ct && !editeurPret()) {
+    attendreEditeur(() => { ctx.ui.ct = ''; ctx.ui.calib = null; });
+    return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${skel(2)}`;
+  }
   if (ctx.ui.ct && !ED.peekEditor(map.id) && hasGrid(map.data)) ED.editorOf(map);
   else if (ED.peekEditor(map.id)) ED.syncEditor(ED.peekEditor(map.id), map);
   const s = shown(ctx, map);
@@ -1239,14 +1255,14 @@ export default {
     'calib-oy': (v, ctx) => calibSet(ctx, 'oy', Number(v)),
   },
   forms: {
-    'ct-note': (form, ctx, values) => {
+    'ct-note': avecEditeur((form, ctx, values) => {
       const map = curMap(ctx);
       if (!map || ctx.ui.cell == null) return;
       const ed = ED.editorOf(map);
       ED.setNote(ed, ctx.ui.cell, String(values.note || ''));
       scheduleSave(ctx, map.id, 50);
       ctx.toast(ctx.t('cartes.cell.noteSaved'), { type: 'ok' });
-    },
+    }),
   },
   actions: {
     ...BD.boardActions({ curMap, model: (ctx, map) => shown(ctx, map).m, justHandled: stJustHandled, point: stPoint }),
@@ -1259,9 +1275,9 @@ export default {
     'mj-pz': (el) => { const id = el.dataset.pzId; if (el.dataset.op === 'in') stZoom(id, 1.4); else if (el.dataset.op === 'out') stZoom(id, 1 / 1.4); else stReset(id); },
     'c4-hab': (el, ctx) => { const r = !habReplie(); try { globalThis.localStorage?.setItem(HAB_CLE, r ? 'replie' : ''); } catch { /* stockage refusé */ } ctx.announce?.(ctx.t(r ? 'c4.hab.montrer' : 'c4.hab.replier')); app.render(); },
     'ct-relief': (el, ctx) => { const id = el.dataset.pzId; const on = stSetRelief(id, !stRelief(id)); ctx.announce?.(ctx.t(on ? 'cv.relief.onNow' : 'cv.relief.offNow')); app.render(); },
-    'map-new': (el, ctx) => newMapSheet(ctx),
-    'lieu-new': (el, ctx) => { if (isGm(ctx)) LX.lieuSheet(ctx, { allMaps }); },
-    'lieu-pin': (el, ctx) => { const pin = findPin(ctx, el.dataset.id); if (pin && isGm(ctx)) LX.lieuSheet(ctx, { allMaps }, { pin }); },
+    'map-new': avecEditeur((el, ctx) => newMapSheet(ctx)),
+    'lieu-new': avecEditeur((el, ctx) => { if (isGm(ctx)) LX.lieuSheet(ctx, { allMaps }); }),
+    'lieu-pin': avecEditeur((el, ctx) => { const pin = findPin(ctx, el.dataset.id); if (pin && isGm(ctx)) LX.lieuSheet(ctx, { allMaps }, { pin }); }),
     'map-pick': (el, ctx) => { const prev = curMap(ctx); if (prev && ED.peekEditor(prev.id)) flushEditor(ctx, prev.id); ctx.set({ mapId: el.value, sel: null, mode: '', draft: [], cell: null, ct: '', calib: null, asPlayers: false, pal: null, tool: null, tok: null, bt: '', ruler: null, tplDraft: null, djRoom: null, djTrap: null }); },
     'map-mode': (el, ctx) => { ctx.set({ mode: ctx.ui.mode === el.dataset.m ? '' : el.dataset.m, draft: [], kc: ctx.ui.kc || [0.5, 0.5], bt: '', tok: null }); },
     'map-tap': async (el, ctx, ev) => {
@@ -1340,7 +1356,8 @@ export default {
       // repère déjà relié à un bâtiment généré : on y entre ; lieu sans intérieur encore : « Générer un lieu » réglé sur lui
       const lien = p.data?.entryId;
       if (lien && allMaps(ctx).some((x) => x.id === lien)) { ctx.go(ctx.href({ cid: ctx.cid, view: 'carte', id: lien })); return; }
-      const preset = isGm(ctx) ? LV.presetBatiment(p, LX.TYPES_BATIMENT, LX.VARIANTES) : null;
+      // le MJ peut générer l'intérieur : l'éditeur (lieux générés) arrive d'abord ; sans lui, on entre comme un joueur
+      const preset = isGm(ctx) && (await chargerEditeur()) ? LV.presetBatiment(p, LX.TYPES_BATIMENT, LX.VARIANTES) : null;
       if (preset) { LX.lieuSheet(ctx, { allMaps }, { pin: p, preset }); return; }
       await LV.entrerLieu(ctx, p, curMap(ctx));
     },
@@ -1361,6 +1378,7 @@ export default {
       if (!map) return;
       const m = el.dataset.m || '';
       if (!m) { await flushEditor(ctx, map.id); ctx.set({ ct: '', tool: null, calib: null, asPlayers: false, preview: null, anchor: null }); return; }
+      if (!(await chargerEditeur())) return; // 4.0 (poids-2) : l'éditeur arrive au geste (parti dès le doigt posé)
       if (!hasGrid(map.data) && !ED.peekEditor(map.id)) {
         // pas encore de grille : calage (sur l'image ou le parchemin)
         ctx.set({ ct: 'draw', mode: '', calib: ED.defaultCalib('hex', Number(map.data?.width) || 1200, Number(map.data?.height) || 900, !map.data?.image), tool: null });
@@ -1473,17 +1491,17 @@ export default {
       ctx.set({ ct: '', calib: null, tool: null });
     },
     'ct-cell-close': (el, ctx) => ctx.set({ cell: null }),
-    'ct-cell-rev': (el, ctx) => {
+    'ct-cell-rev': avecEditeur((el, ctx) => {
       const map = curMap(ctx); if (!map || ctx.ui.cell == null) return;
       const ed = ED.editorOf(map);
       ED.setRevealed(ed, ctx.ui.cell, el.dataset.on === '1');
       scheduleSave(ctx, map.id, 50);
-    },
+    }),
     'ct-label-focus': (el, ctx) => {
       const map = curMap(ctx); const s = map && shown(ctx, map); if (!s?.m) return;
       stFocus(`map-${map.id}`, Number(el.dataset.x) / s.m.width, Number(el.dataset.y) / s.m.height, 2);
     },
-    'ct-png': async (el, ctx) => {
+    'ct-png': avecEditeur(async (el, ctx) => {
       const map = curMap(ctx); if (!map) return;
       let s = shown(ctx, map);
       // « PNG pour les joueurs » (MJ ou auteur) : la carte projetée comme pour le groupe (brouillard, secrets, image
@@ -1509,7 +1527,7 @@ export default {
         const hid = layer && s.view === 'full' ? (ctx.store.get(BD.boardKey(ctx, map.id))?.board?.tokens || []).filter((t) => t.hidden).length : 0;
         ctx.toast(hid ? ctx.t('plateau.export.gm', { n: hid }) : ctx.t('cartes.exported'), { type: 'ok', ...(hid ? { ms: 7000 } : {}) });
       } finally { el.disabled = false; }
-    },
+    }),
     ...AT.atlasActions({ curMap, pinsKey, flush: flushEditor }),
     // 4.0 (plans-lieux) : outils du bâtiment, étages
     ...PLX.planActions({

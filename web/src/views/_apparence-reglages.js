@@ -19,7 +19,7 @@ import { apparencesActives, accentsDe, lookDesPrefs, MODES, DENSITES } from '../
 import { decodeMap } from '../../../shared/mapdata.js';
 import { encreDe } from '../../../shared/encres.js';
 import { ABILITIES } from '../../../shared/i18n-terms.js';
-import { mapSvg, SVG_RULES } from './_carte-render.js';
+import { moteurCarte } from './_carte-moteur-pont.js'; // 4.0 (poids-2) : moteur de dessin chargé à la demande
 
 const nomDe = (a, lang) => a.noms[lang === 'en' ? 'en' : 'fr'];
 const parleDe = (a, lang) => a.parle[lang === 'en' ? 'en' : 'fr'];
@@ -51,16 +51,19 @@ function carte(sansNoms = false) {
 const couvrir = (svg) => svg.replace('preserveAspectRatio="none"', 'preserveAspectRatio="xMidYMid slice"');
 
 const prets = new Map(); // clé → URL d'image (vignette) ou SVG (aperçu) ; '' si le dessin a échoué
-/** @type {{ cle: string, faire: () => string }[]} */
+/** @type {{ cle: string, faire: (M: any) => string }[]} */
 const file = []; // dessins à faire
 let tache = 0;
-/** Dessine la file un dessin par tour (la page reste fluide), puis redessine les réglages une fois. */
+/** Dessine la file un dessin par tour (la page reste fluide), puis redessine les réglages une fois. 4.0 (poids-2) : le
+ *  moteur de dessin arrive à la demande ; à son arrivée, l'écran se redessine et la file reprend. */
 function suite() {
   tache = 0;
+  const M = moteurCarte();
+  if (!M) return;
   const j = file.shift();
   if (!j) { app.render(); return; }
   let v = '';
-  try { v = j.faire(); } catch (e) { console.error(e); v = ''; }
+  try { v = j.faire(M); } catch (e) { console.error(e); v = ''; }
   prets.set(j.cle, v);
   tache = setTimeout(suite, 0);
 }
@@ -74,9 +77,9 @@ function pret(cle, faire) {
 
 /** Vignette d'une apparence dans un mode : image (URL de Blob) du SVG autonome, à l'encre de l'apparence. */
 function vignetteUrl(id, mode) {
-  return pret(`v|${id}|${mode}`, () => {
+  return pret(`v|${id}|${mode}`, (M) => {
     if (typeof Blob === 'undefined' || typeof XMLSerializer === 'undefined' || !URL.createObjectURL) return '';
-    const svg = couvrir(mapSvg(carte(true), { key: `apv-${id}-${mode}`, view: 'player', showGm: false, encre: encreDe(id, mode), echelle: false, cadre: false, style: SVG_RULES }));
+    const svg = couvrir(M.mapSvg(carte(true), { key: `apv-${id}-${mode}`, view: 'player', showGm: false, encre: encreDe(id, mode), echelle: false, cadre: false, style: M.SVG_RULES }));
     // relu par l'analyseur HTML puis réécrit en XML : une image SVG doit être du XML bien formé (espace de noms, attributs
     // uniques : le HTML tolère un attribut en double, une image non)
     const t = document.createElement('template');
@@ -87,7 +90,7 @@ function vignetteUrl(id, mode) {
 }
 /** Carte de l'aperçu vivant (SVG dans la page : les noms de lieux prennent la serif de l'apparence). */
 function carteApercu(ctx, id, mode) {
-  return pret(`a|${id}|${mode}|${ctx.lang}`, () => couvrir(mapSvg(carte(), { key: `apa-${mode}`, view: 'player', showGm: false, encre: encreDe(id, mode), lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'ap-carte-svg' })));
+  return pret(`a|${id}|${mode}|${ctx.lang}`, (M) => couvrir(M.mapSvg(carte(), { key: `apa-${mode}`, view: 'player', showGm: false, encre: encreDe(id, mode), lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, cls: 'ap-carte-svg' })));
 }
 
 const ICONE_MODE = { jour: 'sun', nuit: 'night', horaire: 'clock' };

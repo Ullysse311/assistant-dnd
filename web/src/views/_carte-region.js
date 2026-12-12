@@ -16,7 +16,7 @@ import { fmtSpan } from './_temps-logic.js';
 import { passTime, timeState } from './_temps.js';
 import { choose } from './_espace.js';
 import { entryHref, useMonsters, useRules } from './_mj.js';
-import { randomEncounter } from './rencontres.js';
+import { loadView } from '../core/app.js';
 
 export const regionKey = (ctx, id) => ctx.path(`/entries/${id}/region`);
 const expKey = (ctx) => ctx.path('/entries?type=expedition&limit=100&full=1');
@@ -172,8 +172,13 @@ async function afterMove(ctx, map, m, res) {
   ctx.play('dice');
   if (!rr.hit) { ctx.toast(ctx.t('rg.enc.miss', { roll: rr.roll, need: rr.need }), { type: 'ok' }); return; }
   const pick = await choose(ctx, { title: ctx.t('rg.enc.hitTitle'), text: ctx.t('rg.enc.hit', { roll: rr.roll, need: rr.need }), options: [['draw', ctx.t('rg.enc.draw', { env: ctx.t('rnd.env.' + rr.env).toLowerCase(), diff: ctx.t('mj.enc.diff.' + rr.diff).toLowerCase() }), 'primary'], ['log', ctx.t('rg.log')]] });
-  if (pick === 'draw') randomEncounter(ctx, { env: rr.env, diff: rr.diff });
-  else if (pick === 'log') await logForm(ctx, map, rr.cell);
+  if (pick === 'draw') {
+    // 4.0 (poids-2) : tirage de l'écran Rencontres, chargé (morceau, feuille, textes) au moment du tirage
+    try { await loadView('rencontres'); (await import('./rencontres.js')).randomEncounter(ctx, { env: rr.env, diff: rr.diff }); } catch (e) {
+      console.error(e);
+      ctx.toast(ctx.t(typeof navigator !== 'undefined' && navigator.onLine === false ? 'app.lazy.partOffline' : 'app.lazy.partFail'), { type: 'error' });
+    }
+  } else if (pick === 'log') await logForm(ctx, map, rr.cell);
 }
 
 async function logForm(ctx, map, i) {

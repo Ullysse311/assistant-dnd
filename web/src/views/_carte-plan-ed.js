@@ -7,7 +7,7 @@ import { getLang } from '../core/i18n.js';
 import { MOBILIER, MOBILIER_CATS, SOL_IDS, MOBILIER_IDS, itemLight, encodePlan, emptyPlan, itemBox as itemBoxOf } from '../../../shared/plan.js';
 import { parseUvtt, readUvttText, UvttError, UVTT_EXT } from '../../../shared/uvtt.js';
 import { gridInfo, rleEncode } from '../../../shared/mapdata.js';
-import * as ED from './_carte-edit.js';
+import { ED } from './_carte-editeur-pont.js'; // 4.0 (poids-2) : éditeur chargé au geste (ici, toujours ouvert avant)
 
 /** Nom d'un objet du plan : son nom donné, sinon le nom du modèle (en anglais, ou anglais puis français). */
 export const itemName = (ctx, it) => esc(it?.nom || objName(ctx, it?.t));

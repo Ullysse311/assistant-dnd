@@ -36,7 +36,7 @@ import { cellulesVuesD } from './_carte-veil.js';
 import { DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
 import { useRefData } from './_outils.js';
 import { refKey } from '../core/ruleset.js';
-import { SOLS } from './_carte-render.js';
+import { SOLS } from './_carte-modele.js';
 import { vieCartes } from './_carte-vie-pont.js'; // 4.0 (immersion-cartes)
 import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
 

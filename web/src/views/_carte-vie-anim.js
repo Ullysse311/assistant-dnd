@@ -14,7 +14,7 @@
 import { QUALITES_VIE, decisionVie, doitTourner, intervalleVie } from '../core/vie-cartes-logique.js';
 import { vieReglage, marquerVieLente } from '../core/vie-cartes.js';
 import { casesDehors, casePermise } from './_carte-vie-logique.js';
-import { cellsContour } from './_carte-render.js';
+import { cellsContour } from './_carte-modele.js';
 import { cellCenter } from '../../../shared/mapdata.js';
 
 const MAX_PX = 1e6; // pixels du canevas, au plus

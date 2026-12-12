@@ -5,7 +5,7 @@
    Dessins originaux. */
 import { tokenColor, initials, tokenDiameter, templateCells, stepOf, ftOf, SIZES, projectBoard } from '../../../shared/board.js';
 import { cellCorners, cellCenter } from '../../../shared/mapdata.js';
-import { SYM_PATHS } from './_carte-render.js';
+import { SYM_PATHS } from './_carte-modele.js';
 // 3.1 (carte vivante) : couleur d'un gabarit selon le type de dégâts de son sort
 import { RECETTES } from '../core/carte-fx/logique.js';
 import { portraitSvg, speciesKey, classKey } from '../core/portrait.js';

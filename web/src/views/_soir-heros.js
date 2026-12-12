@@ -9,9 +9,10 @@
    région (puis du monde) dessinée ; sans carte, rien (le panneau de la session reste, posé sur la page).
    Le cadrage se fait en CSS (styles/couverture.css : unités de conteneur, --ar, --n, --px, --py), sans mesure : la
    même carte se recadre au téléphone. Le dessin, coûteux sur une grande région, est calculé juste après le premier
-   affichage puis gardé (carte, version, encre, langue) : l'accueil s'affiche sans l'attendre. */
+   affichage puis gardé (carte, version, encre, langue) : l'accueil s'affiche sans l'attendre. 4.0 (poids-2) : le moteur
+   de dessin lui-même arrive à la demande (_carte-moteur-pont.js) : le cadre reste « en attente » jusqu'à lui. */
 import { app } from '../core/app.js';
-import { mapSvg } from './_carte-render.js';
+import { moteurCarte } from './_carte-moteur-pont.js'; // 4.0 (poids-2) : moteur de dessin chargé à la demande
 import { encreActive, surChangementEncre } from './_carte-encre.js';
 import { projectMapData, decodeMap, hasGrid, UNKNOWN } from '../../../shared/mapdata.js';
 import { choisirCarte, cadrage, terreNonLevee } from './_soir-heros-logic.js';
@@ -43,14 +44,17 @@ surChangementEncre(() => { if (globalThis.document?.querySelector('.couv-fond, .
 
 const dessins = new Map(); // clé → SVG
 const enCours = new Set();
-/** SVG de la carte (gardé) ; null tant qu'il se calcule (rendu suivant). */
+/** SVG de la carte (gardé) ; null tant que le moteur arrive ou que le dessin se calcule (rendu suivant). faire(M) : M,
+ *  le moteur de dessin (_carte-moteur.js). */
 function dessin(cle, faire) {
   if (dessins.has(cle)) return dessins.get(cle);
+  const M = moteurCarte();
+  if (!M) return null;
   if (!enCours.has(cle)) {
     enCours.add(cle);
     setTimeout(() => {
       let svg = '';
-      try { svg = faire(); } catch (e) { console.error(e); svg = ''; }
+      try { svg = faire(M); } catch (e) { console.error(e); svg = ''; }
       if (dessins.size > 4) dessins.delete(dessins.keys().next().value);
       dessins.set(cle, svg);
       enCours.delete(cle);
@@ -80,7 +84,7 @@ export function carteHeros(ctx, b) {
   const c = cadrage(m, rq.data?.region || null);
   const e = encreActive();
   const cle = `${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`;
-  const svg = dessin(cle, () => (terreNonLevee(m, e) || '') + mapSvg(m, { key: 'couv-h', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
+  const svg = dessin(cle, (M) => (terreNonLevee(m, e) || '') + M.mapSvg(m, { key: 'couv-h', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
   const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
   return {
     html: svg || '', style: `--ar:${ar};--n:${m.cols || 1};--vis:${c.vis};--px:${c.px};--py:${c.py}${papier(e)}`,
@@ -105,7 +109,7 @@ export function encartCarte(ctx, nom) {
     const l = (m?.labels || []).find((x) => norm(x.text) === n);
     if (!l) continue;
     const e = encreActive();
-    const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, () => terreNonLevee(m, e) + mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
+    const svg = dessin(`enc|${carte.id}|${carte.version}|${carte.updatedAt}|${e.cle}|${ctx.lang}`, (M) => terreNonLevee(m, e) + M.mapSvg(m, { key: 'wk-enc', view: 'player', showGm: false, encre: e, lang: ctx.lang, t: ctx.t, echelle: false, cadre: false, fogTexte: false, cls: 'couv-svg' }));
     const ar = Math.round((m.width / (m.height || 1)) * 1000) / 1000;
     const borne = (v) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
     const style = `--ar:${ar};--n:${m.cols || 1};--px:${borne(l.x / (m.width || 1))};--py:${borne(l.y / (m.height || 1))}${papier(e)}`;

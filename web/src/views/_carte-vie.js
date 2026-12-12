@@ -8,7 +8,7 @@
      page, posé sous les jetons ; arrêté hors de l'écran, page cachée, version fixe.
    La partie pure (ce qui se voit selon la carte, la météo, le moment, l'encre) : _carte-vie-logique.js. */
 import { sceneVie, effetsAnimes, maniereVie, voileNuit, casesDehors, natureCarte, meteoPossible } from './_carte-vie-logique.js';
-import { cellsContour } from './_carte-render.js';
+import { cellsContour } from './_carte-modele.js';
 import { esc } from '../core/util.js';
 
 const f = (v) => String(Math.round(v * 10) / 10);

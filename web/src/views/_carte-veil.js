@@ -14,7 +14,7 @@
 import { decodeSight, decodeLit, lightLit } from '../../../shared/vision.js';
 import { UNKNOWN } from '../../../shared/mapdata.js';
 import { tokenDiameter, stepOf, ftOf } from '../../../shared/board.js';
-import { cellsPath, cellsBorder } from './_carte-render.js';
+import { cellsPath, cellsBorder } from './_carte-modele.js';
 // 3.1 (VP31) : lumière qui s'arrête aux murs CONNUS du lecteur, ombres douces des jetons
 import { mursConnus, polygoneVisibilite, ombreJeton } from '../core/carte-fx/logique.js';
 import { sightBlocking } from '../../../shared/plan.js';

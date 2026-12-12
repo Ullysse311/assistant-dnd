@@ -19,7 +19,7 @@ import { checkTerm } from '../../../shared/rollrequest.js';
 import { pcDue } from '../../../shared/zone.js';
 import { SKILLS, ABILITIES, DAMAGE_TYPES, CONDITIONS } from '../../../shared/i18n-terms.js';
 import { tokenCells } from '../../../shared/board.js';
-import * as ED from './_carte-edit.js';
+import { ED, chargerEditeur } from './_carte-editeur-pont.js'; // 4.0 (poids-2) : éditeur chargé au geste
 import { isGm, entryHref } from './_mj.js';
 import { useParty } from './_mj-pj.js';
 import { openAsk } from './_jets.js';
@@ -277,6 +277,7 @@ export function pickOf(ctx, map, m) {
 // ------------------------------------------------------------ feuilles
 /** Fiche d'une salle : nom, texte à lire, description, rencontre liée, trésor (dans l'éditeur : annulable). */
 async function editRoom(ctx, env, map, k) {
+  if (!(await chargerEditeur())) return;
   const ed = ED.editorOf(map);
   const r = ed.m.rooms?.[k];
   if (!r) return;
@@ -299,6 +300,7 @@ async function editRoom(ctx, env, map, k) {
 }
 /** Identifiant de la salle (posé et enregistré au besoin : les pièges et l'écran la désignent par lui). */
 async function roomIdNow(ctx, env, map, k) {
+  if (!(await chargerEditeur())) return null;
   const ed = ED.editorOf(map);
   const r = ed.m.rooms?.[k];
   if (!r) return null;
@@ -309,6 +311,7 @@ async function roomIdNow(ctx, env, map, k) {
 }
 
 async function revealRoom(ctx, env, map, m, k) {
+  if (!(await chargerEditeur())) return;
   const ed = ED.editorOf(map);
   const r = ed.m.rooms?.[k];
   if (!r) return;
@@ -341,6 +344,7 @@ async function revealRoom(ctx, env, map, m, k) {
 }
 
 async function showOnTv(ctx, env, map, k) {
+  if (!(await chargerEditeur())) return;
   const rooms = ED.editorOf(map).m.rooms || [];
   const r = rooms[k];
   if (!r) return;
@@ -359,6 +363,7 @@ async function showOnTv(ctx, env, map, k) {
 }
 
 async function launchRoom(ctx, env, map, k) {
+  if (!(await chargerEditeur())) return;
   const rooms = ED.editorOf(map).m.rooms || [];
   const r = rooms[k];
   if (!r?.enc) return;
