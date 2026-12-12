@@ -94,7 +94,7 @@
 /* le portrait du personnage (en-tête de la fiche) : une fiche de spécimen scotchée, posée de travers sur une tache de
    lavis, comme une planche de naturaliste (les personnes restent rondes partout ailleurs) */
 [data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt { isolation: isolate; }
-[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt::before {
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .fss-h-pt:not(:has(.pt-genere))::before {
   content: ""; position: absolute; inset: -20% -34% -6% -22%; z-index: -1; pointer-events: none; background: var(--lavis);
   mask: var(--forme-lavis) center / 100% 100% no-repeat; -webkit-mask: var(--forme-lavis) center / 100% 100% no-repeat;
 }
@@ -142,6 +142,18 @@
   content: ""; display: block; width: min(160px, 60%); height: 6px; margin-top: var(--esp-1); background: var(--marque);
   mask: var(--forme-trait) left center / 100% 100% no-repeat; -webkit-mask: var(--forme-trait) left center / 100% 100% no-repeat;
 }
+
+/* ------------------------------------------------------------ papier (matière 2 et 3) : grain d'aquarelle le jour, taches de lumière du sous-bois la nuit */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) body::before { background: var(--sous-bois), var(--papier), var(--fond); background-size: auto, 300px 300px, auto; }
+/* couverture de l'accueil : trois frondes de fougère à l'encre, en bas à droite, derrière le texte (matière 2 et 3) */
+[data-apparence="carnet"]:is([data-matiere="2"], [data-matiere="3"]) .couv-fond::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; background: var(--lavis-bord);
+  mask: var(--couverture-dessin) right -48px bottom -36px / min(620px, 90%) auto no-repeat; -webkit-mask: var(--couverture-dessin) right -48px bottom -36px / min(620px, 90%) auto no-repeat;
+}
+/* titres de page : la main est plus large qu'une capitale d'imprimerie : un cran plus petit au téléphone, coupés en syllabes */
+[data-apparence="carnet"] { --t-titre-page: var(--t-2xl); }
+@media (min-width: 900px) { [data-apparence="carnet"] { --t-titre-page: var(--t-3xl); } }
+[data-apparence="carnet"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
 
 /* ------------------------------------------------------------ gestes signature */
 /* « se pose » : le résultat des dés se pose, et reste à peine de travers */

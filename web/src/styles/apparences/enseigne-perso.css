@@ -63,9 +63,9 @@
   --heros-chiffre-graisse: 700;
   --section-filet: 2px solid var(--bord-2);
   --section-filet-ecart: var(--esp-2);
-  --section-repere: radial-gradient(circle at 50% 50%, var(--laiton-clair) 0 2px, var(--laiton) 3.4px, var(--clou-ombre) 4.4px, #0000 5px);
-  --section-repere-l: 10px;
-  --section-repere-h: 10px;
+  --section-repere: radial-gradient(circle at 38% 36%, var(--laiton-clair) 0 1.6px, var(--laiton) 3.6px, var(--clou-ombre) 5px, #0000 5.6px);
+  --section-repere-l: 11px;
+  --section-repere-h: 11px;
   --accessoire-fond: var(--surface-2);
   --accessoire-rayon: var(--r-1);
   --accessoire-ombre: inset 0 -2px 0 var(--bord);
@@ -74,12 +74,18 @@
   --portrait-trait: inset 0 0 0 3px var(--laiton), inset 0 0 0 4px var(--clou-ombre), inset 0 0 0 5px var(--laiton-clair);
   --portrait-police: var(--police-affiche);
   --portrait-graisse: 400;
-  --portrait-emb-couleur: var(--laiton);
+  --portrait-emb-couleur: var(--marque-texte);
 }
 /* ce qui dépend de la couleur du joueur se pose sur le portrait lui-même (--pt-teinte n'existe que là) */
 [data-apparence="enseigne"] .pt-genere { --portrait-fond: color-mix(in oklab, var(--pt-teinte) 20%, var(--surface)); }
 [data-apparence="enseigne"][data-mode="nuit"] { --heros-ombre: inset 0 3px 0 var(--laiton), inset 0 1px 0 oklch(1 0 0 / .05), var(--elev-2); }
+[data-apparence="enseigne"][data-mode="nuit"] { --portrait-emb-couleur: var(--laiton); }
 [data-apparence="enseigne"][data-ecritures="sobres"] { --portrait-police: var(--police-texte); --portrait-graisse: 700; }
+/* les lettres d'affiche sont larges : les initiales se tiennent dans l'anneau */
+[data-apparence="enseigne"] .pt-genere .pt-ini { font-size: 30cqw; letter-spacing: 0; }
+[data-apparence="enseigne"] .pt-genere .pt-ini[data-n="1"] { font-size: 44cqw; }
+[data-apparence="enseigne"] :is(.view-h h1, .wk-head h1, .perso-h h1) { hyphens: auto; }
+@media (max-width: 899px) { [data-apparence="enseigne"] { --t-titre-page: var(--t-2xl); } }
 
 /* ------------------------------------------------------------ ardoises : initiative, quêtes, session en cours
    L'ardoise est dite par des variables (--ardoise-fond, --ardoise-bord, --ardoise-ombre) que reprennent aussi les
