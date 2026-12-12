@@ -377,12 +377,16 @@ function placerEntete() {
   pose('bandeau', bandeauDessous);
   pose('fil', filCache);
 }
-/** Suivi de la largeur de l'en-tête (fenêtre redimensionnée, barre latérale repliée) : on replace. */
+/** Suivi de la largeur de l'en-tête (fenêtre redimensionnée, barre latérale repliée) : on replace, à l'image suivante :
+    replacer change la hauteur de l'en-tête observé, ce qui, fait pendant la notification, donnerait l'erreur « ResizeObserver
+    loop completed with undelivered notifications ». */
 const enteteObs = typeof ResizeObserver === 'function' ? (() => {
-  let largeur = 0;
+  let largeur = 0, image = 0;
   return { vu: false, obs: new ResizeObserver((entries) => {
     const w = Math.round(entries[0]?.contentRect?.width || 0);
-    if (w !== largeur) { largeur = w; placerEntete(); }
+    if (w === largeur) return;
+    largeur = w;
+    if (!image) image = requestAnimationFrame(() => { image = 0; placerEntete(); });
   }) };
 })() : null;
 
