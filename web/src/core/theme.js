@@ -96,14 +96,26 @@ export function poserLook(el, l) {
 /* 4.0 (apparences-a) : motifs SVG communs, posés une fois dans la page (définitions invisibles) pour les apparences qui
    remplissent un dessin d'un motif (styles/apparences/traitements.css § motifs) : fill: url(#gdg-hachure) (hachure à 45°,
    au trait de --texte), url(#gdg-hachure-croisee). Les couleurs suivent les jetons (style, pas d'attribut en dur). */
-export const MOTIFS_SVG = '<svg id="gdg-motifs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">'
-  + '<defs><pattern id="gdg-hachure" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width=".11" height=".11" patternTransform="rotate(45)">'
-  + '<rect width=".11" height=".11" style="fill:var(--surface)"/><rect width=".035" height=".11" style="fill:var(--texte)"/></pattern>'
-  + '<pattern id="gdg-hachure-croisee" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width=".11" height=".11" patternTransform="rotate(45)">'
-  + '<rect width=".11" height=".11" style="fill:var(--surface)"/><rect width=".03" height=".11" style="fill:var(--texte)"/><rect width=".11" height=".03" style="fill:var(--texte)"/></pattern></defs></svg>';
+/** Motifs SVG de hachure (Taille-douce) : remplissent pictogrammes et horloges par `fill: url(#gdg-hachure)`. Dessinés en
+ *  `objectBoundingBox`, peints par les jetons (`--surface`, `--texte`) ; posés une fois en tête de page, construits par le
+ *  DOM (aucun HTML inséré). [id, [[largeur, hauteur, jeton], …]] par motif. */
+export const MOTIFS = [
+  ['gdg-hachure', [['.11', '.11', '--surface'], ['.035', '.11', '--texte']]],
+  ['gdg-hachure-croisee', [['.11', '.11', '--surface'], ['.03', '.11', '--texte'], ['.11', '.03', '--texte']]],
+];
 function poserMotifs() {
   if (typeof document === 'undefined' || !document.body || document.getElementById('gdg-motifs')) return;
-  document.body.insertAdjacentHTML('afterbegin', MOTIFS_SVG);
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (nom, attrs) => { const e = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const svg = el('svg', { id: 'gdg-motifs', width: '0', height: '0', 'aria-hidden': 'true', focusable: 'false', class: 'gdg-motifs' });
+  const defs = el('defs', {});
+  for (const [id, rects] of MOTIFS) {
+    const pat = el('pattern', { id, patternUnits: 'objectBoundingBox', patternContentUnits: 'objectBoundingBox', width: '.11', height: '.11', patternTransform: 'rotate(45)' });
+    for (const [w, h, jeton] of rects) { const r = el('rect', { width: w, height: h }); r.style.setProperty('fill', `var(${jeton})`); pat.appendChild(r); }
+    defs.appendChild(pat);
+  }
+  svg.appendChild(defs);
+  document.body.prepend(svg);
 }
 
 /** Applique l'apparence (préférences + personnage, ou ancien id exact). Renvoie l'ancien id de thème retenu. */

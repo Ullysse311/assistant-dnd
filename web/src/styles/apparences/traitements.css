@@ -228,3 +228,6 @@
   .geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *, .so-cb[aria-current="true"]::before { animation: none !important; }
 }
 :root:is([data-motion="reduced"], [data-motion="none"]) :is(.geste-joue, .geste-joue *, .geste-joue::before, .geste-joue::after, .clk *) { animation: none !important; }
+
+/* ------------------------------------------------------------ motifs SVG partagés (core/theme.js : posés une fois, invisibles) */
+.gdg-motifs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
