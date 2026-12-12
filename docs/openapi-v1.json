@@ -15503,6 +15503,12 @@
               "",
               null
             ]
+          },
+          "ville": {
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "additionalProperties": {}
@@ -15638,6 +15644,79 @@
             "type": [
               "array",
               "null"
+            ]
+          },
+          "lieu": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "taverne",
+                      "boutique",
+                      "maison",
+                      "temple",
+                      "chateau",
+                      "",
+                      null
+                    ]
+                  },
+                  "variante": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "taille": {
+                    "enum": [
+                      "petite",
+                      "moyenne",
+                      "grande",
+                      "",
+                      null
+                    ]
+                  },
+                  "graine": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "nom": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "auto": {
+                    "anyOf": [
+                      {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      {
+                        "enum": [
+                          0,
+                          1
+                        ]
+                      }
+                    ]
+                  },
+                  "ref": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
