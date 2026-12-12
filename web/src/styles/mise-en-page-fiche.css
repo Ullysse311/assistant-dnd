@@ -1,9 +1,9 @@
-/* Fiche complète en colonnes (3.0) : UX3 au PC (≥ 1180 px : identité et caractéristiques · combat et actions · sorts et
-   sac), UX4 à la tablette (768 à 1179 px : combat puis sorts et sac · identité). La répartition est choisie par
+/* Fiche complète en colonnes (3.0) : UX3 au PC (≥ 1180 px ; 4.0 premium-finitions : vitaux en rangée, bande des
+   caractéristiques, puis compétences et détail · actions, sorts et sac), UX4 à la tablette (768 à 1179 px : combat puis
+   sorts et sac · identité). La répartition est choisie par
    core/mise-en-page.js (ficheColumns) ; les sections gardent leurs classes et leurs attributs. Le suivi léger et le
    téléphone gardent leur disposition. */
 .esp-grid.fd-cols { display: grid; columns: auto; gap: var(--gap); align-items: start; }
-.esp-grid.fd-cols[data-cols="3"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr); }
 .esp-grid.fd-cols[data-cols="2"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .esp-grid.fd-cols > * { margin-bottom: 0; }
 .esp-grid.fd-cols > .fd-cmd { grid-column: 1 / -1; }
@@ -51,7 +51,7 @@
 /* ── sections : un titre (sans, 17 px), puis le contenu à plat ── */
 :root .view-fiche .esp-card:not(.esp-vitals):not(.fd-secs-note) { padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
 :root .view-fiche .esp-card:not(.esp-vitals)::before, :root .view-fiche .esp-card:not(.esp-vitals)::after { content: none; }
-:root .view-fiche .esp-card > .card-h { margin: 0 0 var(--s-3); padding: 0 0 var(--s-2); border-bottom: 1px solid var(--line); min-height: 36px; }
+:root .view-fiche .esp-card > .card-h { margin: 0 0 var(--s-3); padding: 0; border-bottom: 0; min-height: 36px; }
 :root .view-fiche .esp-card > .card-h h2 { display: inline-flex; align-items: center; gap: var(--s-2); margin: 0; font-family: var(--sans); font-size: var(--t-17); font-weight: 600; letter-spacing: -0.005em; color: var(--text); text-transform: none; }
 :root .view-fiche .esp-card > .card-h h2 .ic { width: 18px; height: 18px; color: var(--text-3); }
 .view-fiche .fd-col { gap: var(--s-8); }
@@ -152,6 +152,48 @@
 .fss-harmo { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; margin-inline-end: var(--s-2); }
 .fss-harmo i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--accent-line); background: transparent; }
 .fss-harmo i.on { background: var(--accent); border-color: var(--accent); }
+
+/* ============================================================ 4.0 premium (premium-finitions) : la fiche au PC
+   Comme le prototype 02-fiche-atlas-jour : en-tête, rangée des vitaux (la tuile des PV, large ; les tuiles CA,
+   initiative, vitesse, maîtrise, perception passive, dés de vie ; les états), la bande des six caractéristiques sur toute
+   la largeur, puis deux colonnes (compétences et détail | attaques, ressources, sorts, équipement). Rien de tronqué à
+   1280, 1366 ou 1920 px, en français comme en anglais (les puces des ressources passent à la ligne). */
+.esp-grid.fd-cols.fd-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); column-gap: var(--s-8); row-gap: var(--s-6); }
+.esp-grid.fd-pc > :not(.fd-col) { grid-column: 1 / -1; }
+.view-fiche .fd-pc > .fd-col { gap: var(--s-8); }
+/* rangée des vitaux : la section reste .esp-vitals (mêmes gestes), sans matière ; la tuile des PV et les tuiles à côté */
+:root .view-fiche .esp-vitals.fd-vitaux { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--s-4); align-items: start;
+  padding: 0; background: none; box-shadow: none; border-radius: 0; }
+:root .view-fiche .fd-vitaux > .fd-pv { min-width: 0; padding: var(--s-5) var(--s-6) var(--s-6); border-radius: var(--r-4); background: var(--fp-tuile); box-shadow: var(--e-1); }
+:root .view-fiche .fd-vitaux > .fd-pv > .card-h { margin: 0 0 var(--s-2); padding: 0; border: 0; min-height: 0; }
+.fd-vitaux > .fd-tuiles { display: grid; gap: var(--s-4); min-width: 0; align-content: start; }
+:root .view-fiche .fd-tuiles .esp-kv { margin: 0; gap: var(--s-4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root #view .view-fiche .fd-tuiles .esp-kv > div, :root #view .view-fiche .fd-tuiles .esp-kv > .g1-kv { min-height: 92px; justify-content: space-between; padding: var(--s-4) var(--s-5);
+  border-radius: var(--r-4); background: var(--fp-tuile); box-shadow: var(--e-1); }
+:root #view .view-fiche .fd-tuiles .esp-kv > .g1-kv:hover { background: var(--surface-2); }
+:root .view-fiche .fd-tuiles .esp-kv span:not(.sr) { font-size: var(--t-13); }
+:root .view-fiche .fd-tuiles .esp-kv b { font-size: var(--t-32); font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+/* les dés de vie (« 4/4 d8 · 2/2 d10 ») restent lisibles sur une ligne ou deux */
+:root .view-fiche .fd-tuiles .esp-kv > div:last-child b { font-size: var(--t-24); }
+.fd-tuiles > .esp-toggles, .fd-tuiles > .esp-condrow, .fd-tuiles > .fd-rollmode { margin: 0; }
+/* les trois gestes des PV : chacun sa largeur, aucun libellé coupé */
+:root .view-fiche .fd-pv .esp-hpform { grid-template-columns: minmax(4.5rem, 6rem) repeat(3, minmax(max-content, 1fr)); }
+:root .view-fiche .fd-pv .esp-hpform .btn > span, :root .view-fiche .fd-col .esp-hpform .btn > span { overflow: visible; text-overflow: clip; white-space: nowrap; }
+/* bande des caractéristiques : sur toute la largeur, un titre discret au-dessus */
+:root .view-fiche .fd-bande > .esp-card > .card-h { margin: 0 0 var(--s-2); padding: 0; border: 0; min-height: 36px; }
+:root .view-fiche .fd-bande > .esp-card > .card-h h2 { font-size: var(--t-13); font-weight: 500; color: var(--text-3); }
+:root .view-fiche .fd-bande .esp-abils { padding: var(--s-4) 0; }
+:root .view-fiche .fd-bande .esp-abil { padding: 0 var(--s-3); }
+:root .view-fiche .fd-bande .esp-abil-b b { font-size: var(--t-32); }
+/* puces des ressources (DD des aptitudes, dé d'arts martiaux, déplacement sans armure…) : jamais coupées */
+:root .view-fiche .esp-stats .pill { white-space: normal; overflow: visible; text-overflow: clip; height: auto; min-height: 24px; padding-block: 3px; text-align: left; }
+/* repos et montée de niveau : chaque bouton à sa largeur, la rangée passe à la ligne (plus de « Short Rest (Re… ») */
+:root .view-fiche .esp-rests { flex-wrap: wrap; }
+:root .view-fiche .esp-rests .btn { flex: 0 1 auto; }
+:root .view-fiche .esp-rests .btn > span { overflow: visible; text-overflow: clip; }
+/* « Utiliser » des aptitudes : un seul bouton plein par zone (contrat) ; les autres en secondaire à l'accent */
+:root .view-fiche .g1-feats .btn.sm.primary { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-line); }
+:root .view-fiche .g1-feats .btn.sm.primary:hover { background: color-mix(in oklch, var(--accent-soft) 70%, var(--accent-line)); }
 
 @media (max-width: 719.98px) {
   /* cibles de 44 px au doigt (banc : pastille de CA, boutons des attaques) */

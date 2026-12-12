@@ -2,7 +2,7 @@
 // tablette / PC, téléphone en paysage, colonnes de la fiche (ordre du joueur gardé), wiki maître-détail.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tierOf, tier, isLandscapePhone, ficheColumns, FICHE_COLS, wikiSplit, BREAKS, watchTier } from '../../web/src/core/mise-en-page.js';
+import { tierOf, tier, isLandscapePhone, ficheColumns, FICHE_COLS, FICHE_PC, wikiSplit, BREAKS, watchTier } from '../../web/src/core/mise-en-page.js';
 
 test('paliers : téléphone sous 768 px, tablette jusqu’à 1179 px, PC dès 1180 px ; téléphone en paysage reste téléphone', () => {
   assert.deepEqual(BREAKS, { tablet: 768, pc: 1180 });
@@ -33,14 +33,14 @@ test('téléphone en paysage : peu de hauteur, plus large que haut, moins large 
 
 const IDS = ['abil', 'skills', 'atks', 'actfeats', 'magic', 'equip', 'res', 'bonuses', 'details', 'feats', 'xp', 'chron', 'rest', 'creatures', 'say'];
 
-test('fiche au PC : trois colonnes (identité, combat, sorts et sac), toutes les sections présentes une seule fois', () => {
+test('fiche au PC (4.0 premium-finitions) : la bande des caractéristiques, puis deux colonnes ; toutes les sections une seule fois', () => {
   const cols = ficheColumns('pc', IDS);
-  assert.deepEqual(cols.map((c) => c.id), ['id', 'combat', 'sac']);
-  assert.deepEqual(cols[0].ids, ['abil', 'skills', 'feats', 'bonuses', 'details', 'xp', 'chron'], 'caractéristiques d’abord, XP ensuite');
-  assert.deepEqual(cols[1].ids, ['atks', 'actfeats', 'rest', 'say', 'creatures']);
-  assert.deepEqual(cols[2].ids, ['magic', 'res', 'equip']);
+  assert.deepEqual(cols.map((c) => c.id), ['bande', 'id', 'combat']);
+  assert.deepEqual(cols[0].ids, ['abil'], 'caractéristiques sur toute la largeur');
+  assert.deepEqual(cols[1].ids, ['skills', 'feats', 'bonuses', 'details', 'xp', 'chron'], 'compétences et détail à gauche');
+  assert.deepEqual(cols[2].ids, ['atks', 'res', 'actfeats', 'magic', 'equip', 'rest', 'creatures', 'say'], 'attaques, ressources, sorts, équipement à droite (prototype)');
   assert.deepEqual(cols.flatMap((c) => c.ids).sort(), [...IDS].sort(), 'rien ne disparaît, rien n’est doublé');
-  for (const id of IDS) assert.ok(FICHE_COLS[id], `${id} a sa colonne`);
+  for (const id of IDS) assert.ok(FICHE_COLS[id] && FICHE_PC[id], `${id} a sa colonne`);
 });
 
 test('fiche à la tablette : deux colonnes (combat puis sorts et sac, identité) ; au téléphone : une colonne, ordre inchangé', () => {
@@ -54,16 +54,21 @@ test('fiche à la tablette : deux colonnes (combat puis sorts et sac, identité)
 
 test('fiche : l’ordre choisi par le joueur est gardé dans chaque colonne ; une section inconnue va avec le combat', () => {
   const mine = ['xp', 'equip', 'abil', 'say', 'atks', 'magic', 'nouvelle'];
+  const tab = ficheColumns('tablet', mine, { custom: true });
+  assert.deepEqual(tab[1].ids, ['xp', 'abil'], 'XP avant les caractéristiques : choix du joueur');
+  assert.deepEqual(tab[0].ids, ['say', 'atks', 'nouvelle', 'equip', 'magic']);
   const cols = ficheColumns('pc', mine, { custom: true });
-  assert.deepEqual(cols[0].ids, ['xp', 'abil'], 'XP avant les caractéristiques : choix du joueur');
-  assert.deepEqual(cols[1].ids, ['say', 'atks', 'nouvelle']);
-  assert.deepEqual(cols[2].ids, ['equip', 'magic']);
+  assert.deepEqual(cols[0].ids, ['abil']);
+  assert.deepEqual(cols[1].ids, ['xp']);
+  assert.deepEqual(cols[2].ids, ['equip', 'say', 'atks', 'magic', 'nouvelle'], 'ordre du joueur dans la colonne de droite');
   const def = ficheColumns('pc', mine);
-  assert.deepEqual(def[0].ids, ['abil', 'xp'], 'sans ordre choisi : ordre propre aux colonnes');
-  assert.deepEqual(def[1].ids, ['atks', 'say', 'nouvelle']);
+  assert.deepEqual(def[1].ids, ['xp']);
+  assert.deepEqual(def[2].ids, ['atks', 'magic', 'equip', 'say', 'nouvelle'], 'sans ordre choisi : ordre propre aux colonnes');
+  assert.deepEqual(ficheColumns('tablet', mine)[1].ids, ['abil', 'xp'], 'sans ordre choisi : caractéristiques avant l’XP');
   // sections masquées par le joueur : absentes de la liste, absentes des colonnes
   const few = ficheColumns('pc', ['abil', 'atks']);
-  assert.deepEqual(few.map((c) => c.ids), [['abil'], ['atks'], []]);
+  assert.deepEqual(few.map((c) => c.ids), [['abil'], [], ['atks']]);
+  assert.deepEqual(ficheColumns('pc', ['atks']).map((c) => c.ids), [[], [], ['atks']], 'caractéristiques masquées : bande vide');
 });
 
 test('wiki maître-détail : à la tablette et au PC, pour l’écran wiki seulement (la page « e » reste seule)', () => {
