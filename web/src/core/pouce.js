@@ -192,7 +192,9 @@ function wire() {
   app.onRendered = (main) => { try { prev?.(main); } finally { queue(); } };
   onRoute(queue);
   onPrefs(queue);
-  document.addEventListener('focusin', () => visible());
+  // le doigt qui touche le bouton le focalise juste avant le clic : ce focus ne doit jamais le cacher (un champ voisin
+  // sous son bord le rendait inerte, et le clic tombait sur la page ; 4.0, fiche en rangées)
+  document.addEventListener('focusin', (e) => { if (!(el && e.target instanceof Node && el.contains(e.target))) visible(); });
   document.addEventListener('focusout', () => setTimeout(visible, 0));
   window.visualViewport?.addEventListener('resize', () => visible());
   let scrolling = false;

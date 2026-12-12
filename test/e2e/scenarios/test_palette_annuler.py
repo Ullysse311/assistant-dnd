@@ -373,9 +373,10 @@ def t_one_hand(b):
     assert box['x'] > 390 / 2 and box['y'] > 844 * 0.7, box
     assert box['width'] >= 44 and box['height'] >= 44
     # 4.0 : le bandeau du personnage est la seconde ligne de l'en-tête (au téléphone) ; c'est la première, celle du
-    # titre, que le mode une main resserre
+    # titre, que le mode une main resserre (la coquille de la 4.0 premium la fait déjà de 44 px au téléphone : le mode une
+    # main la garde compacte, jamais plus haute)
     top_h = p.evaluate(PREMIERE_LIGNE)
-    assert top_h <= 46 and top_h < top_h0, f'en-tête compact : {top_h} (sans le réglage : {top_h0})'
+    assert top_h <= 46 and top_h <= top_h0, f'en-tête compact : {top_h} (sans le réglage : {top_h0})'
     shot(p, 'une_main_fiche_390')
     hp0 = hp_of(p, cid, tobin['id'])
     fab(p).tap(); p.wait_for_selector('dialog.sheet.hp-sheet[open]', timeout=5000); settle(p, 300)
