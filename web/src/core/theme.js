@@ -87,6 +87,19 @@ export function poserLook(el, l) {
   if (l.ecritures === false) el.dataset.ecritures = 'sobres'; else delete el.dataset.ecritures;
 }
 
+/* 4.0 (apparences-a) : motifs SVG communs, posés une fois dans la page (définitions invisibles) pour les apparences qui
+   remplissent un dessin d'un motif (styles/apparences/traitements.css § motifs) : fill: url(#gdg-hachure) (hachure à 45°,
+   au trait de --texte), url(#gdg-hachure-croisee). Les couleurs suivent les jetons (style, pas d'attribut en dur). */
+export const MOTIFS_SVG = '<svg id="gdg-motifs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">'
+  + '<defs><pattern id="gdg-hachure" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width=".11" height=".11" patternTransform="rotate(45)">'
+  + '<rect width=".11" height=".11" style="fill:var(--surface)"/><rect width=".035" height=".11" style="fill:var(--texte)"/></pattern>'
+  + '<pattern id="gdg-hachure-croisee" patternUnits="objectBoundingBox" patternContentUnits="objectBoundingBox" width=".11" height=".11" patternTransform="rotate(45)">'
+  + '<rect width=".11" height=".11" style="fill:var(--surface)"/><rect width=".03" height=".11" style="fill:var(--texte)"/><rect width=".11" height=".03" style="fill:var(--texte)"/></pattern></defs></svg>';
+function poserMotifs() {
+  if (typeof document === 'undefined' || !document.body || document.getElementById('gdg-motifs')) return;
+  document.body.insertAdjacentHTML('afterbegin', MOTIFS_SVG);
+}
+
 /** Applique l'apparence (préférences + personnage, ou ancien id exact). Renvoie l'ancien id de thème retenu. */
 export function apply(prefsOrId, character = null) {
   if (typeof prefsOrId === 'object' && prefsOrId) lastWanted = { prefs: prefsOrId, character };
@@ -102,6 +115,7 @@ export function apply(prefsOrId, character = null) {
     if (l.apparence !== APPARENCE_DEFAUT) return current || id;
   }
   chargerPolices(l.apparence);
+  poserMotifs();
   if (typeof window !== 'undefined') window.__gdgTheme = id;
   const root = document.documentElement;
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);

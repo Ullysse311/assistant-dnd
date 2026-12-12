@@ -25,6 +25,17 @@ export const POLICES = {
     'Source Sans 3': [[400, 600, 700], [400]], // texte, chiffres (égaux par défaut)
     'Pathway Extreme': [[600, 700]], // titres : signalétique de refuge
   },
+  // 4.0 (apparences-a) : Taille-douce : capitales lapidaires gravées (Commissioner variable : évasement FLAR et volume
+  // VOLM, paquet @fontsource-variable) et texte de livre gravé (Spectral, chiffres égaux)
+  'taille-douce': {
+    Commissioner: { variable: 'full', graisses: '100 900' },
+    Spectral: [[400, 600, 700], [400]],
+  },
+  // Codex : titres et rubriques en textura dessinée pour l'écran (Texturina), texte de manuscrit (Alegreya, tnum)
+  codex: {
+    Texturina: [[500, 600, 700]],
+    Alegreya: [[400, 600, 700], [400]],
+  },
 };
 export const FONTS = Object.assign({}, ...Object.values(POLICES));
 const SOUS_ENSEMBLES = {
@@ -41,8 +52,24 @@ let n = 0, bytes = 0;
 const PREMIERE = Object.keys(POLICES)[0];
 for (const [app, familles] of Object.entries(POLICES)) {
   let css = tete;
-  for (const [family, [normal = [], italic = []]] of Object.entries(familles)) {
+  for (const [family, def] of Object.entries(familles)) {
     const s = slug(family);
+    // police variable (axes au-delà de la graisse) : un fichier par sous-ensemble, paquet @fontsource-variable/<slug>
+    if (!Array.isArray(def)) {
+      const vdir = path.join(path.dirname(NM), '@fontsource-variable', s);
+      for (const [sub, range] of Object.entries(SOUS_ENSEMBLES)) {
+        const file = `${s}-${sub}-${def.variable}-normal.woff2`;
+        const src = path.join(vdir, 'files', file);
+        if (!fs.existsSync(src)) throw new Error(`Fichier absent : ${src} (npm i -D @fontsource-variable/${s})`);
+        fs.copyFileSync(src, path.join(OUT, file));
+        bytes += fs.statSync(src).size; n++;
+        css += `@font-face{font-family:'${family}';font-style:normal;font-weight:${def.graisses};font-display:swap;src:url(/fonts/${file}) format('woff2-variations'),url(/fonts/${file}) format('woff2');unicode-range:${range}}\n`;
+      }
+      const vpkg = JSON.parse(fs.readFileSync(path.join(vdir, 'package.json'), 'utf8'));
+      lic.push(`- ${family} (variable) — ${vpkg.license || 'OFL-1.1'} — ${vpkg.author?.name || vpkg.author || ''}`.trim());
+      continue;
+    }
+    const [normal = [], italic = []] = def;
     const dir = path.join(pkgDir(s), 'files');
     if (!fs.existsSync(dir)) throw new Error(`Paquet manquant : @fontsource/${s} (npm i -D @fontsource/${s})`);
     for (const [style, weights] of [['normal', normal], ['italic', italic]]) {

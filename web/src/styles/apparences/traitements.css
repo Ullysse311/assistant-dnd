@@ -58,6 +58,12 @@
   --heros-ornement-opacite: 0; /* sans ornement, rien : une apparence qui en pose un donne aussi son opacité */
   --heros-ornement-taille: min(520px, 75%) 260px;
   --heros-ornement-position: right -40px top -24px;
+  /* ombre à motif décalée (hachure…) : un calque sous le bloc, décalé vers le bas et la droite ; none par défaut.
+     Une apparence qui la pose met aussi --heros-debord: visible et --heros-isolation: auto (le calque passe derrière). */
+  --heros-ombre-motif: none;
+  --heros-ombre-decalage: 8px;
+  --heros-debord: hidden;
+  --heros-isolation: isolate;
 
   --section-fond: transparent;
   --section-bord: 0 solid transparent;
@@ -105,7 +111,7 @@
 
 /* ------------------------------------------------------------ 1. héroïque */
 :root :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head) {
-  position: relative; isolation: isolate;
+  position: relative; isolation: var(--heros-isolation);
   background: var(--heros-fond); border: var(--heros-bord); border-radius: var(--heros-rayon); box-shadow: var(--heros-ombre);
 }
 :root :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head) { padding: var(--heros-pad); }
@@ -115,7 +121,13 @@
 }
 /* ornement du héros (matière 2 et 3) : derrière le contenu, jamais sous le texte courant (masque pâle, en haut à droite) */
 :root:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head),
-[data-apparence]:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros) { overflow: hidden; }
+[data-apparence]:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros) { overflow: var(--heros-debord); }
+/* ombre à motif (hachure de la gravure…) : calque décalé sous le bloc */
+:root :is(.bloc-heros, .card.heros, .esp-vitals, .couv, .so-result:not(.so-result-empty), .so-live, .so-turn, .wk-head)::before {
+  content: ""; display: block; position: absolute; z-index: -1; pointer-events: none; width: auto; border-radius: inherit;
+  inset: var(--heros-ombre-decalage) calc(-1 * var(--heros-ombre-decalage)) calc(-1 * var(--heros-ombre-decalage)) var(--heros-ombre-decalage);
+  background: var(--heros-ombre-motif);
+}
 :root:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros, .esp-vitals, .so-live, .so-turn, .wk-head)::after,
 [data-apparence]:is([data-matiere="2"], [data-matiere="3"]) :is(.bloc-heros, .card.heros)::after {
   content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none;
