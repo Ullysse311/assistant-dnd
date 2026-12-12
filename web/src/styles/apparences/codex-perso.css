@@ -61,10 +61,12 @@
 /* pas de petites capitales ni de capitales espacées en texte courant (Codex) */
 [data-apparence="codex"] :is(p, li, td, .muted, .small) { font-variant-caps: normal; }
 /* rubrique : le pied de mouche vermillon avant le titre de section (remplace l'icône, qui reste pour les lecteurs) */
-:root[data-apparence="codex"]:not([data-matiere="0"]) :is(.bloc-section, #view .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty), .wk-article) > .card-h :is(h2, h3)::before {
-  content: "¶"; margin-right: .28em; font-family: var(--police-titre); font-weight: 500; font-size: .92em; line-height: 1; position: relative; top: -.16em; color: var(--marque-texte);
+/* (même portée que le repère de traitements.css, qui fixe sa largeur à --section-repere-l : on la rend au glyphe) */
+:root[data-apparence="codex"]:not([data-matiere="0"]):not([data-ecritures="sobres"]) #view :is(.bloc-section, .card:has(> .card-h):not(.esp-vitals, .so-live, .so-turn, .heros, .inner, .flat, .accessoire, .empty), .wk-article) > .card-h :is(h2, h3)::before {
+  content: "¶"; width: auto; height: auto; background: none; margin-right: -.1em;
+  font-family: var(--police-titre); font-weight: 500; font-size: .95em; line-height: 1; transform: translateY(-.12em); color: var(--marque-texte);
 }
-:root[data-apparence="codex"]:not([data-matiere="0"]) :is(.bloc-section, #view .card:has(> .card-h)) > .card-h :is(h2, h3) > .ic { display: none; }
+:root[data-apparence="codex"]:not([data-matiere="0"]):not([data-ecritures="sobres"]) #view :is(.bloc-section, .card:has(> .card-h)) > .card-h :is(h2, h3) > .ic { display: none; }
 
 /* ------------------------------------------------------------ composants de manuscrit */
 /* onglets : l'onglet ouvert porte un signet en ruban (vermillon, queue fendue) au lieu du soulignement */
