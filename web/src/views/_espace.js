@@ -359,7 +359,8 @@ export function offerLuck(_ctx) {
 /** Affichage d'un jet (résultat en grand, détail, critique). */
 export function rollHtml(ctx, r, { key = 'roll' } = {}) {
   if (!r) return '';
-  return `<div class="roll esp-roll${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="${esc(key)}" aria-live="polite"><span class="roll-n">${esc(r.total)}</span>
+  // 4.0 (apparences-a) : contrat des gestes signature (data-geste, geste-joue, geste-chiffre recréé à chaque jet)
+  return `<div class="roll esp-roll geste-joue${r.crit ? ' crit' : r.fumble ? ' fumble' : ''}" data-key="${esc(key)}" data-geste="${r.crit ? 'critique' : r.fumble ? 'echec' : 'normal'}" aria-live="polite"><span class="roll-n geste-chiffre" data-key="${esc(key)}-${esc(r.id || r.t || r.total)}">${esc(r.total)}</span>
     <span class="roll-d"><b>${esc(r.label || r.expr)}</b>${r.crit ? ' · ' + th('w.des.crit') : r.fumble ? ' · ' + th('w.des.fumble') : ''}<br>${esc(r.expr)} · ${esc(r.detail || '')}${r.local ? ' · ' + th('w.des.local') : ''}</span></div>`;
 }
 

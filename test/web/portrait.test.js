@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   portraitHtml, portraitSvg, cadreDuNiveau, speciesKey, classKey, niveauDe, couleursDe, lookStyle, glisser, touche, TAILLES, CADRES,
+  initialesDe, rangJoueur,
 } from '../../web/src/core/portrait.js';
 import { SILHOUETTES, EMBLEMES } from '../../web/src/core/portrait-dessins.js';
 import { blasonDe, blasonSvg, TYPES_BLASON } from '../../web/src/views/_blason.js';
@@ -12,16 +13,34 @@ import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 
 const tobin = { id: 'c-tobin-0001', ownerId: 'u-julien', name: 'Tobin', species: 'halfling', classes: [{ id: 'rogue', level: 6 }], level: 6 };
 
-test('portrait par défaut : déterministe (même personnage → même SVG, octet pour octet), différent d’un personnage à l’autre', () => {
+test('portrait par défaut (4.0, apparences-a) : généré, initiales et emblème de classe, déterministe, à la couleur du joueur', () => {
   const a = portraitHtml(tobin), b = portraitHtml({ ...tobin });
-  assert.equal(a, b);
-  assert.notEqual(portraitHtml(tobin), portraitHtml({ ...tobin, id: 'c-autre-0002' }), 'un détail (col, fond) varie avec le personnage');
+  assert.equal(a, b, 'même personnage → même portrait, octet pour octet');
   assert.notEqual(portraitHtml(tobin), portraitHtml({ ...tobin, ownerId: 'u-sarah-0042' }), 'la couleur suit le joueur');
-  assert.match(a, /data-espece="halfelin"/);
+  assert.match(a, /class="portrait pt pt-genere pt-m"/, 'garde la classe historique « portrait »');
+  assert.match(a, /data-joueur="[1-8]"/);
   assert.match(a, /data-classe="rogue"/);
-  assert.match(a, /class="portrait pt pt-m"/, 'garde la classe historique « portrait »');
-  assert.ok(!/<img/.test(a), 'pas de photo : dessin');
-  // tout se dessine, chaque espèce et chaque emblème, sans valeur manquante
+  assert.match(a, /<span class="pt-ini" data-n="2">TO<\/span>/, 'un seul mot : deux lettres');
+  assert.match(a, /class="pt-gen-emb"[^>]*data-classe="rogue"/, 'emblème de la classe principale');
+  assert.ok(!/<img|pt-svg|data-espece/.test(a), 'pas de photo ni de silhouette');
+  assert.equal(initialesDe({ name: 'Tobin « Lefty » Sinistrel' }), 'TL');
+  assert.equal(initialesDe({ name: 'Mass Baf’' }), 'MB');
+  assert.equal(initialesDe({ sheet: { name: 'Aldwyn' } }), 'AL');
+  assert.equal(initialesDe({}), '');
+  // rang de couleur : 1 à 8, celui du jeton du joueur ; la couleur reçue de l'écran de table donne le même
+  for (const u of ['u-julien', 'u-sarah-0042', 'x', '']) assert.ok(rangJoueur({ ownerId: u, id: 'c' }) >= 1 && rangJoueur({ ownerId: u, id: 'c' }) <= 8, u);
+  assert.equal(rangJoueur({ couleur: couleurJoueur('u-julien') }), rangJoueur({ ownerId: 'u-julien' }));
+  // écran de table : nom, classes et couleur projetés par le serveur → même portrait
+  const tv = portraitHtml({ name: 'Tobin', classes: tobin.classes, level: 6, couleur: couleurJoueur('u-julien'), graine: graineDe(tobin.id) });
+  assert.equal(tv, a);
+  // sans nom partagé : l'emblème seul, en grand ; rien d'inventé
+  const anon = portraitHtml({ id: 'c9', ownerId: 'u2', classes: [{ id: 'wizard', level: 1 }] });
+  assert.match(anon, /pt-gen-seul/); assert.ok(!/pt-ini/.test(anon));
+  // les noms sont des données : échappés
+  assert.ok(!/<script/.test(portraitHtml({ name: '<script>x', ownerId: 'u1' })));
+  // le dessin 3.1 reste servi sur demande (jetons de carte) : chaque espèce et chaque emblème, sans valeur manquante
+  assert.match(portraitHtml(tobin, { dessin: true }), /data-espece="halfelin"/);
+  assert.notEqual(portraitHtml(tobin, { dessin: true }), portraitHtml({ ...tobin, id: 'c-autre-0002' }, { dessin: true }), 'un détail (col, fond) varie avec le personnage');
   for (const espece of Object.keys(SILHOUETTES)) {
     for (const classe of [null, ...Object.keys(EMBLEMES)]) {
       const svg = portraitSvg({ espece, classe, couleur: 'u1', graine: 'x' });
@@ -29,9 +48,6 @@ test('portrait par défaut : déterministe (même personnage → même SVG, octe
       assert.match(svg, /^<svg class="pt-svg" viewBox="0 0 64 64"/);
     }
   }
-  // écran de table : graine et couleur calculées par le serveur → même dessin
-  const tv = portraitHtml({ species: 'halfling', classes: tobin.classes, level: 6, couleur: couleurJoueur('u-julien'), graine: graineDe(tobin.id) });
-  assert.equal(tv, a);
 });
 
 test('espèces, classes et niveau lus du personnage (toutes versions de règles)', () => {
@@ -48,10 +64,11 @@ test('espèces, classes et niveau lus du personnage (toutes versions de règles)
   assert.equal(niveauDe({ classes: [{ id: 'a', level: 3 }, { id: 'b', level: 2 }] }), 5);
   assert.equal(niveauDe({ sheet: { level: 7 } }), 7);
   assert.equal(niveauDe({ name: 'X' }), null);
-  // partage « nom seul » : silhouette encapuchonnée, sans emblème ni cadre
+  // partage « nom seul » : initiales, sans emblème ni cadre (dessin 3.1 : silhouette encapuchonnée)
   const nom = portraitHtml({ id: 'c1', ownerId: 'u2', name: 'Mass Baf' });
-  assert.match(nom, /data-espece="capuchon"/);
+  assert.match(nom, />MB</);
   assert.ok(!/data-classe=|data-cadre=/.test(nom));
+  assert.match(portraitHtml({ id: 'c1', ownerId: 'u2', name: 'Mass Baf' }, { dessin: true }), /data-espece="capuchon"/);
   // couleurs : celles du joueur, un fond clair et une encre sombre
   const c = couleursDe('u-julien');
   assert.match(c.base, /^#[0-9a-f]{6}$/);

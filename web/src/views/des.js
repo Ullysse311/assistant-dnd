@@ -71,6 +71,9 @@ async function viewRoll(ctx, expr, label) {
   return r;
 }
 
+/** Geste signature d'un jet (contrat commun des apparences) : critique, echec ou normal. */
+export const gesteDe = (mk) => (mk?.crit ? 'critique' : mk?.fumble ? 'echec' : 'normal');
+
 function resultHtml(ctx, r, info) {
   const { th, esc, icon } = ctx;
   if (!r) return `<div class="so-result so-result-empty" data-key="res"><span class="muted">${th('soiree.dice.ready')}</span></div>`;
@@ -85,8 +88,10 @@ function resultHtml(ctx, r, info) {
   const mk = rollMarks(r);
   const mark = mk.crit ? ` <span class="pill ok">${th('w.des.crit')}</span>` : mk.fumble ? ` <span class="pill bad">${th('w.des.fumble')}</span>`
     : mk.nat20 ? ` <span class="pill">${th('dz.nat20')}</span>` : mk.nat1 ? ` <span class="pill">${th('dz.nat1')}</span>` : '';
-  return `<div class="so-result${mk.crit ? ' crit' : mk.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}${wait ? ' dz-await' : ''}" data-key="res"${r.d3 ? ` data-d3="${wait ? 'roule' : 'pose'}"` : ''}>
-    ${dz}<span class="so-total num" data-key="tot-${esc(r.id || r.t || '')}">${esc(r.total)}</span>
+  // 4.0 (apparences-a) : contrat des gestes signature (styles/apparences/traitements.css) : data-geste, geste-joue une
+  // fois les dés posés, geste-chiffre recréé à chaque jet (son animation ne se joue qu'une fois)
+  return `<div class="so-result${mk.crit ? ' crit' : mk.fumble ? ' fumble' : ''}${dz ? ' so-hasdz' : ''}${wait ? ' dz-await' : ' geste-joue'}" data-key="res" data-geste="${gesteDe(mk)}"${r.d3 ? ` data-d3="${wait ? 'roule' : 'pose'}"` : ''}>
+    ${dz}<span class="so-total num geste-chiffre" data-key="tot-${esc(r.id || r.t || '')}">${esc(r.total)}</span>
     <div class="so-rdet"><b>${esc(r.label || r.expr)}</b>${r.label ? ` <span class="muted">${esc(r.expr)}</span>` : ''}${r.adv ? ` <span class="pill ok">${th('soiree.dice.adv')}</span>` : ''}${r.dis ? ` <span class="pill warn">${th('soiree.dice.dis')}</span>` : ''}
       <br><span class="muted">${esc(r.detail || '')}</span>${mark}
       ${notes.length ? `<br><span class="small">${esc(notes.join(' · '))}</span>` : ''}

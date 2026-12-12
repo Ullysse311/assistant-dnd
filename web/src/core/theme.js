@@ -7,7 +7,7 @@
    characters.theme) ; chacun se traduit en (apparence, mode, accent, emblème) sans rien réécrire en base. La classe
    theme-<ancien id> reste posée sur <html> (repère des écrans qui la lisent encore : lumière, fond vivant). */
 import { chargerApparence, apparencePrete } from './paquets.js';
-import { resoudre, APPARENCE_DEFAUT, depuisAncienTheme } from '../../../shared/apparences.js';
+import { resoudre, APPARENCE_DEFAUT, depuisAncienTheme, apparencesActives } from '../../../shared/apparences.js';
 
 /** Les 21 anciens thèmes (identifiants gardés : préférences et personnages). motif : emblème (icons.js) ; dark : sombre. */
 export const THEMES = [
@@ -80,11 +80,42 @@ function chargerPolices(id) {
   l.rel = 'stylesheet'; l.href = `/fonts/fonts-${id}.css`;
   document.head.appendChild(l);
 }
+/** Réglages → Apparence (4.0, apparences-a) : charge les feuilles et les polices de chaque apparence active, pour que les
+ *  vignettes de choix montrent leurs vraies couleurs et l'aperçu sa vraie typographie avant même qu'on choisisse. */
+export function prechargerApparences() {
+  if (typeof document === 'undefined') return;
+  for (const a of apparencesActives()) { if (!apparencePrete(a.id)) chargerApparence(a.id); chargerPolices(a.id); }
+}
 /** Pose une apparence sur un élément (la page, ou un aperçu) : attributs data-*. */
 export function poserLook(el, l) {
   el.dataset.apparence = l.apparence; el.dataset.mode = l.mode; el.dataset.accent = l.accent;
   el.dataset.matiere = String(l.matiere); el.dataset.densite = l.densite; el.dataset.contraste = l.contraste;
   if (l.ecritures === false) el.dataset.ecritures = 'sobres'; else delete el.dataset.ecritures;
+}
+
+/* 4.0 (apparences-a) : motifs SVG communs, posés une fois dans la page (définitions invisibles) pour les apparences qui
+   remplissent un dessin d'un motif (styles/apparences/traitements.css § motifs) : fill: url(#gdg-hachure) (hachure à 45°,
+   au trait de --texte), url(#gdg-hachure-croisee). Les couleurs suivent les jetons (style, pas d'attribut en dur). */
+/** Motifs SVG de hachure (Taille-douce) : remplissent pictogrammes et horloges par `fill: url(#gdg-hachure)`. Dessinés en
+ *  `objectBoundingBox`, peints par les jetons (`--surface`, `--texte`) ; posés une fois en tête de page, construits par le
+ *  DOM (aucun HTML inséré). [id, [[largeur, hauteur, jeton], …]] par motif. */
+export const MOTIFS = [
+  ['gdg-hachure', [['.11', '.11', '--surface'], ['.035', '.11', '--texte']]],
+  ['gdg-hachure-croisee', [['.11', '.11', '--surface'], ['.03', '.11', '--texte'], ['.11', '.03', '--texte']]],
+];
+function poserMotifs() {
+  if (typeof document === 'undefined' || !document.body || document.getElementById('gdg-motifs')) return;
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (nom, attrs) => { const e = document.createElementNS(NS, nom); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const svg = el('svg', { id: 'gdg-motifs', width: '0', height: '0', 'aria-hidden': 'true', focusable: 'false', class: 'gdg-motifs' });
+  const defs = el('defs', {});
+  for (const [id, rects] of MOTIFS) {
+    const pat = el('pattern', { id, patternUnits: 'objectBoundingBox', patternContentUnits: 'objectBoundingBox', width: '.11', height: '.11', patternTransform: 'rotate(45)' });
+    for (const [w, h, jeton] of rects) { const r = el('rect', { width: w, height: h }); r.style.setProperty('fill', `var(${jeton})`); pat.appendChild(r); }
+    defs.appendChild(pat);
+  }
+  svg.appendChild(defs);
+  document.body.prepend(svg);
 }
 
 /** Applique l'apparence (préférences + personnage, ou ancien id exact). Renvoie l'ancien id de thème retenu. */
@@ -102,6 +133,7 @@ export function apply(prefsOrId, character = null) {
     if (l.apparence !== APPARENCE_DEFAUT) return current || id;
   }
   chargerPolices(l.apparence);
+  poserMotifs();
   if (typeof window !== 'undefined') window.__gdgTheme = id;
   const root = document.documentElement;
   for (const c of Array.from(root.classList)) if (c.startsWith('theme-')) root.classList.remove(c);

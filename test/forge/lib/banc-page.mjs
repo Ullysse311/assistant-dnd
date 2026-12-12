@@ -202,7 +202,11 @@ export function inventaireStyle(sels = RACINES) {
   const add = (prop, v) => { if (v === '' || v == null) return; const p = P[prop] || (P[prop] = {}); p[v] = (p[v] || 0) + 1; };
   // aperçus d'un autre thème (Atelier, choix du thème, fiche aux couleurs d'un personnage : élément « theme-x » dans la
   // page) : leurs valeurs viennent des jetons de cet autre thème, pas de ceux de la page ; comptés à part
-  const autreTheme = (el) => { const t = el.closest('[class*="theme-"]'); return !!t && t !== document.documentElement && t !== document.body; };
+  // 4.0 (apparences-a) : aussi les aperçus posés par attributs (vignettes et aperçu de Réglages → Apparence : un élément
+  // [data-apparence] dont l'apparence ou le mode n'est pas celui de la page)
+  const racine = document.documentElement.dataset;
+  const autreApparence = (el) => { const a = el.closest('[data-apparence]'); return !!a && a !== document.documentElement && (a.dataset.apparence !== racine.apparence || (a.dataset.mode || racine.mode) !== racine.mode); };
+  const autreTheme = (el) => { const t = el.closest('[class*="theme-"]'); return (!!t && t !== document.documentElement && t !== document.body) || autreApparence(el); };
   const tous = elementsVisibles(sels);
   const els = tous.filter(([el]) => !autreTheme(el));
   const cotes = ['Top', 'Right', 'Bottom', 'Left'];

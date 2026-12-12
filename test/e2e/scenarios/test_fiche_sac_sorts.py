@@ -642,7 +642,8 @@ def t_tv_blason(b):
         dump = json.dumps(st['combat'])
         assert tobin['id'] not in dump and tobin['ownerId'] not in dump, dump[:400]
         ctx_tv, tv = new_page(b, w=1366, h=768, real=True, lang='fr', hash='#/tv/' + tok['token'])
-        tv.wait_for_selector('.tv-order .tv-k-pc .pt svg', timeout=12000)
+        # 4.0 (apparences-a) : sans image, le portrait est généré (initiales et emblème de classe) au lieu de la silhouette
+        tv.wait_for_selector('.tv-order .tv-k-pc .pt :is(svg, .pt-ini)', timeout=12000)
         tv.wait_for_timeout(1500)
         bb = tv.locator('.tv-order .tv-k-pc .pt').first.bounding_box()
         assert bb and bb['width'] >= 24 and abs(bb['width'] - bb['height']) < 2, bb  # lisible à 3 m, rond

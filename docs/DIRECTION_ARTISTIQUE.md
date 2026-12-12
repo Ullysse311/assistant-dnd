@@ -54,9 +54,54 @@ Accents (couleur des actions) : Glace, Lac d'altitude, Alpage, Gentiane, Lichen,
 
 **Matière** (`data-matiere`) : 0 aucune ; 1 le balisage (repère rouge-blanc-rouge avant les titres d'écran, séparateurs) ; 2 (par défaut) le filigrane des courbes de niveau dans les blocs héros ; 3 aussi derrière le titre de chaque écran. Le filigrane est un masque coloré par les jetons ; il reste pâle et ne baisse jamais le contraste du texte.
 
-**Gestes signature.** Critique : la balise du résultat s'allume (anneau de la marque). Échec : un petit éboulis tombe sous le résultat. Horloges : segments remplis de la couleur de la marque. Tous coupés avec les animations réduites.
+**Blocs** (4.0, apparences-a). Héroïque : une **plaque de glacier** (teinte de l'action sur le fond, sans bord, liseré bas) au filigrane de courbes ; section : un titre de **signalétique de refuge** posé sur un filet, avec un segment de balisage rouge de 40 px, sans boîte ; accessoire : une **ligne de tableau** de topoguide (filet bas). Caractéristiques en une bande séparée par des filets ; PV et résultat des dés en chiffres d'altitude (Pathway Extreme, 40 à 64 px) ; barre de PV graduée ; portrait généré en **plaquette** (rayon de 4 px, cadre d'encre, courbes).
+
+**Gestes signature.** Critique : la balise du résultat s'allume (anneau de la marque, chiffre rouge). Échec : un petit éboulis tombe sous le chiffre. Horloges : segments remplis de la couleur de la marque, filet épaissi quand l'horloge est pleine. Initiative : le combattant actif porte des bandes de balisage. Tous coupés avec les animations réduites.
 
 **Cartes générées.** À l'accueil des campagnes, chaque campagne a une grande carte illustrée par des courbes de niveau dans sa propre teinte (la place de la carte dans la liste) ; l'emblème est posé dans un carré de symbole.
+
+## 3 bis. Mécanismes communs (4.0, apparences-a)
+
+Ce que chaque apparence habille à sa façon, sans toucher au balisage des écrans (`styles/apparences/traitements.css`, en fin de `app.css` ; contrat détaillé dans l'en-tête du fichier).
+
+- **Trois traitements de bloc**, chacun réglé par ses variables : **héroïque** (`--heros-*` : fond, bord, rayon, ombre, ornement en masque, ombre à motif décalée ; un par écran : `.bloc-heros`, `.card.heros`, PV de la fiche, couverture de l'accueil, résultat des dés, session en direct, tour de combat, tête d'une page du wiki) ; **section** (`--section-*` : un titre sur un filet, sans boîte ; toute `.card` titrée d'un écran, `.bloc-section`, l'article du wiki) ; **accessoire** (`--accessoire-*` : encarts, `.kv`, `.card.inner`, `.card.flat`). Les écrans les reçoivent sans classe nouvelle ; `.bloc-heros`, `.bloc-section`, `.bloc-accessoire` servent aux écrans neufs.
+- **Héros** : `--t-heros` (40 à 64 px) pour les PV et le chiffre d'un jet de la fiche, `--t-heros-xl` (48 à 72 px) pour le résultat de l'écran des dés, `--t-titre-page` (haut de l'échelle) pour le titre de chaque écran, dans la police de titre (`--heros-chiffre-police`). L'état des PV écrit en mot (« Indemne », « Blessé ») quand aucun état ne s'affiche. Caractéristiques en une **bande** de six colonnes (`--bande-sep`).
+- **Portrait généré** (`core/portrait.js`, `portraitGenere`) : un personnage sans image montre ses initiales et l'emblème de sa classe dans le cadre de l'apparence (`--portrait-*`), teinté de sa couleur de joueur (`data-joueur` 1 à 8). La silhouette dessinée (3.1) reste possible (`{ dessin: true }`).
+- **Gestes signature** : le résultat porte `data-geste="critique|echec|normal"` et la classe `geste-joue` une seule fois, à l'arrivée du jet (jamais au rendu suivant) ; le chiffre porte `.geste-chiffre` ; la couleur du chiffre d'un critique se règle par `--geste-critique-couleur` (la marque par défaut). Les horloges exposent `data-paliers`, `data-rempli`, `data-plein`, et chaque segment `data-i`. Le combattant actif porte `aria-current="true"`. Toute animation de geste est coupée par `prefers-reduced-motion` et par les animations réduites ou nulles.
+- **Matière 2** (filigrane) est le réglage d'un nouveau compte.
+
+## 3 ter. Taille-douce
+
+**Idée.** Un traité gravé sur cuivre. **Papier** le jour (blanc à peine gris, encre noire), **épreuve inversée** la nuit (papier noir, encre claire). La hachure est la seule matière ; un seul rouge, pour l'urgence et le critique. **L'audace** : l'ombre hachurée décalée sous le bloc héroïque.
+
+| Rôle | Jour | Nuit |
+|---|---|---|
+| Fond | `#f6f6f1` | `#161412` |
+| Surface | `#fdfdfa` | `#201d1a` |
+| Texte | `#151515` | `#eae6dd` |
+| Action (Encre) | `#1d1d1b` | `#e6e1d6` |
+| Marque (rouge) | `#a3161f` | `#d8323c` (texte `#ffa3a3`) |
+
+Accents : Encre, Bleu de Prusse, Vert-de-gris, Sépia, Violet d'évêque, Bistre.
+
+**Typographie.** Titres en **Commissioner** variable aux réglages évasés (`FLAR`, `VOLM` : capitales lapidaires), texte et chiffres en **Spectral** (400, 600, 700). **Formes.** Angles vifs ; traits de 1,5 et 2 px (`--trait`, `--trait-fort`), jamais un filet fin seul. **Blocs** : héroïque = cadre gravé gras-maigre (2 px puis 1 px dedans) et ombre hachurée décalée de 7 px ; section = titre gravé sur un filet gras-maigre ; accessoire = petit cadre au trait. **Pictogrammes** remplis de hachures (motifs SVG `#gdg-hachure`, `#gdg-hachure-croisee`, posés par `core/theme.js`). **Portrait** : médaillon gravé, double filet, fond hachuré. **Gestes** : critique = le chiffre s'imprime en rouge avec un foulage ; échec = épreuve doublée ; horloge = secteurs hachurés, hachure croisée quand elle est pleine ; initiative = une **manicule** montre le combattant actif. Matière 0 : plus d'ombre hachurée.
+
+## 3 quater. Codex
+
+**Idée.** Un manuscrit de travail. **Vélin gratté** le jour (gris froid, jamais crème), **scriptorium à la chandelle** la nuit (brun profond, une lueur chaude en haut à gauche). La structure parle par les **rubriques**, pas par des boîtes. **L'audace** : l'or est réservé à une seule chose, la **lettrine** (portrait généré, première lettre d'une entrée longue, chiffre d'un critique), jamais du texte.
+
+| Rôle | Jour | Nuit |
+|---|---|---|
+| Fond | `#eceae2` | `#1b1510` |
+| Surface | `#f6f5f0` | `#251e17` |
+| Texte | `#231c17` | `#f0e6d2` |
+| Action (Lapis) | `#24479a` | `#a9bcf6` |
+| Marque (vermillon) | `#b0261c` | `#c23b28` (texte `#ff9d8a`) |
+| Or (lettrine) | `#a87f22` | `#d8b45c` |
+
+Accents : Lapis, Vert-de-gris, Pourpre, Sinople, Azurite, Bistre.
+
+**Typographie.** Titres et rubriques en **Texturina** (une textura dessinée pour l'écran ; jamais en texte courant), texte en **Alegreya** (chiffres alignés pour les comptes). Pas de petites capitales en texte courant. **Blocs** : héroïque = folio à double filet (vermillon au bord, encre dedans) ; section = **rubrique** vermillon précédée d'un pied de mouche (¶) sur une réglure ; accessoire = cartouche au trait. L'onglet ouvert porte un **signet en ruban** ; à l'ordinateur, le panneau d'une page du wiki devient une **glose en marge** (italique, filet vermillon). La lettrine n'orne que les entrées longues (trois paragraphes et plus). **Gestes** : critique = le chiffre se dore ; échec = une tache d'encre s'étale ; horloge = secteurs vermillon ; initiative = un signet devant le combattant actif.
 
 ## 4. Composants
 
@@ -75,7 +120,7 @@ Accents (couleur des actions) : Glace, Lac d'altitude, Alpage, Gentiane, Lichen,
 - **Téléphone** : un en-tête de 48 px qui se replie au défilement ; le personnage (PV, CA, inspiration) fondu dans l'en-tête des écrans de jeu ; un sondage ouvert devient une pastille de l'en-tête qui ouvre une feuille ; rangées d'onglets avec un fondu au bord qui dit qu'on peut faire défiler.
 - **Ordinateur** : une seule barre de contexte (le personnage à droite de l'en-tête) ; largeur utile de 1240 px, 1560 px à partir de 1600 px d'écran ; une colonne vide ne reste jamais (Mes sorts sans sorts passe en une colonne).
 - **Accueil des campagnes** : le titre à gauche, de grandes cartes illustrées.
-- **Retirés en 4.0** : le décor derrière les titres (tableaux), le papier réglé, les doubles filets, le sceau sur les titres, le menu des réglages en boutons-pilules (une simple liste).
+- **Retirés en 4.0** : le décor derrière les titres (tableaux), le papier réglé, les doubles filets (sauf comme dessin d'une apparence : cadre gravé de Taille-douce, folio de Codex), le sceau sur les titres, le menu des réglages en boutons-pilules (une simple liste).
 
 ## 6. Ce qu'on s'interdit
 
@@ -83,9 +128,9 @@ Crème + serif + terre cuite ; quasi-noir + un seul accent acide ; filets de jou
 
 ## 7. Ajouter une apparence
 
-1. Son entrée dans `shared/apparences.js` (graines de jour et de nuit, 6 accents, polices, `etat: 'active'`) ; tant qu'elle est « à venir » (`enseigne`, `carnet`, `taille-douce`, `codex`), elle n'est jamais proposée.
+1. Son entrée dans `shared/apparences.js` (graines de jour et de nuit, 6 accents, polices, `etat: 'active'`) ; tant qu'elle est « à venir » (`etat: 'a-venir'`), elle n'est jamais proposée. Seule l'apparence par défaut pose aussi ses couleurs de jour sur `:where(:root)`.
 2. Son fichier de jetons `styles/apparences/<id>.css` (rayons, ombres, polices, courbes, marques `/* <couleurs générées> */`), puis `node scripts/apparences.mjs` ; `npm test` échoue si un couple ne passe pas ou si le bloc n'est pas à jour.
-3. Sa feuille de personnalité `styles/apparences/<id>-perso.css` (matière, dessins, gestes), chargée avec l'apparence.
+3. Sa feuille de personnalité `styles/apparences/<id>-perso.css` (matière, dessins, gestes), chargée avec l'apparence : elle règle les variables des trois traitements de bloc et du portrait généré, et habille les gestes signature selon leur contrat (§ 3 bis).
 4. Ses polices dans `scripts/fonts.mjs` (`POLICES`) et son encre de carte (`shared/encres.js`, chantier des cartes).
 
 Les anciens thèmes (3.x) restent acceptés partout (préférences, personnages) : `depuisAncienTheme()` les traduit en (apparence, mode, accent, emblème), et la classe `theme-<id>` reste posée sur `<html>`.

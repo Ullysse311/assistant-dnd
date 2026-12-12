@@ -1,0 +1,239 @@
+/* Apparence « Codex » (Illuminated Codex) : jetons (4.0, chantier apparences-a). Jour « vélin gratté » (gris froid, jamais
+   le crème du piège n° 1), nuit « scriptorium à la chandelle ». Fiche : design/recherche/apparences-candidates.md § 4 ;
+   charte : docs/DIRECTION_ARTISTIQUE.md § 5. Ici : polices, formes, élévation, mouvement, l'or (réservé à la lettrine),
+   puis les couleurs par rôles (bloc écrit par scripts/apparences.mjs). Personnalité : codex-perso.css. */
+[data-apparence="codex"] {
+  /* textura dessinée pour l'écran aux titres et rubriques (jamais en texte courant), Alegreya pour lire et compter */
+  --police-titre: "Texturina", "Alegreya", Georgia, serif;
+  --police-texte: "Alegreya", Georgia, "Times New Roman", serif;
+  --police-chiffres: "Alegreya", Georgia, serif;
+  --titre-graisse: 600; --titre-approche-app: 0;
+  --ht-texte: 1.55;
+  /* formes : folios à angles vifs */
+  --r-1: 1px; --r-2: 2px; --r-3: 2px; --r-plein: 999px; --r-pilule: 2px; --r-feuille: 2px;
+  /* l'or : une seule chose, la lettrine (portrait généré, première lettre des longues entrées, critique) ; jamais du texte */
+  --or-enluminure: #a87f22;
+  --or-reflet: #d9b860;
+  /* l'encre d'une tache (geste d'échec) : l'encre du texte, diluée ; la nuit, plus noire que le vélin */
+  --tache-encre: #231c173d;
+  /* élévation : aucune ombre pour les folios (la hiérarchie vient des rubriques) ; un feuillet inséré pour les menus */
+  --elev-0: 0 0 #0000;
+  --elev-1: 0 0 #0000;
+  --elev-2: 0 0 0 1px var(--bord-2), 0 14px 28px -14px oklch(.25 .03 60 / .3);
+  --elev-3: 0 0 0 1px var(--bord-2), 0 24px 48px -16px oklch(.25 .03 60 / .4);
+  /* mouvement : lent et calme (l'encre se pose) */
+  --courbe: cubic-bezier(.4, 0, .2, 1); --courbe-sortie: cubic-bezier(.25, .6, .3, 1);
+}
+/* scriptorium : la chandelle ; l'or plus clair sur le vélin sombre, les feuillets gardent une lueur chaude au bord */
+[data-apparence="codex"][data-mode="nuit"] {
+  --or-enluminure: #d8b45c;
+  --or-reflet: #f0d38a;
+  --tache-encre: #000000a6;
+  --elev-2: 0 0 0 1px var(--bord-2), 0 16px 32px -12px oklch(0 0 0 / .65);
+  --elev-3: 0 0 0 1px var(--bord-2), 0 28px 56px -12px oklch(0 0 0 / .75);
+}
+
+/* <couleurs générées> */
+[data-apparence="codex"] {
+  --fond: #eceae2;
+  --fond-2: #f8f4ef;
+  --surface: #f6f5f0;
+  --surface-2: #f0ece7;
+  --surface-3: #e7e3de;
+  --surface-4: #ddd9d5;
+  --bord: #d1cdc8;
+  --bord-2: #bebab5;
+  --bord-fort: #898681;
+  --texte: #231c17;
+  --texte-2: #544940;
+  --texte-3: #6f645a;
+  --action: #24479a;
+  --action-survol: #153587;
+  --action-doux: #e4edff;
+  --action-doux-2: #d7e4ff;
+  --action-bord: #9fbaf2;
+  --action-texte: #24479a;
+  --sur-action: #ffffff;
+  --marque: #b0261c;
+  --marque-plein: #b0261c;
+  --marque-texte: #b0261c;
+  --sur-marque: #ffffff;
+  --danger-doux: #ffe6e2;
+  --danger: #9e1b12;
+  --danger-plein: #9e1b12;
+  --sur-danger: #ffffff;
+  --succes-doux: #e3f0ec;
+  --succes: #2c6f61;
+  --succes-plein: #2c6f61;
+  --sur-succes: #ffffff;
+  --avert-doux: #f6ebd9;
+  --avert: #865d00;
+  --avert-plein: #9c6d00;
+  --sur-avert: #ffffff;
+  --info-doux: #e4edff;
+  --info: #24479a;
+  --info-plein: #24479a;
+  --sur-info: #ffffff;
+  --magie-doux: #f1e8fb;
+  --magie: #6a3d8f;
+  --magie-plein: #6a3d8f;
+  --sur-magie: #ffffff;
+  --pv: #2c6f61;
+  --pv-piste: #e7e3de;
+  --joueur-1: #b14f45;
+  --joueur-2: #a55d00;
+  --joueur-3: #817200;
+  --joueur-4: #2f8543;
+  --joueur-5: #008380;
+  --joueur-6: #007bad;
+  --joueur-7: #6765bb;
+  --joueur-8: #995398;
+  --focus: #24479a;
+}
+[data-apparence="codex"]:not([data-mode="nuit"])[data-accent="vert-de-gris"] {
+  --action: #2c6f61;
+  --action-survol: #175e50;
+  --action-doux: #e3f0ec;
+  --action-doux-2: #d7e9e4;
+  --action-bord: #9ec4ba;
+  --action-texte: #2c6f61;
+  --focus: #2c6f61;
+}
+[data-apparence="codex"]:not([data-mode="nuit"])[data-accent="pourpre"] {
+  --action: #6b2d5c;
+  --action-survol: #591c4b;
+  --action-doux: #f7e7f2;
+  --action-doux-2: #f2ddeb;
+  --action-bord: #d7abc9;
+  --action-texte: #6b2d5c;
+  --focus: #6b2d5c;
+}
+[data-apparence="codex"]:not([data-mode="nuit"])[data-accent="sinople"] {
+  --action: #3d6b2a;
+  --action-survol: #2c5a18;
+  --action-doux: #e6f0e2;
+  --action-doux-2: #dbe9d6;
+  --action-bord: #a7c59c;
+  --action-texte: #3d6b2a;
+  --focus: #3d6b2a;
+}
+[data-apparence="codex"]:not([data-mode="nuit"])[data-accent="azurite"] {
+  --action: #1f5f8b;
+  --action-survol: #064e79;
+  --action-doux: #e2eef9;
+  --action-doux-2: #d5e7f5;
+  --action-bord: #9bc0dd;
+  --action-texte: #1f5f8b;
+  --focus: #1f5f8b;
+}
+[data-apparence="codex"]:not([data-mode="nuit"])[data-accent="bistre"] {
+  --action: #6a4b25;
+  --action-survol: #593b14;
+  --action-doux: #f3ebe3;
+  --action-doux-2: #ece2d7;
+  --action-bord: #ccb79f;
+  --action-texte: #6a4b25;
+  --focus: #6a4b25;
+}
+[data-apparence="codex"][data-mode="nuit"] {
+  --fond: #1b1510;
+  --fond-2: #1e1811;
+  --surface: #251e17;
+  --surface-2: #2b251d;
+  --surface-3: #342e26;
+  --surface-4: #3d372e;
+  --bord: #49433a;
+  --bord-2: #5b544b;
+  --bord-fort: #a29a90;
+  --texte: #f0e6d2;
+  --texte-2: #e2d3b9;
+  --texte-3: #c8b99f;
+  --action: #a9bcf6;
+  --action-survol: #c0d0ff;
+  --action-doux: #23262f;
+  --action-doux-2: #2a2f3b;
+  --action-bord: #4a5472;
+  --action-texte: #c5d3ff;
+  --sur-action: #1b1510;
+  --marque: #f96e58;
+  --marque-plein: #c23b28;
+  --marque-texte: #ffb2a3;
+  --sur-marque: #ffffff;
+  --danger-doux: #33211f;
+  --danger: #ffa295;
+  --danger-plein: #ff9283;
+  --sur-danger: #1b1510;
+  --succes-doux: #1f2926;
+  --succes: #8fcfbd;
+  --succes-plein: #8fcfbd;
+  --sur-succes: #1b1510;
+  --avert-doux: #2c2619;
+  --avert: #e4bd62;
+  --avert-plein: #e4bd62;
+  --sur-avert: #1b1510;
+  --info-doux: #23262f;
+  --info: #a9bcf6;
+  --info-plein: #a9bcf6;
+  --sur-info: #1b1510;
+  --magie-doux: #29242e;
+  --magie: #d0b0ee;
+  --magie-plein: #d0b0ee;
+  --sur-magie: #1b1510;
+  --pv: #8fcfbd;
+  --pv-piste: #342e26;
+  --joueur-1: #f2897c;
+  --joueur-2: #e5974c;
+  --joueur-3: #beac3d;
+  --joueur-4: #6dc17b;
+  --joueur-5: #00c4bf;
+  --joueur-6: #49b7f1;
+  --joueur-7: #9ea0fa;
+  --joueur-8: #d78cd4;
+  --focus: #a9bcf6;
+}
+[data-apparence="codex"][data-mode="nuit"][data-accent="vert-de-gris"] {
+  --action: #8fcfbd;
+  --action-survol: #a2e3d0;
+  --action-doux: #1f2926;
+  --action-doux-2: #25322e;
+  --action-bord: #3c5d54;
+  --action-texte: #a0e1cf;
+  --focus: #8fcfbd;
+}
+[data-apparence="codex"][data-mode="nuit"][data-accent="pourpre"] {
+  --action: #e2a6d4;
+  --action-survol: #f6b9e8;
+  --action-doux: #2c232a;
+  --action-doux-2: #382a34;
+  --action-bord: #694a62;
+  --action-texte: #ffc1f0;
+  --focus: #e2a6d4;
+}
+[data-apparence="codex"][data-mode="nuit"][data-accent="sinople"] {
+  --action: #a8d38c;
+  --action-survol: #bbe79f;
+  --action-doux: #22291e;
+  --action-doux-2: #293223;
+  --action-bord: #475d38;
+  --action-texte: #b5e099;
+  --focus: #a8d38c;
+}
+[data-apparence="codex"][data-mode="nuit"][data-accent="azurite"] {
+  --action: #8cc6ee;
+  --action-survol: #a3d9ff;
+  --action-doux: #1f282e;
+  --action-doux-2: #24313a;
+  --action-bord: #3b596e;
+  --action-texte: #a6daff;
+  --focus: #8cc6ee;
+}
+[data-apparence="codex"][data-mode="nuit"][data-accent="bistre"] {
+  --action: #e0b986;
+  --action-survol: #f4cc99;
+  --action-doux: #2b251e;
+  --action-doux-2: #362d23;
+  --action-bord: #665137;
+  --action-texte: #f6ce9a;
+  --focus: #e0b986;
+}
+/* </couleurs générées> */

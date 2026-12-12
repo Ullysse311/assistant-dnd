@@ -58,13 +58,15 @@ test('échelles : 12 marches, la graine à la 9e, de la plus claire à la plus f
 
 test('registre : Topo active par défaut ; les apparences « à venir » existent mais ne sont jamais proposées', () => {
   assert.equal(APPARENCE_DEFAUT, 'topo');
-  assert.deepEqual(apparencesActives().map((a) => a.id), ['topo']);
-  for (const id of ['enseigne', 'carnet', 'taille-douce', 'codex']) {
-    const a = APPARENCES.find((x) => x.id === id);
-    assert.ok(a, id);
+  // 4.0 (apparences-a) : Taille-douce et Codex rejoignent Topo ; Topo reste la première proposée
+  const actives = apparencesActives().map((a) => a.id);
+  assert.equal(actives[0], 'topo');
+  for (const id of ['topo', 'taille-douce', 'codex']) assert.ok(actives.includes(id), `${id} active`);
+  for (const id of ['enseigne', 'carnet', 'taille-douce', 'codex']) assert.ok(APPARENCES.find((x) => x.id === id), id);
+  for (const a of APPARENCES.filter((x) => x.etat !== 'active')) {
     assert.equal(a.etat, 'a-venir');
-    assert.equal(estActive(id), false);
-    assert.equal(apparence(id).id, 'topo', `${id} retombe sur Topo`);
+    assert.equal(estActive(a.id), false);
+    assert.equal(apparence(a.id).id, 'topo', `${a.id} retombe sur Topo`);
   }
   for (const a of apparencesActives()) {
     assert.equal(accentsDe(a.id).length, 6, `${a.id} : 6 accents`);
@@ -125,8 +127,13 @@ test('anciens thèmes : les 21 identifiants se traduisent sans perte (apparence,
 test('préférences « Apparence » : forme fixe, valeurs inconnues écartées, ancien thème relu', () => {
   const d = nettoyerLook(null);
   assert.deepEqual(d, { jour: 'topo', nuit: 'topo', mode: 'systeme', accent: 'glace', matiere: 2, densite: 'normale', contraste: 'normal', ecritures: true, heures: [20, 7] });
-  const x = nettoyerLook({ jour: 'codex', mode: 'midi', accent: 'fuchsia', matiere: 9, densite: 'aeree', contraste: 'fort', ecritures: false, heures: [22, 6], pirate: '<script>' });
-  assert.equal(x.jour, 'topo', 'apparence à venir refusée');
+  const x = nettoyerLook({ jour: 'vaporwave', mode: 'midi', accent: 'fuchsia', matiere: 9, densite: 'aeree', contraste: 'fort', ecritures: false, heures: [22, 6], pirate: '<script>' });
+  assert.equal(x.jour, 'topo', 'apparence inconnue refusée');
+  for (const a of APPARENCES.filter((y) => y.etat !== 'active')) assert.equal(nettoyerLook({ jour: a.id }).jour, 'topo', `${a.id} à venir refusée`);
+  // 4.0 (apparences-a) : Codex et Taille-douce se choisissent, avec leurs propres accents
+  assert.deepEqual([nettoyerLook({ jour: 'codex', accent: 'pourpre' }).accent, nettoyerLook({ jour: 'codex', accent: 'glace' }).accent], ['pourpre', 'lapis']);
+  assert.equal(nettoyerLook({ jour: 'taille-douce', nuit: 'codex' }).nuit, 'codex');
+  assert.equal(nettoyerLook({ jour: 'taille-douce' }).accent, 'encre');
   assert.equal(x.mode, 'systeme');
   assert.equal(x.accent, 'glace');
   assert.equal(x.matiere, 2);

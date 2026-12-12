@@ -26,6 +26,27 @@ const ACCENTS_TOPO = [
   { id: 'cuivre', noms: { fr: 'Cuivre', en: 'Copper' }, graines: { jour: '#9a4a1c', nuit: '#f0a070' } },
 ];
 
+/** Taille-douce (4.0, chantier apparences-a) : l'action est d'encre (bouton plein d'encre, liens au trait), ou d'une
+    encre de couleur ; jamais le rouge, réservé à l'urgence et au critique (la marque). */
+const ACCENTS_TAILLE_DOUCE = [
+  { id: 'encre', noms: { fr: 'Encre', en: 'Ink' }, graines: { jour: '#1d1d1b', nuit: '#e6e1d6' } },
+  { id: 'prusse', noms: { fr: 'Bleu de Prusse', en: 'Prussian blue' }, graines: { jour: '#22408c', nuit: '#a9bef8' } },
+  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#1e5c53', nuit: '#8fd0c2' } },
+  { id: 'sepia', noms: { fr: 'Sépia', en: 'Sepia' }, graines: { jour: '#6e4a26', nuit: '#e0b58a' } },
+  { id: 'eveque', noms: { fr: 'Violet d’évêque', en: 'Bishop’s violet' }, graines: { jour: '#57306e', nuit: '#d1b0ec' } },
+  { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, graines: { jour: '#5c4a22', nuit: '#d6c48e' } },
+];
+/** Codex (4.0, chantier apparences-a) : pigments d'enlumineur pour l'action ; le vermillon des rubriques est la marque,
+    l'or est réservé à la lettrine (jamais un accent). */
+const ACCENTS_CODEX = [
+  { id: 'lapis', noms: { fr: 'Lapis', en: 'Lapis' }, graines: { jour: '#24479a', nuit: '#a9bcf6' } },
+  { id: 'vert-de-gris', noms: { fr: 'Vert-de-gris', en: 'Verdigris' }, graines: { jour: '#2c6f61', nuit: '#8fcfbd' } },
+  { id: 'pourpre', noms: { fr: 'Pourpre', en: 'Tyrian purple' }, graines: { jour: '#6b2d5c', nuit: '#e2a6d4' } },
+  { id: 'sinople', noms: { fr: 'Sinople', en: 'Vert' }, graines: { jour: '#3d6b2a', nuit: '#a8d38c' } },
+  { id: 'azurite', noms: { fr: 'Azurite', en: 'Azurite' }, graines: { jour: '#1f5f8b', nuit: '#8cc6ee' } },
+  { id: 'bistre', noms: { fr: 'Bistre', en: 'Bistre' }, graines: { jour: '#6a4b25', nuit: '#e0b986' } },
+];
+
 /** @type {Apparence[]} */
 export const APPARENCES = [
   {
@@ -35,7 +56,7 @@ export const APPARENCES = [
     polices: { titre: 'Pathway Extreme', texte: 'Source Sans 3' },
     modeParDefaut: 'jour',
     modes: {
-      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#52606c', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
+      jour: { fond: '#f3f6f8', surface: '#ffffff', texte: '#1c2731', texte2: '#4d5a66', neutre: '#5b6b78', marque: '#c8102e', danger: '#a4161a', succes: '#3f7a31', avert: '#e8b740', info: '#2b6cb0', magie: '#6b3fa0', pv: '#2f7d4f' },
       nuit: { fond: '#0e1620', surface: '#16222e', texte: '#e4ecf1', texte2: '#abbac5', neutre: '#6b7f90', marque: '#d2233a', marqueTexte: '#ffa3a5', danger: '#ff8a8c', succes: '#8fd27a', avert: '#e8b740', info: '#8ab8f0', magie: '#c9a6f5', pv: '#5ccf8a' },
     },
     accents: ACCENTS_TOPO,
@@ -43,8 +64,31 @@ export const APPARENCES = [
   // Vague 1, à venir (agent suivant) : fiches réservées, jamais proposées tant que leur état n'est pas « active ».
   { id: 'enseigne', etat: 'a-venir', encre: 'enseigne', noms: { fr: 'L’Enseigne', en: 'The Signboard' }, parle: { fr: 'Taverne : bois ciré, ardoise, laiton.', en: 'Tavern: waxed wood, slate, brass.' }, polices: { titre: 'Holtwood One SC', texte: 'Source Sans 3' }, modeParDefaut: 'nuit', modes: null, accents: [] },
   { id: 'carnet', etat: 'a-venir', encre: 'carnet', noms: { fr: 'Carnet de rôdeur', en: 'Ranger’s Field Notes' }, parle: { fr: 'Forêt : papier aquarelle, fiches de spécimen.', en: 'Forest: watercolour paper, specimen cards.' }, polices: { titre: 'Ysabeau', texte: 'Source Sans 3' }, modeParDefaut: 'jour', modes: null, accents: [] },
-  { id: 'taille-douce', etat: 'a-venir', encre: 'taille-douce', noms: { fr: 'Taille-douce', en: 'Copperplate' }, parle: { fr: 'Gravure : hachures seulement, cadres gravés.', en: 'Engraving: hatching only, engraved frames.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
-  { id: 'codex', etat: 'a-venir', encre: 'codex', noms: { fr: 'Codex', en: 'Illuminated Codex' }, parle: { fr: 'Manuscrit enluminé : vélin, rubriques, signets.', en: 'Illuminated manuscript: vellum, rubrics, ribbons.' }, polices: { titre: '', texte: '' }, modeParDefaut: 'jour', modes: null, accents: [] },
+  // 4.0 (chantier apparences-a) : Taille-douce et Codex, actives
+  {
+    id: 'taille-douce', etat: 'active', encre: 'taille-douce',
+    noms: { fr: 'Taille-douce', en: 'Copperplate' },
+    parle: { fr: 'Gravure sur cuivre : l’encre et la hachure, un seul rouge pour l’urgence. Papier le jour, épreuve inversée la nuit.', en: 'Copperplate engraving: ink and hatching, one red for what is urgent. Paper by day, reversed proof by night.' },
+    polices: { titre: 'Commissioner', texte: 'Spectral' },
+    modeParDefaut: 'jour',
+    modes: {
+      jour: { fond: '#f6f6f1', surface: '#fdfdfa', texte: '#151515', texte2: '#55554f', neutre: '#6b6b64', marque: '#a3161f', danger: '#a3161f', succes: '#2e5e34', avert: '#c99a2e', info: '#22408c', magie: '#5a3d8a', pv: '#2b2b27' },
+      nuit: { fond: '#161412', surface: '#201d1a', texte: '#eae6dd', texte2: '#bfb9ae', neutre: '#7a746a', marque: '#d8323c', marqueTexte: '#ffa3a3', danger: '#ffa3a3', succes: '#9fd39a', avert: '#e8c060', info: '#a9bef8', magie: '#cdb2f2', pv: '#e6e1d6' },
+    },
+    accents: ACCENTS_TAILLE_DOUCE,
+  },
+  {
+    id: 'codex', etat: 'active', encre: 'codex',
+    noms: { fr: 'Codex', en: 'Illuminated Codex' },
+    parle: { fr: 'Manuscrit enluminé : vélin, rubriques au vermillon, signets de ruban, une lettrine d’or. Scriptorium à la chandelle la nuit.', en: 'Illuminated manuscript: vellum, vermilion rubrics, ribbon bookmarks, one gilded initial. A candlelit scriptorium by night.' },
+    polices: { titre: 'Texturina', texte: 'Alegreya' },
+    modeParDefaut: 'jour',
+    modes: {
+      jour: { fond: '#eceae2', surface: '#f6f5f0', texte: '#231c17', texte2: '#544940', neutre: '#6e6458', marque: '#b0261c', danger: '#9e1b12', succes: '#2c6f61', avert: '#c08a1e', info: '#24479a', magie: '#6a3d8f', pv: '#2c6f61' },
+      nuit: { fond: '#1b1510', surface: '#251e17', texte: '#f0e6d2', texte2: '#c8b9a0', neutre: '#7c6e5c', marque: '#c23b28', marqueTexte: '#ffb2a3', danger: '#ff8f80', succes: '#8fcfbd', avert: '#e4bd62', info: '#a9bcf6', magie: '#d0b0ee', pv: '#8fcfbd' },
+    },
+    accents: ACCENTS_CODEX,
+  },
 ];
 const PAR_ID = new Map(APPARENCES.map((a) => [a.id, a]));
 export const APPARENCE_DEFAUT = 'topo';
