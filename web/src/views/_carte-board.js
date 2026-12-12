@@ -37,6 +37,7 @@ import { DAMAGE_TYPES } from '../../../shared/i18n-terms.js';
 import { useRefData } from './_outils.js';
 import { refKey } from '../core/ruleset.js';
 import { SOLS } from './_carte-render.js';
+import { vieCartes } from './_carte-vie-pont.js'; // 4.0 (immersion-cartes)
 import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
@@ -333,9 +334,11 @@ function combatBox(ctx, map, bd, combat) {
   return n ? `<div class="row ct-fightbox" data-key="fight"><button type="button" class="btn sm primary" data-a="bt-fight">${icon('ctFight')}<span>${th('plateau.fight.start', { n })}</span></button></div>` : '';
 }
 
-function settingsBox(ctx, map, bd) {
+function settingsBox(ctx, map, bd, m = null) {
   const { th, icon } = ctx;
   const b = bd.b;
+  // 4.0 (immersion-cartes) : météo et heure du monde sur cette carte (dehors : région, ville, rue et cour ; fenêtres)
+  const vieM = m && bd.canEdit && !!vieCartes()?.meteoPossible(m);
   const gm = isGm(ctx);
   const hidden = b.tokens.filter((t) => t.hidden && t.k !== 'trap').length; // les pièges restent cachés (2.5, M8)
   const group = map.visibility === 'group';
@@ -344,6 +347,7 @@ function settingsBox(ctx, map, bd) {
     ${cursorCheck(ctx)}
     <div class="field ct-ftfield"><label for="bt-ft">${th(map.data?.grid?.kind === 'hex' ? 'plateau.set.ftHex' : 'plateau.set.ft')}</label><input id="bt-ft" type="number" min="1" max="${BOARD_LIMITS.ft}" step="1" value="${ftOf(b)}" inputmode="numeric" data-a="bt-ft"></div>
     ${bd.canEdit ? `<div class="field ct-solfield"><label for="bt-sol">${th('cv.sol.label')}</label><select id="bt-sol" data-a="bt-sol"><option value="">${th('cv.sol.auto')}</option>${SOLS.map((x) => `<option value="${x}"${b.sol === x ? ' selected' : ''}>${th('cv.sol.' + x)}</option>`).join('')}</select></div>` : ''}
+    ${vieM ? `<label class="check" data-key="bt-meteo"><input type="checkbox" data-a="bt-meteo"${b.meteo === false ? '' : ' checked'}><span>${th('vie.carte.meteo')}<small>${th('vie.carte.meteoHint')}</small></span></label>` : ''}
     ${gm ? `<label class="check"><input type="checkbox" data-a="bt-tv"${b.tv ? ' checked' : ''}${group ? '' : ' disabled'}><span>${icon('ctTv')} ${th('plateau.set.tv')}<small>${th(group ? 'plateau.set.tvHint' : 'plateau.set.tvGroup')}</small></span></label>` : ''}
     <div class="row">${hidden ? `<button type="button" class="btn sm" data-a="bt-reveal-all">${icon('eye')}<span>${th('plateau.set.revealAll', { n: hidden })}</span></button>` : ''}
       ${b.tokens.length ? `<button type="button" class="btn sm ghost danger" data-a="bt-clear">${icon('trash')}<span>${th('plateau.set.clear')}</span></button>` : ''}</div></details>`;
@@ -377,7 +381,7 @@ export function panel(ctx, map, m, bd) {
     ${rulerBox}${tool === 'tpl' ? tplPanel(ctx, map, bd, m) : ''}
     ${list}
     ${VIS.panelBox(ctx, map, m, bd)}
-    ${bd.canEdit ? settingsBox(ctx, map, bd) : `${b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}${cursorCheck(ctx)}`}</section>`;
+    ${bd.canEdit ? settingsBox(ctx, map, bd, m) : `${b.playersMove && b.tokens.some((t) => t.ctrl === ctx.me?.id) ? `<p class="hint small">${th('plateau.youMove')}</p>` : ''}${cursorCheck(ctx)}`}</section>`;
 }
 
 // ------------------------------------------------------------ gestes dans la scène
@@ -906,6 +910,8 @@ export function boardActions(env) {
     'tpl-clear': (el, ctx) => ctx.set({ tplDraft: null }),
     'bt-fx': (el, ctx) => ctx.set({ tplFx: FX_TYPES.includes(el.value) ? el.value : '' }),
     'bt-sol': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', sol: SOLS.includes(el.value) ? el.value : '' }); },
+    // 4.0 (immersion-cartes) : le MJ coupe (ou rend) la météo et l'heure du monde sur cette carte
+    'bt-meteo': async (el, ctx) => { const c = cur(ctx); if (!c) return; await send(ctx, c.map, { op: 'settings', meteo: !!el.checked }); },
     'tpl-del': async (el, ctx) => {
       const c = cur(ctx); if (!c) return;
       const tpl = (c.bd.b.templates || []).find((x) => x.id === el.dataset.id);

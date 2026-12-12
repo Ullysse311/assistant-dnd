@@ -609,7 +609,8 @@ export function cellsBorder(m, test) {
  *   overlay (une image est dessous : pas de fond), gridLines, showGm (étiquettes et symboles « MJ »),
  *   sel, cursor (indices), preview ([c0, r0, c1, r1] : pièce en cours), recent ({ id, cells } : fondu du brouillard),
  *   kc ([x, y] en unités de carte : réticule du clavier), attrs (attributs en plus), style (règles embarquées : export),
- *   doors (4.0 : états en jeu des portes d'un plan, board.doors) }
+ *   doors (4.0 : états en jeu des portes d'un plan, board.doors), vie (4.0, immersion-cartes : (encre, clé) →
+ *   { svg, style, cls }, calque fixe de la vie de la carte, _carte-vie.js preparerVie) }
  */
 export function mapSvg(m, o = {}) {
   ensureSvgStyle();
@@ -659,6 +660,10 @@ export function mapSvg(m, o = {}) {
   if (o.relief && !o.overlay && !BT) parts.push(mursRelief(m));
   // 4.0 (cartes-v4-2) : matière du papier par-dessus (régions) et bords brunis ou assombris de la feuille
   if (!o.overlay) parts.push(papierDessus(key, e, m, { region: !!RG || !!VL }));
+  // 4.0 (immersion-cartes) : vie de la carte (nuit, fenêtres et lanternes allumées, soleil, météo fixe : _carte-vie.js),
+  // sous les symboles, les noms, le brouillard et le cadre
+  const VIE = typeof o.vie === 'function' && !o.overlay ? o.vie(e, key) : null;
+  if (VIE?.svg) parts.push(VIE.svg);
   // symboles et étiquettes
   let numIds = null;
   if (VL) {
@@ -748,9 +753,9 @@ export function mapSvg(m, o = {}) {
   if (o.kc) parts.push(kcMark(o.kc[0], o.kc[1], Math.max(S, Math.min(W, H) / 30)));
   // variables de l'encre en style de l'élément (un style déjà donné dans o.attrs y est ajouté)
   let attrs = o.attrs || 'aria-hidden="true" focusable="false"';
-  let style = varsEncre(e) + (VL ? ';' + varsVille(e) : '');
+  let style = varsEncre(e) + (VL ? ';' + varsVille(e) : '') + (VIE?.style ? ';' + VIE.style : '');
   attrs = attrs.replace(/\sstyle="([^"]*)"/, (_, st) => { style += ';' + st; return ''; });
-  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
+  return `<svg class="ct-svg${m.kind === 'hex' ? ' ct-hex' : ' ct-sq'}${o.overlay ? ' ct-ovl' : ''}${o.cls ? ' ' + o.cls : ''}${VIE?.cls ? ' ' + VIE.cls : ''}" data-encre="${e.cle}" style="${style}" viewBox="0 0 ${f(W)} ${f(H)}" preserveAspectRatio="none" ${attrs}>${parts.join('')}</svg>`;
 }
 /** Réticule (placement au clavier d'un repère sur n'importe quelle carte). */
 export function kcMark(x, y, s) {
