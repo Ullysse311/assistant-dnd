@@ -8,6 +8,8 @@
 import { decodeMap, encodeMap, cellAt, cellCenter, cellCorners, cellDistance, neighbors, gridInfo, gridCover, SQ, HEX, FEAT, featChar, featMask, isWalk, isTerrain, LIMITS, rleEncode, rleDecode, UNKNOWN,
   PALS, palOf, blankCode, roomAt, roomCells, floodSame, fillAround, cellsBox, shiftCell, convertModel } from '../../../shared/mapdata.js';
 import { generate, randomSeed, GEN_SIZES, regenMerge, defaultGrid } from '../../../shared/mapgen.js';
+import { TAILLES_VILLE, EAUX_VILLE, ENCEINTES_VILLE } from '../../../shared/ville.js'; // 4.0 (lieux-ville)
+import { getLang } from '../core/i18n.js';
 import { newRoomId } from '../../../shared/rooms.js';
 // 4.0 (plans-lieux) : plan d'un bâtiment (murs fins, portes, mobilier, sols)
 import { emptyPlan, edgeNear, edgesAlong, vertexNear, hIndex, vIndex, itemAt, itemBox, itemCells, MOBILIER, PLAN_LIMITS, isDoorCode, solCode } from '../../../shared/plan.js';
@@ -756,6 +758,19 @@ export function genFieldsHtml(ctx, v, kinds) {
   const th = ctx.th;
   const seg = (name, opts, cur) => `<div class="seg">${opts.map(([val, label]) => `<label><input type="radio" name="${name}" value="${esc(val)}"${String(val) === String(cur) ? ' checked' : ''}><span>${label}</span></label>`).join('')}</div>`;
   const grid = v.grid === 'hex' || v.grid === 'square' ? v.grid : defaultGrid(v.type);
+  // 4.0 (lieux-ville) : une ville se choisit par sa taille, son eau et son enceinte (cases carrées de 3 m)
+  if (v.type === 'town') {
+    const typeSeg = kinds.length > 1 ? `<fieldset class="field full"><legend>${th('cartes.gen.type')}</legend>${seg('gtype', kinds.map((k) => [k, th('cartes.gen.' + k)]), v.type)}</fieldset>` : '<input type="hidden" name="gtype" value="town">';
+    return `${typeSeg}
+    <fieldset class="field full"><legend>${th('lv.gen.taille')}</legend>${seg('gtaille', TAILLES_VILLE.map((k) => [k, th('lv.taille.' + k)]), TAILLES_VILLE.includes(v.taille) ? v.taille : 'village')}</fieldset>
+    <fieldset class="field"><legend>${th('lv.gen.eau')}</legend>${seg('geau', EAUX_VILLE.map((k) => [k, th('lv.eau.' + k)]), EAUX_VILLE.includes(v.eau) ? v.eau : 'auto')}</fieldset>
+    <fieldset class="field"><legend>${th('lv.gen.enceinte')}</legend>${seg('gmur', ENCEINTES_VILLE.map((k) => [k, th('lv.enceinte.' + k)]), ENCEINTES_VILLE.includes(v.enceinte) ? v.enceinte : 'auto')}</fieldset>
+    <fieldset class="field"><legend>${th('cartes.gen.density')}</legend>${seg('gdens', DENSITY.map(([val, k]) => [val, th('cartes.dens.' + k)]), v.density)}</fieldset>
+    <div class="ct-seedrow full"><div class="field"><label for="ct-seed">${th('cartes.gen.seed')}</label><input id="ct-seed" name="gseed" maxlength="40" value="${esc(v.seed)}" autocomplete="off" spellcheck="false"><span class="hint">${th('cartes.gen.seedHint')}</span></div>
+      <button type="button" class="btn" data-ct-reseed>${ctx.icon('dice')}<span>${th('cartes.gen.reseed')}</span></button></div>
+    <p class="hint full">${th('lv.gen.lieuxHint')}</p>
+    <div class="field full"><div class="ct-gen-prev" data-ct-prev aria-hidden="true"></div><p class="hint" data-ct-prevtxt aria-live="polite"></p></div>`;
+  }
   return `${kinds.length > 1 ? `<fieldset class="field full"><legend>${th('cartes.gen.type')}</legend>${seg('gtype', kinds.map((k) => [k, th('cartes.gen.' + k)]), v.type)}</fieldset>` : `<input type="hidden" name="gtype" value="${esc(v.type)}">`}
     <fieldset class="field"><legend>${th('cartes.gen.grid')}</legend>${seg('ggrid', [['square', th('cartes.grid.square')], ['hex', th('cartes.grid.hex')]], grid)}</fieldset>
     <fieldset class="field" data-orient${grid === 'hex' ? '' : ' hidden'}><legend>${th('cartes.gen.orient')}</legend>${seg('gorient', [['flat', th('cartes.orient.flat')], ['pointy', th('cartes.orient.pointy')]], v.orient)}</fieldset>
@@ -769,6 +784,8 @@ export function genFieldsHtml(ctx, v, kinds) {
 export function readGen(form) {
   const val = (n) => form.querySelector(`[name="${n}"]:checked`)?.value ?? form.querySelector(`[name="${n}"]`)?.value;
   const type = val('gtype') || 'dungeon';
+  // 4.0 (lieux-ville) : ville — taille, eau, enceinte ; noms dans la langue du MJ (gardée dans gen.lang)
+  if (type === 'town') return { type, taille: val('gtaille') || 'village', eau: val('geau') || 'auto', enceinte: val('gmur') || 'auto', density: Number(val('gdens') || 0.5), seed: String(val('gseed') || '').trim() || randomSeed(), lang: getLang() === 'en' ? 'en' : 'fr' };
   const size = val('gsize') || 'm';
   const [cols, rows] = GEN_SIZES[type]?.[size] || GEN_SIZES.dungeon.m;
   const g = val('ggrid');
@@ -776,7 +793,7 @@ export function readGen(form) {
   return { type, size, grid, density: Number(val('gdens') || 0.5), seed: String(val('gseed') || '').trim() || randomSeed(), orient: val('gorient') || 'flat', cols, rows };
 }
 /** Aperçu en direct dans la feuille (rendu réduit, sans brouillard). */
-export function bindGenPreview(ctx, root, onType) {
+export function bindGenPreview(ctx, root, onType, onDraw = null) {
   const form = root.querySelector('form') || root;
   let timer = null;
   const draw = () => {
@@ -790,7 +807,8 @@ export function bindGenPreview(ctx, root, onType) {
     box.style.aspectRatio = `${m.width} / ${m.height}`;
     box.innerHTML = mapSvg(m, { key: 'gen-prev', view: 'full', showGm: false, echelle: false });
     const txt = root.querySelector('[data-ct-prevtxt]');
-    if (txt) txt.textContent = ctx.t(p.grid === 'hex' ? 'cartes.gen.previewHex' : 'cartes.gen.previewTxt', { cols: m.cols, rows: m.rows, seed: p.seed });
+    if (txt) txt.textContent = p.type === 'town' ? ctx.t('lv.gen.previewTxt', { nom: m.nom || '', cols: m.cols, rows: m.rows, lieux: (m.lieux || []).length, seed: p.seed }) : ctx.t(p.grid === 'hex' ? 'cartes.gen.previewHex' : 'cartes.gen.previewTxt', { cols: m.cols, rows: m.rows, seed: p.seed });
+    if (onDraw) onDraw(m, p);
   };
   form.addEventListener('change', (e) => { if (e.target.name === 'gtype' && onType) onType(e.target.value); clearTimeout(timer); timer = setTimeout(draw, 60); });
   form.addEventListener('input', (e) => { if (e.target.name === 'gseed') { clearTimeout(timer); timer = setTimeout(draw, 250); } });

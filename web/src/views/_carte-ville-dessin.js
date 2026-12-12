@@ -448,11 +448,9 @@ function sousLigne(P, s, L) {
 /** Boîtes approchées d'un texte posé le long d'une ligne. */
 function boitesLigne(L, fs) {
   const out = [];
-  let acc = 0;
   for (let k = 1; k < L.length; k++) {
     const l = lg(L[k - 1], L[k]);
     for (let s = 0; s < l; s += fs * 0.8) { const p = mil(L[k - 1], L[k], s / l); out.push({ x: p[0] - fs * 0.5, y: p[1] - fs * 0.55, w: fs, h: fs * 1.1 }); }
-    acc += l;
   }
   return out;
 }

@@ -83,7 +83,7 @@ export const SCHEMAS_DONNEES = Object.freeze({
   }),
   pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute(),
     // 4.0 (lieux-ville) : lieu notable d'une ville (bâtiment où l'on entre)
-    lieu: objet({ type: parmi(TYPES_LIEU), variante: texte(), taille: parmi(TAILLES_LIEU), graine: texte(), nom: texte(), auto: bool() }) }),
+    lieu: objet({ type: parmi(TYPES_LIEU), variante: texte(), taille: parmi(TAILLES_LIEU), graine: texte(), nom: texte(), auto: bool(), ref: texte() }) }),
   expedition: type({
     status: parmi(STATUTS.expedition), goal: texte(), date: date(), time: heure(), max: nombre(0), gmApproved: bool(), sessionId: id(), reportId: id(),
     signups: liste(objet({ userId: id(), characterId: id(), at: instant() })), route: objetBrut(), packing: objetBrut(), gm: objetBrut(), handover: objetBrut(), chronicler: objetBrut(),
