@@ -1,19 +1,11 @@
 /* 4.0 premium (chantier premium-ecrans) : logique pure de la carte héroïque de l'accueil (_soir-heros.js) : choix de la
    carte publiée, cadrage sur la compagnie, terre non levée autour d'une petite carte. Sans navigateur (test/web/premium-ecrans.test.js). */
-import { hasGrid, cellCenter, UNKNOWN } from '../../../shared/mapdata.js';
+import { cellCenter, UNKNOWN } from '../../../shared/mapdata.js';
 import { regionOf, projectRegion } from '../../../shared/region.js';
-import { niveauDe } from '../../../shared/atlas.js';
 import { varsEncre } from '../../../shared/encres.js';
-
-export const RANG = { region: 0, world: 1 };
-
-/** Carte de région ou du monde publiée, avec une grille de terrains, la plus récente d'abord ; null sinon. */
-export function choisirCarte(items) {
-  const ok = (Array.isArray(items) ? items : []).filter((e) => e && e.visibility === 'group' && hasGrid(e.data) && !e.data.image
-    && RANG[niveauDe(e.data)] !== undefined && /[pfhmws]/.test(String(e.data.grid.cells || '')));
-  ok.sort((a, b) => RANG[niveauDe(a.data)] - RANG[niveauDe(b.data)] || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || String(a.id).localeCompare(String(b.id)));
-  return ok[0] || null;
-}
+// 4.0.2 (accueil-campagnes) : le choix de la carte vit dans shared/hall.js (le serveur choisit aussi la carte de chaque
+// campagne pour l'accueil des campagnes : une seule règle)
+export { RANG, choisirCarte } from '../../../shared/hall.js';
 
 /**
  * Cadrage : point visé (fractions de la carte). Sur la compagnie si la carte de région est active et sa case révélée ;
