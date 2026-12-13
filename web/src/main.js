@@ -25,6 +25,11 @@ import './views/_presence.js';
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const params = new URLSearchParams(location.search);
+// 4.0.1 : rechargement par le service worker après une mise à jour (web/sw.js : ?maj=<version>, une adresse différente
+// pour forcer le rechargement d'une page à #) : la marque est retirée de la barre d'adresse
+if (params.has('maj')) {
+  try { const u = new URL(location.href); u.searchParams.delete('maj'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) { /* adresse laissée telle quelle */ }
+}
 // l'appli démarre : l'amorce (scripts/decoupage.mjs), si elle arrive après, ne lance plus rien
 window.__gdgBoot = true;
 
@@ -87,12 +92,24 @@ swReg.then(async (reg) => {
   } catch (e) { /* hors ligne */ }
 });
 
-/* Mise à jour de l'appli. La nouvelle version du service worker attend que l'utilisateur touche « Recharger »
-   (sinon, que tous les onglets de l'appli soient fermés). Le message s'affiche :
-   - quand la nouvelle version vient d'être téléchargée (updatefound) ;
-   - au démarrage, si elle avait été téléchargée lors d'une visite précédente sans que le message soit suivi (reg.waiting).
+/* Mise à jour de l'appli. 4.0.1 : la nouvelle version du service worker s'active dès qu'elle est installée, efface les
+   caches de l'ancienne et recharge elle-même les onglets ouverts (web/sw.js : WindowClient.navigate, sinon le message
+   « gdg-recharger » ci-dessous). Le message « Recharger » ne sert plus que de repli : une version installée qui
+   attendrait encore après quelques secondes (navigateur qui ne l'active pas) ou téléchargée lors d'une visite
+   précédente (reg.waiting).
    Et si le dictionnaire reçu n'est pas celui de ce programme (mise à jour à mi-chemin), la page se recharge d'elle-même,
    une seule fois par version et par onglet, au démarrage (rien n'est encore saisi). */
+function rechargerUneFois() {
+  try {
+    const key = 'gdg.swReload';
+    const t = Number(sessionStorage.getItem(key)) || 0;
+    if (Date.now() - t < 10000) return; // déjà rechargée à l'instant : pas de boucle
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch (e) { /* stockage indisponible : on recharge quand même */ }
+  location.reload();
+}
+// repli du service worker quand il ne peut pas recharger l'onglet lui-même (WindowClient.navigate refusé)
+if (SW_OK) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'gdg-recharger') rechargerUneFois(); });
 function activate(w) {
   if (!w || w.state === 'redundant') { location.reload(); return; } // remplacé entre-temps par une version plus récente
   navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
@@ -114,7 +131,10 @@ function reloadOnce() {
 }
 const ready = booted.catch(() => {});
 // suivi de l'installation dès l'enregistrement (elle peut finir avant le premier affichage) ; le message attend l'affichage
-const track = (w) => w?.addEventListener('statechange', () => { if (w.state === 'installed') ready.then(() => offer(w)); });
+// 4.0.1 : une version installée s'active seule ; le message n'est proposé que si elle attend encore 8 s plus tard
+const track = (w) => w?.addEventListener('statechange', () => {
+  if (w.state === 'installed') ready.then(() => setTimeout(() => { if (w.state === 'installed') offer(w); }, 8000));
+});
 swReg.then((reg) => { if (!reg) return; track(reg.installing); reg.addEventListener('updatefound', () => track(reg.installing)); });
 // version téléchargée lors d'une visite précédente (en attente) : lue tout de suite, sans attendre l'enregistrement
 const known = SW_OK ? navigator.serviceWorker.getRegistration().catch(() => null) : Promise.resolve(null);

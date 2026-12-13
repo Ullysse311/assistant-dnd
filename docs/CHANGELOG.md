@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 4.0.1 (13 décembre 2026) — la nouvelle interface chez tout le monde, Atlas pour tous
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Au premier démarrage, le serveur passe une fois tous les comptes sur l'apparence Atlas (le réglage d'avant est noté dans les préférences de chacun). Le contenu de l'appli est celui de la 4.0.0.
+
+En bref :
+
+- **La nouvelle interface s'affiche toute seule** [tous] : à la prochaine ouverture, l'appli installée sur le téléphone ou l'ordinateur prend la nouvelle version, vide ses anciennes copies et se recharge d'elle-même, une fois ; plus de mélange entre l'ancienne et la nouvelle interface, plus de message « Recharger » à suivre.
+- **Tout le monde sur Atlas** [tous] : chacun passe sur Atlas, l'apparence par défaut, de jour comme de nuit (bleu de Prusse, mode de l'appareil) ; la densité, le contraste renforcé et les heures de nuit sont gardés. Une autre apparence se choisit ensuite dans **Réglages → Apparence**, et reste.
+- **Les prochaines mises à jour aussi** [tous] : une nouvelle version s'installe et s'active d'elle-même dès la visite suivante ; les onglets ouverts se rechargent sur elle sans quitter leur écran.
+- **Rien à demander à ta table** [MJ] : tes joueurs n'ont ni cache à vider ni appli à réinstaller ; chacun retrouve ensuite son apparence préférée dans les réglages s'il le souhaite.
+
+En détail :
+
+- **Cause** (13 décembre 2026, après la mise en ligne de la 4.0.0) : le service worker d'une version précédente servait encore l'ancien programme et les anciennes feuilles avec la nouvelle page, jusqu'au toucher de « Recharger » ou à la fermeture de tous les onglets : une interface mêlée, ou l'ancienne, sur certains téléphones et ordinateurs.
+- **Service worker** : le serveur sert `/sw.js` avec l'empreinte du build en tête (`self.GDG_BUILD`), quelle que soit l'adresse d'enregistrement ; le contrôle de mise à jour que le navigateur fait à chaque visite reçoit donc un nouveau programme même sous l'adresse d'une ancienne version. Il s'active dès qu'il est installé (`skipWaiting`), efface les caches de la version précédente et recharge les onglets ouverts (`WindowClient.navigate` vers l'adresse marquée `?maj=<version>`, retirée ensuite de la barre d'adresse ; sinon la page se recharge sur le message `gdg-recharger`). Une fois par appareil, tous les caches sont vidés, copies de lecture du compte et données des règles comprises. « Recharger » ne reste qu'en repli, pour une version qui attendrait encore.
+- **Apparence** : au démarrage, une fois par base (marque `durable_state` « remise / apparence »), chaque compte reçoit `look` Atlas (jour et nuit `topo`, mode `systeme`, accent `prusse`), `theme: 'auto'`, `themeFollowsCharacter: false`, avec `avantRemise` (l'ancien réglage) et `remiseApparence: 1` ; `_at` avance pour que la copie du serveur l'emporte. Sur chaque appareil, une fois (`gdg.remise`), le thème gardé pour l'écran de connexion, l'ambiance de nuit et les copies locales des préférences sont effacés. Une base neuve est seulement marquée.
+- **Pour les développeurs** : `remiseApparence` et `REMISE_APPARENCE` dans `shared/apparences.js`, `remettreApparences` dans `server/services/users.js` (appelée par `createContext`), `remiseAppareil` dans `web/src/core/prefs.js` ; une remise future passe `REMISE_APPARENCE` (et `REMISE` de `web/sw.js` pour les caches) à 2.
+- **Tests** : npm test, lint et vérification des types verts ; nouveaux tests du serveur (`/sw.js` avec l'empreinte, 304, empreinte illisible ignorée ; remise des comptes une seule fois ; base neuve) et du client (remise de l'appareil) ; nouveaux scénarios de bout en bout : le service worker de la 4.0.0 remplacé seul, caches vidés et onglet rechargé sans message, et l'apparence de l'appareil remise sur Atlas une seule fois.
+
 ## 4.0.0 (13 décembre 2026) — nouvelle charte, lieux et plans, règles en français, immersion
 
 **Deux migrations, additives, appliquées seules au démarrage** : 029 (visuels des fiches de règles, table `ref_visuals`) et 030 (musique : comptes Spotify des MJ et playlists des campagnes, tables `music_accounts` et `music_playlists`). Aucune donnée existante n'est réécrite : les préférences d'apparence, les cartes et les fiches sont relues telles quelles. **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive (mise à jour sans coupure, retour possible vers la 3.2.1) ; l'index des règles se reconstruit seul au démarrage avec les textes français. Spotify est facultatif : il n'apparaît qu'avec `SPOTIFY_CLIENT_ID` (guide de déploiement, § 8.3) ; YouTube ne demande rien.

@@ -16,6 +16,7 @@
 import { api } from './api.js';
 import { store } from './store.js';
 import { ls, debounce } from './util.js';
+import { REMISE_APPARENCE } from '../../../shared/apparences.js';
 
 export const USER_DEFAULTS = { theme: 'auto', themeFollowsCharacter: false, textSize: 'm', density: 'comfy', sounds: false, defaultVisibility: 'private', tabs: null, termsStyle: 'bilingual', motion: 'normal', navReplie: null, units: 'auto', oneHand: false, oneHandSide: 'right', beginner: false, bigTargets: false, colorblind: false, voiceCommands: false };
 export const CAMPAIGN_DEFAULTS = { dashboard: null, activeCharacter: null };
@@ -26,6 +27,26 @@ const newer = (a, b) => ((a?._at || 0) >= (b?._at || 0) ? a : b);
 const uKey = () => `gdg.uprefs.${me?.id || 'anon'}`;
 const cKey = (cid) => `gdg.cprefs.${me?.id || 'anon'}.${cid}`;
 export const cprefsPath = (cid) => `/api/campaigns/${cid}/prefs`;
+
+/**
+ * 4.0.1 : remise de l'apparence sur cet appareil, une fois (marque gdg.remise = REMISE_APPARENCE) : le thème et
+ * l'apparence gardés pour l'écran de connexion (gdg.device), l'ambiance de nuit (gdg.ambient) et les copies locales des
+ * préférences des comptes (gdg.uprefs.*) sont effacés ; les préférences du compte, remises sur Atlas par le serveur
+ * (services/users.js remettreApparences), font foi. Rend true si la remise vient d'être faite.
+ */
+export function remiseAppareil() {
+  if ((Number(ls.get('gdg.remise', 0)) || 0) >= REMISE_APPARENCE) return false;
+  const d = ls.get('gdg.device', null);
+  if (d && typeof d === 'object') { delete d.theme; delete d.look; ls.set('gdg.device', d); }
+  ls.del('gdg.ambient');
+  try {
+    const cles = [];
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('gdg.uprefs.')) cles.push(k); }
+    for (const k of cles) localStorage.removeItem(k);
+  } catch (e) { /* stockage indisponible */ }
+  ls.set('gdg.remise', REMISE_APPARENCE);
+  return true;
+}
 
 /** Utilisateur connecté (forme de docs/API.md : { id, username, displayName, isAdmin, lang, prefs }) ou null. */
 export const getMe = () => me;

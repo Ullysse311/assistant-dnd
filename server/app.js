@@ -20,6 +20,7 @@ import { serveDist, sendClientFile, REVALIDATE } from './lib/precompressed.js';
 import { estEssai, metaEssai, pageEssai } from './lib/essai.js';
 import { mesurerRequetes } from './services/mesures.js';
 import { limiterCompte, bornerReponses } from './services/limites.js';
+import { remettreApparences } from './services/users.js';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -35,6 +36,9 @@ export function createContext(config) {
   const lentes = surveillerLentes(db, { seuilMs: config.slowQueryMs ?? 50, echantillon: config.slowQuerySample ?? 1, log });
   // 2.13 (BK1) : temps réel v2 : numéros de séquence et journal court dans la base (reprise après une coupure)
   const ctx = { config, db, hub: createHub({ db, now, log }), log, version: pkg.version, lentes };
+  // 4.0.1 : tous les comptes sur l'apparence par défaut (Atlas), une fois par base (services/users.js)
+  const remis = remettreApparences(db);
+  if (remis) log.info('apparence', `${remis} compte(s) remis sur l'apparence par défaut (Atlas)`);
   ctx.mw = { user: requireUser(ctx), admin: requireAdmin(ctx), actor: withActor(ctx) };
   return ctx;
 }
@@ -183,6 +187,29 @@ export async function createApp(ctx) {
   });
   // données SRD : revalidées à chaque fois (ETag → 304) : une mise à jour des règles se voit tout de suite (le service worker garde le hors-ligne)
   app.use('/data', express.static(path.join(web, 'data'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  // 4.0.1 : /sw.js servi avec l'empreinte du build en tête (self.GDG_BUILD, lue dans dist/build.json), quelle que soit
+  // l'adresse d'enregistrement (sw.js?v=<empreinte>) : après chaque mise à jour du serveur, le contrôle que le navigateur
+  // fait à chaque visite reçoit des octets différents et installe le nouveau service worker, même sous l'adresse d'une
+  // ancienne version (4.0.0 et avant). Jamais gardé en cache (no-cache, ETag → 304) ; sans build.json (développement), le
+  // fichier tel quel
+  const swSource = path.join(web, 'sw.js');
+  const swBuild = path.join(ctx.config.webDist, 'build.json');
+  let swCache = { cle: '', corps: '', etag: '' };
+  app.get('/sw.js', (req, res, next) => {
+    let st, sb;
+    try { st = fs.statSync(swSource); } catch { return next(); }
+    try { sb = fs.statSync(swBuild); } catch { sb = null; }
+    const cle = `${st.mtimeMs}:${st.size}:${sb ? `${sb.mtimeMs}:${sb.size}` : '-'}`;
+    if (swCache.cle !== cle) {
+      let build = '';
+      if (sb) { try { const v = JSON.parse(fs.readFileSync(swBuild, 'utf8'))?.version; if (typeof v === 'string' && /^[\w.-]{1,40}$/.test(v)) build = v; } catch { build = ''; } }
+      const corps = (build ? `self.GDG_BUILD = ${JSON.stringify(build)};\n` : '') + fs.readFileSync(swSource, 'utf8');
+      swCache = { cle, corps, etag: `"sw-${sha256(corps).slice(0, 32)}"` };
+    }
+    res.set('Cache-Control', 'no-cache').set('ETag', swCache.etag).type('application/javascript; charset=utf-8');
+    if (req.fresh) return res.status(304).end();
+    res.send(swCache.corps);
+  });
   app.use(express.static(web, { index: 'index.html', maxAge: 0, setHeaders: (res, p) => { if (p.endsWith('sw.js')) res.set('Cache-Control', 'no-cache'); } }));
   app.use(errorHandler(ctx));
   app.use((req, res) => res.status(404).type('text').send(tr('Introuvable.', langOf(req))));

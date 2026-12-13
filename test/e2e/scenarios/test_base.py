@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Écrans de base : connexion, langue, invitation, campagnes, réglages, synchro hors ligne, service worker, i18n."""
-import json, re
+import json, re, subprocess
+import lib
 from lib import test, new_page, login, settle, go, set_prefs, shot, no_overflow, assert_clean, first_campaign_dashboard, PASSWORD
 
 
@@ -296,36 +297,108 @@ def t_stale_dict(b):
     ctx.close()
 
 
-@test('mise à jour : une version téléchargée lors d’une visite précédente est proposée au démarrage, « Recharger » l’active')
-def t_sw_waiting(b):
-    ctx, p = new_page(b, hash='#/login')
+def _ancien_sw():
+    """Service worker de la 4.0.0 (il attendait « Recharger » et gardait les copies de lecture), en version « ancienne »."""
+    r = subprocess.run(['git', 'show', 'v4.0.0:web/sw.js'], cwd=lib.ROOT, capture_output=True, text=True, encoding='utf-8')
+    assert r.returncode == 0, 'étiquette v4.0.0 introuvable dans le dépôt (git fetch --tags)'
+    ligne = "const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';"
+    assert ligne in r.stdout
+    return r.stdout.replace(ligne, "const VERSION = 'ancienne';")
+
+
+@test('mise à jour (4.0.1) : un service worker d’avant (qui attendait « Recharger ») est remplacé seul, caches vidés, onglet rechargé')
+def t_sw_remplace(b):
+    ancien = _ancien_sw()
+    ctx = b.new_context(viewport={'width': 390, 'height': 844}, locale='fr-FR', reduced_motion='reduce', service_workers='allow')
+    ctx.route(re.compile(r'https://fonts\.(googleapis|gstatic)\.com/.*'), lambda route: route.abort())
+    servi = []
+
+    def sw_ancien(route):
+        servi.append(route.request.url)
+        route.fulfill(status=200, content_type='application/javascript', headers={'Cache-Control': 'no-cache'}, body=ancien)
+    motif = re.compile(r'.*/sw\.js(\?.*)?$')
+    ctx.route(motif, sw_ancien)
+    p = ctx.new_page()
+    p.errors = []
+    p.on('console', lambda m: p.errors.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
+    p.on('pageerror', lambda e: p.errors.append('PAGEERROR ' + str(e)))
+    # visite sous l'ancienne version : la page (sans son propre enregistrement, &nosw) installe le service worker
+    # d'avant, enregistré à l'adresse d'une ancienne empreinte (sw.js?v=ancienne)
+    p.goto(f"{lib.CFG['base']}/?mock=1&nosw#/login")
+    p.wait_for_selector('body.ready', timeout=15000)
     build = p.evaluate('window.__GDG.build')
-    upd = p.evaluate("window.__GDG.i18n.t('app.update')")
-    p.wait_for_function("navigator.serviceWorker && navigator.serviceWorker.ready.then(() => true)", timeout=10000)
-    # la page est contrôlée par une « ancienne version » du service worker (même script, autre version)
     p.evaluate("""async () => {
       const r = await navigator.serviceWorker.register('sw.js?v=ancienne');
-      const w = r.installing || r.waiting;
-      if (w && w.state !== 'activated') await new Promise((ok) => { w.addEventListener('statechange', () => w.state === 'activated' && ok()); w.postMessage('skipWaiting'); });
+      const w = r.installing || r.waiting || r.active;
+      if (w.state !== 'activated') await new Promise((ok) => w.addEventListener('statechange', () => w.state === 'activated' && ok()));
     }""")
-    p.wait_for_function("navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.includes('v=ancienne')", timeout=10000)
-    # visite suivante : la nouvelle version se télécharge et attend (message de mise à jour)…
-    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
-    p.wait_for_function("(b) => navigator.serviceWorker.getRegistration().then((r) => !!(r && r.waiting && r.waiting.scriptURL.includes('v=' + b)))", arg=build, timeout=10000)
-    # … le message n'est pas suivi ; visite suivante : la version attend toujours, le message doit revenir (défaut de la 2.0.0)
-    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
-    p.wait_for_selector('.toast .toast-a', timeout=8000)
-    assert upd in p.inner_text('.toast'), p.inner_text('.toast')
-    assert p.locator('.toast .toast-a').count() == 1
-    with p.expect_navigation(timeout=10000):
-        p.click('.toast .toast-a')
+    p.wait_for_function("caches.keys().then((k) => k.includes('gdg-shell-ancienne'))", timeout=15000)
+    p.wait_for_function("!!navigator.serviceWorker.controller", timeout=10000)
+    assert servi, 'programme de l’ancienne version servi'
+    # copies gardées par l'ancienne version : lecture d'un compte, données
+    p.evaluate("""async () => {
+      await (await caches.open('gdg-api-ancien')).put('/api/me', new Response('{}'));
+      await (await caches.open('gdg-data-v1')).put('/__gdg-essai', new Response('x'));
+    }""")
+    ctx.unroute(motif)
+    chargements = []
+    p.on('load', lambda: chargements.append(p.url))
+    navigations = []
+    p.on('request', lambda r: navigations.append(r.url) if r.is_navigation_request() else None)
+    # visite suivante (l'appli enregistre sa version, sw.js?v=<empreinte>) : la nouvelle version s'installe, s'active
+    # seule, efface les caches et recharge l'onglet
+    p.goto(f"{lib.CFG['base']}/?mock=1#/login")
+    for _ in range(100):
+        if len(chargements) >= 2:
+            break
+        p.wait_for_timeout(200)
+    assert len(chargements) >= 2, f'onglet rechargé par la nouvelle version : {chargements}'
+    assert any('maj=' in u for u in navigations), f'rechargé par une adresse différente (le # seul ne recharge pas) : {navigations}'
     p.wait_for_selector('body.ready', timeout=15000)
-    p.wait_for_function("(b) => navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.includes('v=' + b)", arg=build, timeout=10000)
-    settle(p, 800)
+    p.wait_for_function("(b) => caches.keys().then((k) => k.includes('gdg-shell-' + b))", arg=build, timeout=15000)
+    settle(p, 1500)
+    cles = p.evaluate('caches.keys()')
+    assert 'gdg-shell-ancienne' not in cles, cles
+    assert 'gdg-api-ancien' not in cles, f'remise complète : copies de lecture effacées {cles}'
+    etat = p.evaluate("""async () => {
+      const d = await caches.open('gdg-data-v1');
+      const m = await d.match('/__gdg-remise');
+      return { marque: m ? await m.text() : null, essai: !!(await d.match('/__gdg-essai')) };
+    }""")
+    assert etat == {'marque': '1', 'essai': False}, etat
+    assert 'maj=' not in p.url, f'marque retirée de la barre d’adresse : {p.url}'
+    assert p.evaluate("location.hash") == '#/login', 'la page reste sur son écran'
     assert p.evaluate("navigator.serviceWorker.getRegistration().then((r) => !r.waiting)"), 'plus rien en attente'
-    assert p.locator('.toast .toast-a').count() == 0, 'plus de message après la mise à jour'
+    assert p.locator('.toast .toast-a').count() == 0, 'aucun message « Recharger »'
+    n = len(chargements)
+    settle(p, 2500)
+    assert len(chargements) == n, f'pas de boucle de rechargement : {chargements}'
     assert_clean(p)
     ctx.close()
+
+
+@test('apparence (4.0.1) : une fois par appareil, l’apparence gardée sur l’appareil est remise sur Atlas, puis respectée')
+def t_remise_appareil(b):
+    ctx, p = new_page(b, hash='#/login', query='?mock=1&nosw')
+    # appareil d'une version précédente : apparence « Enseigne » de nuit, ambiance de nuit, aucune remise faite
+    p.evaluate("""() => {
+      localStorage.setItem('gdg.device', JSON.stringify({ look: { jour: 'enseigne', nuit: 'enseigne', mode: 'nuit' }, theme: 'forge', textSize: 'l' }));
+      localStorage.setItem('gdg.ambient', 'night');
+      localStorage.removeItem('gdg.remise');
+    }""")
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    vue = p.evaluate("({ a: document.documentElement.dataset.apparence, amb: document.documentElement.dataset.ambient || null, dev: JSON.parse(localStorage.getItem('gdg.device')), remise: localStorage.getItem('gdg.remise') })")
+    assert vue['a'] == 'topo', vue
+    assert vue['amb'] is None, vue
+    assert vue['dev'].get('textSize') == 'l' and 'look' not in vue['dev'] and 'theme' not in vue['dev'], vue
+    assert vue['remise'] == '1', vue
+    # un choix fait ensuite sur l'appareil reste (la remise n'a lieu qu'une fois) : l'ambiance de nuit rallumée
+    p.evaluate("localStorage.setItem('gdg.ambient', 'night')")
+    p.reload(); p.wait_for_selector('body.ready', timeout=15000)
+    assert p.evaluate("document.documentElement.dataset.ambient") == 'night'
+    assert_clean(p)
+    ctx.close()
+
 
 A11Y = r'''() => {
   const name = (e) => (e.getAttribute('aria-label') || e.getAttribute('aria-labelledby') && document.getElementById(e.getAttribute('aria-labelledby'))?.textContent || e.textContent || e.getAttribute('title') || '').trim();

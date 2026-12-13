@@ -2,6 +2,25 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.0.1 (13 December 2026) — the new interface for everyone, Atlas for all
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. On first start, the server moves every account to the Atlas appearance once (the previous setting is kept in each person's preferences). The app itself is the same as 4.0.0.
+
+In short:
+
+- **The new interface shows up by itself** [all]: the next time it opens, the app installed on a phone or computer takes the new version, clears its old copies and reloads itself, once; no more mix of old and new interface, no more "Reload" message to follow.
+- **Everyone on Atlas** [all]: everyone moves to Atlas, the default appearance, by day and by night (Prussian blue, device mode); density, high contrast and night hours are kept. Another appearance can be picked afterwards in **Settings → Appearance**, and stays.
+- **Future updates too** [all]: a new version installs and turns on by itself at the next visit; open tabs reload on it without leaving their screen.
+- **Nothing to ask of your table** [GM]: your players have no cache to clear and no app to reinstall; each of them can then pick their favourite appearance again in the settings.
+
+In detail:
+
+- **Cause** (13 December 2026, after 4.0.0 went live): the service worker of a previous version still served the old program and style sheets with the new page, until "Reload" was tapped or every tab was closed: a mixed interface, or the old one, on some phones and computers.
+- **Service worker**: the server sends `/sw.js` with the build fingerprint at the top (`self.GDG_BUILD`), whatever address it was registered under; the update check the browser runs on every visit therefore gets a new program even under the address of an old version. It turns on as soon as it is installed (`skipWaiting`), deletes the caches of the previous version and reloads open tabs (`WindowClient.navigate` to the address marked `?maj=<version>`, then removed from the address bar; otherwise the page reloads on the `gdg-recharger` message). Once per device, every cache is emptied, account read copies and rules data included. "Reload" remains only as a fallback, for a version that would still be waiting.
+- **Appearance**: on start, once per database (`durable_state` mark), each account gets the Atlas `look` (day and night `topo`, mode `systeme`, accent `prusse`), `theme: 'auto'`, `themeFollowsCharacter: false`, with `avantRemise` (the previous setting) and `remiseApparence: 1`; `_at` moves forward so that the server copy wins. On each device, once (`gdg.remise`), the theme kept for the sign-in screen, the night ambience and the local copies of preferences are cleared. A new database is only marked.
+- **For developers**: `remiseApparence` and `REMISE_APPARENCE` in `shared/apparences.js`, `remettreApparences` in `server/services/users.js` (called by `createContext`), `remiseAppareil` in `web/src/core/prefs.js`; a future reset raises `REMISE_APPARENCE` (and `REMISE` in `web/sw.js` for caches) to 2.
+- **Tests**: npm test, lint and type check green; new server tests (`/sw.js` with the fingerprint, 304, unreadable fingerprint ignored; accounts reset only once; new database) and client tests (device reset); new end-to-end scenarios: the 4.0.0 service worker replaced by itself, caches emptied and tab reloaded without a message, and the device appearance moved to Atlas only once.
+
 ## 4.0.0 (13 December 2026) — a new look, places and plans, rules in French, immersion
 
 **Two migrations, additive, applied on their own at start-up**: 029 (pictures for rules entries, `ref_visuals` table) and 030 (music: GMs' Spotify accounts and campaign playlists, `music_accounts` and `music_playlists` tables). No existing data is rewritten: appearance preferences, maps and sheets are read as they are. **Nothing required from the administrator** except deploying the archive (update without downtime, rollback to 3.2.1 possible); the rules index rebuilds itself at start-up with the French texts. Spotify is optional: it only appears with `SPOTIFY_CLIENT_ID` (deployment guide, § 8.3); YouTube needs nothing.

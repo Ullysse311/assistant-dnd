@@ -647,6 +647,31 @@ export function lookDesPrefs(prefs = {}) {
   return nettoyerLook({ jour: ancien.apparence, mode: ancien.mode, accent: ancien.accent, densite: prefs.density === 'compact' ? 'compacte' : 'normale' });
 }
 
+// ------------------------------------------------------------------ remise à l'apparence par défaut (4.0.1)
+/** Numéro de la remise à l'apparence par défaut : chaque compte (prefs.remiseApparence) et chaque appareil la reçoivent
+ *  une fois. Une valeur plus grande dans une version future referait la remise. */
+export const REMISE_APPARENCE = 1;
+/**
+ * 4.0.1 (demande du 13 déc. 2026 : tout le monde sur Atlas, l'apparence par défaut). Préférences remises : Atlas de jour
+ * et de nuit, mode du système, accent par défaut, thème du personnage plus suivi, ancien `theme` remis à 'auto' ; la
+ * densité, le contraste et les heures de nuit sont gardés, l'ancien réglage est noté dans `avantRemise` (pour revenir en
+ * arrière). `_at` (copie la plus récente) passe à `quand` : la copie du serveur gagne sur les copies locales. Rend null
+ * si la remise est déjà faite pour ce compte.
+ * @param {any} prefs
+ * @param {number} [quand]
+ */
+export function remiseApparence(prefs, quand = Date.now()) {
+  const p = prefs && typeof prefs === 'object' && !Array.isArray(prefs) ? prefs : {};
+  if (Number(p.remiseApparence) >= REMISE_APPARENCE) return null;
+  const avant = lookDesPrefs(p);
+  const look = nettoyerLook({ jour: APPARENCE_DEFAUT, nuit: APPARENCE_DEFAUT, mode: 'systeme', densite: avant.densite, contraste: avant.contraste, heures: avant.heures });
+  return {
+    ...p, look, theme: 'auto', themeFollowsCharacter: false, remiseApparence: REMISE_APPARENCE,
+    avantRemise: { look: p.look ?? null, theme: p.theme ?? null, themeFollowsCharacter: p.themeFollowsCharacter ?? null },
+    _at: Math.max(Number(quand) || 0, (Number(p._at) || 0) + 1),
+  };
+}
+
 /**
  * Apparence effective : préférences du joueur (look, ou à défaut l'ancien `theme` traduit), personnage actif dont le
  * joueur suit le thème, mode de l'appareil et heure. Rend ce que core/theme.js pose sur <html>. La matière est toujours

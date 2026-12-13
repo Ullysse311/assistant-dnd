@@ -8,7 +8,7 @@ import { route as currentRoute, onRoute, go, href, parse as parseRoute } from '.
 import { api } from './api.js';
 import { store } from './store.js';
 import { apply as applyTheme, applyDisplay, applyAmbient, themeInfo, currentTheme, motionLevel } from './theme.js';
-import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs } from './prefs.js';
+import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs, remiseAppareil } from './prefs.js';
 import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
 import { setUnits, dist, distText } from './units.js';
@@ -591,6 +591,8 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   });
   if (!views.has('notfound')) registerView({ id: 'notfound', scope: 'global', title: 'app.notFound', render: (c) => `<div class="card empty"><p>${c.th('app.notFound')}</p><a class="btn primary" href="#/">${c.th('nav.home')}</a></div>` });
 
+  // 4.0.1 : apparence remise sur Atlas sur cet appareil, une fois (core/prefs.js), avant de la lire
+  remiseAppareil();
   // préférences de l'appareil (avant la connexion) : thème, langue, affichage
   const device = ls.get('gdg.device', {}) || {};
   applyDisplay(device);

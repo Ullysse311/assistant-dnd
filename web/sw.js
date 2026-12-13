@@ -20,8 +20,19 @@
      compte, une session finie (401) ou la déconnexion effacent toutes les copies. Une copie de plus de 30 jours n'est
      plus rendue. Jamais : secrets, administration, export, IA, flux temps réel, jetons.
      Sans réseau ni copie, une requête /api reçoit 503 { error: { code: 'offline' } } (le client met alors l'écriture en file).
-   La version vient de l'URL d'enregistrement (sw.js?v=<empreinte du build>). */
-const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
+   La version est celle que le serveur écrit en tête de ce fichier (self.GDG_BUILD, 4.0.1), sinon celle de l'URL
+   d'enregistrement (sw.js?v=<empreinte du build>).
+   4.0.1 (demande du 13 déc. 2026 : chacun doit voir la nouvelle interface dès son prochain accès) : le serveur sert ce
+   fichier avec l'empreinte du build en tête, quelle que soit l'adresse d'enregistrement ; le contrôle de mise à jour que
+   le navigateur fait à chaque visite trouve donc un nouveau service worker même sous l'adresse d'une ancienne version.
+   Il s'active aussitôt installé (plus d'attente de « Recharger ») ; à son activation, les caches des versions précédentes
+   sont effacés et les onglets ouverts se rechargent sur la nouvelle version. Une fois par appareil (REMISE), tous les
+   caches sont vidés, copies de lecture et données SRD comprises. */
+const VERSION = (typeof self.GDG_BUILD === 'string' && /^[\w.-]{1,40}$/.test(self.GDG_BUILD) && self.GDG_BUILD) || new URL(self.location.href).searchParams.get('v') || 'dev';
+// 4.0.1 : remise à zéro complète des caches, une fois par appareil (marque /__gdg-remise dans gdg-data-v1) ; une valeur
+// plus grande dans une version future refait la remise
+const REMISE = '1';
+const MARQUE_REMISE = '/__gdg-remise';
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
 // (les dictionnaires /lang/*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
@@ -149,17 +160,52 @@ self.addEventListener('install', (event) => {
     // 'no-cache' : revalidation auprès du serveur (304 si la page vient de les charger) au lieu d'un second téléchargement ;
     // un fichier à empreinte ne change jamais : le cache HTTP du navigateur suffit
     await cache.addAll([...SHELL_FILES, ...fetchList].map((u) => new Request(u, { cache: HASHED.test(u) ? 'default' : 'no-cache' })));
+    // 4.0.1 : actif dès qu'il est prêt (les onglets ouverts sont rechargés à l'activation)
+    await self.skipWaiting();
   })());
 });
 
+/** La remise complète (REMISE) est-elle déjà faite sur cet appareil ? */
+async function remiseFaite() {
+  try { const r = await (await caches.open(DATA)).match(MARQUE_REMISE); return !!r && (await r.text()).trim() === REMISE; } catch (e) { return false; }
+}
+
 self.addEventListener('activate', (event) => {
-  event.waitUntil((async () => {
-    const keep = new Set([SHELL, DATA]);
-    // 3.2 (UX10) : les copies de lecture du compte (gdg-api-<compte>) survivent à une mise à jour de l'appli
-    for (const k of await caches.keys()) if (k.startsWith('gdg-') && !keep.has(k) && !k.startsWith(API_PREFIX)) await caches.delete(k);
+  const fin = (async () => {
+    const cles = await caches.keys();
+    // une version précédente était là (son cache de coquille) : c'est une mise à jour, les onglets ouverts se rechargent
+    const miseAJour = cles.some((k) => k.startsWith('gdg-shell-') && k !== SHELL);
+    if (!(await remiseFaite())) {
+      // 4.0.1 : remise complète, une fois par appareil : tout sauf la coquille de cette version (copies de lecture du
+      // compte, données SRD, polices, compte et langue notés par la page : la page les note de nouveau)
+      for (const k of cles) if (k !== SHELL) await caches.delete(k);
+      owner = { id: null, at: 0 };
+      try { await (await caches.open(DATA)).put(MARQUE_REMISE, new Response(REMISE, { headers: { 'Content-Type': 'text/plain' } })); } catch (e) { /* stockage plein */ }
+    } else {
+      // 3.2 (UX10) : les copies de lecture du compte (gdg-api-<compte>) survivent à une mise à jour de l'appli
+      const keep = new Set([SHELL, DATA]);
+      for (const k of cles) if (k.startsWith('gdg-') && !keep.has(k) && !k.startsWith(API_PREFIX)) await caches.delete(k);
+    }
     await self.clients.claim();
-  })());
+    return miseAJour;
+  })();
+  event.waitUntil(fin);
+  // les onglets ouverts tournaient sur l'ancienne version (son programme, ses feuilles) : rechargés sur la nouvelle. Hors
+  // de waitUntil : la navigation d'un onglet passe par ce service worker, qui ne répond qu'une fois activé (attendre la
+  // navigation pendant l'activation la bloquerait)
+  fin.then((maj) => (maj ? rechargerOnglets() : null)).catch(() => {});
 });
+
+/** Recharge les onglets de l'appli sur la nouvelle version. L'adresse porte ?maj=<version> : vers la même adresse à # près,
+ *  le navigateur ne ferait que suivre le #, sans recharger (main.js retire la marque de la barre d'adresse). Si le
+ *  navigateur refuse, la page (4.0.1 et après) se recharge elle-même sur le message « gdg-recharger ». */
+async function rechargerOnglets() {
+  for (const w of await self.clients.matchAll({ type: 'window' })) {
+    let u;
+    try { u = new URL(w.url); u.searchParams.set('maj', VERSION); } catch (e) { continue; }
+    w.navigate(u.href).catch(() => w.postMessage({ type: 'gdg-recharger' }));
+  }
+}
 
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') self.skipWaiting();

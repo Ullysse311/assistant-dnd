@@ -9,7 +9,7 @@ import { parseJson, toJson } from '../db/index.js';
 import { cleanLook, validColor, cleanBox, activeSet } from '../../shared/dicelook.js';
 import { cleanPanneau } from '../../shared/panneau.js';
 import { cleanTopics } from '../../shared/notifs.js'; // 3.2 (UX8) : réglage des notifications par sujet
-import { nettoyerLook } from '../../shared/apparences.js'; // 4.0 (socle-v4) : Réglages → Apparence
+import { nettoyerLook, remiseApparence, REMISE_APPARENCE } from '../../shared/apparences.js'; // 4.0 (socle-v4) : Réglages → Apparence ; 4.0.1 : remise sur Atlas
 import { cleanImmersionPrefs } from '../../shared/immersion.js'; // 4.0 (immersion-scenes)
 
 export const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
@@ -86,6 +86,35 @@ function cleanPrefs(p, patch = {}) {
   // 4.0 (immersion-scenes) : mouvements de caméra et entrées animées des scènes et documents (forme fixe, oui par défaut)
   if (p.immersion !== undefined) p.immersion = cleanImmersionPrefs(p.immersion);
   return p;
+}
+/**
+ * 4.0.1 (demande du 13 déc. 2026) : tous les comptes passent sur l'apparence par défaut (Atlas), une fois par base :
+ * marque durable_state « remise / apparence » = REMISE_APPARENCE (une remise plus récente la referait). Appelée au
+ * démarrage, juste après les migrations (createContext) : une base neuve (tests, démo) est marquée sans rien changer, les
+ * comptes créés ensuite gardent leurs réglages. Détail de la remise : shared/apparences.js remiseApparence (densité,
+ * contraste et heures de nuit gardés, ancien réglage noté dans prefs.avantRemise). Rend le nombre de comptes remis.
+ * @param {import('better-sqlite3').Database} db
+ * @param {number} [quand]
+ */
+export function remettreApparences(db, quand = Date.now()) {
+  const marque = db.prepare("SELECT value FROM durable_state WHERE scope = 'remise' AND key = 'apparence'").get();
+  let faite = 0;
+  try { faite = marque ? Number(JSON.parse(marque.value)) || 0 : 0; } catch { faite = 0; }
+  if (faite >= REMISE_APPARENCE) return 0;
+  let n = 0;
+  db.transaction(() => {
+    const maj = db.prepare('UPDATE users SET prefs = ? WHERE id = ?');
+    for (const r of db.prepare('SELECT id, prefs FROM users').all()) {
+      const p = remiseApparence(parseJson(r.prefs), quand);
+      if (!p) continue;
+      maj.run(toJson(cleanPrefs(p)), r.id);
+      n++;
+    }
+    db.prepare(`INSERT INTO durable_state (scope, key, value, expires_at, updated_at) VALUES ('remise', 'apparence', ?, NULL, ?)
+      ON CONFLICT(scope, key) DO UPDATE SET value = excluded.value, expires_at = NULL, updated_at = excluded.updated_at`)
+      .run(JSON.stringify(REMISE_APPARENCE), new Date(quand).toISOString());
+  })();
+  return n;
 }
 export function updateProfile(ctx, userId, input) {
   const row = ctx.db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
