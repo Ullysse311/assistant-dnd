@@ -10,6 +10,10 @@
    qu'il a des états à montrer (premium-finitions). */
 
 #app { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* 4.0 (stabilité) : coquille cachée jusqu'à son premier dessin (index.html, core/app.js reveler) : l'attente (#amorce) est
+   à côté ; sinon la zone principale, posée en pleine largeur, glisserait à l'arrivée de la barre latérale ou de l'en-tête */
+#app[data-amorce] { display: none !important; }
+#amorce { display: flow-root; } /* la marge de son squelette reste chez lui (sinon le corps de page descend puis remonte) */
 #app > .main { display: flex; flex-direction: column; min-height: 100dvh; min-width: 0; }
 #rail, #app.bare #top, #app.bare #tabs { display: none; }
 #app .sr, #sync > b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

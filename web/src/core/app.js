@@ -134,8 +134,8 @@ export function prelire(hash, { doigt = false } = {}) {
 }
 const calme = (fn) => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 600 }) : setTimeout(fn, 50));
 /** Rendu d'un écran sans rien afficher : ses lectures (store.use) partent ; navigation, messages et écritures neutralisés. */
-function aBlanc(r, view) {
-  if (!view?.render || view.id === lastViewId || currentRoute().hash === r.hash) return;
+function aBlanc(r, view, { premier = false } = {}) {
+  if (!view?.render || (!premier && (view.id === lastViewId || currentRoute().hash === r.hash))) return null;
   try {
     const { deps: d } = store.track(() => {
       const ctx = makeCtx(r);
@@ -147,7 +147,29 @@ function aBlanc(r, view) {
       return view.render(ctx);
     });
     retenirLues(r.hash, d);
-  } catch (e) { /* l'écran se dessinera pour de vrai au clic */ }
+    return d;
+  } catch (e) { /* l'écran se dessinera pour de vrai au clic */ return null; }
+}
+
+/* 4.0 (stabilité) : premier écran de la visite (rechargement, lien ouvert) dessiné d'un coup. Ses lectures partent par un
+   rendu à blanc et l'on attend qu'elles arrivent (en quelques tours, une lecture pouvant en appeler une autre), au plus
+   PREMIER_PLAFOND : pas de squelette remplacé par une carte bien plus haute, ni de bandeau qui pousse l'écran (décalages
+   de mise en page). L'attente de l'amorce (#amorce) reste affichée d'ici là ; au-delà du plafond, squelettes comme avant. */
+const PREMIER_PLAFOND = 1500;
+let premier = null; // null : pas encore ; promesse : en cours ; true : fait
+const avant = (p, fin) => Promise.race([p, new Promise((ok) => setTimeout(ok, Math.max(0, fin - Date.now())))]);
+async function attendrePremierEcran(view) {
+  const fin = Date.now() + PREMIER_PLAFOND;
+  let v = view;
+  if (v.lazy && !v.loaded) v = await avant(loadView(v.id).catch(() => null), fin);
+  for (let tour = 0; tour < 4 && v?.render && Date.now() < fin; tour++) {
+    const r = currentRoute();
+    if (resolveView(r)?.id !== v.id) return; // l'adresse a changé entre-temps : le rendu normal s'en charge
+    const d = aBlanc(r, v, { premier: true });
+    const attendues = d ? [...d].map((k) => store.enAttente(k)).filter(Boolean) : [];
+    if (!attendues.length) return;
+    await avant(Promise.allSettled(attendues), fin);
+  }
 }
 function retenirLues(hash, d) {
   lusParAdresse.delete(hash);
@@ -354,12 +376,22 @@ async function retryStart() {
   return true;
 }
 
+/** 4.0 (stabilité) : la coquille (#app) reste cachée jusqu'à son premier dessin, l'attente (#amorce, index.html) à côté :
+ *  aucune de ses boîtes n'existe avant, donc aucune ne glisse quand la barre latérale ou l'en-tête arrivent. */
+function reveler() {
+  const root = document.getElementById('app');
+  if (!root?.hasAttribute('data-amorce')) return;
+  root.removeAttribute('data-amorce');
+  document.getElementById('amorce')?.remove();
+}
+
 function renderNow(noTransition = false) {
   if (!booted) return;
   const r = currentRoute();
   if (offlineStart) {
     const main = document.getElementById('view');
     document.getElementById('app')?.classList.add('bare');
+    reveler();
     morph(main, `<div class="view view-offline" data-view="offline" data-key="v-offline">${offlineHtml()}</div>`);
     return;
   }
@@ -381,6 +413,7 @@ function renderNow(noTransition = false) {
   // 3.0 (UX13) : connecté, et l'écran demandé n'est pas public : le noyau de campagne d'abord (squelette d'ici là)
   if (me && !noyauOk && view?.auth !== false) {
     document.getElementById('app')?.classList.add('bare');
+    reveler();
     morph(document.getElementById('view'), `<div class="view view-wait" data-view="wait" data-key="v-noyau">${noyauWaitHtml()}</div>`);
     if (!noyauErr) ensureNoyau().catch(() => {});
     return;
@@ -393,12 +426,18 @@ function renderNow(noTransition = false) {
     const tr = store.track(() => makeCtx(r));
     deps = tr.deps; // le rôle et les préférences arrivent : on redessine
     const c = tr.result;
-    if (!c.campaign && !c.campaignError) { morph(document.getElementById('view'), `<div class="view" data-key="v-wait"><div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span></div></div>`); return; }
+    // (premier écran de la visite : l'attente de l'amorce reste affichée, sans squelette qui sauterait)
+    if (!c.campaign && !c.campaignError) { if (lastHash !== null) morph(document.getElementById('view'), `<div class="view" data-key="v-wait"><div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span></div></div>`); return; }
     const to = shell.spaceLanding(c, r.view);
     go(href({ cid: r.cid, view: to && to !== 'dashboard' ? to : '' }), { replace: true });
     return;
   }
 
+  // 4.0 (stabilité) : premier écran de la visite : ses données d'abord (plafond), puis un seul dessin
+  if (lastHash === null && premier !== true) {
+    if (!premier) premier = attendrePremierEcran(view).catch(() => {}).then(() => { premier = true; renderNow(); });
+    return;
+  }
   // 3.0 (VP11) : écran à la demande pas encore arrivé : le précédent reste affiché un court instant (PATIENCE), sans
   // squelette éclair ; loadView redessine dès que le morceau est là, sinon le squelette vient à la fin de la patience
   const mainEl = document.getElementById('view');
@@ -479,6 +518,8 @@ function renderView(r, view) {
     if (skip && skip.textContent !== t('app.skip')) skip.textContent = t('app.skip');
     const root = document.getElementById('app');
     root.classList.toggle('bare', bare);
+    // visible avant le dessin de la coquille : elle mesure son en-tête (core/shell.js placerEntete) ; aucune image entre-temps
+    reveler();
     if (!bare) shell.render(ctx);
     const main = document.getElementById('view');
     // 4.0 (socle-v4, contrat § 1.2 : plus de décor derrière les titres) : le tableau d'en-tête de la 3.0 (VP18,
@@ -636,7 +677,9 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   const r = currentRoute();
   if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);
   renderNow();
-  document.body.classList.add('ready');
+  // 4.0 (stabilité) : « prêt » une fois le premier écran dessiné (il peut attendre ses données, attendrePremierEcran)
+  const pret = () => document.body.classList.add('ready');
+  if (premier && premier !== true) premier.then(pret); else pret();
   if (!getMe()) prefetchNoyau();
 }
 

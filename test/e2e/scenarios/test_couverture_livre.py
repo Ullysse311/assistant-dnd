@@ -263,8 +263,8 @@ def t_voyage(b):
     p.wait_for_function('!!window.__gdgRunes', timeout=5000)
     runes = p.evaluate('window.__gdgRunes')
     assert runes['citation'] and not runes['fixe'], runes
-    assert 'mush' in p.inner_text('#view .gdg-cit')
-    assert p.locator('#view .gdg-runes svg').count() == 5
+    assert 'mush' in p.inner_text('#amorce .gdg-cit')
+    assert p.locator('#amorce .gdg-runes svg').count() == 5
     p.wait_for_timeout(1400)  # les runes se tracent (le socle est toujours retenu)
     shot(p, 'couv_chargement_lent_1366')
     for r in retenus:

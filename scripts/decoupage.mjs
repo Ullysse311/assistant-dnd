@@ -935,7 +935,7 @@ export function amorceCode(textesSocle, noyau = {}, themes = {}) {
   if (w.setTimeout) w.setTimeout(runes, 400);
   function runes() {
     try {
-      var b = d.querySelector('#view > .booting'), c = null, dv = null, fixe, st, p, q, sm, k, svg = '';
+      var b = d.querySelector('#amorce') || d.querySelector('#view > .booting'), c = null, dv = null, fixe, st, p, q, sm, k, svg = '';
       if (!b || b.getAttribute('data-runes')) return;
       try { if (JSON.parse(localStorage.getItem('gdg.session'))) c = JSON.parse(localStorage.getItem('gdg.citation')); dv = JSON.parse(localStorage.getItem('gdg.device')); } catch (x) { /* stockage indisponible */ }
       fixe = !!(dv && (dv.motion === 'none' || dv.motion === 'reduced')) || !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches);

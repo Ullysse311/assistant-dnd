@@ -76,6 +76,8 @@ export function warm(key, { maxAge = 30000 } = {}) {
 
 /** Valeur en cache (sans chargement ni suivi). */
 export const get = (key) => entry(key)?.data;
+/** 4.0 (stabilité) : chargement en cours d'une clé encore sans valeur (sa promesse), sinon null. */
+export function enAttente(key) { const e = entry(key); return e?.promise && e.data === undefined ? e.promise : null; }
 /** Écrit une valeur (mise à jour optimiste ou donnée connue). */
 export function set(key, data) { const e = entry(key) || {}; cache.set(key, { ...e, data, error: null, status: 'ok', stale: false, at: Date.now(), setAt: ++seq }); emit(key); }
 /** Modifie la valeur en cache via fn(ancienne) → nouvelle. */
@@ -348,4 +350,4 @@ export function onEvent(evt) {
 
 /** Clés en cache (tests de bout en bout : rien de ce qui n'est pas pour ce compte ne doit s'y trouver). */
 export const keys = () => [...cache.keys()];
-export const store = { use, get, set, patch, fetch: fetchKey, warm, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };
+export const store = { use, get, enAttente, set, patch, fetch: fetchKey, warm, invalidate, invalidateWhere, retryFailed, clear, onChange, track, onEvent, keys };

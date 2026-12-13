@@ -25,11 +25,14 @@
 </head>
 <body>
 <a class="skip" href="#view">Aller au contenu · Skip to content</a>
-<div id="app" class="app bare">
+<!-- 4.0 (stabilité) : attente du premier écran hors de la coquille, cachée jusqu'à son premier dessin (core/app.js reveler) :
+     aucune boîte de la coquille ne bouge à l'arrivée de l'appli (décalage de mise en page) -->
+<div id="amorce" class="booting" role="status"><span class="skel" style="width:12rem;margin:30vh auto 0"></span></div>
+<div id="app" class="app bare" data-amorce>
   <aside class="rail" id="rail"></aside>
   <div class="main">
     <header class="top" id="top"></header>
-    <main id="view" tabindex="-1" aria-live="off"><div class="booting" role="status"><span class="skel" style="width:12rem;margin:30vh auto 0"></span></div></main>
+    <main id="view" tabindex="-1" aria-live="off"></main>
   </div>
   <nav class="tabs" id="tabs"></nav>
 </div>
