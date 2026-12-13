@@ -7,6 +7,7 @@
 En bref :
 
 - **Il me manque une option** [joueurs] : à la création du personnage (espèce, historique, sorts) et à la montée de niveau (sous-classe, don), un encart ouvre un assistant pas à pas quand l'option vient d'un livre que la campagne n'a pas. Deux chemins : **Je le saisis moi-même** (formulaire simple, avec une aide par type de fiche) ou **Mon Claude prépare le fichier** (un texte à copier pour ton Claude, qui ne recopie que ce que tu lui donnes ; tu colles ou déposes sa réponse, le Grimoire la lit, montre un aperçu et signale ce qui manque). L'option ajoutée est choisie aussitôt.
+- **Rien d'inventé** [joueurs] : le texte pour Claude lui demande de ne recopier que ce que tu lui fournis ; le Grimoire refuse une fiche sans nom, encore remplie d'exemples, ou d'un genre réservé au MJ (monstre, objet). Tu modifies ou retires ensuite tes propres ajouts, jamais ceux des autres.
 - **Le MJ est prévenu** [MJ] : chaque ajout d'un joueur lui arrive en notification ; le contenu maison montre qui l'a ajouté. La fiche d'un joueur sert tout de suite, sans attendre d'accord. Réglage **Les joueurs peuvent ajouter ce qui manque à leur personnage** dans le contenu maison.
 
 En détail :

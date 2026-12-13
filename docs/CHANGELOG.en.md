@@ -9,7 +9,14 @@ English release notes for the players, the GM and the administrator, shown in th
 In short:
 
 - **An option is missing** [players]: during character creation (species, background, spells) and when levelling up (subclass, feat), a box opens a step-by-step helper when the option comes from a book the campaign does not have. Two paths: **I'll type it in myself** (a simple form with help for each kind of entry) or **My Claude prepares the file** (a text to copy for your Claude, which only copies what you give it; you paste or drop its answer, the Grimoire reads it, shows a preview and points out what is missing). The added option is selected straight away.
+- **Nothing made up** [players]: the text for Claude asks it to copy only what you provide; the Grimoire turns down an entry with no name, still full of example text, or of a kind kept for the GM (monster, item). You can later edit or remove your own additions, never anyone else's.
 - **The GM is told** [GM]: each addition by a player arrives as a notification; homebrew content shows who added it. A player's entry is usable at once, with no approval step. Setting **Players can add what their character is missing** in homebrew content.
+
+In detail:
+
+- **Permissions**: a player (not a guest or a table screen) creates and imports spells, subclasses, feats, species and backgrounds, published at once, at most 40 per file, add only; they edit or remove only their own. Monsters, items, replacing, export and other people's entries stay with the GM. Campaign setting `settings.maisonJoueurs` (on by default). Notification `homebrew_player` ("company" topic) to the GM, or to the organisers of a players' campaign, also when an administrator who is not a GM of the campaign adds an entry.
+- **Claude's file**: the `grimoire-homebrew` format of the import workshop; the Grimoire reads a code block, a list or an object.
+- **Tests**: new `maison-joueurs` (server) and `manque` (client) tests; end-to-end scenario `test_manque.py` (species from Claude's file, background by hand, creation completed, subclass added while levelling up, the GM's notification and setting in English).
 
 ## 4.0.2 (13 December 2026) — campaigns screen, level 5, faithful pictures, region map ruler
 
