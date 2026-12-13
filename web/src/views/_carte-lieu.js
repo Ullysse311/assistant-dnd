@@ -160,7 +160,9 @@ export function lieuSheet(ctx, env, o = {}) {
       const ambient = f.querySelector('[name="lamb"]:checked')?.value || 'clock';
       const out = await creerLieu(ctx, { ...cur.choix, nom, tables }, { jouer, ambient, pin: o.pin || null });
       s.close(true);
-      ctx.set({ mapId: out.rdc, sel: null, mode: '', cell: null, ct: '', calib: null, tok: null, bt: '', asPlayers: false });
+      ctx.set({ mapId: out.rdc, routeId: out.rdc, sel: null, mode: '', cell: null, ct: '', calib: null, tok: null, bt: '', asPlayers: false });
+      // 4.0 (finitions-3) : le lieu a sa propre adresse (rechargement, lien partagé, « Retour » vers la ville)
+      ctx.go(ctx.href({ cid: ctx.cid, view: 'carte', id: out.rdc }));
       if (o.pin) ctx.toast(ctx.t('lieu.pinLinked', { name: nom }), { type: 'ok' });
       ctx.toast(jouer ? (out.jetons ? ctx.t('lieu.opened', { name: nom, n: out.jetons }) : ctx.t('lieu.openedNoPc', { name: nom })) : ctx.t('lieu.created', { name: nom, n: out.cartes.length }), { type: 'ok' });
     } catch (x) {

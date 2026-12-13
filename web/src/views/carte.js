@@ -1009,8 +1009,11 @@ function newMapSheet(ctx) {
       }
       const created = await ctx.api.post(ctx.path('/entries'), { type: 'map', title, visibility, data }, { queue: false, label: 'note' });
       refreshEntries(ctx);
-      ctx.set({ mapId: created.id, sel: null, mode: '', cell: null, ct: '', calib: null });
+      ctx.set({ mapId: created.id, routeId: created.id, sel: null, mode: '', cell: null, ct: '', calib: null });
       s.close(true);
+      // 4.0 (finitions-3) : la nouvelle carte a sa propre adresse (rechargement, lien partagé) ; routeId déjà posé : l'arrivée
+      // de l'adresse ne remet pas à zéro le panneau ouvert ci-dessous (brouillard, dessin)
+      ctx.go(ctx.href({ cid: ctx.cid, view: 'carte', id: created.id }));
       ctx.toast(ctx.t('mj.map.created', { title }), { type: 'ok' });
       // 4.0 (lieux-ville) : les lieux notables de la ville deviennent des repères cachés aux joueurs
       if (after.lieux) { const n = await LV.poserLieux(ctx, created, after.lieux, []); if (n) ctx.toast(ctx.t('lv.lieux.poses', { n }), { type: 'ok' }); }

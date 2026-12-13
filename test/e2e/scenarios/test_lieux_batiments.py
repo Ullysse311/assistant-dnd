@@ -209,6 +209,9 @@ def _lieux(b, st):
     go(pn, f"#/c/{cid}/carte/{rdc['id']}")
     # 4.0 (poids-2) : le moteur de dessin arrive un instant après l'écran ; un clic sur le cadre vide ne vise aucune case
     pn.wait_for_selector('.ct-pz:not([aria-busy="true"])', timeout=10000); settle(pn, 600)
+    # 4.0 (finitions-3) : « Ouvrir en jeu » a déjà mené à cette adresse (rien ne se recharge) : le plateau du MJ doit
+    # montrer l'état posé plus haut par l'API (Tobin seul devant la porte, le Goblin derrière) avant que l'on vise la case
+    pn.wait_for_function("(n) => document.querySelectorAll('#view .ct-tok').length === n", arg=2, timeout=10000); settle(pn, 300)
     front = a[1] * rdc['data']['grid']['cols'] + a[0]
     stage_click(pn, rdc['data'], *a)
     sel = f'[data-key="pl-doors-{front}"] [data-a="pl-door"]'

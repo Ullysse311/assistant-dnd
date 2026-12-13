@@ -122,6 +122,8 @@ def t_ville(b):
         lie = api(pn, 'GET', f'{B}/entries/{tav["id"]}')['body']
         rdc = lie['data']['entryId']
         assert rdc, lie['data']
+        # 4.0 (finitions-3) : le bâtiment s'ouvre à sa propre adresse (rechargement, lien, « Retour » vers la ville)
+        assert pn.evaluate('location.hash').endswith(f'/carte/{rdc}'), pn.evaluate('location.hash')
         bat = api(pn, 'GET', f'{B}/entries/{rdc}')['body']
         assert bat['type'] == 'map' and bat['visibility'] == 'private' and bat['title'] == tav['title'], (bat['type'], bat['visibility'], bat['title'])
         g = bat['data']['gen']
@@ -156,6 +158,7 @@ def t_ville(b):
         lie = api(pn, 'GET', f'{B}/entries/{cha["id"]}')['body']
         rdc_c = lie['data']['entryId']
         assert rdc_c, lie['data']
+        assert pn.evaluate('location.hash').endswith(f'/carte/{rdc_c}'), pn.evaluate('location.hash')
         bat = api(pn, 'GET', f'{B}/entries/{rdc_c}')['body']
         assert bat['type'] == 'map' and bat['visibility'] == 'private' and bat['title'] == 'Castle e2e', (bat['type'], bat['visibility'], bat['title'])
         g = bat['data']['gen']
@@ -167,10 +170,9 @@ def t_ville(b):
         fiche = next(x for x in places if x['title'] == 'Castle e2e')
         fid = fiche['id']
         assert fiche['visibility'] == 'private', fiche['visibility']
-        # un deuxième « Entrer » mène au rez-de-chaussée (aucune feuille, aucune copie) ; l'adresse est restée celle du
-        # bourg pendant que l'écran montrait le château : on passe par l'adresse du château pour revenir vraiment au bourg
-        go(pn, f'#/c/{cid}/carte/{rdc_c}')
-        go(pn, f'#/c/{cid}/carte/{mid}')
+        # un deuxième « Entrer » mène au rez-de-chaussée (aucune feuille, aucune copie) ; « Retour » ramène au bourg
+        pn.go_back()
+        pn.wait_for_function(f"location.hash.endsWith('/carte/{mid}')", timeout=8000)
         pn.wait_for_selector(f'.mj-pin[data-id="{cha["id"]}"]', timeout=8000); settle(pn, 400)
         # le repère peut être resté choisi depuis le premier passage : on ne le clique que si son détail n'est pas ouvert
         if not pn.locator(f'[data-key="det-{cha["id"]}"] [data-a="lv-entrer"]').count():
