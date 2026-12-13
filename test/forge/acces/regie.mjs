@@ -9,4 +9,8 @@ export default {
   'GET /campaigns/:cid/regie/apercu': { attendu: 'mj' },
   'GET /campaigns/:cid/regie/ouverture': { attendu: 'membre' },
   'POST /campaigns/:cid/regie/voix': { attendu: 'mj', corps: { level: 0.5 } },
+  // 4.0 (immersion-scenes) : la scène illustrée montrée à la table, pour tout membre ; aucune n'est montrée dans la
+  // campagne de la Forge ({ scene: null }), donc son image est introuvable pour chacun
+  'GET /campaigns/:cid/regie/scene': { attendu: 'membre' },
+  'GET /campaigns/:cid/regie/scene/image': { attendu: 'membre', ok: '404 not_found' },
 };
