@@ -58,6 +58,10 @@ test('le service worker lit l’empreinte écrite par le serveur, sinon celle de
   assert.match(sw, /u\.searchParams\.set\('maj', VERSION\); \} catch \(e\) \{ continue; \}\n\s+w\.navigate\(u\.href\)\.catch/, 'onglets ouverts rechargés (adresse différente : un # seul ne recharge pas)');
   assert.match(sw, /event\.waitUntil\(fin\);\n[\s\S]{0,400}fin\.then\(\(maj\) => \(maj \? rechargerOnglets\(\) : null\)\)/, 'rechargement hors de l’activation (sinon interblocage)');
   assert.match(sw, /type: 'gdg-recharger'/, 'repli : la page se recharge elle-même');
+  // la remise garde le compte et la langue notés par la page (la page ne note le compte qu'à la connexion)
+  assert.match(sw, /const NOTES = new Set\(\['\/__gdg-owner', '\/__gdg-lang'\]\);/);
+  assert.match(sw, /if \(k !== SHELL && k !== DATA\) await caches\.delete\(k\);/, 'le cache des notes n’est pas effacé en entier');
+  assert.match(sw, /if \(!NOTES\.has\(new URL\(r\.url\)\.pathname\)\) await d\.delete\(r\);/);
   const main = fs.readFileSync(new URL('../../web/src/main.js', import.meta.url), 'utf8');
   assert.match(main, /e\.data\?\.type === 'gdg-recharger'\) rechargerUneFois\(\)/);
 });

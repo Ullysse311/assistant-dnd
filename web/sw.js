@@ -27,12 +27,14 @@
    le navigateur fait à chaque visite trouve donc un nouveau service worker même sous l'adresse d'une ancienne version.
    Il s'active aussitôt installé (plus d'attente de « Recharger ») ; à son activation, les caches des versions précédentes
    sont effacés et les onglets ouverts se rechargent sur la nouvelle version. Une fois par appareil (REMISE), tous les
-   caches sont vidés, copies de lecture et données SRD comprises. */
+   caches sont vidés, copies de lecture et données SRD comprises (seuls restent le compte et la langue notés par la page). */
 const VERSION = (typeof self.GDG_BUILD === 'string' && /^[\w.-]{1,40}$/.test(self.GDG_BUILD) && self.GDG_BUILD) || new URL(self.location.href).searchParams.get('v') || 'dev';
 // 4.0.1 : remise à zéro complète des caches, une fois par appareil (marque /__gdg-remise dans gdg-data-v1) ; une valeur
 // plus grande dans une version future refait la remise
 const REMISE = '1';
 const MARQUE_REMISE = '/__gdg-remise';
+// notes de la page gardées par la remise : le compte dont on garde les lectures (core/api.js) et la langue (core/i18n.js)
+const NOTES = new Set(['/__gdg-owner', '/__gdg-lang']);
 const SHELL = `gdg-shell-${VERSION}`;
 const DATA = 'gdg-data-v1';
 // (les dictionnaires /lang/*.json ne sont pas préchargés : seul celui de la langue utilisée entre en cache, au passage)
@@ -176,11 +178,15 @@ self.addEventListener('activate', (event) => {
     // une version précédente était là (son cache de coquille) : c'est une mise à jour, les onglets ouverts se rechargent
     const miseAJour = cles.some((k) => k.startsWith('gdg-shell-') && k !== SHELL);
     if (!(await remiseFaite())) {
-      // 4.0.1 : remise complète, une fois par appareil : tout sauf la coquille de cette version (copies de lecture du
-      // compte, données SRD, polices, compte et langue notés par la page : la page les note de nouveau)
-      for (const k of cles) if (k !== SHELL) await caches.delete(k);
-      owner = { id: null, at: 0 };
-      try { await (await caches.open(DATA)).put(MARQUE_REMISE, new Response(REMISE, { headers: { 'Content-Type': 'text/plain' } })); } catch (e) { /* stockage plein */ }
+      // 4.0.1 : remise complète, une fois par appareil : tout sauf la coquille de cette version (anciennes coquilles,
+      // copies de lecture, données SRD, polices). Restent les notes de la page (NOTES) : elle ne note le compte qu'à la
+      // connexion, parfois pendant cette activation même ; sans lui, plus aucune copie hors ligne jusqu'à la prochaine
+      for (const k of cles) if (k !== SHELL && k !== DATA) await caches.delete(k);
+      try {
+        const d = await caches.open(DATA);
+        for (const r of await d.keys()) if (!NOTES.has(new URL(r.url).pathname)) await d.delete(r);
+        await d.put(MARQUE_REMISE, new Response(REMISE, { headers: { 'Content-Type': 'text/plain' } }));
+      } catch (e) { /* stockage plein */ }
     } else {
       // 3.2 (UX10) : les copies de lecture du compte (gdg-api-<compte>) survivent à une mise à jour de l'appli
       const keep = new Set([SHELL, DATA]);

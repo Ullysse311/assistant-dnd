@@ -339,6 +339,9 @@ def t_sw_remplace(b):
     p.evaluate("""async () => {
       await (await caches.open('gdg-api-ancien')).put('/api/me', new Response('{}'));
       await (await caches.open('gdg-data-v1')).put('/__gdg-essai', new Response('x'));
+      // compte et langue notés par la page : gardés (sinon plus aucune copie hors ligne jusqu'à la prochaine connexion)
+      await (await caches.open('gdg-data-v1')).put('/__gdg-owner', new Response('compte-essai'));
+      await (await caches.open('gdg-data-v1')).put('/__gdg-lang', new Response('fr'));
     }""")
     ctx.unroute(motif)
     chargements = []
@@ -363,9 +366,10 @@ def t_sw_remplace(b):
     etat = p.evaluate("""async () => {
       const d = await caches.open('gdg-data-v1');
       const m = await d.match('/__gdg-remise');
-      return { marque: m ? await m.text() : null, essai: !!(await d.match('/__gdg-essai')) };
+      const o = await d.match('/__gdg-owner'), l = await d.match('/__gdg-lang');
+      return { marque: m ? await m.text() : null, essai: !!(await d.match('/__gdg-essai')), compte: o ? await o.text() : null, langue: l ? await l.text() : null };
     }""")
-    assert etat == {'marque': '1', 'essai': False}, etat
+    assert etat == {'marque': '1', 'essai': False, 'compte': 'compte-essai', 'langue': 'fr'}, etat
     assert 'maj=' not in p.url, f'marque retirée de la barre d’adresse : {p.url}'
     assert p.evaluate("location.hash") == '#/login', 'la page reste sur son écran'
     assert p.evaluate("navigator.serviceWorker.getRegistration().then((r) => !r.waiting)"), 'plus rien en attente'
