@@ -342,8 +342,8 @@ export function bonusTargets() {
 export function bonusScaleText(b, t) {
   if (!b || typeof b.value !== 'number' || (!b.perLevel && !b.perPb)) return '';
   const eff = Number.isFinite(b.effective) ? `${b.effective >= 0 ? '+' : '−'}${Math.abs(b.effective)}` : '';
-  const k = b.perLevel ? 'n5.bon.perLevel' : 'n5.bon.perPb';
-  return eff ? t(`${k}Now`, { n: eff }) : t(k);
+  if (b.perLevel) return eff ? t('n5.bon.perLevelNow', { n: eff }) : t('n5.bon.perLevel');
+  return eff ? t('n5.bon.perPbNow', { n: eff }) : t('n5.bon.perPb');
 }
 /** Échelle d'un bonus pour l'éditeur : 'fixed' | 'level' | 'pb'. */
 export const bonusScale = (b) => (b?.perLevel ? 'level' : b?.perPb ? 'pb' : 'fixed');
