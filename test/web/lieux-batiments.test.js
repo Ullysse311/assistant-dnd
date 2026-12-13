@@ -5,12 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contenuLieu, corpsLieu, menuTaverne, prix, PRIX_SRD, rumeursLieu, reglagesBoutique, personnelLieu, nomLieu } from '../../web/src/views/_lieu-contenu.js';
 import { seeded } from '../../web/src/views/_mj-tables.js';
-import { genererBatiment, TYPES_BATIMENT, VARIANTES } from '../../shared/lieux.js';
+import { genererBatiment, TYPES_BATIMENT, VARIANTES, TAILLES } from '../../shared/lieux.js';
 import { modelToData, generate } from '../../shared/mapgen.js';
 import { decodeMap, projectMapData, rleEncode } from '../../shared/mapdata.js';
 import { encreDe, toutesEncres } from '../../shared/encres.js';
 import { mapSvg } from '../../web/src/views/_carte-render.js';
-import { estBatiment, batimentSvg } from '../../web/src/views/_carte-batiment.js';
+import { estBatiment, batimentSvg, chasseNom } from '../../web/src/views/_carte-batiment.js';
 import { habillageHtml } from '../../web/src/views/_carte-habillage.js';
 import { RULESETS } from '../../shared/rulesets.js';
 import { SHOPS, SIZES, MARKUPS } from '../../web/src/views/_marchand-logic.js';
@@ -183,4 +183,64 @@ test('cartouche : le nom d’un lieu tient dans le cartouche de chaque encre (ch
     assert.match(long, /class="c4-ctit"[^>]*textLength="[\d.]+" lengthAdjust="spacingAndGlyphs"/, `${id} : trop long, resserré, pas coupé`);
   }
   assert.ok(w['taille-douce'] > w.carnet, 'la serif la plus large (Estampe) a un cartouche plus large que la plus étroite (Sylve)');
+});
+
+// 4.0 (finitions-3) : largeur réelle de noms de pièces, mesurée dans Chrome (getComputedTextLength, en em) avec les polices
+// de web/fonts au style du nom de chaque encre (topo : capitales espacées de 0,08 em, 600 ; taille-douce et codex :
+// italique 600 ; enseigne et carnet : 700), le 13 déc. 2026. « Bedroom 5 » (Arcanes, anglais) débordait de sa chambre.
+const LARGEUR_CHROME = {
+  topo: { 'Bedroom 5': 6.77, 'Chambre du patron': 12.93, Dortoir: 5.43, Couloir: 5.37, Washroom: 7.04, 'Salle commune': 10.21, 'Owner’s room': 9.3 },
+  'taille-douce': { 'Bedroom 5': 5.06, 'Chambre du patron': 9.23, Dortoir: 3.51, Couloir: 3.59, Washroom: 5.05, 'Salle commune': 7.16, 'Owner’s room': 6.67 },
+  enseigne: { 'Bedroom 5': 4.96, 'Chambre du patron': 8.73, Dortoir: 3.36, Couloir: 3.36, Washroom: 5.02, 'Salle commune': 6.97, 'Owner’s room': 6.36 },
+  carnet: { 'Bedroom 5': 4.49, 'Chambre du patron': 8.12, Dortoir: 3.17, Couloir: 3.14, Washroom: 4.6, 'Salle commune': 6.35, 'Owner’s room': 5.94 },
+  codex: { 'Bedroom 5': 4.86, 'Chambre du patron': 8.75, Dortoir: 3.29, Couloir: 3.36, Washroom: 4.88, 'Salle commune': 6.83, 'Owner’s room': 6.14 },
+};
+
+test('noms des pièces : chasse estimée jamais plus étroite que le rendu réel de la serif de chaque encre, ni beaucoup plus large', () => {
+  for (const [encre, L] of Object.entries(LARGEUR_CHROME)) {
+    for (const [t0, reel] of Object.entries(L)) {
+      const t = encre === 'topo' ? t0.toLocaleUpperCase('fr') : t0;
+      const est = chasseNom(encre, t);
+      assert.ok(est >= reel, `${encre} « ${t} » : estimé ${est.toFixed(2)} em < réel ${reel} em (déborderait)`);
+      assert.ok(est <= reel * 1.25, `${encre} « ${t} » : estimé ${est.toFixed(2)} em, bien plus large que le réel ${reel} em`);
+    }
+  }
+  assert.ok(chasseNom('codex', 'Bedroom 5') > 9 * 0.52, 'l’ancienne chasse d’Arcanes (0,52 em la lettre) était trop étroite');
+});
+
+test('noms des pièces : jamais sur un mur (tous les bâtiments, deux langues, cinq encres) ; couloir étroit : écrit le long du couloir', () => {
+  const ids = [...new Set(toutesEncres().map((x) => x.apparence))];
+  assert.equal(ids.length, 5);
+  const unesc = (t) => t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const fautes = [];
+  let noms = 0, tournes = 0, k = 0;
+  for (const lang of ['fr', 'en']) for (const type of TYPES_BATIMENT) for (const variante of VARIANTES[type]) for (const taille of TAILLES) {
+    const res = genererBatiment({ type, variante, taille, graine: `murs-${k++}`, lang, options: { cave: true, etage: true, cour: true } });
+    for (const nv of res.niveaux) {
+      const m = decodeMap(modelToData(nv.model, { fog: false }));
+      const S = m.cell, pl = m.plan, e = S * 0.075; // demi-épaisseur d'un mur intérieur
+      const murs = [];
+      for (let r = 0; r <= m.rows; r++) for (let c = 0; c < m.cols; c++) { const ch = pl.eh[r * m.cols + c]; if (ch && ch !== '_') murs.push([m.ox + c * S, m.oy + r * S - e, m.ox + (c + 1) * S, m.oy + r * S + e]); }
+      for (let r = 0; r < m.rows; r++) for (let c = 0; c <= m.cols; c++) { const ch = pl.ev[r * (m.cols + 1) + c]; if (ch && ch !== '_') murs.push([m.ox + c * S - e, m.oy + r * S, m.ox + c * S + e, m.oy + (r + 1) * S]); }
+      for (let i = 0; i < m.cols * m.rows; i++) if (m.cells[i] === '#') { const c = i % m.cols, r = (i - c) / m.cols; murs.push([m.ox + c * S, m.oy + r * S, m.ox + (c + 1) * S, m.oy + (r + 1) * S]); }
+      for (const id of ids) {
+        const svg = mapSvg(m, { key: `mu${k}-${nv.n}-${id}`, view: 'full', encre: encreDe(id, 'jour') });
+        for (const [, attrs, txt] of svg.matchAll(/<text class="bt-nom[^"]*"([^>]*)>([^<]*)<\/text>/g)) {
+          noms++;
+          const a = (n) => { const v = new RegExp(` ${n}="([^"]+)"`).exec(attrs); return v ? v[1] : null; };
+          const x = Number(a('x')), y = Number(a('y')), fs = Number(a('font-size'));
+          const w = Number(a('textLength')) || chasseNom(id, unesc(txt)) * fs, h = fs * 0.76; // capitales et bas de casse, sans jambages
+          const tourne = /rotate\(-90 /.test(a('transform') || '');
+          if (tourne) tournes++;
+          const [bw, bh] = tourne ? [h, w] : [w, h];
+          const B = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
+          const mur = murs.find((M) => M[0] < B[2] && M[2] > B[0] && M[1] < B[3] && M[3] > B[1]);
+          if (mur) fautes.push(`${lang}/${type}/${variante}/${taille} niveau ${nv.n} ${id} : « ${unesc(txt)} »${tourne ? ' (tourné)' : ''}`);
+        }
+      }
+    }
+  }
+  assert.ok(noms > 5000, `${noms} noms`);
+  assert.deepEqual(fautes, [], `${fautes.length} noms sur un mur :\n${fautes.slice(0, 20).join('\n')}`);
+  assert.ok(tournes > 0, 'le passage secret d’un château (couloir d’une case de large) est écrit le long du couloir');
 });

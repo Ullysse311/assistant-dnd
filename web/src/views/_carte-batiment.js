@@ -447,6 +447,28 @@ function extras(t, W, H, S, sd) {
 // ------------------------------------------------------------ dessin complet
 // abréviations d'une pièce numérotée trop étroite, comme sur un plan de jeu (autres mots : deux lettres et un point)
 const ABREGE = { chambre: 'Ch.', bedroom: 'Rm.', cachot: 'Cach.' };
+// 4.0 (finitions-3) : chasse des noms de pièces mesurée dans Chrome sur la serif de chaque apparence (shared/encres.js),
+// au style du nom (topo : capitales espacées de 0,08 em, graisse 600 ; taille-douce et codex : italique 600 ; sinon 700),
+// par classe de caractères : e étroites (i l j . ’ espace), s demi-étroites (t f r), m autres minuscules, c capitales,
+// n chiffres, l larges (m w Œ). Écart au rendu réel ≤ 11 % sur tous les noms du générateur (FR, EN) : MARGE_CHASSE le couvre.
+const CHASSE_NOM = {
+  topo: { e: 0.384, s: 0.529, m: 0.659, c: 0.783, n: 0.622, l: 1.059 },
+  'taille-douce': { e: 0.281, s: 0.373, m: 0.546, c: 0.711, n: 0.567, l: 0.952 },
+  enseigne: { e: 0.263, s: 0.385, m: 0.528, c: 0.703, n: 0.566, l: 0.928 },
+  carnet: { e: 0.243, s: 0.361, m: 0.482, c: 0.604, n: 0.451, l: 0.828 },
+  codex: { e: 0.224, s: 0.352, m: 0.521, c: 0.657, n: 0.58, l: 0.886 },
+};
+const MARGE_CHASSE = 1.12;
+const ETROITES = "iljı'’.,:;!| ", DEMI_ETROITES = 'tfr', LARGES = 'mwMWŒœÆæ';
+/** Largeur d'un nom de pièce écrit dans l'encre `encre`, en em de sa police (estimation prudente : jamais plus étroite). */
+export function chasseNom(encre, texte) {
+  const C = CHASSE_NOM[encre] || CHASSE_NOM.topo;
+  let w = 0;
+  for (const ch of String(texte)) {
+    w += ETROITES.includes(ch) ? C.e : DEMI_ETROITES.includes(ch) ? C.s : LARGES.includes(ch) ? C.l : ch >= '0' && ch <= '9' ? C.n : ch !== ch.toLocaleLowerCase() ? C.c : C.m;
+  }
+  return w * MARGE_CHASSE;
+}
 const CACHE = new Map();
 /**
  * Dessin d'un bâtiment généré. m : modèle décodé (plan en clair) ; e : encre ; o : { key, view, showGm, doors, lang }.
@@ -658,6 +680,27 @@ function dessiner(m, e, o) {
   const brume = showGm ? '' : `<g class="bt-brume">${dessus.slice(debutMurs).join('').replaceAll(' data-key="btd"', '')}</g>`;
   if (sec) dessus.push(`<path class="bt-sec" stroke-width="${f(S * 0.04)}" stroke-dasharray="${f(S * 0.08)} ${f(S * 0.06)}" d="${sec}"/>${secT}`);
   // 7. noms des pièces (étiquettes du générateur, k = 'p') : police de titre de l'encre, dans la place libre gardée
+  // étendue entre les murs autour d'un point (unités de carte), le long d'une rangée (horiz) ou d'une colonne de cases : la
+  // plus étroite des deux rangées (colonnes) touchées par un nom posé à cheval sur deux cases
+  const murEntre = (c, r, horiz) => { const ch = horiz ? eff.ev[r * (m.cols + 1) + c] : eff.eh[r * m.cols + c]; return !!ch && ch !== '_'; };
+  const plein = (c, r) => c < 0 || r < 0 || c >= m.cols || r >= m.rows || m.cells[r * m.cols + c] === '#';
+  const entreMurs = (px, py, horiz) => {
+    let a = -Infinity, b = Infinity;
+    for (const d of [-0.25, 0.25]) {
+      const c = Math.floor((px + (horiz ? 0 : d * S) - m.ox) / S), r = Math.floor((py + (horiz ? d * S : 0) - m.oy) / S);
+      if (plein(c, r)) continue;
+      if (horiz) {
+        let g = c; while (!plein(g - 1, r) && !murEntre(g, r, true)) g--;
+        let e = c; while (!plein(e + 1, r) && !murEntre(e + 1, r, true)) e++;
+        a = Math.max(a, m.ox + g * S); b = Math.min(b, m.ox + (e + 1) * S);
+      } else {
+        let g = r; while (!plein(c, g - 1) && !murEntre(c, g, false)) g--;
+        let e = r; while (!plein(c, e + 1) && !murEntre(c, e + 1, false)) e++;
+        a = Math.max(a, m.oy + g * S); b = Math.min(b, m.oy + (e + 1) * S);
+      }
+    }
+    return Number.isFinite(a) && Number.isFinite(b) && b > a ? [a, b] : horiz ? [px - S / 2, px + S / 2] : [py - S / 2, py + S / 2];
+  };
   const ids = new Set();
   let noms = '';
   for (const l of m.labels || []) {
@@ -667,39 +710,78 @@ function dessiner(m, e, o) {
     const c = Math.floor((l.x - m.ox) / S), r = Math.floor((l.y - m.oy) / S);
     if (c >= 0 && r >= 0 && c < m.cols && r < m.rows && !A.vu(r * m.cols + c)) continue;
     const txt = G.nom === 'caps' ? String(l.text).toLocaleUpperCase(o.lang === 'en' ? 'en' : 'fr') : String(l.text);
-    // taille : la place libre (l.lw × l.lh cases) et la longueur du texte ; sur deux lignes s'il le faut, quand c'est
-    // plus grand (une case de haut suffit à deux lignes serrées : « Chambre 4 » d'une petite chambre d'auberge) ; jamais
-    // plus grand que le gabarit de la taille
-    const largeurLettre = { topo: 0.72, 'taille-douce': 0.5, enseigne: 0.9, carnet: 0.6, codex: 0.52 }[G.id] || 0.6;
+    // taille : la place libre (l.lw × l.lh cases) et la largeur du texte dans la police de l'encre ; sur deux lignes s'il le
+    // faut, quand c'est plus grand (une case de haut suffit à deux lignes serrées : « Chambre 4 » d'une petite chambre
+    // d'auberge) ; jamais plus grand que le gabarit de la taille
+    const chasse = (t) => chasseNom(G.id, t);
     const max = S * (l.size === 2 ? 0.56 : 0.42), min = S * 0.27;
     const place = (Number(l.lw) || 99) * S * 0.94;
-    const taille = (t) => Math.min(max, place / Math.max(1, t.length * largeurLettre));
+    const taille = (t) => Math.min(max, place / Math.max(0.5, chasse(t)));
     let lignes = [txt];
     const mots = txt.split(' ');
     const deuxMax = ((Number(l.lh) || 1) * S * 0.95) / 2.1; // deux lignes dans la hauteur libre
     if (taille(txt) < S * 0.34 && mots.length > 1) {
       // coupe au mot qui équilibre le mieux les deux lignes
       let best = null;
-      for (let k = 1; k < mots.length; k++) { const a = mots.slice(0, k).join(' '), b = mots.slice(k).join(' '); const lg = Math.max(a.length, b.length); if (!best || lg < best[2]) best = [a, b, lg]; }
+      for (let k = 1; k < mots.length; k++) { const a = mots.slice(0, k).join(' '), b = mots.slice(k).join(' '); const lg = Math.max(chasse(a), chasse(b)); if (!best || lg < best[2]) best = [a, b, lg]; }
       if (Math.min(taille(best[0]), taille(best[1]), deuxMax) > taille(txt)) lignes = [best[0], best[1]];
     }
     let fs = Math.min(...lignes.map(taille), lignes.length > 1 ? deuxMax : max);
     // pièce numérotée trop étroite (« Chambre 4 ») : abrégée (« Ch. 4 »), comme sur un plan de jeu
-    const num = fs < S * 0.34 && /^(\p{L}{3,})\s+(\d+)$/u.exec(txt);
-    if (num) { const ab = `${ABREGE[num[1].toLowerCase()] || `${num[1].slice(0, 2)}.`} ${num[2]}`; if (taille(ab) > fs) { lignes = [ab]; fs = taille(ab); } }
+    const num = /^(\p{L}{3,})\s+(\d+)$/u.exec(txt);
+    const abrege = num && (([a, n]) => (G.nom === 'caps' ? `${a.toLocaleUpperCase(o.lang === 'en' ? 'en' : 'fr')} ${n}` : `${a} ${n}`))([ABREGE[num[1].toLowerCase()] || `${num[1].slice(0, 2)}.`, num[2]]);
+    if (abrege && fs < S * 0.34 && taille(abrege) > fs) { lignes = [abrege]; fs = taille(abrege); }
     fs = Math.max(min, fs);
+    // trop long pour la place libre même au plus petit : le nom peut passer sur les meubles (son halo le garde lisible),
+    // jamais sur les murs. Au milieu de la pièce s'il le faut ; dans une pièce plus haute que large (couloir, tour), le
+    // long de la pièce, de bas en haut ; en dernier recours, serré à la largeur entre les murs.
+    let x = l.x, y = l.y, tourne = false, serre = 0;
+    if (Math.max(...lignes.map(chasse)) * fs > place) {
+      const H = entreMurs(l.x, l.y, true), V = entreMurs(l.x, l.y, false);
+      const jeu = S * 0.16; // demi-épaisseur d'un mur (extérieur : 0,15 case) et un peu d'air
+      const larg = H[1] - H[0] - 2 * jeu, haut = V[1] - V[0] - 2 * jeu;
+      const besoin = (ls, t) => Math.max(...ls.map(chasse)) * t;
+      if (besoin(lignes, fs) > 2 * (Math.min(l.x - H[0], H[1] - l.x) - jeu)) x = (H[0] + H[1]) / 2;
+      if (besoin(lignes, fs) > larg && haut > larg * 1.4 && besoin([txt], min) * 0.8 < haut) {
+        tourne = true; lignes = [txt]; y = (V[0] + V[1]) / 2; x = l.x;
+        fs = Math.max(min, Math.min(max, haut / Math.max(0.5, chasse(txt)), (H[1] - H[0]) * 0.7));
+        if (chasse(txt) * fs > haut) serre = haut;
+      } else if (besoin(lignes, fs) > larg) serre = Math.max(S * 0.5, larg);
+    }
+    // jamais collé aux murs du haut et du bas : deux lignes dans une place libre d'une case de haut, le long d'un mur, se
+    // décalent vers le milieu de la pièce (sur les meubles s'il le faut), et rapetissent si la pièce est trop basse
+    // (de même à gauche et à droite : une place libre contre un mur perd l'épaisseur du mur)
+    const largeur = (t) => (serre ? Math.min(serre, chasse(t) * fs) : chasse(t) * fs);
+    if (!tourne) {
+      const V = entreMurs(x, y, false), H = entreMurs(x, y, true), jeu = S * 0.16;
+      const larg = H[1] - H[0] - 2 * jeu, plusLarge = () => Math.max(...lignes.map(largeur));
+      if (plusLarge() > larg && abrege && lignes[0] !== abrege) { lignes = [abrege]; fs = Math.max(min, Math.min(max, larg / Math.max(0.5, chasse(abrege)))); }
+      if (plusLarge() > larg) { fs = Math.max(min, (fs * larg) / plusLarge()); if (plusLarge() > larg) serre = Math.max(S * 0.5, larg); }
+      const bloc = () => ((lignes.length - 1) * fs * 1.05) / 2 + fs * 0.42;
+      if (2 * bloc() > V[1] - V[0] - 2 * jeu) fs = Math.max(min, fs * ((V[1] - V[0] - 2 * jeu) / (2 * bloc())));
+      if (y - bloc() < V[0] + jeu) y = Math.min(V[0] + jeu + bloc(), (V[0] + V[1]) / 2);
+      else if (y + bloc() > V[1] - jeu) y = Math.max(V[1] - jeu - bloc(), (V[0] + V[1]) / 2);
+      const demiL = plusLarge() / 2;
+      if (x - demiL < H[0] + jeu) x = Math.min(H[0] + jeu + demiL, (H[0] + H[1]) / 2);
+      else if (x + demiL > H[1] - jeu) x = Math.max(H[1] - jeu - demiL, (H[0] + H[1]) / 2);
+    }
     // vue des joueurs : un nom ne s'écrit que si toute sa place est levée (jamais coupé par le brouillard)
-    const demi = (Math.max(...lignes.map((t) => t.length)) * fs * largeurLettre) / 2, haut = (lignes.length * fs * 1.05) / 2;
+    const long = Math.max(...lignes.map(largeur)) / 2, epais = (lignes.length * fs * 1.05) / 2;
+    const demi = tourne ? epais : long, hautD = tourne ? long : epais;
     let cache = false;
-    for (let rr = Math.floor((l.y - haut - m.oy) / S); rr <= Math.floor((l.y + haut - m.oy) / S) && !cache; rr++) {
-      for (let cc = Math.floor((l.x - demi - m.ox) / S); cc <= Math.floor((l.x + demi - m.ox) / S); cc++) {
+    for (let rr = Math.floor((y - hautD - m.oy) / S); rr <= Math.floor((y + hautD - m.oy) / S) && !cache; rr++) {
+      for (let cc = Math.floor((x - demi - m.ox) / S); cc <= Math.floor((x + demi - m.ox) / S); cc++) {
         if (cc >= 0 && rr >= 0 && cc < m.cols && rr < m.rows && !A.vu(rr * m.cols + cc)) { cache = true; break; }
       }
     }
     if (cache) continue;
     const style = G.nom === 'caps' ? ` letter-spacing="${f(fs * 0.08)}" font-weight="600"` : G.nom === 'italique' ? ' font-style="italic" font-weight="600"' : ' font-weight="700"';
-    const y0 = l.y - ((lignes.length - 1) * fs * 1.05) / 2;
-    noms += lignes.map((t, k) => `<text class="bt-nom${l.gm ? ' gm' : ''}" data-key="btn-${esc(l.id)}${k ? '-' + k : ''}" x="${f(l.x)}" y="${f(y0 + k * fs * 1.05)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.28)}"${style}>${esc(t)}</text>`).join('');
+    const rot = tourne ? ` transform="rotate(-90 ${f(x)} ${f(y)})"` : '';
+    const y0 = y - ((lignes.length - 1) * fs * 1.05) / 2;
+    noms += lignes.map((t, k) => {
+      const tl = serre && chasse(t) * fs > serre ? ` textLength="${f(serre)}" lengthAdjust="spacingAndGlyphs"` : '';
+      return `<text class="bt-nom${l.gm ? ' gm' : ''}" data-key="btn-${esc(l.id)}${k ? '-' + k : ''}" x="${f(x)}" y="${f(y0 + k * fs * 1.05)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.28)}"${style}${tl}${rot}>${esc(t)}</text>`;
+    }).join('');
   }
   if (noms) dessus.push(`<g class="bt-noms">${noms}</g>`);
   return { defs: defs.join(''), dessous: dessous.join(''), sols: sols.join(''), dessus: dessus.join(''), brume, ids };
