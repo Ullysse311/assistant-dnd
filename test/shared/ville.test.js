@@ -194,7 +194,11 @@ test('ville : lieux notables selon la taille (repères prêts pour les intérieu
   assert.ok(ville('ville', 'essai-1').lieux.some((l) => l.lieu.type === 'chateau'));
 });
 
-test('ville : moins de 100 ms pour une ville murée (meilleur temps à chaud ; médiane bornée même sous charge)', () => {
+// Sous la couverture V8 (NODE_V8_COVERAGE, passage de mutation QA3 de la Forge), le code instrumenté est plus lent :
+// une mesure de temps n'y veut rien dire (le 13 déc. 2026, meilleur temps 115 ms au lieu de ~60, fichier écarté de QA3).
+const SOUS_COUVERTURE = process.env.NODE_V8_COVERAGE ? 'mesure de temps sans objet sous la couverture V8' : false;
+
+test('ville : moins de 100 ms pour une ville murée (meilleur temps à chaud ; médiane bornée même sous charge)', { skip: SOUS_COUVERTURE }, () => {
   // la suite tourne en parallèle sur une machine partagée : le meilleur des 7 essais mesure le coût du générateur, la
   // médiane (marge pour la charge des autres fichiers) attrape une régression grossière
   ville('ville', 'chauffe');
