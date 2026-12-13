@@ -16,7 +16,7 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { app, signOut } from '../core/app.js';
 import { skel, loadError } from './_outils.js';
-import { getPasskey, passkeyReady, METHODS } from './_double-auth.js';
+import { getPasskey, passkeyReady, METHODS } from './_double-auth-connexion.js';
 import { DATA_CATEGORIES, confirmMatches } from '../../../shared/compte.js';
 import { usdText, centsText, parseUsd, tokensText, CAP_LIMITS, PRICE_MAX } from '../../../shared/aicost.js';
 import { sizeText } from '../../../shared/campagnes.js';

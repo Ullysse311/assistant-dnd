@@ -13,7 +13,7 @@ import './core/fil.js';
 import './core/coquille-table.js'; // 4.0 premium : « À la table », portrait de la carte « moi », session en cours
 // 3.0 (UX3, UX4) : mises en page par palier (fiche en colonnes, wiki maître-détail, écran du MJ en grille libre)
 import { watchTier } from './core/mise-en-page.js';
-import { app } from './core/app.js';
+import { app, loadView, visite } from './core/app.js';
 import { installerGestesPanneaux } from './core/gestes-panneaux.js';
 // 3.0 (lot 4, ecran-cinema) : bascule en combat, ouverture de la soirée, fanfare d'un niveau gagné
 import { installerCinema } from './core/cinema.js';
@@ -22,7 +22,6 @@ import { installerPortes } from './core/portes.js';
 // 3.1 (lot 6, monde-atlas, VP12, VP19) : lumière et météo du monde, fond vivant de l'accueil (chargé à la demande)
 import { installerLumiere } from './core/lumiere.js';
 import { userPrefs, onPrefs } from './core/prefs.js';
-import { loadView } from './core/app.js';
 // 3.2 (lot 10, UX7) : bandeau du guide de la campagne d'essai, chaîné devant le bandeau de tour
 import { installerGuideBac } from './views/_bac.js';
 // 3.2 (lot 10, UX9) : annonces du combat pour les lecteurs d'écran (région polie), à chaque rendu d'un écran de campagne
@@ -32,6 +31,16 @@ import { useCombat } from './views/_soiree.js';
 import { installPeek } from './views/_peek.js';
 import './views/_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
 import './views/_recherche-raccourci.js'; // raccourci « / » : la recherche depuis tout écran de la campagne
+// 4.0 (poids-3) : sortis du socle (le premier affichage n'en a pas besoin), la marge du noyau les reçoit : réglages des
+// courriels (actions mail-* : adresse, résumé, essai, invitation) ; la double authentification (réglages, activation
+// obligatoire) y est déjà par views/double-auth.js. Ils ne pèsent ainsi ni sur le socle ni sur l'écran Réglages.
+import './views/_courriels.js';
+// page « module désactivé » (hooks.moduleOff, action mod-on) : seulement sur un écran de campagne, donc après le noyau
+import './views/_modules.js';
+// visite des nouveautés (core/tour.js) : seulement sur un écran de campagne, rejouable par l'action « tour-open » (menu
+// de l'en-tête, Aide), donc avec le noyau
+import { maybeTour, openTour } from './core/tour.js';
+import { registerGlobalActions } from './core/actions.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
 watchTier(() => app.render());
@@ -42,6 +51,9 @@ installerPortes();
 installerLumiere();
 installerGuideBac();
 installerAnnoncesCombat(useCombat);
+// visite des nouveautés au premier écran de campagne (core/app.js), et l'action qui la rejoue
+visite.peutEtre = maybeTour;
+registerGlobalActions({ 'tour-open': () => openTour() });
 // aperçus des règles partout (info-bulles, fiche complète au téléphone) ; le corps détaillé d'une fiche vient de l'écran
 // Règles (views/regles.js, à la demande), chargé à la première fiche complète ouverte (sinon le texte de la fiche)
 installPeek({ body: async (ctx, kind, id, x) => (await loadView('regles'))?.peekBody?.(ctx, kind, id, x) });

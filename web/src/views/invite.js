@@ -8,8 +8,10 @@ import { langSeg, authHead } from './_shared.js';
 
 const USER_RE = /^[a-z0-9._-]{3,32}$/;
 
+// 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
+export const lazy = { id: 'invite', scope: 'global', auth: false, layout: 'bare', title: 'invite.title' };
 export default {
-  id: 'invite', scope: 'global', auth: false, layout: 'bare', title: 'invite.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, t } = ctx;
     const token = ctx.route.token;

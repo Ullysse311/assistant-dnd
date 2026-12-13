@@ -4,7 +4,7 @@
    - Réglages → Notifications : résumé de la semaine, rappels par courriel (pour qui n'a pas de notification active) ;
    - Réglages → Campagne : envoyer le lien d'invitation qui vient d'être créé à une adresse (non gardée) ;
    - Réglages → Administration : courriel d'essai à soi-même, adresse (vérifiée ou non) dans la fiche d'un compte ;
-   - écran de connexion : « Mot de passe oublié ? » (écran views/oubli.js).
+   - écran de connexion : « Mot de passe oublié ? » (écran views/oubli.js) : views/_courriel-oubli.js, dans le socle.
    Le serveur vérifie tout (routes/courriels.js) : cette interface ne fait que le refléter. */
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th, fmtDate } from '../core/i18n.js';
@@ -15,9 +15,10 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { app } from '../core/app.js';
 import { skel, loadError } from './_outils.js';
+// 4.0 (poids-3) : ce que l'écran de connexion et « Mot de passe oublié » lisent vit dans le socle, à part
+export { MAIL_STATUS, forgotLink } from './_courriel-oubli.js';
 
 export const MAIL = '/api/me/mail';
-export const MAIL_STATUS = '/api/mail/status';
 /** Courriels réglés sur ce serveur (compte connecté). */
 export const mailOn = (ctx) => !!ctx?.features?.mail;
 const sub = (title, body, key) => `<div class="sec" data-key="${key}"><h3>${title}</h3>${body}</div>`;
@@ -100,14 +101,6 @@ export function mailTestBlock(ctx) {
 export function adminEmailFact(ctx, u) {
   if (!u?.email) return '';
   return t('mail.adm.email', { email: u.email, state: t(u.emailVerified ? 'mail.adm.verified' : 'mail.adm.unverified') });
-}
-
-// ------------------------------------------------------------ écran de connexion
-/** « Mot de passe oublié ? » sous le formulaire de connexion, si les courriels sont réglés. */
-export function forgotLink(ctx) {
-  const q = ctx.use(MAIL_STATUS, { ttl: 10 * 60 * 1000 });
-  if (!q.data?.enabled) return '';
-  return `<p class="center ml-forgot" data-key="ml-forgot"><a class="btn ghost onbg" href="#/oubli">${icon('key')}<span>${th('mail.forgot.link')}</span></a></p>`;
 }
 
 // ------------------------------------------------------------ actions et formulaires

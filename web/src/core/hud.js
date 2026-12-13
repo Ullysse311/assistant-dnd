@@ -16,7 +16,6 @@ import { t, th, termText } from './i18n.js';
 import { icon, lucide, conditionIcon } from './icons.js';
 import { esc } from './util.js';
 import { href, go } from './router.js';
-import { openHpPad, hpAction } from './hppad.js';
 import { form } from './dom.js';
 import { odometerHtml, bleedHtml, hpAttrs, digitsOf } from './motion.js';
 
@@ -138,6 +137,8 @@ export const hudActions = {
     const c = findChar(ctx, el.dataset.id);
     if (!c?.sheet) return;
     if (!hooks.act) { fallback(ctx, c); return; }
+    // 4.0 (poids-3) : le pavé des PV (core/hppad.js) n'est pas dans le socle ; hooks.act posé, le noyau est là, et lui avec
+    const { openHpPad, hpAction } = await import('./hppad.js');
     const r = await openHpPad({ title: `${icon('heart')} ${th('table.hp.title', { name: c.name })}`, mode: 'damage', hp: c.sheet.hp });
     if (!r) return;
     const [action, args] = hpAction(r);

@@ -19,7 +19,6 @@ import { getMe, setUserPrefs, userPrefs, onPrefs } from './prefs.js';
 import { play } from './sound.js';
 import { ambient, setAmbient } from './theme.js';
 import { hudActions } from './hud.js';
-import { openTour } from './tour.js';
 import { lastToast } from './dom.js';
 import { store } from './store.js';
 import { viewOn } from './modules.js';
@@ -168,7 +167,7 @@ const GLOBAL = {
     if (el && el.hasAttribute('aria-pressed')) { el.setAttribute('aria-pressed', String(on)); el.classList.toggle('on', on); }
     app.render();
   },
-  'tour-open': () => openTour(),
+  // 'tour-open' (visite des nouveautés) : posée par le noyau avec core/tour.js (4.0, poids-3)
   // écrans épinglés (2.2) : préférence de campagne navPins
   'pins-edit': (el, ctx) => {
     const s = sheet({ title: `${icon('pin')} ${esc(t('pin.title'))}`, body: pinsSheetBody(ctx), cls: 'pin-sheet' });

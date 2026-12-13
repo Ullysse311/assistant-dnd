@@ -2,8 +2,10 @@
    qui sera coupé (GET /api/mail/unsubscribe/<jeton>), puis coupe au clic (POST /api/mail/unsubscribe). */
 import { langSeg, authHead } from './_shared.js';
 
+// 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
+export const lazy = { id: 'desinscription', scope: 'global', auth: false, layout: 'bare', title: 'mail.unsub.title' };
 export default {
-  id: 'desinscription', scope: 'global', auth: false, layout: 'bare', title: 'mail.unsub.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, t, icon } = ctx;
     const token = ctx.route.id || '';

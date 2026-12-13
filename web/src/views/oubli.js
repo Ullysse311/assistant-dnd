@@ -4,10 +4,12 @@
    Sans courriels réglés sur le serveur : l'écran le dit et renvoie vers l'administrateur. */
 import { fieldHtml } from '../core/dom.js';
 import { langSeg, authHead } from './_shared.js';
-import { MAIL_STATUS } from './_courriels.js';
+import { MAIL_STATUS } from './_courriel-oubli.js';
 
+// 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
+export const lazy = { id: 'oubli', scope: 'global', auth: false, layout: 'bare', title: 'mail.forgot.title' };
 export default {
-  id: 'oubli', scope: 'global', auth: false, layout: 'bare', title: 'mail.forgot.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, t, icon } = ctx;
     const ui = ctx.ui;

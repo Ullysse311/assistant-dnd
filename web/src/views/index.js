@@ -1,6 +1,6 @@
 // Généré par scripts/build.mjs : ne pas modifier à la main.
 // Chaque fichier de src/views/ (ou dossier avec index.js) exporte par défaut sa définition.
-// 57 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
+// 62 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
 const m0 = { ...{ id: 'activite', title: 'nav.activite', icon: 'wkPulse', nav: true, order: 30 }, load: () => import('./activite.js') };
 const m1 = { ...{ id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95 }, load: () => import('./aide.js') };
 const m2 = { ...{ id: 'ambiance', title: 'amb.title', navTitle: 'amb.nav', icon: 'volume', nav: true, order: 61, roles: ['gm'], space: 'mj', spaceAfter: 'ecran-mj' }, load: () => import('./ambiance.js') };
@@ -20,10 +20,10 @@ const m15 = { ...{ id: 'collections', scope: 'campaign', title: 'espace.nav.coll
 const m16 = { ...{ id: 'combat', scope: 'campaign', title: 'nav.combat', icon: 'sword', nav: true, order: 12 }, load: () => import('./combat.js') };
 const m17 = { ...{ id: 'compagnie', title: 'fd.space.compagnie', icon: 'spBook', nav: false, hub: true, space: 'compagnie' }, load: () => import('./compagnie.js') };
 const m18 = { ...{ id: 'corbeille', scope: 'campaign', title: 'trash.title', icon: 'trash', nav: false, roles: ['gm', 'player'] }, load: () => import('./corbeille.js') };
-import m19 from './courriel.js';
+const m19 = { ...{ id: 'courriel', scope: 'global', auth: false, layout: 'bare', title: 'mail.verify.title' }, load: () => import('./courriel.js') };
 const m20 = { ...{ id: 'debutant', scope: 'campaign', title: 'hp.db.title', icon: 'question', nav: false, roles: ['gm', 'player'] }, load: () => import('./debutant.js') };
 const m21 = { ...{ id: 'des', scope: 'campaign', title: 'nav.des', icon: 'dice', nav: true, order: 30 }, load: () => import('./des.js') };
-import m22 from './desinscription.js';
+const m22 = { ...{ id: 'desinscription', scope: 'global', auth: false, layout: 'bare', title: 'mail.unsub.title' }, load: () => import('./desinscription.js') };
 const m23 = { ...{ id: 'dispos', title: 'nav.dispos', icon: 'calendar', nav: true, order: 33 }, load: () => import('./dispos.js') };
 const m24 = { ...{ id: 'documents', title: 'nav.documents', icon: 'mjLetter', nav: true, order: 35 }, load: () => import('./documents.js') };
 const m25 = { ...{ id: 'e', title: 'nav.wiki', icon: 'book', nav: false }, load: () => import('./e.js') };
@@ -34,13 +34,13 @@ const m29 = { ...{ id: 'heros', scope: 'campaign', title: 'hp.card.title', icon:
 const m30 = { ...{ id: 'immersion', scope: 'campaign', layout: 'bare', title: 'imm.title', icon: 'eye', nav: false }, load: () => import('./immersion.js') };
 const m31 = { ...{ id: 'imprimer', scope: 'campaign', title: 'pr.title', icon: 'printer', nav: false, roles: ['gm', 'player'] }, load: () => import('./imprimer.js') };
 const m32 = { ...{ id: 'intermedes', scope: 'campaign', title: 'dt.title', navTitle: 'dt.nav', icon: 'hammer', nav: true, order: 33, roles: ['gm', 'player'], space: 'marches', spaceAfter: 'expeditions' }, load: () => import('./intermedes.js') };
-import m33 from './invite.js';
+const m33 = { ...{ id: 'invite', scope: 'global', auth: false, layout: 'bare', title: 'invite.title' }, load: () => import('./invite.js') };
 const m34 = { ...{ id: 'livre', scope: 'campaign', title: 'nav.livre', icon: 'printer', nav: false }, load: () => import('./livre.js') };
 import m35 from './login.js';
 const m36 = { ...{ id: 'mj', title: 'fd.space.mj', icon: 'spScreen', nav: false, hub: true, space: 'mj', roles: ['gm'] }, load: () => import('./mj.js') };
 const m37 = { ...{ id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTitle: 'espace.nav.moi', icon: 'user', nav: true, order: 10, roles: ['gm', 'player'] }, load: () => import('./moi.js') };
 const m38 = { ...{ id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15, roles: ['gm', 'player'] }, load: () => import('./objectifs.js') };
-import m39 from './oubli.js';
+const m39 = { ...{ id: 'oubli', scope: 'global', auth: false, layout: 'bare', title: 'mail.forgot.title' }, load: () => import('./oubli.js') };
 const m40 = { ...{ id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72 }, load: () => import('./pantheon.js') };
 const m41 = { ...{ id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'] }, load: () => import('./preparation.js') };
 const m42 = { ...{ id: 'projecteurs', scope: 'campaign', title: 'spot.title', navTitle: 'spot.tab', icon: 'mjSpot', nav: true, order: 62, roles: ['gm'], space: 'mj', spaceAfter: 'scenes' }, load: () => import('./projecteurs.js') };
@@ -49,7 +49,7 @@ const m44 = { ...{ id: 'recherche', title: 'nav.recherche', icon: 'search', nav:
 const m45 = { ...{ id: 'regles', scope: 'campaign', title: 'nav.regles', icon: 'book', nav: true, order: 65 }, load: () => import('./regles.js') };
 const m46 = { ...{ id: 'relations', title: 'nav.relations', icon: 'wkGraph', nav: true, order: 44 }, load: () => import('./relations.js') };
 const m47 = { ...{ id: 'rencontres', title: 'nav.rencontres', icon: 'mjSwords', nav: true, order: 62, roles: ['gm'] }, load: () => import('./rencontres.js') };
-import m48 from './reset.js';
+const m48 = { ...{ id: 'reset', scope: 'global', auth: false, layout: 'bare', title: 'adm.reset.title' }, load: () => import('./reset.js') };
 const m49 = { ...{ id: 'rumeurs', title: 'nav.rumeurs', icon: 'chat', nav: true, order: 40 }, load: () => import('./rumeurs.js') };
 const m50 = { ...{ id: 'sac', scope: 'campaign', title: 'espace.nav.sac', navTitle: 'espace.nav.sac', icon: 'bag', nav: false, order: 13, roles: ['gm', 'player'] }, load: () => import('./sac.js') };
 const m51 = { ...{ id: 'saison', scope: 'campaign', title: 'ss.title', icon: 'star', nav: false }, load: () => import('./saison.js') };

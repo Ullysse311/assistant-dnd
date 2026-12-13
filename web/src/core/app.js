@@ -8,7 +8,6 @@ import { route as currentRoute, onRoute, go, href, parse as parseRoute } from '.
 import { api } from './api.js';
 import { store } from './store.js';
 import { apply as applyTheme, applyDisplay, applyAmbient, themeInfo, currentTheme, motionLevel } from './theme.js';
-import { maybeTour } from './tour.js';
 import { getMe, setMe, userPrefs, setUserPrefs, useCampaignPrefs, setCampaignPrefs, onPrefs } from './prefs.js';
 import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
@@ -164,6 +163,9 @@ function retenirLues(hash, d) {
    un message avec « Réessayer ». */
 let noyauLoader = null;
 let noyauP = null;
+/** 4.0 (poids-3) : visite des nouveautés (core/tour.js maybeTour), posée par le noyau de campagne : un écran de campagne
+ *  ne se dessine qu'avec lui. */
+export const visite = { peutEtre: null };
 let noyauOk = true;
 let noyauErr = null;
 const SESSION_HINT = 'gdg.session';
@@ -511,7 +513,7 @@ function renderView(r, view) {
     // après chaque rendu (brouillons remis dans les champs vides, etc.) : branché par core/actions.js
     try { app.onRendered?.(main); } catch (e) { console.error(e); }
     // première ouverture de la 2.0 : visite des nouveautés (trois écrans), une fois par compte
-    if (!bare && ctx.cid && ctx.me) maybeTour(ctx);
+    if (!bare && ctx.cid && ctx.me) visite.peutEtre?.(ctx);
     // bulle du tutoriel en cours (views/_aide.js) : suit l'écran affiché
     try { shell.hooks.afterRender?.(ctx, { bare }); } catch (e) { console.error(e); }
     // 3.0 (VP5, VP6, VP18, VP41) : PV qui changent, listes réordonnées, indicateur d'onglet, plans d'en-tête

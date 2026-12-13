@@ -17,8 +17,8 @@ import { installPrelecture } from './core/prelecture.js';
 import { installFlou } from './core/flou.js';
 import { installerMesures, mesurer } from './core/mesures.js'; // 3.2 (lot 8, AD9) : mesures d'usage anonymes
 import { route as routeActuelle, onRoute } from './core/router.js';
-// page « module désactivé » (hooks.moduleOff, action mod-on) : dans le socle, les Réglages étant chargés à la demande (2.7)
-import './views/_modules.js';
+// page « module désactivé » (hooks.moduleOff, action mod-on) : posée par le noyau (4.0, poids-3 : un écran de campagne ne
+// se dessine qu'une fois le noyau là)
 // 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte, sur tous les écrans
 import './views/_presence.js';
 

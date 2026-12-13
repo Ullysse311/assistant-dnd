@@ -5,7 +5,7 @@
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
-import { stepHtml, stepHandlers, passkeySignIn, passkeyReady, METHODS } from './_double-auth.js';
+import { stepHtml, stepHandlers, passkeySignIn, passkeyReady, METHODS } from './_double-auth-connexion.js';
 import { authorizeTarget } from './_double-auth-logic.js';
 import { motionLevel } from '../core/theme.js';
 
@@ -38,7 +38,7 @@ const step = stepHandlers({
   done,
   restart: (ctx) => { ctx.set({ step: null, error: '', busy: false }); setTimeout(() => document.getElementById('f-username')?.focus(), 30); },
 });
-import { forgotLink } from './_courriels.js';
+import { forgotLink } from './_courriel-oubli.js';
 import { enteteInstance, pageAccueil } from './_instance.js';
 
 export default {

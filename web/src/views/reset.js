@@ -5,7 +5,7 @@
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
 import { langSeg, authHead } from './_shared.js';
-import { stepHtml, stepHandlers, METHODS } from './_double-auth.js';
+import { stepHtml, stepHandlers, METHODS } from './_double-auth-connexion.js';
 
 /** Session ouverte (directement, ou après le code de la double authentification). */
 async function done(ctx, res) {
@@ -17,8 +17,10 @@ async function done(ctx, res) {
 // « Recommencer » : le lien a déjà servi (mot de passe changé) ; la connexion normale prend le relais
 const step = stepHandlers({ done, restart: (ctx) => { ctx.ui.step = null; ctx.ui.error = ''; ctx.go('#/login', { replace: true }); } });
 
+// 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
+export const lazy = { id: 'reset', scope: 'global', auth: false, layout: 'bare', title: 'adm.reset.title' };
 export default {
-  id: 'reset', scope: 'global', auth: false, layout: 'bare', title: 'adm.reset.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, t } = ctx;
     const token = ctx.route.id || '';

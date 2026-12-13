@@ -73,9 +73,12 @@ test('3.0 (UX13) : vue publique (« auth: false » au premier niveau) au socle, 
   assert.match(noy, /import m0 from '\.\/fiche\.js';/);
   assert.match(noy, /export default \[m0\];/);
   assert.doesNotMatch(noy, /login|carte/);
-  // les vues du dépôt : connexion, invitation et liens des courriels sont publiques ; fiche et tableau de bord non
+  // les vues du dépôt : connexion, invitation et liens des courriels sont publiques ; fiche et tableau de bord non.
+  // 4.0 (poids-3) : la connexion reste au socle ; les écrans publics secondaires sont à la demande (« auth: false » dans
+  // « export const lazy », comme l'écran de table)
   const dir = path.join(ROOT, 'web/src/views');
-  for (const f of ['login.js', 'invite.js', 'oubli.js', 'reset.js', 'courriel.js', 'desinscription.js']) assert.ok(isPublicView(fs.readFileSync(path.join(dir, f), 'utf8')), f);
+  assert.ok(isPublicView(fs.readFileSync(path.join(dir, 'login.js'), 'utf8')), 'login.js');
+  for (const f of ['invite.js', 'oubli.js', 'reset.js', 'courriel.js', 'desinscription.js', 'tv.js']) assert.equal(lazyMeta(fs.readFileSync(path.join(dir, f), 'utf8'), f)?.meta.auth, false, f);
   for (const f of ['fiche.js', 'dashboard.js', 'campaigns.js', 'double-auth.js']) assert.ok(!isPublicView(fs.readFileSync(path.join(dir, f), 'utf8')), f);
 });
 
@@ -191,8 +194,11 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
       if (rel === b.entry || b.preload.includes(rel)) for (const input of Object.keys(v.inputs)) socle.add(input.replace(/^.*web\/src\//, ''));
     }
     // 3.0 (UX13) : le socle = la coquille et les écrans publics ; Ce soir, la fiche et le moteur de règles sont au noyau
-    for (const f of ['core/shell.js', 'core/app.js', 'views/login.js', 'views/invite.js']) assert.ok(socle.has(f), `dans le socle : ${f}`);
+    for (const f of ['core/shell.js', 'core/app.js', 'views/login.js', 'views/_double-auth-connexion.js']) assert.ok(socle.has(f), `dans le socle : ${f}`);
     for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'core/mock.js', 'views/_perso-niveau.js', 'views/_perso-creation.js', 'views/carte.js', 'views/settings.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
+    // 4.0 (poids-3) : ni les écrans publics secondaires (à la demande), ni la double authentification hors du 2e temps de la
+    // connexion, ni les courriels, ni la page « module désactivé », ni la visite des nouveautés, ni le pavé des PV
+    for (const f of ['views/invite.js', 'views/oubli.js', 'views/reset.js', 'views/courriel.js', 'views/desinscription.js', 'views/_double-auth.js', 'views/_courriels.js', 'views/_outils.js', 'views/_modules.js', 'core/tour.js', 'core/hppad.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
     assert.ok(![...socle].some((f) => f.includes('shared/rules/')), 'le moteur de règles n’est pas dans le socle');
     const noyau = new Set();
     for (const [k, v] of Object.entries(meta.outputs)) {

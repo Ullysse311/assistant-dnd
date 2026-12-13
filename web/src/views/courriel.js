@@ -5,8 +5,10 @@ import { langSeg, authHead } from './_shared.js';
 import { getMe } from '../core/prefs.js';
 import { store } from '../core/store.js';
 
+// 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
+export const lazy = { id: 'courriel', scope: 'global', auth: false, layout: 'bare', title: 'mail.verify.title' };
 export default {
-  id: 'courriel', scope: 'global', auth: false, layout: 'bare', title: 'mail.verify.title',
+  ...lazy,
   render(ctx) {
     const { th, esc, t, icon } = ctx;
     // état propre à ce lien (une vue gardée en mémoire ne ressert pas l'issue d'un autre passage)
