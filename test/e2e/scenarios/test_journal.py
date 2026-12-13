@@ -115,8 +115,14 @@ def t_remy(b):
         focused = p.evaluate('document.activeElement.closest(".jr-v").dataset.version')
         assert focused == cards(p)[5], (focused, cards(p))
         # la 2.9.0 a des points du MJ et un point des joueurs : elle sert de repère, quelle que soit la version en service
-        # (vérifiée une fois la deuxième page chargée : la première ne montre que les 5 dernières versions)
+        # (vérifiée une fois sa page chargée : chaque page montre 5 versions, et chaque nouvelle version la repousse)
         v29 = '.jr-v[data-version="2.9.0"]'
+        for _ in range(8):
+            if p.locator(v29).count() or not p.locator('[data-a="jr-more"]').count():
+                break
+            n = len(cards(p))
+            p.locator('[data-a="jr-more"]').scroll_into_view_if_needed()
+            p.click('[data-a="jr-more"]'); wait_cards(p, n + 1)
         summ = p.inner_text(f'{v29} .jr-other > summary')
         assert re.search(r'\d+ points? pour d’autres rôles \(MJ', summ), summ
         assert not p.is_visible(f'{v29} .jr-other .jr-it'), 'repliés tant qu’on ne les ouvre pas'
