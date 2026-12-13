@@ -14,7 +14,9 @@ import { toast, announce, copy } from '../core/dom.js';
 import { api } from '../core/api.js';
 import * as store from '../core/store.js';
 import { flowSheet, seg } from './_perso-ui.js';
-import { editForm } from './_maison.js';
+// _maison.js (formulaire du contenu maison, atelier d'import, bibliothèque) se charge au geste : la création et la
+// montée de niveau (aussi tirées par l'écran des sorts) n'en portent pas le poids.
+const editForm = async (...a) => (await import('./_maison.js')).editForm(...a);
 import { MISSING_KINDS, promptFor, readClaudeFile, importBody, summaryOf } from './_manque-logic.js';
 
 /** La campagne laisse-t-elle ses joueurs créer ce qui leur manque ? (réglage settings.maisonJoueurs ; MJ : toujours) */

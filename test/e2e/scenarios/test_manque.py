@@ -5,7 +5,8 @@ Julien (joueur, français, téléphone 390) crée un personnage ; il lui manque 
    demande de ne rien inventer et donne le format) ; la réponse de Claude (bloc de code) est collée, lue, une fiche à
    vérifier est signalée, l'autre refusée (monstre) ; « Ajouter » → l'espèce apparaît, déjà choisie.
 2. Historique : chemin « Je le saisis moi-même » (formulaire avec son aide, sans case « Publiée ») → choisi aussitôt.
-3. Création menée au bout : la fiche porte l'espèce maison. Noah (MJ, anglais) a reçu la notification, voit « added by »
+3. Création menée au bout : la fiche porte l'espèce maison.
+4. Montée de niveau 2 → 3 : la sous-classe manquante se saisit à la main depuis l'étape des choix, choisie aussitôt. Noah (MJ, anglais) a reçu la notification, voit « added by »
    dans le contenu maison et le réglage pour couper. Tout est remis en état. Aucun débordement ; console propre."""
 import json
 import re
@@ -73,7 +74,7 @@ ANSWER = 'Voici ton fichier :\n```json\n' + json.dumps({'format': 'grimoire-home
 ]}, ensure_ascii=False, indent=1) + '\n```\nBon jeu !'
 
 
-@test('contenu manquant : au téléphone, espèce par le fichier de Claude, historique à la main, fiche créée ; MJ prévenu', real=True)
+@test('contenu manquant : au téléphone, espèce par le fichier de Claude, historique à la main, fiche créée, sous-classe à la montée de niveau ; MJ prévenu', real=True)
 def t_manque(b):
     cn, pn, cid = open_as(b, 'noah', lang='en')
     cj, pj, _ = open_as(b, 'julien', w=390, h=844)
@@ -170,6 +171,36 @@ def t_manque(b):
         settle(pj, 800)
         c = next(x for x in api(pj, 'GET', f'{B}/characters?owner=me')['body']['items'] if x['name'] == 'Cendre')
         assert c['sheet']['species'] == 'hb-emberkin' and c['sheet']['size'] == 'Small', (c['sheet'].get('species'), c['sheet'].get('size'))
+        # 4. montée de niveau (2 → 3) : sous-classe d'un livre, saisie à la main depuis l'étape « Choix », choisie aussitôt
+        sh = c['sheet']
+        sh['classes'][0]['level'] = 2
+        r = api(pj, 'PUT', f"{B}/characters/{c['id']}/sheet", {'sheet': sh, 'label': 'niveau 2 (test)'})
+        assert r['status'] == 200, r
+        go(pj, f'#/c/{cid}/fiche'); pj.reload(); pj.wait_for_selector('[data-a="f-lvl"]', timeout=10000); settle(pj, 600)
+        pj.click('[data-a="f-lvl"]'); pj.wait_for_selector(f'{S}.g2-sheet'); settle(pj, 600)
+        for _ in range(5):
+            if pj.locator(f'{S} [data-key="ch-sub"]').count():
+                break
+            pj.locator(f'{S}.g2-sheet [data-sa="next"]').click(); settle(pj, 300)
+        sub = pj.locator(f'{S} [data-key="ch-sub"]')
+        assert sub.count(), pj.inner_text(f'{S} .sheet-b')[:600]
+        sub.locator('[data-sa="missing"]').click(); settle(pj, 400)
+        m = pj.locator(M)
+        assert m.locator('input[name="mq-kind"][value="sousclasse"]').is_checked()
+        m.locator('#mq-name').fill('Chevalier des cendres')
+        m.locator('[data-sa="go"][data-to="how"]').click(); settle(pj, 300)
+        m.locator('[data-sa="go"][data-to="hand"]').click(); settle(pj, 500)
+        f = pj.locator(TOP).last
+        assert f.locator('#f-n').input_value() == 'Chevalier des cendres'
+        assert not f.locator('[name="published"]').count()
+        f.locator('[data-ok]').click()
+        pj.wait_for_selector(M, state='detached', timeout=8000); settle(pj, 700)
+        on = pj.locator(f'{S}.g2-sheet input[name="sub"]:checked')
+        assert on.count() and on.get_attribute('value').startswith('hb-'), 'sous-classe ajoutée et choisie'
+        assert 'Chevalier des cendres' in pj.inner_text(f'{S}.g2-sheet [data-key="ch-sub"]')
+        no_overflow(pj, 'montée de niveau, sous-classe ajoutée 390')
+        shot(pj, 'manque_niveau_390')
+        pj.keyboard.press('Escape'); settle(pj, 300)
         clean(pj); assert_clean(pj, 'julien')
         # MJ : notification, auteur, réglage (en anglais)
         ns = api(pn, 'GET', f'/api/notifications?campaign={cid}&limit=50')['body']['items']
