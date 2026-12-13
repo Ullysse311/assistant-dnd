@@ -25,12 +25,13 @@ registerGlobalActions({
 });
 
 // ------------------------------------------------------------ icônes (dessins originaux, 24×24, trait)
+// 4.0 (poids-3) : « upload » et « wand » viennent de views/_espace.js (noyau), dont le dessin était déjà celui affiché
+// (ce fichier était évalué avant lui dans le socle) ; les redéfinir ici les changerait selon l'ordre d'évaluation
 Object.assign(P, {
   printer: 'M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3M7 14h10v7H7zM17 12h.01',
   mic: 'M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M9 21h6',
   stop: 'M7 7h10v10H7z',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
-  upload: 'M12 20V9M7 14l5-5 5 5M5 4h14',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
   plug: 'M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4',
   palette: 'M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01',
@@ -42,7 +43,6 @@ Object.assign(P, {
   sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z',
   filter: 'M4 5h16l-6 8v6l-4-2v-4z',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
-  wand: 'M4 20L16 8M14 6l4 4M17 3v2M21 7h-2M20 3l-1.5 1.5',
 });
 
 // ------------------------------------------------------------ données statiques (web/data)
