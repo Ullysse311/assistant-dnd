@@ -42,7 +42,7 @@ export function bacHall(ctx, list, { seul = false, plein = seul } = {}) {
     const etat = a.fini ? th('bac.hall.done') : th('bac.hall.step', { n: a.faites + 1, total: a.total, title: t(`bac.step.${a.courante.id}`) });
     return `<section class="card bac-hall" data-key="bac-hall" aria-labelledby="bac-hall-t">
       <h2 id="bac-hall-t">${icon('tour')}<span>${th('bac.hall.mine')}</span></h2>
-      <p>${th(`bac.role.${a.role}`)} · ${etat}</p>
+      <p class="bac-etat"><span>${th(`bac.role.${a.role}`)}</span><span>${etat}</span></p>
       <p class="small muted">${th('bac.hall.private')}</p>
       <div class="row"><a class="btn${plein ? ' primary' : ''}" data-key="bac-resume" href="${esc(href({ cid: c.id }))}">${icon('right')}<span>${th('bac.hall.resume')}</span></a>
         <button type="button" class="btn ghost" data-a="bac-del">${icon('trash')}<span>${th('bac.del.btn')}</span></button></div></section>`;
