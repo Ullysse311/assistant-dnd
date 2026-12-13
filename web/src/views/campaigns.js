@@ -57,7 +57,7 @@ export default {
     }
     // message à tous (2.7, A7) : cet écran sans en-tête le montre lui-même
     const notice = noticeHtml(ctx);
-    return `<div class="auth wide-auth hl">${notice ? `<div class="gdg-notices" data-key="notices">${notice}</div>` : ''}${enTeteHtml(ctx, name, duJour)}${body}
+    return `<div class="auth wide-auth hl">${notice ? `<div class="gdg-notices" data-key="notices">${notice}</div>` : ''}${enTeteHtml(ctx, name, duJour, { vide: !!q.data && !actives.length })}${body}
       <nav class="hl-compte" data-key="hl-compte" aria-label="${esc(t('hl.account'))}"><a class="btn ghost sm" href="#/settings">${icon('gear')}<span>${th('nav.settings')}</span></a>
       <button type="button" class="btn ghost sm" data-a="camp-logout">${icon('logout')}<span>${th('auth.logout')}</span></button></nav></div>`;
   },

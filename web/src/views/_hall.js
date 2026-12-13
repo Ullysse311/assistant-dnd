@@ -32,11 +32,14 @@ export const HALL = '/api/me/hall';
 
 // ------------------------------------------------------------ en-tête
 
-/** Salut, ligne du jour et illustration. items : lignes de GET /me/hall complétées du nom de la campagne. */
-export function enTeteHtml(ctx, name, items, now = new Date()) {
+/**
+ * Salut, ligne du jour et illustration. items : lignes de GET /me/hall complétées du nom de la campagne ; vide : le
+ * compte n'a encore aucune campagne (la ligne l'accueille au lieu de lui demander quelle table il rejoint).
+ */
+export function enTeteHtml(ctx, name, items, { now = new Date(), vide = false } = {}) {
   const quand = moment(now.getHours());
   const l = ligneDuJour(items || []);
-  const ligne = !l ? th(`hl.line.${quand}`)
+  const ligne = vide ? th('hl.line.new') : !l ? th(`hl.line.${quand}`)
     : l.cle === 'live' ? th('hl.line.live', { name: l.name })
       : th(`hl.line.${l.cle}${l.time ? 'At' : ''}`, { name: l.name, time: l.time || '' });
   return `<header class="auth-h hl-tete" data-key="auth-h"><div class="hl-tete-t"><h1>${ctx.esc(t(`hl.hello.${quand}`, { name }))}</h1><p class="hl-ligne">${ligne}</p></div>${illustrationSvg()}</header>`;
