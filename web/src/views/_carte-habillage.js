@@ -160,6 +160,8 @@ function pastille(k, e) {
  *  0,49 ; Alegreya 0,45 ; Brygada 1918 0,52), plus 10 % de marge (capitales, lettrine du codex). Plus de Holtwood One SC
  *  (0,77 em), qui élargissait le cartouche de l'enseigne. */
 const EM_TITRE = { balise: 0.6, grave: 0.62, ardoise: 0.54, etiquette: 0.5, enlumine: 0.58 };
+/** Chasse d'une lettre du sous-titre (serif de texte de l'apparence, graisse 400), mesurée à 0,50 em au plus, plus la marge. */
+const EM_SOUS = 0.56;
 /** Largeur d'un cartouche à l'écran pour ce titre (le titre tient, sans être coupé, jusqu'à 320). */
 const largeurCartouche = (e, titre) => Math.max(150, Math.min(320, Math.max(titre.length * 9 + 60, titre.length * 18 * (EM_TITRE[e.cartouche?.style] || 0.64) + 40)));
 /** Cartouche (titre et sous-titre) au style de l'encre, en SVG dans un cadre w × h. */
@@ -177,7 +179,8 @@ function cartoucheSvg(e, titre, sous, w, h) {
   // titre trop long pour le cadre (estimation) : resserré à la place disponible plutôt que coupé
   const place = w - x0 - h * 0.2;
   const serre = String(titre || '').length * fs * (EM_TITRE[st] || 0.64) > place ? ` textLength="${f(place)}" lengthAdjust="spacingAndGlyphs"` : '';
-  return `${box}${deco}<text class="c4-ctit" x="${f(x0)}" y="${f(h * 0.46)}" font-size="${f(fs)}"${serre}>${tit}</text><text class="c4-csous" x="${f(x0)}" y="${f(h * 0.78)}" font-size="${f(fs * 0.62)}">${esc(sous)}</text>`;
+  const serreSous = String(sous || '').length * fs * 0.62 * EM_SOUS > place ? ` textLength="${f(place)}" lengthAdjust="spacingAndGlyphs"` : '';
+  return `${box}${deco}<text class="c4-ctit" x="${f(x0)}" y="${f(h * 0.46)}" font-size="${f(fs)}"${serre}>${tit}</text><text class="c4-csous" x="${f(x0)}" y="${f(h * 0.78)}" font-size="${f(fs * 0.62)}"${serreSous}>${esc(sous)}</text>`;
 }
 
 /** Sous-titre du cartouche (genre de la carte et taille). */
@@ -200,7 +203,8 @@ export function habillageHtml(m, e, o = {}) {
   const titre = String(o.titre || '').slice(0, 60);
   // 4.0 : largeur selon la police de titre de l'encre (lieux-batiments) ; une ville s'élargit aussi pour son sous-titre (lieux-ville)
   const sous = sousTitre(m, o);
-  const wSous = genreCarte(m) === 'ville' ? Math.ceil(sous.length * 50 * 0.36 * 0.62 * 0.56 + 26) : 0;
+  // 4.0 (finitions-3) : toutes les cartes (« Dungeon, 160 × 120 squares » sous un titre court débordait du cadre de 150)
+  const wSous = Math.ceil(sous.length * 50 * 0.36 * 0.62 * EM_SOUS + 26);
   const w = Math.max(largeurCartouche(e, titre), Math.min(320, wSous)), h = 50;
   const leg = legende(m, { showGm: o.showGm !== false });
   const lh = 20, lw = 176;

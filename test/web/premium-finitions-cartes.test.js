@@ -101,3 +101,25 @@ test('brouillard : sur une carte d’hexagones aussi, un contour et la même sur
   const a1 = Math.abs(aire(d)), a2 = Math.abs(aire(cellsPath(m, dans)));
   assert.ok(Math.abs(a1 - a2) / a2 < 0.002, `aire du contour ${a1.toFixed(0)} ≈ somme des hexagones ${a2.toFixed(0)}`);
 });
+
+test('cartouche : un sous-titre long (« Dungeon, 160 × 120 squares ») tient sous un titre court, sur toutes les cartes', async () => {
+  // 4.0 (finitions-3) : seul le cartouche d'une ville s'élargissait pour son sous-titre ; ailleurs il débordait du cadre
+  // de 150 sous un titre court. Chasse du sous-titre mesurée dans Chrome : 0,50 em au plus (serif de texte, 400).
+  const { habillageHtml } = await import('../../web/src/views/_carte-habillage.js');
+  const parts = await Promise.all(['cartes-v4', 'cartes-v4-2'].map((n) => import(`../../web/src/i18n/parts/${n}.js`)));
+  for (const lang of ['fr', 'en']) {
+    const D = Object.assign({}, ...parts.map((p) => p.default[lang]));
+    const t = (k, v = {}) => String(D[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+    for (const [type, cols, rows] of [['dungeon', 160, 120], ['cave', 160, 120], ['hex', 60, 45], ['world', 120, 90]]) {
+      const m = decodeMap(modelToData(generate({ type, cols, rows, seed: 'cartouche' })));
+      for (const id of ['topo', 'taille-douce', 'enseigne', 'carnet', 'codex']) {
+        const h = habillageHtml(m, encreDe(id, 'jour'), { titre: 'Cave', t, lang });
+        const W = Number(/class="c4-hab-cart" viewBox="0 0 ([\d.]+)/.exec(h)[1]);
+        const [, x, fs, sous] = /class="c4-csous" x="([\d.]+)" y="[\d.]+" font-size="([\d.]+)"[^>]*>([^<]+)</.exec(h);
+        assert.ok(!sous.startsWith('c4.') && !sous.startsWith('c42.'), `texte du sous-titre : ${sous}`);
+        const besoin = Number(x) + sous.length * Number(fs) * 0.5 + 4;
+        assert.ok(W >= besoin, `${lang} ${type} ${id} : cadre ${W} < ${besoin.toFixed(0)} pour « ${sous} »`);
+      }
+    }
+  }
+});
