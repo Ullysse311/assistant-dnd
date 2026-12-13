@@ -23,7 +23,7 @@ import { derive, ITEM_CATEGORIES, COINS, DAMAGE_TYPES, WEAPONS, ARMOR_RULES } fr
 import { act, charsKey, saveSheet, choose } from './_espace.js';
 import {
   itemArgs, itemFormValues, srdGearProfile, srdItemArgs, itemFromEntry, itemFromLoot, bonusTargets,
-  bonusValueText, bonusWhen, explainRows, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS, signedKey,
+  bonusValueText, bonusScaleText, bonusScale, bonusWhen, explainRows, fmtWeight, bestUnit, RARITIES, ARMOR_TYPES, PROP_IDS, MASTERY_IDS, signedKey,
   lootLeft, lootTakers,
 } from './_g1-logic.js';
 import { extendLastUndo } from '../core/undo.js';
@@ -62,9 +62,10 @@ const WHEN = ['equipped', 'attuned', 'both', 'always'];
 function bonusRowHtml(b, i) {
   const id = `g1b-${i}`;
   const res = String(b.target || '').startsWith('resist.');
-  return `<div class="g1-brow" data-id="${esc(b.id || '')}" data-key="br-${i}">
+  return `<div class="g1-brow" data-id="${esc(b.id || '')}" data-key="br-${i}"${b.source === 'feat' ? ' data-source="feat"' : ''}>
     ${field(`${id}-t`, t('g1.b.target'), targetSelect(`${id}-t`, 'bTarget', b.target || 'ac'))}
     <div class="field g1-bval"${res ? ' hidden' : ''}><label for="${id}-v">${th('g1.b.value')}</label>${inp(`${id}-v`, 'bValue', b.value ?? '', ` inputmode="text" maxlength="12" placeholder="+1" aria-describedby="${id}-vh"`)}<p class="hint" id="${id}-vh">${th('g1.b.valueHint')}</p></div>
+    <div class="field g1-bsc"${res ? ' hidden' : ''}><label for="${id}-s">${th('n5.b.scale')}</label><select id="${id}-s" name="bScale">${['fixed', 'level', 'pb'].map((x) => opt(x, t('n5.b.scale.' + x), b.scale || 'fixed')).join('')}</select></div>
     ${field(`${id}-l`, t('g1.b.label'), inp(`${id}-l`, 'bLabel', b.label || '', ' maxlength="80"'))}
     ${field(`${id}-w`, t('g1.b.when'), `<select id="${id}-w" name="bWhen">${WHEN.map((w) => opt(w, t('g1.when.' + w), b.when || 'equipped')).join('')}</select>`)}
     <button type="button" class="btn ghost danger sm" data-g1="rmb">${icon('trash')}<span>${th('g1.b.remove')}</span></button></div>`;
@@ -151,7 +152,7 @@ function readItemForm(root) {
     'wDie', 'wVersatile', 'wType', 'wCategory', 'wKind', 'wRange', 'wMastery', 'wMagic', 'wAbility', 'wSrd', 'aType', 'aBase', 'aMaxDex', 'aStr', 'aMagic', 'aSrd']) v[n] = val(n);
   for (const n of ['tracked', 'attunement', 'attuned', 'equipped', 'chargesOn', 'isWeapon', 'isArmor', 'aStealth']) v[n] = chk(n);
   v.wProps = Array.from(root.querySelectorAll('input[name="wProps"]:checked')).map((x) => x.value);
-  v.bonuses = Array.from(root.querySelectorAll('.g1-brow')).map((r) => ({ id: r.dataset.id || '', target: r.querySelector('[name="bTarget"]').value, value: r.querySelector('[name="bValue"]').value, label: r.querySelector('[name="bLabel"]').value, when: r.querySelector('[name="bWhen"]').value }));
+  v.bonuses = Array.from(root.querySelectorAll('.g1-brow')).map((r) => ({ id: r.dataset.id || '', target: r.querySelector('[name="bTarget"]').value, value: r.querySelector('[name="bValue"]').value, label: r.querySelector('[name="bLabel"]').value, when: r.querySelector('[name="bWhen"]').value, scale: r.querySelector('[name="bScale"]')?.value || 'fixed', ...(r.dataset.source ? { source: r.dataset.source } : {}) }));
   return v;
 }
 /** Remplit le formulaire (SRD choisi à la frappe, modèle d'arme ou d'armure). */
@@ -167,7 +168,7 @@ function fillItemForm(root, v) {
 }
 function syncToggles(root) {
   root.querySelectorAll('[data-g1-toggle]').forEach((c) => { const b = root.querySelector('#' + c.dataset.g1Toggle); if (b) b.hidden = !c.checked; });
-  root.querySelectorAll('.g1-brow').forEach((r) => { const res = String(r.querySelector('[name="bTarget"]')?.value || '').startsWith('resist.'); const vb = r.querySelector('.g1-bval'); if (vb) vb.hidden = res; });
+  root.querySelectorAll('.g1-brow').forEach((r) => { const res = String(r.querySelector('[name="bTarget"]')?.value || '').startsWith('resist.'); const vb = r.querySelector('.g1-bval'); if (vb) vb.hidden = res; const sc = r.querySelector('.g1-bsc'); if (sc) sc.hidden = res; });
 }
 const ERR_FIELD = { name: 'name', qty: 'qty', value: 'value', weight: 'weight', charges: 'chargesMax', die: 'wDie', versatile: 'wVersatile', magic: 'wMagic', base: 'aBase', bonus: 'bValue' };
 
@@ -311,7 +312,7 @@ function itemSheetBody(ctx, c, id) {
   ].filter(Boolean).map(([k, x]) => `<div><dt>${esc(k)}</dt><dd>${esc(x)}</dd></div>`).join('');
   const ch = it.charges ? `<div class="g1-charges" data-key="ch"><span><b>${th('g1.item.sec.charges')}</b> <b class="num">${it.charges.value}/${it.charges.max}</b> <small class="muted">${th(it.charges.reset === 'long' ? 'g1.item.reset.long' : 'g1.item.reset.manual')}</small></span>
     ${own ? `<span class="esp-stepper"><button type="button" class="iconbtn bordered" data-g1i="ch-use"${it.charges.value > 0 ? '' : ' disabled'} aria-label="${th('g1.item.chargeUse', { name: nameOf(it) })}">${icon('minus')}</button><button type="button" class="iconbtn bordered" data-g1i="ch-rec"${it.charges.value < it.charges.max ? '' : ' disabled'} aria-label="${th('g1.item.chargeRecover', { name: nameOf(it) })}">${icon('plus')}</button><button type="button" class="btn ghost sm" data-g1i="ch-reset"${it.charges.value < it.charges.max ? '' : ' disabled'}>${icon('restore')}<span>${th('g1.item.chargeResetShort')}</span></button></span>` : ''}</div>` : '';
-  const eff = bonuses.length ? `<h3 class="g1-h3">${th('g1.item.sec.effects')}</h3><ul class="list g1-effs">${bonuses.map((b) => { const why = inactiveWhy(b, s); return `<li><span class="grow">${esc(targetText(b.target))} <b>${esc(bonusValueText(b, LANG()))}</b>${b.label ? ` <small class="muted">${esc(b.label)}</small>` : ''}</span>${why ? `<span class="pill line">${th('g1.bon.inactive')} : ${esc(why)}</span>` : `<span class="pill ok">${th('g1.bon.active')}</span>`}</li>`; }).join('')}</ul>` : '';
+  const eff = bonuses.length ? `<h3 class="g1-h3">${th('g1.item.sec.effects')}</h3><ul class="list g1-effs">${bonuses.map((b) => { const why = inactiveWhy(b, s); return `<li><span class="grow">${esc(targetText(b.target))} <b>${esc(bonusValueText(b, LANG()))}</b>${bonusScaleText(b, t) ? ` <small class="muted">${esc(bonusScaleText(b, t))}</small>` : ''}${b.label ? ` <small class="muted">${esc(b.label)}</small>` : ''}</span>${why ? `<span class="pill line">${th('g1.bon.inactive')} : ${esc(why)}</span>` : `<span class="pill ok">${th('g1.bon.active')}</span>`}</li>`; }).join('')}</ul>` : '';
   const desc = it.desc ? `<div class="prose g1-desc">${md(it.desc)}</div>` : '';
   const entry = it.entryId ? `<p class="small"><a href="${esc(href({ cid: ctx.cid, view: 'wiki', id: it.entryId }))}" data-g1i="link">${icon('book')}<span>${th('g1.item.entryOpen')}</span></a></p>` : '';
   const acts = own ? `<div class="row g1-item-acts">
@@ -456,6 +457,7 @@ export function bonusEditor(ctx, c, b = null) {
   const body = `<form class="form one g1-bonusform" novalidate>
     ${field('g1bn-t', t('g1.b.target'), targetSelect('g1bn-t', 'target', b?.target || 'ac'))}
     <div class="field g1-bval"${String(b?.target || '').startsWith('resist.') ? ' hidden' : ''}><label for="g1bn-v">${th('g1.b.value')}</label>${inp('g1bn-v', 'value', b ? b.value : '', ' maxlength="12" placeholder="+1" aria-describedby="g1bn-vh" autofocus')}<p class="hint" id="g1bn-vh">${th('g1.b.valueHint')}</p></div>
+    <div class="field g1-bscale"${String(b?.target || '').startsWith('resist.') ? ' hidden' : ''}><label for="g1bn-sc">${th('n5.b.scale')}</label><select id="g1bn-sc" name="scale">${['fixed', 'level', 'pb'].map((x) => opt(x, t('n5.b.scale.' + x), bonusScale(b))).join('')}</select><p class="hint">${th('n5.b.scaleHint')}</p></div>
     ${field('g1bn-l', t('g1.b.label'), inp('g1bn-l', 'label', b?.label || '', ` maxlength="80" placeholder="${esc(t('g1.b.labelPh'))}"`))}
     <fieldset class="field"><legend>${th('g1.bon.source')}</legend><div class="seg">${['item', 'feat', 'other'].map((x) => `<label><input type="radio" name="source" value="${x}"${src === x ? ' checked' : ''}><span>${th('g1.src.' + x)}</span></label>`).join('')}</div></fieldset>
     ${field('g1bn-i', t('g1.bon.item'), `<select id="g1bn-i" name="itemId">${opt('', t('g1.item.srdNone'), b?.itemId || '')}${inv.map((x) => opt(x.id, nameOf(x), b?.itemId || '')).join('')}</select>`)}
@@ -468,7 +470,7 @@ export function bonusEditor(ctx, c, b = null) {
   });
   const f = s.el.querySelector('form');
   const F = (n) => f.querySelector(`[name="${n}"]`);
-  const sync = () => { const res = F('target').value.startsWith('resist.'); f.querySelector('.g1-bval').hidden = res; F('when').closest('.field').hidden = !F('itemId').value; };
+  const sync = () => { const res = F('target').value.startsWith('resist.'); f.querySelector('.g1-bval').hidden = res; f.querySelector('.g1-bscale').hidden = res; F('when').closest('.field').hidden = !F('itemId').value; };
   sync();
   f.addEventListener('change', (ev) => { if (ev.target.name === 'target' || ev.target.name === 'itemId') sync(); if (ev.target.name === 'itemId' && ev.target.value) { const r = f.querySelector('input[name="source"][value="item"]'); if (r) r.checked = true; } });
   const submit = async () => {
@@ -476,8 +478,10 @@ export function bonusEditor(ctx, c, b = null) {
     const res = target.startsWith('resist.');
     const raw = String(F('value')?.value || '').replace(/\s+/g, '');
     let value = 1;
+    // 4.0.2 : valeur fixe, × niveau du personnage ou × bonus de maîtrise (une valeur en dés reste fixe)
+    let scale = res ? 'fixed' : F('scale')?.value || 'fixed';
     if (!res) {
-      if (target === 'damage' && /^\+?\d*d\d+$/i.test(raw)) value = raw.replace(/^\+/, '').toLowerCase();
+      if (target === 'damage' && /^\+?\d*d\d+$/i.test(raw)) { value = raw.replace(/^\+/, '').toLowerCase(); scale = 'fixed'; }
       else { value = Number(raw.replace(',', '.').replace('−', '-')); if (!Number.isInteger(value) || value === 0) { f.querySelector('.form-err').textContent = t('g1.err.bonus'); F('value').focus(); return; } }
     }
     const itemId = F('itemId').value;
@@ -485,7 +489,7 @@ export function bonusEditor(ctx, c, b = null) {
     const requires = !itemId ? {} : when === 'equipped' ? { equipped: true } : when === 'attuned' ? { attuned: true } : when === 'both' ? { equipped: true, attuned: true } : {};
     const source = f.querySelector('input[name="source"]:checked')?.value || 'other';
     s.close(true);
-    await act(ctx, fresh(ctx, c), 'bonus', { op: b ? 'edit' : 'add', ...(b ? { id: b.id } : {}), target, value, label: F('label').value.trim(), source, note: F('note').value.trim(), itemId, requires });
+    await act(ctx, fresh(ctx, c), 'bonus', { op: b ? 'edit' : 'add', ...(b ? { id: b.id } : {}), target, value, perLevel: scale === 'level', perPb: scale === 'pb', label: F('label').value.trim(), source, note: F('note').value.trim(), itemId, requires });
   };
   s.el.querySelector('[data-ok]').onclick = submit;
   f.addEventListener('submit', (e) => { e.preventDefault(); submit(); });

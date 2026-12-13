@@ -1,9 +1,11 @@
 /* Bonus sourcés (R5) : tout bonus qui ne vient pas d'une règle du SRD appliquée par le moteur est SAISI, avec sa source.
    sheet.bonuses = [{ id, target, value, label, source: 'gm'|'item'|'feat'|'other', note?, requires?: { equipped?, attuned? },
-                      itemId?, perLevel?, by?, byName?, at? }]
+                      itemId?, perLevel?, perPb?, by?, byName?, at? }]
    - target : speed, ac, init, hpMax, attack, damage, saves, save.<ab>, skill.<id>, passive.<id>, spellDc, spellAttack,
               resist.<type de dégâts> (résistance déclarée, p. ex. Ring of Resistance)
-   - value : entier (dégâts : aussi une expression de dés « 1d6 ») ; perLevel : value × niveau du personnage (PV max).
+   - value : entier (dégâts : aussi une expression de dés « 1d6 ») ; perLevel : value × niveau du personnage (PV max) ;
+     perPb (4.0.2) : value × bonus de maîtrise (Maître d'armes lourdes : 1 × bonus de maîtrise aux dégâts), suit le niveau
+     sans retouche ; un bonus n'a jamais les deux (perLevel l'emporte).
    - requires + itemId : actif seulement si l'objet est dans le sac et équipé / harmonisé.
    - source 'gm' : posé, modifié ou retiré seulement par le MJ (option { gm: true } de apply ; voir aussi preserveGmBonuses).
    Les anciens champs acBonus et initBonus (1.x) restent lus tels quels et apparaissent dans le détail comme « autre bonus » ;
@@ -85,6 +87,7 @@ export function normBonus(b) {
     if (Object.keys(r).length) o.requires = r;
   }
   if (b.perLevel === true) o.perLevel = true;
+  else if (b.perPb === true && typeof value === 'number') o.perPb = true;
   // bonus du MJ (endpoint du chantier C) : by (id du MJ), byName (nom affiché), at (date) conservés tels quels
   if (str(b.by)) o.by = str(b.by).slice(0, 80);
   if (str(b.byName)) o.byName = str(b.byName).slice(0, 80);
@@ -111,6 +114,16 @@ export function legacyBonuses(s) {
   return out;
 }
 const itemOf = (s, id) => (s.inventory || []).find((x) => x.id === id) || null;
+/** Niveau de personnage d'une fiche (somme des niveaux de classe, sinon `level`), 1 à 20. */
+const levelOfSheet = (s) => clamp((Array.isArray(s.classes) ? s.classes : []).reduce((t, e) => t + (Number(e?.level) || 0), 0) || int(s.level, 1), 1, 20);
+/** Bonus de maîtrise d'un niveau de personnage (+2 au niveau 1, +3 au niveau 5… ; même calcul que profBonus de classes.js). */
+export const pbOfLevel = (lvl) => Math.ceil(clamp(int(lvl, 1), 1, 20) / 4) + 1;
+/** Multiplicateur d'un bonus : 1, le niveau (perLevel) ou le bonus de maîtrise (perPb) ; o.level : niveau à utiliser. */
+export function bonusFactor(b, s, o = {}) {
+  if (!b || typeof b.value !== 'number') return 1;
+  const lvl = o.level || levelOfSheet(s || {});
+  return b.perLevel ? lvl : b.perPb ? pbOfLevel(lvl) : 1;
+}
 /** Libellé affichable d'un bonus : { en, fr } (le libellé saisi, sinon l'objet lié, sinon la source). */
 export function bonusLabel(b, s) {
   if (b.label) return { en: b.label, fr: b.label };
@@ -120,7 +133,7 @@ export function bonusLabel(b, s) {
 }
 /**
  * Somme des bonus actifs d'une cible : { total, dice: ['1d6'], parts: [{ id, en, fr, value, source, itemId? }] }.
- * o : { level (pour perLevel), weaponItemId (attaques d'une arme du sac : les bonus d'attaque et de dégâts liés à un
+ * o : { level (pour perLevel et perPb ; sinon le niveau de la fiche), weaponItemId (attaques d'une arme du sac : les bonus d'attaque et de dégâts liés à un
  * objet-arme ne valent que pour cette arme), legacy (false : sans les anciens champs) }.
  */
 const EMPTY = Object.freeze({ total: 0, dice: Object.freeze([]), parts: Object.freeze([]) });
@@ -137,7 +150,7 @@ export function collect(s, target, o = {}) {
     }
     const lab = b.legacy ? (target === 'ac' ? { en: 'Other AC bonus', fr: 'Autre bonus de CA' } : { en: 'Other Initiative bonus', fr: 'Autre bonus d’initiative' }) : bonusLabel(b, s);
     if (typeof b.value === 'string') { dice.push(b.value); parts.push({ id: b.id, ...lab, value: b.value, source: b.source, ...(b.dmgType ? { dmgType: b.dmgType } : {}) }); continue; }
-    const v = b.perLevel ? b.value * (o.level || 1) : b.value;
+    const v = b.value * bonusFactor(b, s, o);
     total += v;
     parts.push({ id: b.id, ...lab, value: v, source: b.source, ...(b.itemId ? { itemId: b.itemId } : {}), ...(b.legacy ? { legacy: true } : {}) });
   }
@@ -176,7 +189,7 @@ export function preserveGmBonuses(prev, next) {
 
 /**
  * Action « bonus » (K : outils de character.js { M, fail, num }). a : { op?: 'add'|'edit'|'remove', id?, target, value,
- * label?, source?, note?, requires?, itemId?, perLevel?, by?, dmgType? }. Option de contexte gm: true pour un bonus du MJ ;
+ * label?, source?, note?, requires?, itemId?, perLevel?, perPb?, by?, dmgType? }. Option de contexte gm: true pour un bonus du MJ ;
  * avec gm: true, seuls les bonus 'gm' peuvent être touchés.
  */
 export function bonusAction(K) {
@@ -194,7 +207,8 @@ export function bonusAction(K) {
       if (gm && src !== 'gm') fail(t('Le MJ ne modifie que les bonus qu’il accorde.', 'The GM can only change bonuses they grant.'), 'gm-own-only');
     };
     const lab = (b) => { const l = targetLabel(b.target); return t(l.fr, l.en); };
-    const shown = (b) => (typeof b.value === 'string' ? `+${b.value}` : /^resist\./.test(b.target) ? '' : (b.value >= 0 ? '+' : '−') + Math.abs(b.value));
+    const scale = (b) => (b.perLevel ? t(' par niveau', ' per level') : b.perPb ? t(' × bonus de maîtrise', ' × Proficiency Bonus') : '');
+    const shown = (b) => (typeof b.value === 'string' ? `+${b.value}` : /^resist\./.test(b.target) ? '' : (b.value >= 0 ? '+' : '−') + Math.abs(b.value) + scale(b));
     if (legacy) {
       // migration douce d'un ancien champ (acBonus, initBonus) vers un bonus sourcé
       guard('other');

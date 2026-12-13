@@ -289,13 +289,17 @@ export async function applyAction(ctx, actor, id, action, args = {}, attempt = 0
     if (e && (e.name === 'RuleError' || e instanceof (R.RuleError || Error))) throw bad(e.message, 'rule');
     throw e;
   }
+  // 4.0.2 : recopie des sorts toujours préparés sans rien à ajouter ni retirer : aucune révision (sinon « Annuler » défait
+  // d'abord ce geste vide, et pas la montée de niveau qui le précède)
+  if (action === 'spellSync' && res.undoable === false) return { character: get(ctx, actor, id), q: res.q, d: '', msgs: [], ...(res.data ? { data: res.data } : {}) };
   keepGmMarks(sheet0, res.sheet); // aucune action du joueur ne pose, ne modifie ni ne retire une marque du MJ (M-4)
   if (montee) maisonFiche.apresMontee(ctx, actor, R, res, lang); // sorts toujours préparés de la sous-classe maison (même révision)
   const i18n = { [lang]: { q: res.q, d: res.d } };
   try {
     let k = 0;
     const alt = R.apply(sheet0, action, args || {}, { lang: lang === 'en' ? 'fr' : 'en', rng: (n) => draws[k++] ?? 1 + randomInt(Math.max(1, n)), now: at, ...(ref ? { ref } : {}) });
-    i18n[lang === 'en' ? 'fr' : 'en'] = { q: alt.q, d: alt.d };
+    const other = lang === 'en' ? 'fr' : 'en';
+    i18n[other] = { q: alt.q, d: [alt.d, res.syncD?.[other]].filter(Boolean).join(' · ') }; // 4.0.2 : sorts recopiés à la montée
   } catch { /* sans traduction, le libellé de l'auteur sert pour tous */ }
   res.i18n = i18n;
   // la ligne a pu changer pendant le calcul (autre requête) : on vérifie la version dans la même transaction

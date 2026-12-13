@@ -95,7 +95,7 @@ const DIE = /^(\d+d\d+|\d+)$/i;
  * Valeurs du formulaire d'objet (chaînes et cases) → champs v2 pour itemAdd / itemUpdate.
  * v : { name, nameEn?, qty, cat, value, unit, weight, desc, note, tracked, rarity, attunement, chargesOn, chargesMax,
  *   chargesValue, chargesReset, isWeapon, wDie, wVersatile, wType, wProps: [], wCategory, wKind, wRange, wMastery, wMagic,
- *   wAbility, isArmor, aType, aBase, aMaxDex, aStr, aStealth, aMagic, bonuses: [{ target, value, label, when }] }.
+ *   wAbility, isArmor, aType, aBase, aMaxDex, aStr, aStealth, aMagic, bonuses: [{ target, value, label, when, scale?, source? }] }.
  * o.update : vrai pour itemUpdate (un bloc décoché vaut null, ce qui l'efface).
  * Renvoie { args, errors: [codes] }.
  */
@@ -172,7 +172,9 @@ export function itemArgs(v, { update = false } = {}) {
     }
     const when = ['always', 'equipped', 'attuned', 'both'].includes(b.when) ? b.when : 'equipped';
     const requires = when === 'equipped' ? { equipped: true } : when === 'attuned' ? { attuned: true } : when === 'both' ? { equipped: true, attuned: true } : {};
-    bonuses.push({ target, value, ...(str(b.label) ? { label: str(b.label).slice(0, 80) } : {}), requires, ...(b.id ? { id: str(b.id) } : {}) });
+    // 4.0.2 : un bonus « par niveau » ou « × bonus de maîtrise » (et sa source « don ») garde son calcul quand on modifie l'objet
+    const scale = typeof value === 'number' ? (b.scale === 'level' ? { perLevel: true } : b.scale === 'pb' ? { perPb: true } : {}) : {};
+    bonuses.push({ target, value, ...scale, ...(b.source === 'feat' ? { source: 'feat' } : {}), ...(str(b.label) ? { label: str(b.label).slice(0, 80) } : {}), requires, ...(b.id ? { id: str(b.id) } : {}) });
   }
   a.bonuses = bonuses;
   return { args: a, errors: [...new Set(errors)] };
@@ -194,7 +196,7 @@ export function itemFormValues(it, bonuses = [], lang = 'fr') {
     isWeapon: !!w, wDie: w?.die || '', wVersatile: w?.versatile || '', wType: w?.dmgType || '', wProps: w?.props || [], wCategory: w?.category || 'simple',
     wKind: w?.kind || 'melee', wRange: w?.range || '', wMastery: w?.mastery || '', wMagic: w?.magic || '', wAbility: w?.ability || '', wSrd: w?.srd || '',
     isArmor: !!ar, aType: ar?.type || 'light', aBase: ar?.base ?? '', aMaxDex: ar?.maxDex ?? '', aStr: ar?.str || '', aStealth: !!ar?.stealth, aMagic: ar?.magic || '', aSrd: ar?.srd || '',
-    bonuses: (bonuses || []).map((b) => ({ id: b.id, target: b.target, value: b.value, label: b.label || '', when: bonusWhen(b) })),
+    bonuses: (bonuses || []).map((b) => ({ id: b.id, target: b.target, value: b.value, label: b.label || '', when: bonusWhen(b), ...(bonusScale(b) !== 'fixed' ? { scale: bonusScale(b) } : {}), ...(b.source === 'feat' ? { source: 'feat' } : {}) })),
   };
 }
 /** Profil d'arme ou d'armure du SRD par son nom (pour pré-remplir le formulaire) : { weapon } | { armor } | null. */
@@ -333,6 +335,18 @@ export function bonusTargets() {
     { group: 'resist', items: DAMAGE_TYPES.map((d) => L(`resist.${d.id}`)) },
   ];
 }
+/**
+ * 4.0.2 : précision d'un bonus qui suit le niveau : « par niveau (soit +10) », « × bonus de maîtrise (soit +3) » ; '' sinon.
+ * t : fonction de traduction (clés n5.bon.*) ; b.effective (derive) donne la valeur du moment quand elle est connue.
+ */
+export function bonusScaleText(b, t) {
+  if (!b || typeof b.value !== 'number' || (!b.perLevel && !b.perPb)) return '';
+  const eff = Number.isFinite(b.effective) ? `${b.effective >= 0 ? '+' : '−'}${Math.abs(b.effective)}` : '';
+  if (b.perLevel) return eff ? t('n5.bon.perLevelNow', { n: eff }) : t('n5.bon.perLevel');
+  return eff ? t('n5.bon.perPbNow', { n: eff }) : t('n5.bon.perPb');
+}
+/** Échelle d'un bonus pour l'éditeur : 'fixed' | 'level' | 'pb'. */
+export const bonusScale = (b) => (b?.perLevel ? 'level' : b?.perPb ? 'pb' : 'fixed');
 /** Valeur affichée d'un bonus (« +1 », « −2 », « +1d6 », « » pour une résistance). Vitesse selon la préférence d'unités (J-08). */
 export function bonusValueText(b, lang = 'fr') {
   if (/^resist\./.test(String(b?.target))) return '';

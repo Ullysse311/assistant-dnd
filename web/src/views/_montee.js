@@ -16,10 +16,11 @@ let cur = null; // { el, timer, onKey }
 
 function fermer() {
   if (!cur) return;
-  const { el, timer, onKey, retour } = cur;
+  const { el, timer, onKey, onToast, retour } = cur;
   cur = null;
   clearTimeout(timer);
   document.removeEventListener('keydown', onKey, true);
+  document.removeEventListener('click', onToast, true);
   el.classList.add('hr-lv-out');
   setTimeout(() => el.remove(), el.classList.contains('hr-lv-fixed') ? 0 : 380);
   try { retour?.focus?.({ preventScroll: true }); } catch (e) { /* élément parti */ }
@@ -67,9 +68,13 @@ export function jouerMontee({ perso, from, to, features = [], mode = 'big' }) {
   });
   const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); } };
   document.addEventListener('keydown', onKey, true);
+  // 4.0.2 (niveau-5) : le message de la montée reste au-dessus du moment (heros-montee.css) ; toucher son bouton
+  // (« Annuler ») ferme le moment : on ne fête plus un niveau qu'on vient de défaire
+  const onToast = (e) => { if (e.target instanceof Element && e.target.closest('#toasts button')) fermer(); };
+  document.addEventListener('click', onToast, true);
   document.body.appendChild(el);
   const ms = mode === 'big' ? MONTEE_MS : mode === 'flash' ? MONTEE_ECLAT_MS : MONTEE_FIXE_MS;
-  cur = { el, onKey, retour, timer: setTimeout(fermer, ms) };
+  cur = { el, onKey, onToast, retour, timer: setTimeout(fermer, ms) };
   // le cadre passe au nouveau métal pendant l'illumination
   if (mode === 'big') {
     setTimeout(() => {

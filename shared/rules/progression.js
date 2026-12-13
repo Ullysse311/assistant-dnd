@@ -17,6 +17,7 @@ import { WEAPONS, training, weaponProficient, srdWeapon } from './items.js';
 import { DAMAGE_TYPES } from '../i18n-terms.js';
 import { classicLevelUpOptions, classicFeaturesAt, tableCantrips, tablePact, featLevel, MULTICLASS_REFUSED } from './classic.js'; // 2.10 (T4)
 import { maisonSubclass, isMaisonId } from './maison.js'; // 4.0 (atelier-import) : sous-classes maison de la campagne
+import { normBonuses, collect as collectBonuses } from './bonuses.js';
 
 // ------------------------------------------------------------ noms français des aptitudes (VF 2024, AideDD)
 /** Nom anglais du SRD → nom français (VF 2024). Les sous-classes sont dans classes.js. */
@@ -449,9 +450,24 @@ export function fixedHpGain(sheet, classId) {
 }
 
 /**
+ * 4.0.2 : PV max que les bonus de la fiche qui suivent le niveau (« 2 par niveau », « × bonus de maîtrise ») ajoutent au
+ * passage au niveau `lvl`, quelle que soit la méthode de PV : { bonus, bonusFrom: [libellés] } ou {} s'il n'y en a pas.
+ */
+function hpBonusGain(s, lvl) {
+  const sh = { ...s, bonuses: normBonuses(s.bonuses) };
+  if (!sh.bonuses.some((b) => b.target === 'hpMax' && (b.perLevel || b.perPb))) return {};
+  const after = collectBonuses(sh, 'hpMax', { level: lvl, legacy: false }), before = collectBonuses(sh, 'hpMax', { level: Math.max(1, lvl - 1), legacy: false });
+  const n = after.total - before.total;
+  if (n <= 0) return {};
+  const from = after.parts.filter((p) => p.value !== (before.parts.find((q) => q.id === p.id)?.value ?? 0)).map((p) => ({ en: p.en, fr: p.fr }));
+  return { bonus: n, bonusFrom: from };
+}
+
+/**
  * Ce que le joueur doit choisir pour passer au niveau suivant dans une classe (par défaut la première) :
  * { classId, classLevel (nouveau), level (nouveau niveau de personnage), multiclass, prereq: { ok, missing: [car.] },
- *   hp: { die, fixed, min: 1 }, features: [aptitudes gagnées], choices: [{ kind, n?, options?, detail? }], spells: { cantrips, prepared, maxLevel, spellbook } }
+ *   hp: { die, fixed, min: 1, bonus?, bonusFrom? (4.0.2 : PV des bonus qui suivent le niveau) }, features: [aptitudes gagnées],
+ *   choices: [{ kind, n?, options?, detail?, missing?, total? }], spells: { cantrips, prepared, maxLevel, spellbook } }
  * Types de choix : 'subclass', 'feat' (amélioration de caractéristique ou don), 'epic-boon', 'skill', 'expertise', 'language',
  * 'fighting-style', 'option', 'metamagic', 'invocations', 'arcanum', 'cantrips', 'spells', 'spellbook', 'weapon-mastery'.
  * @param {any} sheet
@@ -506,7 +522,13 @@ export function levelUpOptions(sheet, classId, o = {}) {
     }
   }
   const wmBefore = weaponMasteryCount(c.id, cl - 1), wmAfter = weaponMasteryCount(c.id, cl);
-  if (wmAfter > wmBefore) choices.push({ kind: 'weapon-mastery', n: wmAfter - wmBefore, options: weaponMasteryOptions(s, c.id) });
+  // 4.0.2 : bottes d'arme qui manquaient déjà (fiche importée, choix oublié) : demandées avec celles du niveau, quand la fiche
+  // en suit déjà au moins une (une fiche sans aucune ne les suit pas : rien n'est réclamé) et que cette classe est la seule de
+  // la fiche à donner l'aptitude (sheet.masteries ne dit pas de quelle classe vient chaque arme)
+  const wmOwned = Object.keys(s.masteries || {}).length;
+  const wmSole = !(s.classes || []).some((x) => x.id !== c.id && weaponMasteryCount(x.id, x.level) > 0);
+  const wmN = Math.max(wmAfter - wmBefore, wmSole && wmOwned > 0 && wmAfter > 0 ? wmAfter - wmOwned : 0);
+  if (wmN > 0) choices.push({ kind: 'weapon-mastery', n: wmN, options: weaponMasteryOptions(s, c.id), ...(wmN > wmAfter - wmBefore ? { missing: wmN - Math.max(0, wmAfter - wmBefore), total: wmAfter } : {}) });
   const before = classStats(c.id, cl - 1), after = classStats(c.id, cl);
   if ((after.invocations || 0) > (before.invocations || 0)) choices.push({ kind: 'invocations', n: after.invocations - (before.invocations || 0) });
   const sc = SPELLCASTING[c.id];
@@ -525,7 +547,7 @@ export function levelUpOptions(sheet, classId, o = {}) {
   const speciesNew = sp ? speciesSpells(sp.id, s.build?.origin || {}, lvl).filter((x) => x.from === lvl && x.from > 1) : [];
   return {
     classId: c.id, en: c.en, fr: c.fr, classLevel: cl, level: lvl, multiclass, prereq: { ok: !missing.length, missing, groups }, subclass: sub || null,
-    hp: { die: c.hd, fixed: fixedHpGain(s, c.id), min: 1 }, features: featuresAt(c.id, cl, sub), choices, spells, speciesSpells: speciesNew,
+    hp: { die: c.hd, fixed: fixedHpGain(s, c.id), min: 1, ...hpBonusGain(s, lvl) }, features: featuresAt(c.id, cl, sub), choices, spells, speciesSpells: speciesNew,
     ...(multiclass ? { proficiencies: MULTICLASS_PROFS[c.id], ...(MULTICLASS_TOOLS[c.id] ? { tools: MULTICLASS_TOOLS[c.id].map((id) => ({ id, en: TOOLS[id].en, fr: TOOLS[id].fr })) } : {}) } : {}),
   };
 }
@@ -719,7 +741,7 @@ function runFeatTake(s, a, ctx, api) {
  * Montée de niveau avec ses choix. a : { classId?, subclass?, hp?, roll?, hpMax? (comme levelUp),
  *   feat?: id (dont 'ability-score-improvement'), asi?: { car: points }, featList?, featAbility?, featSkills?,
  *   skills?: [ids] (nouvelles maîtrises), expertise?: [ids], languages?: [noms], tools?: [ids], masteries?: [armes], options?: { clé: valeur },
- *   spells?: { add: [arguments de spellAdd], remove: [ids] }, note? }.
+ *   spells?: { add: [arguments de spellAdd], remove: [ids], prepare?: [ids du grimoire à préparer] }, note? }.
  * Renvoie data.recap ({ changes, features }) : le récapitulatif avant → après.
  */
 function runAdvance(s, a, ctx, api) {
@@ -787,6 +809,19 @@ function runAdvance(s, a, ctx, api) {
   for (const x of a.spells?.add || []) {
     const r = add.run(s, { classId: opts?.classId, ...(typeof x === 'string' ? { id: x, name: x } : x) }, ctx, api);
     msgs.push(...r.msgs); (done.spellsAdded = done.spellsAdded || []).push(r.data.id);
+  }
+  // 4.0.2 : sorts du grimoire déjà écrits, préparés à ce niveau (magicien) : dans la même révision que la montée
+  const prep = SPELL_ACTIONS.find((x) => x.name === 'spellPrepare');
+  // (un sort inconnu de la fiche refuse la montée ; un sort déjà préparé, toujours préparé ou au-delà du nombre permis est
+  // laissé de côté avec un message, comme le faisait l'assistant, sans bloquer la montée)
+  for (const id of Array.isArray(a.spells?.prepare) ? a.spells.prepare : []) {
+    if (normSpells(s.spells).some((x) => x.id === str(id) && x.prepared && (x.classId || null) === (opts?.classId || null))) continue;
+    try { prep.run(s, { id: str(id), classId: opts?.classId, on: true }, ctx, api); } catch (e) {
+      if (!['prepared-full', 'always-prepared', 'cantrip-always', 'spell-level-too-high'].includes(e?.code)) throw e;
+      msgs.push(M('warn', e.message, 'prepare-skipped', { id: str(id) }));
+      continue;
+    }
+    (done.spellsPrepared = done.spellsPrepared || []).push(str(id));
   }
   // 6. sorts d'espèce gagnés à ce niveau de personnage (lignage elfique, héritage fiélon) : rappel
   for (const x of opts?.speciesSpells || []) {
@@ -919,7 +954,7 @@ function runClassicAdvance(s, a, ctx, api) {
  */
 export const PROGRESSION_ACTIONS = Object.freeze([
   { name: 'advance', fr: 'Monter de niveau avec ses choix (don, compétences, sorts) et récapitulatif', en: 'Level up with choices (feat, skills, spells) and before/after summary',
-    args: 'classId?, subclass?, hp?, roll?, hpMax?, feat?, asi?, featList?, featAbility?, featSkills?, featSpells?, skills?, expertise?, languages?, tools?, masteries?, options?, spells?: {add, remove}, note?', run: runAdvance },
+    args: 'classId?, subclass?, hp?, roll?, hpMax?, feat?, asi?, featList?, featAbility?, featSkills?, featSpells?, skills?, expertise?, languages?, tools?, masteries?, options?, spells?: {add, remove, prepare?}, note?', run: runAdvance },
   { name: 'featTake', fr: 'Prendre un don du SRD (prérequis, augmentation de caractéristique)', en: 'Take an SRD feat (prerequisites, ability increase)', args: 'feat, asi?, list?, ability?, skills?, spells?, slot?, force?', run: runFeatTake },
 ].map((x) => Object.freeze(x)));
 

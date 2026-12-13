@@ -165,6 +165,18 @@ export function syncExtract(sheet, srd = []) {
     ...speciesSpells(n.species, n.build?.origin || {}, n.level).map((x) => x.id)]);
   return [...ids].map((id) => lib.get(id)).filter(Boolean);
 }
+/**
+ * 4.0.2 : fiches SRD des seuls sorts toujours préparés ou d'espèce ABSENTS de la fiche (syncExtract rend aussi ceux qui y
+ * sont déjà, ce qui sert à retirer ceux qui ne sont plus dus). Vide : rien à recopier, aucune action à envoyer.
+ */
+export function syncMissing(sheet, srd = []) {
+  const n = normalizeSheet(sheet);
+  const mine = normSpells(n.spells);
+  const has = (id, classId) => mine.some((e) => e.id === id && (e.classId || '') === (classId || ''));
+  const want = [...alwaysPrepared({ ...n, spells: mine.filter((x) => !x.auto) }), ...speciesSpells(n.species, n.build?.origin || {}, n.level).map((x) => ({ id: x.id, classId: null }))];
+  const lib = new Map((srd || []).map((r) => [r.id, r]));
+  return [...new Set(want.filter((w) => !has(w.id, w.classId)).map((w) => w.id))].map((id) => lib.get(id)).filter(Boolean);
+}
 /** Le sort de la liste SRD est-il déjà sur la fiche pour cette classe ? */
 export const onSheet = (sheet, id, classId) => normSpells(sheet?.spells).some((e) => e.id === id && (e.classId || '') === (classId || ''));
 /**
@@ -396,7 +408,11 @@ export function advanceArgs(st, { light = false, die = 8 } = {}) {
   const rk = replaceKinds(st.classId);
   const kind = !rk.length || rk.includes(st.replaceKind) ? st.replaceKind : rk[0];
   if (st.replaceFrom && st.replaceTo) add.push({ id: st.replaceTo, prepared: kind !== 'cantrip' });
-  if (add.length || remove.length) a.spells = { add, remove };
+  // 4.0.2 : sorts déjà dans le grimoire à préparer à ce niveau (magicien) : dans la même action (une seule révision)
+  // (comme avant : pas ceux que la montée ajoute elle-même)
+  const adding = new Set(add.map((x) => x.id));
+  const prepare = (st.prepare || []).filter((id) => !adding.has(id));
+  if (add.length || remove.length || prepare.length) a.spells = { add, remove, ...(prepare.length ? { prepare: [...prepare] } : {}) };
   if (String(st.note || '').trim()) a.note = String(st.note).trim().slice(0, 300);
   return { args: a };
 }

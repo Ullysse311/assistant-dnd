@@ -1,0 +1,155 @@
+{
+  "_": "4.0.2 (chantier niveau-5) : trois fiches inventées, de la même forme que des fiches réelles de table au niveau 4-5 (contenu maison, bonus saisis, fiche importée), et le contenu maison qu'elles utilisent. Aucun nom réel, aucun texte de livre.",
+  "homebrew": {
+    "format": "grimoire-homebrew",
+    "version": 1,
+    "items": [
+      {
+        "kind": "sousclasse",
+        "published": true,
+        "data": {
+          "n": "Garrison Blade",
+          "fr": "Lame de garnison",
+          "cls": "fighter",
+          "sum": "Sous-classe de guerrier inventée pour les tests : dés tactiques.",
+          "d": "Des soldats de garnison qui se battent en équipe.",
+          "f": [
+            { "id": "gb-garrison-drill", "n": "Garrison Drill", "fr": "Exercice de garnison", "lv": 3, "sub": "Garrison Blade", "d": "Une maîtrise d'outil et une compétence au choix." },
+            { "id": "gb-tactical-dice", "n": "Tactical Dice", "fr": "Dés tactiques", "lv": 3, "sub": "Garrison Blade", "d": "Quatre dés tactiques (d8), tous récupérés à la fin d'un repos court ou long." },
+            { "id": "gb-shield-call", "n": "Shield Call", "fr": "Appel au bouclier", "lv": 3, "sub": "Garrison Blade", "d": "Dépense un dé tactique : un allié à 1,50 m ajoute le dé à sa CA contre une attaque." }
+          ],
+          "res": [ { "n": "Tactical Dice", "fr": "Dés tactiques", "max": "3:4, 7:5, 15:6", "rec": "short", "lv": 3 } ]
+        }
+      },
+      {
+        "kind": "historique",
+        "published": true,
+        "data": { "n": "Cowherd", "fr": "Vacher", "d": "Historique inventé pour les tests.", "tr": [ { "n": "Compétences", "d": "Dressage, Nature." } ] }
+      },
+      {
+        "kind": "don",
+        "published": true,
+        "data": { "n": "Sturdy Frame", "fr": "Charpente solide", "ty": "Origine", "d": "Don inventé : +2 PV max par niveau de personnage." }
+      },
+      {
+        "kind": "don",
+        "published": true,
+        "data": { "n": "Woodcutter Swing", "fr": "Coup de bûcheron", "ty": "Général", "pre": "Niveau 4", "d": "Don inventé : +1 en Force ; avec une arme Lourde, ajoute ton bonus de maîtrise aux dégâts." }
+      }
+    ]
+  },
+  "guerriere": {
+    "name": "Brindille",
+    "species": "tiefling",
+    "size": "Medium",
+    "speed": 30,
+    "vision": "Darkvision 60 ft.",
+    "background": "Cowherd",
+    "classes": [ { "id": "fighter", "level": 4, "subclass": "hb-garrison-blade" } ],
+    "abilities": { "str": 18, "dex": 13, "con": 16, "int": 8, "wis": 12, "cha": 8 },
+    "skills": { "animal": 1, "athletics": 1, "nature": 1, "perception": 1, "acrobatics": 1 },
+    "feats": [ "defense", "hb-sturdy-frame", "hb-woodcutter-swing" ],
+    "tools": [ { "id": "carpenters-tools", "name": "Outils de charpentier", "nameEn": "Carpenter's Tools", "ability": "str", "prof": 1 } ],
+    "languages": [ "Common", "Orc" ],
+    "inventory": [
+      { "id": "itmail", "name": "Cotte de mailles", "nameEn": "Chain Mail", "qty": 1, "cat": "armor", "equipped": true, "weight": 55, "armor": { "type": "heavy", "base": 16, "str": 13, "stealth": true, "srd": "chain-mail" } },
+      { "id": "itflame", "name": "Arme ardente", "nameEn": "Flame Tongue", "qty": 1, "cat": "magic", "rarity": "rare", "attunement": true, "equipped": true, "weapon": { "die": "2d6", "dmgType": "bludgeoning", "props": [ "heavy", "two-handed" ], "category": "martial", "kind": "melee", "mastery": "topple", "srd": "maul" } },
+      { "id": "itmaul", "name": "Maillet d’armes", "nameEn": "Maul", "qty": 1, "cat": "weapon", "weight": 10, "weapon": { "die": "2d6", "dmgType": "bludgeoning", "props": [ "heavy", "two-handed" ], "category": "martial", "kind": "melee", "mastery": "topple", "srd": "maul" } },
+      { "id": "itsickle", "name": "Serpe", "nameEn": "Sickle", "qty": 1, "cat": "weapon", "weight": 2, "weapon": { "die": "1d4", "dmgType": "slashing", "props": [ "light" ], "category": "simple", "kind": "melee", "mastery": "nick", "srd": "sickle" } },
+      { "id": "itrations", "name": "Rations", "nameEn": "Rations", "qty": 9, "cat": "consumable", "tracked": true }
+    ],
+    "weapons": [],
+    "armor": null,
+    "shield": 0,
+    "money": { "pp": 0, "gp": 34, "ep": 0, "sp": 0, "cp": 0 },
+    "resources": {
+      "second-wind": { "max": 3, "used": 0, "recover": "short1", "name": "Second souffle", "nameEn": "Second Wind", "auto": true },
+      "action-surge": { "max": 1, "used": 0, "recover": "short", "name": "Fougue", "nameEn": "Action Surge", "auto": true },
+      "tactical-dice": { "max": 4, "used": 0, "recover": "short", "name": "Dés tactiques", "nameEn": "Tactical Dice", "auto": true },
+      "species-hellish-rebuke": { "max": 1, "used": 0, "recover": "long", "name": "Représailles infernales", "nameEn": "Hellish Rebuke", "auto": false }
+    },
+    "attuned": [ "itflame" ],
+    "acMode": "auto",
+    "hp": { "current": 48, "max": 48, "temp": 0 },
+    "hpMethod": "fixed",
+    "hitDice": { "d10": { "max": 4, "used": 0 } },
+    "masteries": { "Maul": "Topple", "Sickle": "Nick", "Greatclub": "Push" },
+    "bonuses": [
+      { "id": "bsturdy", "target": "hpMax", "value": 2, "label": "Sturdy Frame", "source": "feat", "perLevel": true },
+      { "id": "bswing1", "target": "damage", "value": 2, "label": "Woodcutter Swing (proficiency bonus)", "source": "feat", "itemId": "itflame" },
+      { "id": "bswing2", "target": "damage", "value": 2, "label": "Woodcutter Swing (proficiency bonus)", "source": "feat", "itemId": "itmaul" }
+    ],
+    "hpMaxBonus": 8,
+    "spells": [
+      { "id": "thaumaturgy", "name": "Thaumaturgie", "nameEn": "Thaumaturgy", "level": 0, "school": "Transmutation", "ct": "Action", "range": "30 feet", "cmp": "V", "dur": "Up to 1 minute", "lists": [ "Cleric" ], "always": true, "source": "species", "ability": "wis" },
+      { "id": "fire-bolt", "name": "Trait de feu", "nameEn": "Fire Bolt", "level": 0, "school": "Evocation", "ct": "Action", "range": "120 feet", "cmp": "V S", "dur": "Instantaneous", "lists": [ "Sorcerer", "Wizard" ], "always": true, "source": "species", "ability": "wis" },
+      { "id": "hellish-rebuke", "name": "Représailles infernales", "nameEn": "Hellish Rebuke", "level": 1, "school": "Evocation", "ct": "Reaction", "range": "60 feet", "cmp": "V S", "dur": "Instantaneous", "lists": [ "Warlock" ], "always": true, "source": "species", "ability": "wis", "free": "species-hellish-rebuke", "auto": true }
+    ],
+    "build": {
+      "origin": { "legacy": "infernal", "spellAbility": "wis", "background": null, "backgroundBonus": { "str": 2, "con": 1 }, "method": "pointbuy", "base": { "str": 15, "dex": 13, "con": 15, "int": 8, "wis": 12, "cha": 8 } },
+      "options": { "fighting-style": "defense" },
+      "feats": { "hb-woodcutter-swing": [ { "hb": { "n": "Woodcutter Swing", "fr": "Coup de bûcheron" } } ], "hb-sturdy-frame": [ { "hb": { "n": "Sturdy Frame", "fr": "Charpente solide" } } ] },
+      "levels": [
+        { "level": 1, "classId": "fighter", "classLevel": 1, "hp": 13, "created": true },
+        { "level": 2, "classId": "fighter", "classLevel": 2, "hp": 9 },
+        { "level": 3, "classId": "fighter", "classLevel": 3, "hp": 9 },
+        { "level": 4, "classId": "fighter", "classLevel": 4, "hp": 9, "feat": "hb-woodcutter-swing" }
+      ]
+    }
+  },
+  "roublard": {
+    "name": "Pimprenelle Cardon",
+    "species": "halfling",
+    "size": "Small",
+    "background": "Criminal",
+    "classes": [ { "id": "rogue", "level": 4, "subclass": "thief" } ],
+    "abilities": { "str": 8, "dex": 18, "con": 16, "int": 12, "wis": 13, "cha": 10 },
+    "skills": { "acrobatics": 1, "insight": 1, "investigation": 1, "perception": 2, "sleight": 1, "stealth": 2 },
+    "tools": [ { "id": "thieves", "name": "Outils de voleur", "nameEn": "Thieves' Tools", "ability": "dex", "prof": 1 } ],
+    "armor": { "name": "Studded Leather Armor", "base": 12, "type": "light" },
+    "shield": 0,
+    "speed": 30,
+    "feats": [ "alert" ],
+    "languages": [ "Common", "Halfling", "Thieves' Cant" ],
+    "weapons": [
+      { "id": "shortsword", "name": "Épée courte", "nameEn": "Shortsword", "die": "1d6", "ability": "finesse", "addMod": true, "type": "Piercing", "props": "Finesse, Light", "mastery": "Vex", "range": "" },
+      { "id": "dagger-nick", "name": "Dague (2e attaque)", "nameEn": "Dagger (Nick)", "die": "1d4", "ability": "finesse", "addMod": false, "type": "Piercing", "props": "Finesse, Light, Thrown", "mastery": "Nick", "range": "" },
+      { "id": "shortbow", "name": "Arc court", "nameEn": "Shortbow", "die": "1d6", "ability": "dex", "addMod": true, "type": "Piercing", "props": "Ammunition, Two-Handed", "mastery": "", "range": "80/320" }
+    ],
+    "hpMethod": "fixed",
+    "hp": { "current": 35, "max": 35, "temp": 0 },
+    "hitDice": { "d8": { "max": 4, "used": 0 } },
+    "money": { "pp": 0, "gp": 18, "ep": 0, "sp": 0, "cp": 0 },
+    "masteries": { "Dagger": "Nick", "Shortsword": "Vex" },
+    "inventory": [ { "id": "o001", "name": "Épée courte", "nameEn": "Shortsword", "qty": 1, "cat": "weapon" }, { "id": "o002", "name": "Outils de voleur", "nameEn": "Thieves' Tools", "qty": 1, "cat": "tool" } ],
+    "resources": {},
+    "importedFrom": "autre-appli",
+    "bonuses": [],
+    "hpMaxBonus": 0
+  },
+  "moine": {
+    "name": "Orme",
+    "species": "orc",
+    "size": "Medium",
+    "classes": [ { "id": "monk", "level": 5, "subclass": "warrior-of-the-open-hand" } ],
+    "abilities": { "str": 12, "dex": 18, "con": 12, "int": 10, "wis": 12, "cha": 7 },
+    "skills": { "acrobatics": 1, "athletics": 1, "history": 1, "intimidation": 1 },
+    "languages": [ "Common", "Orc" ],
+    "weapons": [ { "name": "Spear", "die": "1d6", "ability": "dex", "bonus": 0, "id": "wspear", "nameEn": "Spear", "type": "piercing", "range": "", "ranged": false } ],
+    "feats": [],
+    "armor": null,
+    "shield": 0,
+    "speed": 30,
+    "hpMethod": "fixed",
+    "hp": { "current": 33, "max": 33, "temp": 0 },
+    "hitDice": { "d8": { "max": 5, "used": 0 } },
+    "resources": {
+      "focus": { "max": 5, "used": 0, "recover": "short", "name": "Points de Credo", "nameEn": "Focus Points", "auto": true },
+      "uncanny-metabolism": { "max": 1, "used": 0, "recover": "long", "name": "Métabolisme surnaturel", "nameEn": "Uncanny Metabolism", "auto": true },
+      "horn": { "max": 1, "used": 0, "recover": "none", "name": "Cor ancien", "nameEn": "", "auto": false }
+    },
+    "masteries": {},
+    "bonuses": [ { "id": "bgmspeed", "target": "speed", "value": 20, "label": "Accordé par le MJ", "source": "gm", "byName": "MJ" } ],
+    "hpMaxBonus": 0
+  }
+}

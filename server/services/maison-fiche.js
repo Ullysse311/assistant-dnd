@@ -148,8 +148,37 @@ export function avantMontee(ctx, actor, sheet, args) {
 }
 
 /**
- * Après une montée de niveau : instantané recalculé et sorts toujours préparés de la sous-classe maison recopiés (même
- * révision que la montée de niveau). res : résultat de apply() du moteur, modifié sur place.
+ * 4.0.2 (chantier niveau-5) : fiches des sorts à recopier sur la fiche après une montée de niveau : sorts toujours préparés
+ * de la sous-classe maison (sortsManquants), des aptitudes de classe et de sous-classe du SRD, et sorts d'espèce gagnés à ce
+ * niveau (legs fiélon : Ténèbres au niveau 5 pour l'infernal), lus dans la référence de la campagne (contenu maison publié
+ * puis version de règles). Seulement ceux qui manquent : la montée de niveau reste une seule révision, annulable en une fois.
+ * @param {import('../lib/types.js').Ctx} ctx
+ * @param {import('../lib/types.js').Actor} actor
+ * @param {any} R moteur de règles
+ * @param {any} sheet
+ */
+export function sortsAMettre(ctx, actor, R, sheet) {
+  const out = new Map(sortsManquants(ctx, actor, sheet).map((r) => [r.id, r]));
+  try {
+    R.derive(sheet); // inscrit l'instantané maison de cette fiche (alwaysPrepared le lit)
+    const n = R.normalizeSheet(sheet);
+    const mine = R.normSpells(n.spells);
+    const have = new Set(mine.map((x) => `${x.id}|${x.classId || ''}`));
+    const want = [...R.alwaysPrepared({ ...n, spells: mine.filter((x) => !x.auto) }),
+      ...R.speciesSpells(n.species, n.build?.origin || {}, n.level).map((x) => ({ id: x.id, classId: null }))];
+    for (const w of want) {
+      if (have.has(`${w.id}|${w.classId || ''}`) || out.has(w.id)) continue;
+      const r = hb.getRef(ctx, actor, 'sort', w.id);
+      if (r?.item) out.set(w.id, r.item);
+    }
+  } catch { /* fiche illisible pour le calcul : rien d'autre à recopier */ }
+  return [...out.values()];
+}
+
+/**
+ * Après une montée de niveau : instantané recalculé, puis sorts toujours préparés et sorts d'espèce qui manquent recopiés
+ * (même révision que la montée de niveau ; avant la 4.0.2, le client les envoyait par une seconde action). Les messages
+ * « sort d'espèce » nomment le sort (et plus son identifiant). res : résultat de apply() du moteur, modifié sur place.
  * @param {import('../lib/types.js').Ctx} ctx
  * @param {import('../lib/types.js').Actor} actor
  * @param {any} R moteur de règles
@@ -159,12 +188,31 @@ export function avantMontee(ctx, actor, sheet, args) {
 export function apresMontee(ctx, actor, R, res, lang) {
   if (!res?.sheet || res.sheet.rules) return res;
   attacher(ctx, actor, res.sheet, { previous: res.sheet.maison });
-  const recs = sortsManquants(ctx, actor, res.sheet);
+  const recs = sortsAMettre(ctx, actor, R, res.sheet);
+  const noms = new Map();
+  for (const m of res.msgs || []) {
+    if (m?.code !== 'species-spell' || !m.params?.id) continue;
+    const rec = recs.find((r) => r.id === m.params.id) || hb.getRef(ctx, actor, 'sort', m.params.id)?.item;
+    if (rec) noms.set(m.params.id, rec);
+  }
+  if (noms.size) {
+    res.msgs = res.msgs.map((m) => {
+      const rec = m?.code === 'species-spell' ? noms.get(m.params?.id) : null;
+      if (!rec) return m;
+      const nom = lang === 'en' ? rec.n || m.params.id : rec.fr && rec.fr !== rec.n ? `${rec.n} (${rec.fr})` : rec.n || m.params.id;
+      return { ...m, m: lang === 'en' ? `Species: you gain the ${nom} spell (always prepared, once without a spell slot per Long Rest).`
+        : `Espèce : tu gagnes le sort ${nom} (toujours préparé, une fois sans emplacement par repos long).` };
+    });
+  }
   if (!recs.length) return res;
   try {
+    const other = lang === 'en' ? 'fr' : 'en';
+    const alt = R.apply(res.sheet, 'spellSync', { spells: recs }, { lang: other });
     const sy = R.apply(res.sheet, 'spellSync', { spells: recs }, { lang });
     res.sheet = sy.sheet;
     if (sy.d) res.d = [res.d, sy.d].filter(Boolean).join(' · ');
+    // détail dans l'autre langue, ajouté par applyAction au libellé bilingue du fil d'activité
+    if (sy.d) res.syncD = { [lang]: sy.d, [other]: alt.d };
   } catch { /* sorts illisibles : la montée de niveau reste valable, « Mes sorts » les proposera */ }
   return res;
 }

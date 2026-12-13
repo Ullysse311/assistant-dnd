@@ -19,7 +19,7 @@ import {
   ABILITIES, CLASS_START, LANGUAGES, SPELLCASTING, normSpells, sheetSkillId, XP_THRESHOLDS, CLASS_OPTIONS, TOOLS,
 } from '../../../shared/rules/index.js';
 import { act, charsKey, createEntry } from './_espace.js';
-import { homebrewSubclasses, sheetWithSubclass, advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncExtract, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
+import { homebrewSubclasses, sheetWithSubclass, advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncMissing, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
 import { texte, langue, sousListe } from '../core/srd-vf.js';
 import { isRefHidden } from '../core/ruleset.js';
@@ -134,6 +134,7 @@ export async function guidedLevelUp(ctx, c0) {
     const fixed = o?.hp.fixed ?? 0;
     return `<fieldset class="field g2-hp" data-key="hp"><legend>${th('g2.lvl.hp')}</legend>${seg('method', [['fixed', t('g2.lvl.fixed', { n: fixed })], ['roll', t('g2.lvl.roll', { die: 'd' + die() })], ['manual', t('g2.lvl.manual')]], st.method, t('g2.lvl.hp'), { sc: 'method' })}
       ${st.method === 'fixed' ? `<p class="hint">${th('g2.lvl.fixedHint', { n: fixed })}</p>` : ''}
+      ${o?.hp.bonus ? `<p class="hint" data-key="hp-bonus">${th('n5.lvl.hpBonus', { n: o.hp.bonus, from: (o.hp.bonusFrom || []).map((x) => termText(x.en, x.fr)).join(', ') })}</p>` : ''}
       ${st.method === 'roll' ? `<div class="row g2-hprow"><label class="sr" for="g2-roll">${th('g2.lvl.rollValue', { die: 'd' + die() })}</label><input id="g2-roll" name="roll" type="number" inputmode="numeric" min="1" max="${die()}" value="${esc(st.roll)}" data-si="roll" data-keep="1" aria-describedby="g2-hp-err g2-hp-h" aria-invalid="${!!err}"${!st.roll ? ' data-autofocus' : ''}><button type="button" class="btn" data-sa="rollme">${icon('dice')}<span>${th('g2.lvl.rollForMe')}</span></button></div><p class="hint" id="g2-hp-h">${th('g2.lvl.rollHint', { die: 'd' + die(), con: sign(d0.mods.con) })}</p>` : ''}
       ${st.method === 'manual' ? `<div class="row g2-hprow"><label class="sr" for="g2-hpin">${th('g2.lvl.hpGained')}</label><input id="g2-hpin" name="hp" type="number" inputmode="numeric" min="0" max="99" value="${esc(st.hp)}" data-si="hp" data-keep="1" aria-describedby="g2-hp-err" aria-invalid="${!!err}"${!st.hp ? ' data-autofocus' : ''}></div><p class="hint">${th('g2.lvl.manualHint')}</p>` : ''}
       <p class="form-err g2-err" id="g2-hp-err" role="alert" aria-live="assertive">${err ? esc(t(err.key, err.vars)) : ''}</p></fieldset>`;
@@ -208,7 +209,7 @@ export async function guidedLevelUp(ctx, c0) {
       } else if (ch.kind === 'tool') {
         out.push(`<fieldset class="field" data-key="ch-tool"><legend>${th('g2.lvl.tools', { n: ch.n })}</legend>${ch.multiclass ? `<p class="hint">${th('g2.lvl.mcChoice')}</p>` : ''}<div class="g2-picks">${(ch.options || []).map((x) => { const own = (c.sheet.tools || []).some((y) => y.id === x.id); const on = st.tools.includes(x.id); return pick('tools', x.id, esc(termText(x.en, x.fr)), on, { disabled: (!on && st.tools.length >= ch.n) || own, sc: 'tools', badge: own ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
       } else if (ch.kind === 'weapon-mastery') {
-        out.push(`<fieldset class="field" data-key="ch-wm"><legend>${th('g2.lvl.masteries', { n: ch.n })}</legend><p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks">${(ch.options || []).map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(cap(x.mastery))}</small>`, on, { disabled: (!on && st.masteries.length >= ch.n) || x.owned, sc: 'masteries', badge: x.owned ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
+        out.push(`<fieldset class="field" data-key="ch-wm"><legend>${th('g2.lvl.masteries', { n: ch.n })}</legend>${ch.missing ? `<p class="hint" data-key="wm-missing">${th('n5.lvl.masteriesMissing', { n: ch.missing, have: ch.total - ch.n, total: ch.total })}</p>` : ''}<p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks">${(ch.options || []).map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(cap(x.mastery))}</small>`, on, { disabled: (!on && st.masteries.length >= ch.n) || x.owned, sc: 'masteries', badge: x.owned ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
       } else if (NOTE_KINDS.includes(ch.kind)) {
         out.push(`<fieldset class="field" data-key="ch-${ch.kind}"><legend>${th('g2.lvl.k.' + ch.kind, { n: ch.n || 1 })}</legend><p class="hint">${th('g2.lvl.noteHint')}</p></fieldset>`);
       }
@@ -384,12 +385,13 @@ export async function guidedLevelUp(ctx, c0) {
         s2.close(true);
         if (res.character) levelSeen({ ...res.character, mine: true }); // l'avis temps réel peut manquer (hors ligne, relais)
         if (light) return;
-        // magicien : sorts du grimoire déjà écrits, préparés à ce niveau ; puis sorts toujours préparés (aptitudes, espèce)
+        // 4.0.2 : sorts du grimoire préparés (args.spells.prepare) et sorts toujours préparés ou d'espèce (recopiés par le
+        // serveur) arrivent dans la même révision que la montée : « Annuler » la défait en une fois. Ici, seulement ce que le
+        // serveur n'a pas pu recopier (fiche du sort introuvable dans sa référence), sans prendre la place de la montée
+        // dans la pile d'annulation.
         const fresh = charOf(ctx, c.id) || c;
-        const already = new Set((p.args.spells?.add || []).map((x) => x.spell?.id || x.id));
-        for (const id of st.prepare.filter((x) => !already.has(x))) await act(ctx, charOf(ctx, c.id) || fresh, 'spellPrepare', { id, classId: classId(), on: true }, { silent: true }).catch(() => null);
-        const extract = syncExtract((charOf(ctx, c.id) || fresh).sheet, spells);
-        if (extract.length) await act(ctx, charOf(ctx, c.id) || fresh, 'spellSync', { spells: extract }, { silent: true }).catch(() => null);
+        const extract = syncMissing(fresh.sheet, spells);
+        if (extract.length) await act(ctx, fresh, 'spellSync', { spells: extract }, { silent: true, noUndo: true }).catch(() => null);
       },
     },
   });
