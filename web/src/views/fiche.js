@@ -46,7 +46,7 @@ function pregenPill(ctx, c) {
 import { hooks as shellHooks } from '../core/shell.js';
 // 2.0 (chantier G1) : équipement porté, aptitudes en un geste, réserves, bonus et détail des calculs, propositions, phrases
 import { stockRowHtml, weaponLine, armorLine, inactiveWhy, explainLabel, targetText } from './_fiche-rendus.js';
-import { bonusValueText } from './_g1-logic.js';
+import { bonusValueText, bonusScaleText } from './_g1-logic.js';
 import { splitDistName } from '../core/units.js';
 import { usePhrases, phraseLi } from './_dire.js';
 import { app } from '../core/app.js';
@@ -499,7 +499,7 @@ function bonusesCard(ctx, c, d) {
   const all = d.bonuses || [];
   const nm = (it) => (ctx.lang === 'en' ? it.nameEn || it.name : it.name || it.nameEn);
   const tl = (b) => targetText(b.target);
-  const line = (b) => `${ctx.esc(tl(b))} <b class="num">${ctx.esc(bonusValueText(b, ctx.lang))}</b>`;
+  const line = (b) => { const sc = bonusScaleText(b, ctx.t); return `${ctx.esc(tl(b))} <b class="num">${ctx.esc(bonusValueText(b, ctx.lang))}</b>${sc ? ` <small class="muted" data-key="bscale">${ctx.esc(sc)}</small>` : ''}`; };
   const state = (b) => { const why = b.legacy ? '' : inactiveWhy(b, s); return why ? ` <span class="pill line">${ctx.th('g1.bon.inactive')} : ${ctx.esc(why)}</span>` : ''; };
   const gm = all.filter((b) => b.source === 'gm');
   const mine = all.filter((b) => b.source !== 'gm' && !b.legacy && !b.itemId);

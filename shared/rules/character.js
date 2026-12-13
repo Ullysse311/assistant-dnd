@@ -8,7 +8,7 @@
 import { RuleError, fail, norm, uid, clone, clamp, sign, mod as abilityMod, today, toInt, rand } from './util.js';
 import { roll as rollExpr } from './dice.js';
 // 2.0 (chantier B1) : bonus sourcés, objets v2, effets sur les jets, attaques, aptitudes en un geste, XP
-import { normBonuses, collect as collectBonuses, bonusAction, declaredResistances, explain as explainParts } from './bonuses.js';
+import { normBonuses, collect as collectBonuses, bonusAction, declaredResistances, explain as explainParts, bonusFactor } from './bonuses.js';
 import { normItemV2, updateItemV2, itemActions, acInfo, longRestCharges, potionExpr, srdProfile, srdArmor, worn as wornGear } from './items.js';
 import { rollMods, modsContext, speedInfo, initiativeInfo, incapacitated as isIncap, hasEffect, d20Test } from './effects.js';
 import { buildAttacks } from './attacks.js';
@@ -512,7 +512,8 @@ const ETAPES_FICHE = [
       classes: s.classes.map((e) => { const c = getClass(e.id); const sub = getSubclass(e.id, e.subclass); return { ...e, en: c?.en || e.id, fr: c?.fr || e.id, hd: c?.hd || 8, subclassEn: sub?.en || e.subclass, subclassFr: sub?.fr || sub?.en || e.subclass, ...(sub?.cls ? { homebrew: true } : {}) }; }),
       tools: s.tools.map((t) => { const ab = t.ability || t.ab || 'dex'; return { ...t, bonus: md[ab] + int(t.prof) * pb, en: t.nameEn || t.en || t.name || t.fr || '', fr: t.name || t.fr || t.nameEn || t.en || '' }; }),
       attunementMax: s.classes.some((e) => e.id === 'rogue' && e.subclass === 'thief' && e.level >= 13) ? 4 : 3,
-      bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s) })),
+      // 4.0.2 : valeur effective d'un bonus « par niveau » ou « × bonus de maîtrise » (affichée à côté de la valeur saisie)
+      bonuses: [...(s.bonuses || []), ...legacyBonusList(s)].map((b) => ({ ...b, active: b.legacy || bonusIsActive(b, s), ...((b.perLevel || b.perPb) && typeof b.value === 'number' ? { effective: b.value * bonusFactor(b, s, { level: s.level }) } : {}) })),
       tough: hasFeat(s, 'tough'),
     };
   } },
@@ -1558,7 +1559,8 @@ H.itemUpdate = (s, a, ctx) => {
   if (Array.isArray(f.bonuses)) {
     s.bonuses = s.bonuses.filter((b) => b.itemId !== it.id || b.source === 'gm');
     for (const b of f.bonuses) {
-      const nb = normBonuses([{ ...b, itemId: it.id, source: 'item', requires: b.requires ?? (it.attunement ? { attuned: true } : { equipped: true }) }])[0];
+      // 4.0.2 : un bonus de don lié à l'objet (« × bonus de maîtrise ») reste un bonus de don
+      const nb = normBonuses([{ ...b, itemId: it.id, source: b.source === 'feat' ? 'feat' : 'item', requires: b.requires ?? (it.attunement ? { attuned: true } : { equipped: true }) }])[0];
       if (nb) s.bonuses.push(nb);
     }
   }
@@ -1619,7 +1621,7 @@ H.itemRemove = (s, a, ctx) => {
 // le serveur garde ce qui part (data) et le remet par itemReceive chez celui qui accepte, ou chez le donneur s'il est refusé.
 // Ni « équipé » ni l'harmonisation ne suivent : celui qui reçoit équipe ou s'harmonise lui-même.
 const GIFT_KEYS = ['name', 'nameEn', 'cat', 'note', 'tracked', 'value', 'desc', 'weight', 'rarity', 'attunement', 'charges', 'weapon', 'armor', 'entryId', 'unidentified', 'unknownId', 'identify'];
-const BONUS_GIFT_KEYS = ['target', 'value', 'label', 'note', 'requires', 'perLevel'];
+const BONUS_GIFT_KEYS = ['target', 'value', 'label', 'note', 'requires', 'perLevel', 'perPb'];
 H.itemGive = (s, a, ctx) => {
   const { t, lang } = ctx;
   const it = a.id ? s.inventory.find((x) => x.id === a.id) || fail(t('Objet introuvable.', 'Item not found.'), 'item-not-found') : findItem(s.inventory, a.query ?? a.name, true, lang);
@@ -1941,7 +1943,14 @@ H.levelUp = (s, a, ctx) => {
   s.hp.max = newMax;
   s.hp.current = clamp(s.hp.current + Math.max(0, gain), 0, newMax);
   capstone(s, a.classId || s.classes[0]?.id, msgs, ctx);
+  const hpB0 = s.hpMaxBonus;
   sync(s);
+  // 4.0.2 : bonus de PV max qui suivent le niveau (« 2 par niveau », « × bonus de maîtrise ») : ce qu'ils ajoutent au
+  // nouveau niveau compte aussi dans les PV actuels, comme le gain du dé de vie (sync n'ajuste que le maximum)
+  const hpBonusGain = method0(a) === 'max' ? 0 : s.hpMaxBonus - hpB0;
+  if (hpBonusGain > 0 && gain >= 0) s.hp.current = clamp(s.hp.current + hpBonusGain, 0, s.hp.max);
+  const total = gain + Math.max(0, hpBonusGain);
+  const bonusNote = hpBonusGain > 0 ? t(` dont ${sign(hpBonusGain)} de bonus`, ` incl. ${sign(hpBonusGain)} from bonuses`) : '';
   const d2 = derive(s);
   // termes de jeu « anglais (français) » en français, comme le reste de l'appli
   const extras = Object.values(d2.classStats).map((st) => (st.sneakAttack ? `${t('Sneak Attack (Attaque sournoise)', 'Sneak Attack')} ${st.sneakAttack}`
@@ -1949,11 +1958,13 @@ H.levelUp = (s, a, ctx) => {
   const slots = d2.slots.map((x) => x.max).join('/');
   return {
     q: t(`Niveau ${before} → ${s.level}`, `Level ${before} → ${s.level}`),
-    d: t(`PV max ${s.hp.max} (${sign(gain)}${note}) · bonus de maîtrise +${d2.pb}`, `HP maximum ${s.hp.max} (${sign(gain)}${note}) · Proficiency Bonus +${d2.pb}`)
+    d: t(`PV max ${s.hp.max} (${sign(total)}${note}${bonusNote}) · bonus de maîtrise +${d2.pb}`, `HP maximum ${s.hp.max} (${sign(total)}${note}${bonusNote}) · Proficiency Bonus +${d2.pb}`)
       + (extras.length ? ` · ${extras.join(' · ')}` : '') + (slots ? t(` · emplacements ${slots}`, ` · spell slots ${slots}`) : ''),
-    msgs, data: { gain },
+    msgs, data: { gain, ...(hpBonusGain ? { hpBonusGain } : {}) },
   };
 };
+/** Méthode de PV d'une montée de niveau (« max » : nouveau maximum saisi, suivi léger). */
+const method0 = (a) => (a.hpMax !== undefined ? 'max' : 'other');
 
 /**
  * Aptitudes du niveau 20 qui augmentent deux caractéristiques de 4 (maximum 25) : Primal Champion (barbare, p. 30 : For et
@@ -2101,7 +2112,7 @@ export const ACTIONS = Object.freeze([
   ['levelUp', 'Monter de niveau (PV fixes ou dé)', 'Level up (fixed or rolled HP)', 'classId?, subclass?, hp?: fixed|roll|number, roll?, hpMax?, level?'],
   ['setField', 'Modifier un champ de la fiche', 'Edit a sheet field', 'path, value'],
   // 2.0 (chantier B1)
-  ['bonus', 'Bonus sourcé (ajout, modification, retrait ; bonus du MJ : option gm)', 'Sourced bonus (add, edit, remove; GM bonus: gm option)', 'op?: add|edit|remove, id?, target, value, label?, source?: gm|item|feat|other, note?, requires?: {equipped?, attuned?}, itemId?, perLevel?'],
+  ['bonus', 'Bonus sourcé (ajout, modification, retrait ; bonus du MJ : option gm)', 'Sourced bonus (add, edit, remove; GM bonus: gm option)', 'op?: add|edit|remove, id?, target, value, label?, source?: gm|item|feat|other, note?, requires?: {equipped?, attuned?}, itemId?, perLevel?, perPb? (valeur × bonus de maîtrise / value × Proficiency Bonus)'],
   ['itemEquip', 'Équiper ou retirer un objet (armure, bouclier, arme, objet porté ; emplacement facultatif)', 'Equip or unequip an item (armor, Shield, weapon, worn item; optional slot)', 'id|query, on?, slot?: head|neck|shoulders|body|wrists|hands|waist|ring|feet|main|off|other'],
   ['armorLink', 'Relier l’armure de l’ancienne fiche au sac (objet équipé)', 'Link the old sheet’s armor to the bag (equipped item)', ''],
   ['itemCharges', 'Charges d’un objet', 'Item charges', 'id|query, op?: use|recover|set|reset, n?, value?, max?, reset?: manual|long'],

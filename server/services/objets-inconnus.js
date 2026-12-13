@@ -133,7 +133,7 @@ function masques(secret, ph, lang, actor) {
     id: `u${newId(8)}`, target: b.target, value: b.value, label: EFFET_INCONNU[lang], source: 'gm', itemId: ph.id,
     // jamais « harmonisé » (ce serait dire que l'objet demande une harmonisation) : équipé si l'objet se voit arme ou armure
     ...(ph.weapon || ph.armor ? { requires: { equipped: true } } : {}),
-    ...(b.dmgType ? { dmgType: b.dmgType } : {}), ...(b.perLevel ? { perLevel: true } : {}),
+    ...(b.dmgType ? { dmgType: b.dmgType } : {}), ...(b.perLevel ? { perLevel: true } : {}), ...(b.perPb ? { perPb: true } : {}),
     by: actor.userId, byName: actor.user?.displayName || '', at,
   }));
 }
