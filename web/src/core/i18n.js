@@ -60,6 +60,9 @@ function loadPart(L, z) {
 }
 /** Toutes les zones demandées sont-elles là dans cette langue ? */
 const ready = (L) => (split() ? [...wanted].every((z) => partsOf[L].has(z) || !texteDe(L, z)) || full[L] : Object.keys(DICTS[L]).length > 0);
+/** 4.0 (poids-3) : zone demandée avant le choix de la langue (écran public à la demande ouvert d'un lien, core/app.js
+ *  boot) : loadLang la charge avec les textes du socle, dans la langue choisie, sans requête dans une autre. */
+export const annoncerTextes = (z) => { wanted.add(z); };
 /** Demande les textes d'une zone (noyau, vue) : chargés dans la langue affichée (et dans les autres déjà ouvertes). */
 export function wantTexts(z) {
   wanted.add(z);

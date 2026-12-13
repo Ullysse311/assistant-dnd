@@ -256,6 +256,7 @@ def t_privacy(b):
     go(p2, f'#/c/{c}/wiki/{note["id"]}'); settle(p2, 1000)
     assert p2.locator('.wk-gone').count() == 1 and 'ne dire à personne' not in view_text(p2)
     goto(p2, 'activite', ms=1200)
+    p2.wait_for_selector('#view [data-view="activite"] [data-key="since"]', timeout=10000)  # écran à la demande dessiné (poids-3)
     assert f'Carnet {word}' not in view_text(p2)
     clean(p2, ('404',)); assert_clean(p2, 'remy')
     clean(p); assert_clean(p, 'julien')
@@ -568,7 +569,10 @@ def t_relations_activity(b):
     ctx, p = new_page(b, w=1366, h=900, real=True)
     login(p, 'julien'); settle(p, 500)
     c = cid(p)
-    goto(p, 'activite', ms=1200)  # première visite enregistrée
+    # première visite enregistrée ; 4.0 (poids-3) : l'écran est à la demande, la visite ne compte qu'une fois l'écran
+    # dessiné (son morceau arrivé) : on attend son bandeau plutôt qu'un délai fixe (sous charge, il tardait)
+    goto(p, 'activite', ms=300)
+    p.wait_for_selector('#view [data-view="activite"] [data-key="since"]', timeout=10000); settle(p, 900)
     goto(p, 'relations')
     p.click('[data-a="wk-rel-all"]'); settle(p, 600)
     cell = p.locator('.wk-matrix [data-a="wk-rel-set"]').first

@@ -3,8 +3,11 @@
 expéditions, objectifs, recherche, règles, rumeurs, session, succès, voyage) se chargent à la demande, et les morceaux
 chargés au geste (modules du tableau de bord, parcours de la fiche, montée de niveau, création guidée) apportent leurs
 textes avec eux : le morceau et ses textes partent dès que le doigt se pose, et aucune clé brute ne s'affiche, ni en
-français (téléphone 390) ni en anglais (PC 1366)."""
-from lib import test, new_page, login, settle, go, assert_clean, fiche_menu
+français (téléphone 390) ni en anglais (PC 1366). Les écrans publics secondaires (invitation, mot de passe oublié,
+réinitialisation, liens des courriels) sont aussi à la demande : ouverts d'un lien, le premier affichage les attend
+(morceau, feuille et textes partis avec GET /api/me), sans squelette ni clé brute."""
+import json
+from lib import test, new_page, login, settle, go, assert_clean, fiche_menu, CFG
 
 # texte visible de l'écran et des feuilles ouvertes : jetons égaux à une clé du dictionnaire complet (clé brute)
 BRUTES = r"""async (lang) => {
@@ -124,3 +127,39 @@ def t_en(b):
     p.errors[:] = [e for e in p.errors if 'status of 401' not in e]
     assert_clean(p, 'poids-3 1366 EN')
     ctx.close()
+
+
+# avant tout script de l'appli : chaque squelette (« lazy-wait ») ou écran d'attente qui passe dans #view est noté
+GUET = """(() => {
+  window.__attentes = [];
+  const note = () => { const v = document.getElementById('view'); if (v && v.querySelector('.lazy-wait, .lazy-fail')) window.__attentes.push(location.hash); };
+  new MutationObserver(note).observe(document, { childList: true, subtree: true });
+})();"""
+
+
+@test('poids-3 : écrans publics à la demande ouverts d’un lien — premier affichage complet, sans squelette ni clé brute (390 FR, 1366 EN)', real=True)
+def t_publics(b):
+    pages = [('oubli', '#/oubli'), ('invite', '#/invite/AAAA-BBBB-CCCC'), ('reset', '#/reset/abcdefabcdefabcdef'),
+             ('courriel', '#/courriel/abcdefabcdefabcdef'), ('desinscription', '#/desinscription/abcdefabcdefabcdef')]
+    for (w, lang) in [(390, 'fr'), (1366, 'en')]:
+        ctx, p = new_page(b, w=w, h=844 if w < 600 else 900, real=True, lang=lang, touch=w < 600)
+        ctx.add_init_script(GUET)
+        # sans session et avec de faux jetons, l'API répond 401 et 404 : attendu ; jamais un fichier du client qui manque
+        echecs = []
+        p.on('response', lambda r: echecs.append(f'{r.status} {r.url}') if r.status >= 400 else None)
+        for i, (key, h) in enumerate(pages):
+            # ouverture « à froid » (nouveau document : l'adresse change avant le « # »), comme depuis le lien d'un courriel
+            p.goto(f"{CFG['real']}/?e2e=1&froid={w}-{i}{h}")
+            p.wait_for_selector('body.ready', timeout=15000)
+            p.wait_for_function("(v) => !!document.querySelector('#view [data-view=\"' + v + '\"]')", arg=key, timeout=10000)
+            settle(p, 400)
+            label = f'{key} {w} {lang}'
+            assert p.evaluate('window.__attentes') == [], (label, 'squelette ou échec avant l’écran', p.evaluate('window.__attentes'))
+            assert p.locator('#view .lazy-fail').count() == 0, label
+            # le morceau de l'écran est bien chargé à part (hors du socle)
+            assert p.evaluate("(v) => performance.getEntriesByType('resource').some((e) => new RegExp('/' + v + '-[A-Z0-9]{8}\\\\.js$').test(e.name))", key), (label, 'morceau à part')
+            propre(p, lang, label)
+        assert all('/api/' in e for e in echecs), echecs
+        p.errors[:] = [e for e in p.errors if not ('Failed to load resource' in e and ('status of 401' in e or 'status of 404' in e))]
+        assert_clean(p, f'poids-3 publics {w} {lang}')
+        ctx.close()

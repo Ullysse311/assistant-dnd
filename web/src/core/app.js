@@ -17,7 +17,7 @@ import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
 import { titrePrefixe } from './essai.js';
 import { preparerZone } from './paquets.js';
-import { wantTexts, chargerAuGeste } from './i18n.js';
+import { wantTexts, chargerAuGeste, annoncerTextes } from './i18n.js';
 import { themeReady } from './theme.js';
 import { installMotion, afterRender as motionAfterRender, vtBefore, vtAfter, vtDone, heroPending, setVibrate } from './motion.js';
 import { syncTilt } from './motion-lumiere.js';
@@ -540,6 +540,11 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   const r0 = currentRoute();
   const v0 = resolveView(r0);
   if (!noyauOk && (ls.get(SESSION_HINT, false) || (r0.name !== 'home' && v0?.auth !== false))) ensureNoyau().catch(() => {});
+  // 4.0 (poids-3) : écran public à la demande ouvert d'un lien (invitation, courriel, mot de passe oublié, écran de table) :
+  // son morceau et sa feuille partent tout de suite, avec GET /api/me ; ses textes avec ceux du socle, dans la langue
+  // choisie ; le premier affichage l'attend (3 s au plus), comme le noyau pour un écran de campagne : pas de squelette
+  const publicDeDepart = v0?.lazy && !v0.loaded && v0.auth === false ? v0 : null;
+  if (publicDeDepart) { publicDeDepart.load().catch(() => {}); preparerZone(publicDeDepart.id).catch(() => {}); annoncerTextes(publicDeDepart.id); }
   document.addEventListener('click', (ev) => {
     if (ev.target.closest?.('[data-a="noyau-retry"]')) { noyauErr = null; ensureNoyau().catch(() => {}); app.render(); }
   });
@@ -560,6 +565,8 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   const themeP = Promise.race([themeReady(), new Promise((ok) => setTimeout(ok, 4000))]);
   try { await loadLang(firstLang); } catch (e) { try { await loadLang('fr'); } catch (e2) { /* hors ligne sans cache */ } }
   setLang(firstLang);
+  // en échec (prélecture) : rien de retenu, le premier affichage réessaie et montre « Réessayer » s'il le faut
+  const departP = publicDeDepart ? loadView(publicDeDepart.id, { prelecture: true }).catch(() => {}) : null;
   await themeP;
 
   api.onUnauthorized(() => {
@@ -624,6 +631,7 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   }
   // connecté : le noyau avant le premier écran (déjà demandé plus haut ; ici on attend seulement qu'il soit là)
   if (getMe() && !noyauOk) { try { await ensureNoyau(); } catch (e) { /* message et « Réessayer » à l'écran */ } }
+  if (departP) await Promise.race([departP, new Promise((ok) => setTimeout(ok, 3000))]);
   booted = true;
   const r = currentRoute();
   if (r.name === 'campaign' && getMe()) api.events.connect(r.cid);
