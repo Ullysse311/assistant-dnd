@@ -87,6 +87,8 @@ const TEXT = {
     access_answer: (p) => ({ title: p.accepted ? 'Ta demande d’accès est acceptée' : 'Ta demande d’accès est refusée', body: p.reply || (p.accepted ? `Tu peux créer ${p.max || 1} campagne(s).` : '') }),
     // 3.2 (JO8) : prétiré pris ou rendu (aux MJ)
     pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} a rendu ${p.name || ''}` : `${p.by || '?'} joue ${p.name || ''}`, body: p.action === 'returned' ? 'Le prétiré est de nouveau libre.' : 'Prétiré pris pour la session.' }),
+    // 4.1 : contenu maison créé par un joueur pour son personnage (aux MJ ou aux organisateurs)
+    homebrew_player: (p) => ({ title: p.count > 1 ? `${p.by || '?'} a ajouté ${p.count} fiches maison` : `${p.by || '?'} a ajouté « ${p.name?.fr || p.name?.n || ''} »`, body: 'Contenu maison créé pour son personnage : relis-le dans les Règles.' }),
     // 3.2 (JO10) : sondage entre deux soirées posé, puis son résultat (services/polls.js ; jamais de nom de votant)
     poll: (p) => (p.action === 'closed'
       ? { title: `Sondage clos : ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Égalité : ${p.winners.join(', ')}` : `« ${p.winners?.[0] || ''} » l’emporte`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'Aucun vote.' }
@@ -127,6 +129,7 @@ const TEXT = {
     access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),
     access_answer: (p) => ({ title: p.accepted ? 'Your access request was accepted' : 'Your access request was declined', body: p.reply || (p.accepted ? `You can create ${p.max || 1} campaign(s).` : '') }),
     pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} handed back ${p.name || ''}` : `${p.by || '?'} is playing ${p.name || ''}`, body: p.action === 'returned' ? 'The pre-generated character is free again.' : 'Pre-generated character taken for the session.' }),
+    homebrew_player: (p) => ({ title: p.count > 1 ? `${p.by || '?'} added ${p.count} homebrew entries` : `${p.by || '?'} added “${p.name?.n || ''}”`, body: 'Homebrew created for their character: review it in Rules.' }),
     poll: (p) => (p.action === 'closed'
       ? { title: `Poll closed: ${p.title || ''}`, body: p.total ? (p.winners?.length > 1 ? `Tie: ${p.winners.join(', ')}` : `“${p.winners?.[0] || ''}” wins`) + ` (${p.total} vote${p.total > 1 ? 's' : ''})` : 'No votes.' }
       : { title: `Poll from ${p.by || '?'}: ${p.title || ''}`, body: 'Vote before the next session.' }),

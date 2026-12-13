@@ -38,6 +38,8 @@ export function checkSettings(settings, { creating = false } = {}) {
     if (!Array.isArray(s.homebrewOnly)) throw bad('Réglage « contenu maison seulement » : liste attendue.', 'bad_request');
     s.homebrewOnly = [...new Set(s.homebrewOnly.map((k) => oneOf(k, HB_KINDS, { name: 'genre' })))];
   }
+  // 4.1 : les joueurs peuvent-ils créer le contenu maison qui manque à leur personnage ? (oui par défaut)
+  if (s.maisonJoueurs !== undefined) s.maisonJoueurs = s.maisonJoueurs !== false;
   // fiches précises de la version de règles masquées par le MJ (services/homebrew.js)
   if (s.hiddenRefs !== undefined) s.hiddenRefs = checkHidden(s.hiddenRefs);
   // dés sur l'écran de table (MJ) : afficher ou non, seulement pendant un combat, durée d'une carte, taille

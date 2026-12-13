@@ -164,3 +164,21 @@
 /* R2 (F3) : l'attribution officielle du SRD 5.2.1 contient deux longues adresses ; elles se coupent au lieu de faire déborder
    l'écran (390 px, texte XL). Petits textes d'aide et attributions seulement. */
 p.small.muted, p.xsmall.muted, .attrib, .mj-attrib, .esp-srd, .g2-srd, .ou-attrib { overflow-wrap: anywhere; }
+
+/* 4.1 : « Il me manque une option » (_manque.js) : encart dans l'étape, feuille pas à pas */
+.mq-box { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; justify-content: space-between; margin: var(--esp-2) 0 0; padding: var(--esp-2); border: 1px dashed var(--line); border-radius: var(--radius); }
+.mq-box p { display: flex; gap: var(--esp-1); align-items: flex-start; margin: 0; flex: 1 1 14rem; }
+.mq-box p > .ic { color: var(--brand); flex: none; margin-top: 2px; }
+.mq-box .btn { min-height: 44px; }
+.mq-ways { display: grid; gap: var(--esp-2); }
+.mq-way { display: flex; gap: var(--esp-2); align-items: flex-start; text-align: start; width: 100%; min-height: 64px; padding: var(--esp-3); cursor: pointer; font: inherit; color: inherit; }
+.mq-way > .ic { color: var(--brand); flex: none; margin-top: 2px; }
+.mq-way > span { display: grid; gap: 2px; }
+.mq-way:hover, .mq-way:focus-visible { border-color: var(--brand); }
+.mq-howto { display: grid; gap: var(--esp-3); padding-inline-start: 1.4em; margin: 0; }
+.mq-howto > li { display: grid; gap: var(--esp-1); }
+.mq-howto textarea { width: 100%; font-family: var(--mono, monospace); font-size: var(--t-s, .85rem); }
+.mq-list { list-style: none; padding: 0; margin: 0; }
+.mq-card { display: grid; gap: var(--esp-1); padding: var(--esp-2); }
+.mq-steps { margin: 0; }
+@media (min-width: 900px) { .mq-ways { grid-template-columns: 1fr 1fr; } }

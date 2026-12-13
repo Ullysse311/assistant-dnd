@@ -23,7 +23,7 @@ export const NOTIF_TOPICS = Object.freeze([
   { id: 'sondages', kinds: ['poll'] },
   { id: 'discussions', kinds: ['comment', 'mention'] },
   { id: 'soirees', kinds: ['session', 'recap', 'season', 'game_event', 'chronicle', 'expedition', 'exp_gm', 'handover'] },
-  { id: 'compagnie', kinds: ['downtime', 'pregen'] },
+  { id: 'compagnie', kinds: ['downtime', 'pregen', 'homebrew_player'] },
   { id: 'compte', kinds: ['admin_alert', 'mfa_reset', 'access_request', 'access_answer', 'campaign_transferred', 'campaign_players'], locked: true },
 ].map((t) => Object.freeze({ noMail: false, locked: false, ...t, kinds: Object.freeze(t.kinds) })));
 

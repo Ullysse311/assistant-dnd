@@ -3,8 +3,13 @@
 // espèces, historiques, règles) au format des données SRD (web/data/srd-*.json) : le compendium, les rencontres, le
 // combat, la recherche et le connecteur Claude les montrent à côté de celles de la version de règles de la campagne.
 // - Lecture : membres de la campagne, fiches publiées ; brouillons (published = 0) : MJ seulement.
-// - Écriture : MJ de la campagne ou administrateur. Tout est validé et borné ici (champ par champ, selon le genre) :
-//   le texte reste une donnée, échappé à l'affichage (esc/md) comme toute saisie.
+// - Écriture : MJ de la campagne ou administrateur (et organisateurs d'une campagne tenue par les joueurs, geste
+//   « maison »). Tout est validé et borné ici (champ par champ, selon le genre) : le texte reste une donnée, échappé à
+//   l'affichage (esc/md) comme toute saisie.
+// - 4.1 (contenu manquant à la création) : un joueur crée aussi, pour son personnage, une fiche des genres PLAYER_KINDS
+//   (sort, sous-classe, don, espèce, historique), publiée d'office et utilisable tout de suite ; il ne modifie ou ne
+//   retire que les siennes ; le MJ (ou les organisateurs) est prévenu et garde la main. Le MJ coupe cette possibilité
+//   par le réglage settings.maisonJoueurs = false.
 // - Réglage settings.homebrewOnly : genres pour lesquels la campagne n'affiche QUE le contenu maison (par ex. espèces
 //   maison seulement) ; le contenu de la version de règles de ces genres disparaît du compendium et de la recherche.
 // - Réglage settings.hiddenRefs ({ genre: [ids] }) : fiches PRÉCISES de la version de règles masquées par le MJ (un sort
@@ -18,11 +23,17 @@ import { str, int, bool, oneOf } from '../lib/validate.js';
 import { parseJson, toJson } from '../db/index.js';
 import { stripUnsafeKeys } from '../lib/safekeys.js';
 import * as srd from './srd.js';
+import { peutCommeMj } from '../lib/perms.js';
+import { notifyMembers } from './notifications.js';
+import { organisateursDe } from '../../shared/tenue.js';
 import { resourceMaxOf } from '../../shared/rules/maison.js'; // 4.0 (atelier-import) : maximum d'une ressource maison
 
 export const HB_KINDS = ['sort', 'monstre', 'objet', 'equipement', 'classe', 'sousclasse', 'don', 'espece', 'historique', 'regle'];
 export const MAX_ITEMS = 2000;
 const MAX_IMPORT = 500;
+/** 4.1 : genres qu'un joueur peut créer pour son personnage, et taille d'un import de joueur. */
+export const PLAYER_KINDS = ['sort', 'sousclasse', 'don', 'espece', 'historique'];
+export const MAX_PLAYER_IMPORT = 40;
 const PREFIX = 'hb-';
 
 // ------------------------------------------------------------ validation par genre
@@ -147,10 +158,24 @@ export function normalize(kind, data) {
 const slugOf = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'fiche';
 
 // ------------------------------------------------------------ lecture
-const canWrite = (actor) => actor.isGm || actor.user?.isAdmin;
+/** MJ, administrateur, ou organisateur d'une campagne tenue par les joueurs : gère tout le contenu maison. */
+const manages = (ctx, actor) => !!(actor.isGm || actor.user?.isAdmin || peutCommeMj(ctx, actor, 'maison'));
+/** 4.1 : la campagne laisse-t-elle ses joueurs créer leur contenu manquant (réglage settings.maisonJoueurs, oui par défaut) ? */
+export const playersMayCreate = (ctx, cid) => settingsOf(ctx, cid).maisonJoueurs !== false;
+const playerWriter = (ctx, actor) => !!actor && actor.role === 'player' && !actor.readOnly && !actor.display && playersMayCreate(ctx, actor.campaignId);
+/**
+ * Droit d'écriture sur un genre : 'gm' (gestion complète), 'player' (sa propre fiche d'un genre de PLAYER_KINDS) ou refus.
+ * @returns {'gm'|'player'}
+ */
+function writerOf(ctx, actor, kind) {
+  if (manages(ctx, actor)) return 'gm';
+  if (playerWriter(ctx, actor) && (kind === undefined || PLAYER_KINDS.includes(kind))) return 'player';
+  throw forbidden(playerWriter(ctx, actor) ? 'Un joueur ne crée que des sorts, sous-classes, dons, espèces et historiques.' : 'Réservé au MJ.');
+}
+const SELECT = 'SELECT h.*, u.display_name AS by_name FROM homebrew h LEFT JOIN users u ON u.id = h.created_by';
 function rowOut(r) {
   const data = parseJson(r.data) || {};
-  return { id: r.id, kind: r.kind, slug: r.slug, ref: PREFIX + r.slug, published: !!r.published, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at, data: { ...data, id: PREFIX + r.slug, hb: true } };
+  return { id: r.id, kind: r.kind, slug: r.slug, ref: PREFIX + r.slug, published: !!r.published, version: r.version, createdBy: r.created_by || null, byName: r.by_name || null, createdAt: r.created_at, updatedAt: r.updated_at, data: { ...data, id: PREFIX + r.slug, hb: true } };
 }
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -158,9 +183,9 @@ function rowOut(r) {
  * @param {{ kind?: string }} [options]
  */
 function rows(ctx, actor, { kind } = {}) {
-  const pub = actor.isGm ? '' : 'AND published = 1';
-  const k = kind ? 'AND kind = @kind' : '';
-  return ctx.db.prepare(`SELECT * FROM homebrew WHERE campaign_id = @cid ${pub} ${k} ORDER BY kind, slug`).all({ cid: actor.campaignId, kind });
+  const pub = manages(ctx, actor) ? '' : 'AND h.published = 1';
+  const k = kind ? 'AND h.kind = @kind' : '';
+  return ctx.db.prepare(`${SELECT} WHERE h.campaign_id = @cid ${pub} ${k} ORDER BY h.kind, h.slug`).all({ cid: actor.campaignId, kind });
 }
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -172,24 +197,35 @@ export function list(ctx, actor, { kind } = {}) {
   return rows(ctx, actor, { kind: kind || undefined }).map(rowOut);
 }
 export function get(ctx, actor, id) {
-  const r = ctx.db.prepare('SELECT * FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
-  if (!r || (!r.published && !actor.isGm)) throw notFound('Fiche maison introuvable.');
+  const r = ctx.db.prepare(`${SELECT} WHERE h.id = ? AND h.campaign_id = ?`).get(String(id), actor.campaignId);
+  if (!r || (!r.published && !manages(ctx, actor))) throw notFound('Fiche maison introuvable.');
   return rowOut(r);
 }
 /** Fiche maison par genre et référence (« hb-<slug> »), ou null. */
 export function byRef(ctx, actor, kind, ref) {
   if (!String(ref).startsWith(PREFIX)) return null;
-  const r = ctx.db.prepare('SELECT * FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ?').get(actor.campaignId, kind, String(ref).slice(PREFIX.length));
-  return r && (r.published || actor.isGm) ? rowOut(r) : null;
+  const r = ctx.db.prepare(`${SELECT} WHERE h.campaign_id = ? AND h.kind = ? AND h.slug = ?`).get(actor.campaignId, kind, String(ref).slice(PREFIX.length));
+  return r && (r.published || manages(ctx, actor)) ? rowOut(r) : null;
 }
 
-// ------------------------------------------------------------ écriture (MJ, administrateur)
+// ------------------------------------------------------------ écriture (MJ, administrateur ; 4.1 : joueur, ses fiches)
 function uniqueSlug(ctx, cid, kind, base, exceptId = null) {
   let s = base; let i = 2;
   while (ctx.db.prepare('SELECT id FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ? AND id IS NOT ?').get(cid, kind, s, exceptId)) s = `${base}-${i++}`;
   return s;
 }
 const publish = (ctx, actor, id, action) => ctx.hub?.publish(actor.campaignId, { kind: 'homebrew', id, action });
+/**
+ * 4.1 : fiches créées par quelqu'un qui n'est pas MJ de la campagne (joueur, organisateur, administrateur qui joue) → au MJ (ou aux organisateurs d'une campagne tenue par les joueurs), qui les relit
+ * et garde la main (modifier, retirer). Nom de la première fiche, genre, référence et nombre.
+ */
+function tellManagers(ctx, actor, recs) {
+  if (!recs.length) return;
+  const orgs = organisateursDe(settingsOf(ctx, actor.campaignId));
+  const first = recs[0];
+  notifyMembers(ctx, actor.campaignId, 'homebrew_player', { by: actor.user?.displayName || '', kind: first.kind, ref: first.ref, name: { n: first.data.n, fr: first.data.fr || '' }, count: recs.length },
+    { except: [actor.userId], filter: (m) => m.role === 'gm' || orgs.includes(m.user_id) });
+}
 
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -198,7 +234,8 @@ const publish = (ctx, actor, id, action) => ctx.hub?.publish(actor.campaignId, {
  * @param {{ quiet?: boolean }} [more]
  */
 export function create(ctx, actor, { kind, data, published = true, slug } = {}, { quiet = false } = {}) {
-  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const who = writerOf(ctx, actor, kind);
+  if (who === 'player') published = true; // la fiche d'un joueur sert tout de suite (le MJ la voit et peut la retirer)
   const n = ctx.db.prepare('SELECT COUNT(*) AS n FROM homebrew WHERE campaign_id = ?').get(actor.campaignId).n;
   if (n >= MAX_ITEMS) throw bad(`Contenu maison : ${MAX_ITEMS} fiches au plus par campagne.`, 'too_many');
   const rec = normalize(kind, data);
@@ -207,8 +244,9 @@ export function create(ctx, actor, { kind, data, published = true, slug } = {}, 
   const s = uniqueSlug(ctx, actor.campaignId, kind, slugOf(slug || rec.n));
   ctx.db.prepare('INSERT INTO homebrew (id, campaign_id, kind, slug, data, published, version, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)')
     .run(id, actor.campaignId, kind, s, toJson(rec), bool(published, true) ? 1 : 0, actor.userId, t, t);
-  if (!quiet) publish(ctx, actor, id, 'created');
-  return get(ctx, actor, id);
+  const out = get(ctx, actor, id);
+  if (!quiet) { publish(ctx, actor, id, 'created'); if (!actor.isGm) tellManagers(ctx, actor, [out]); }
+  return out;
 }
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -217,9 +255,10 @@ export function create(ctx, actor, { kind, data, published = true, slug } = {}, 
  * @param {{ data?: any, published?: boolean, ifVersion?: number }} [options]
  */
 export function update(ctx, actor, id, { data, published, ifVersion } = {}) {
-  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
   const r = ctx.db.prepare('SELECT * FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
-  if (!r) throw notFound('Fiche maison introuvable.');
+  const who = writerOf(ctx, actor, r?.kind);
+  if (!r || (who === 'player' && r.created_by !== actor.userId)) throw (r && r.published ? forbidden('Seul le MJ modifie la fiche d’un autre.') : notFound('Fiche maison introuvable.'));
+  if (who === 'player') published = undefined;
   if (ifVersion !== undefined && Number(ifVersion) !== r.version) throw conflict(undefined, { current: rowOut(r) });
   const rec = data !== undefined ? normalize(r.kind, data) : parseJson(r.data);
   const slug = data !== undefined && rec.n !== parseJson(r.data)?.n ? uniqueSlug(ctx, actor.campaignId, r.kind, slugOf(rec.n), r.id) : r.slug;
@@ -229,9 +268,9 @@ export function update(ctx, actor, id, { data, published, ifVersion } = {}) {
   return get(ctx, actor, r.id);
 }
 export function remove(ctx, actor, id) {
-  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
-  const r = ctx.db.prepare('SELECT id FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
-  if (!r) throw notFound('Fiche maison introuvable.');
+  const r = ctx.db.prepare('SELECT id, kind, published, created_by FROM homebrew WHERE id = ? AND campaign_id = ?').get(String(id), actor.campaignId);
+  const who = writerOf(ctx, actor, r?.kind);
+  if (!r || (who === 'player' && r.created_by !== actor.userId)) throw (r && r.published ? forbidden('Seul le MJ retire la fiche d’un autre.') : notFound('Fiche maison introuvable.'));
   ctx.db.prepare('DELETE FROM homebrew WHERE id = ?').run(r.id);
   publish(ctx, actor, r.id, 'deleted');
   return { ok: true };
@@ -244,31 +283,40 @@ export function remove(ctx, actor, id) {
  * remplacée.
  */
 export function importItems(ctx, actor, body = {}) {
-  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  const who = writerOf(ctx, actor);
   const items = Array.isArray(body) ? body : Array.isArray(body.items) ? body.items : null;
   if (!items) throw bad('Fichier de contenu maison : liste « items » attendue.', 'bad_request');
-  if (items.length > MAX_IMPORT) throw bad(`Import : ${MAX_IMPORT} fiches au plus à la fois.`, 'too_many');
-  const mode = body.mode === 'replace' ? 'replace' : 'add';
+  const max = who === 'player' ? MAX_PLAYER_IMPORT : MAX_IMPORT;
+  if (items.length > max) throw bad(`Import : ${max} fiches au plus à la fois.`, 'too_many');
+  // 4.1 : un joueur ajoute seulement (jamais de remplacement), des genres permis, publiés d'office
+  const mode = body.mode === 'replace' && who === 'gm' ? 'replace' : 'add';
+  if (who === 'player') {
+    const i = items.findIndex((it) => !PLAYER_KINDS.includes(it?.kind));
+    if (i >= 0) throw forbidden(`Fiche n° ${i + 1} : un joueur ne crée que des sorts, sous-classes, dons, espèces et historiques.`);
+  }
   // validation complète d'abord (aucune écriture si une fiche est invalide)
   const ready = items.map((it, i) => {
-    try { return { kind: oneOf(it?.kind, HB_KINDS, { name: 'genre' }), rec: normalize(it?.kind, it?.data ?? it), published: it?.published === undefined ? true : bool(it.published) }; } catch (e) {
+    try { return { kind: oneOf(it?.kind, HB_KINDS, { name: 'genre' }), rec: normalize(it?.kind, it?.data ?? it), published: it?.published === undefined || who === 'player' ? true : bool(it.published) }; } catch (e) {
       e.message = `Fiche n° ${i + 1} : ${e.message}`; throw e;
     }
   });
   const out = { created: 0, replaced: 0 };
+  /** @type {any[]} */
+  const made = [];
   ctx.db.transaction(() => {
     for (const x of ready) {
       const same = mode === 'replace' ? ctx.db.prepare('SELECT id FROM homebrew WHERE campaign_id = ? AND kind = ? AND slug = ?').get(actor.campaignId, x.kind, slugOf(x.rec.n)) : null;
       if (same) { ctx.db.prepare('UPDATE homebrew SET data = ?, published = ?, version = version + 1, updated_at = ? WHERE id = ?').run(toJson(x.rec), x.published ? 1 : 0, now(), same.id); out.replaced++; }
-      else { create(ctx, actor, { kind: x.kind, data: x.rec, published: x.published }, { quiet: true }); out.created++; }
+      else { made.push(create(ctx, actor, { kind: x.kind, data: x.rec, published: x.published }, { quiet: true })); out.created++; }
     }
   })();
   publish(ctx, actor, null, 'imported');
-  return { ...out, total: list(ctx, actor).length };
+  if (!actor.isGm) tellManagers(ctx, actor, made);
+  return { ...out, total: list(ctx, actor).length, items: made.map((x) => ({ id: x.id, kind: x.kind, ref: x.ref, n: x.data.n, fr: x.data.fr || '' })) };
 }
 /** Export de tout le contenu maison (MJ) au format d'import. */
 export function exportAll(ctx, actor) {
-  if (!canWrite(actor)) throw forbidden('Réservé au MJ.');
+  if (!manages(ctx, actor)) throw forbidden('Réservé au MJ.');
   return { format: 'grimoire-homebrew', version: 1, exportedAt: now(), items: list(ctx, actor).map((x) => { const { id: _id, hb: _hb, ...data } = x.data; return { kind: x.kind, published: x.published, data }; }) };
 }
 
@@ -413,13 +461,13 @@ export function search(ctx, actor, q, { kind, limit = 20 } = {}) {
  * @param {string} kind
  * @param {string} id
  * @param {{ throwHidden?: boolean, lang?: string }} [o] lang 'fr' : textes officiels du SRD français joints (item.vf) et mention française
- * @returns {{ kind: string, item: any, homebrew?: { id: string, published: boolean, version: number }, ruleset: string, attribution: string|null, hidden?: boolean } | null}
+ * @returns {{ kind: string, item: any, homebrew?: { id: string, published: boolean, version: number, createdBy?: string|null, by?: string|null }, ruleset: string, attribution: string|null, hidden?: boolean } | null}
  */
 export function getRef(ctx, actor, kind, id, o = {}) {
   const k = oneOf(kind, srd.KINDS, { name: 'type' });
   const ruleset = srd.rulesetFor(ctx, actor.campaignId);
   const hb = HB_KINDS.includes(k) ? byRef(ctx, actor, k, id) : null;
-  if (hb) return { kind: k, item: hb.data, homebrew: { id: hb.id, published: hb.published, version: hb.version }, ruleset, attribution: null };
+  if (hb) return { kind: k, item: hb.data, homebrew: { id: hb.id, published: hb.published, version: hb.version, createdBy: hb.createdBy, by: hb.byName }, ruleset, attribution: null };
   if (onlyKinds(ctx, actor.campaignId).includes(k)) return null;
   const rec = srd.get(ctx, k, String(id), { ruleset, lang: o.lang });
   if (!rec) return null;

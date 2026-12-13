@@ -37,6 +37,7 @@ export const GESTES = Object.freeze({
   membres: 'organisateur', // rôle joueur/invité, retirer un membre
   archiver: 'organisateur',
   bascule: 'organisateur', // passer la campagne en mode normal (un membre devient MJ)
+  maison: 'organisateur', // 4.1 : gérer tout le contenu maison (chaque joueur crée et gère déjà le sien)
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 

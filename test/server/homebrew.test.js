@@ -16,8 +16,9 @@ before(async () => {
 });
 after(async () => { await srv.close(); });
 
-test('écriture : MJ seulement ; lecture : membres, brouillons au MJ', async () => {
-  assert.equal((await P.julien.post(H(), { kind: 'sort', data: SPELL })).status, 403);
+test('écriture : MJ (joueur : ses propres fiches de certains genres) ; lecture : membres, brouillons au MJ', async () => {
+  // 4.1 : un joueur crée des sorts, sous-classes, dons, espèces, historiques (test/server/maison-joueurs.test.js), pas le reste
+  assert.equal((await P.julien.post(H(), { kind: 'objet', data: { n: 'Player Blade', rar: 'Rare' } })).status, 403);
   assert.equal((await P.guest.post(H(), { kind: 'sort', data: SPELL })).status, 403);
   const s = await P.gm.post(H(), { kind: 'sort', data: SPELL });
   assert.equal(s.status, 201, s.text);
@@ -59,7 +60,7 @@ test('import tout ou rien, remplacement par nom, export au même format', async 
   assert.equal(ok.body.created, 2);
   const again = await P.gm.post(H('/import'), { mode: 'replace', items: [{ kind: 'don', data: { n: 'Tough Miller', ty: 'general', d: '+3 HP per level.' } }] });
   assert.deepEqual([again.body.created, again.body.replaced], [0, 1]);
-  assert.equal((await P.julien.post(H('/import'), { items: [] })).status, 403);
+  assert.equal((await P.julien.post(H('/import'), { items: [{ kind: 'objet', data: { n: 'Player Ring' } }] })).status, 403);
   const ex = (await P.gm.get(H('/export'))).body;
   assert.equal(ex.format, 'grimoire-homebrew');
   const feat = ex.items.find((x) => x.data.n === 'Tough Miller');

@@ -142,6 +142,8 @@ Dans une campagne en SRD 5.1, Level Up A5E ou Black Flag, la **création guidée
 
 Ce contenu est différent des **objets maison** du wiki (section 7), qui restent des pages de la campagne que l'on donne au butin.
 
+**Ajouts des joueurs** (4.1) : pendant la création guidée et la montée de niveau, un joueur à qui il manque une espèce, un historique, un don, un sort ou une sous-classe d'un livre qu'il possède l'ajoute lui-même (**Il me manque une option** : formulaire, ou fichier préparé par son Claude). Sa fiche est **publiée d'office** et sert tout de suite ; tu reçois une notification (**Compagnie**) qui ouvre la fiche dans **Règles**, et la liste du contenu maison montre « ajouté par » son auteur. Tu la modifies ou la retires comme les tiennes ; le joueur ne touche qu'aux siennes et ne crée ni monstre, ni objet, ni équipement, ni classe, ni règle. Décoche **Les joueurs peuvent ajouter ce qui manque à leur personnage** (en bas de **Contenu maison**) pour couper cette possibilité. Dans une campagne tenue par les joueurs, les organisateurs reçoivent la notification et gèrent tout le contenu maison.
+
 ### Atelier d'import et sous-classes maison (4.0)
 <!-- aide: maison-import -->
 

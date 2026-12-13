@@ -83,6 +83,29 @@ export const cas = [
     ],
   },
   {
+    // 4.1 (contenu manquant à la création)
+    id: 'regles.contenu-manquant',
+    titre: { fr: 'Il me manque une option : le joueur ajoute à la création l’espèce, l’historique, le don, le sort ou la sous-classe de son livre' },
+    acteur: 'joueur',
+    etapes: [
+      'Création guidée au téléphone : à l’étape Espèce, « Il me manque une option », lire l’avertissement d’usage privé',
+      'Chemin « Mon Claude prépare le fichier » : copier le texte pour Claude, coller sa réponse, lire l’aperçu (fiche prête, fiche refusée), ajouter',
+      'Chemin « Je le saisis moi-même » pour l’historique : formulaire guidé, sans case « Publiée »',
+      'Finir la création ; MJ : notification, « ajouté par », réglage pour couper la possibilité',
+    ],
+    attendu: 'Option ajoutée et choisie aussitôt ; fiche publiée d’office, genres permis seulement, le joueur ne touche qu’aux siennes ; '
+      + 'MJ (ou organisateurs) prévenu ; réglage settings.maisonJoueurs respecté par le serveur',
+    elements: [
+      'aide:creation',
+      'aide:maison',
+    ],
+    verifie_par: [
+      'unit:test/web/manque.test.js',
+      'unit:test/server/maison-joueurs.test.js',
+      'e2e:test_manque.py',
+    ],
+  },
+  {
     id: 'regles.visuels',
     titre: { fr: 'Visuels des fiches : icônes, visuels du MJ, propositions des joueurs' },
     acteur: 'mj',

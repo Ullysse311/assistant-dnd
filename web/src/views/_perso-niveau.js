@@ -25,6 +25,7 @@ import { texte, langue, sousListe } from '../core/srd-vf.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
 import { noterNiveau, levelSeen } from '../core/cinema.js';
+import { missingBox, openMissing } from './_manque.js'; // 4.1 : sous-classe ou don manquant, créé par le joueur
 
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -79,10 +80,11 @@ export async function guidedLevelUp(ctx, c0) {
   const spells = light ? [] : await srdData('srd-sorts.json');
   const srdClasses = await srdData('srd-classes.json');
   // 4.0 (atelier-import) : sous-classes maison publiées de la campagne, proposées avec celles du SRD
-  const hbItems = light || !ctx.path ? [] : await ctx.api.get(ctx.path('/homebrew')).then((r) => r?.items || []).catch(() => []);
-  const hbSubs = homebrewSubclasses(hbItems, spells);
+  const hbLoad = () => (light || !ctx.path ? Promise.resolve([]) : ctx.api.get(ctx.path('/homebrew')).then((r) => r?.items || []).catch(() => []));
+  let hbItems = await hbLoad();
+  let hbSubs = homebrewSubclasses(hbItems, spells);
   // 4.0 (finitions-b) : dons maison publiés de la campagne (« hb-… »), proposés avec ceux du SRD (texte, effets à la main)
-  const hbFeats = hbFeatsOf(hbItems, c.sheet);
+  let hbFeats = hbFeatsOf(hbItems, c.sheet);
   const lib = new Map((spells || []).map((r) => [r.id, r]));
   const mode = progressionMode(ctx.campaign);
   const st = {
@@ -175,6 +177,7 @@ export async function guidedLevelUp(ctx, c0) {
           ${featExtra(st.feat, c.sheet, st, spells)}
           ${st.feat && FEATS[st.feat] ? featText(st.feat) : hbFeatText(ctx, hbFeats, st.feat)}</div>` : ''}
         <label class="esp-visopt" data-key="f-later"><input type="radio" name="feat" value="later" data-sc="feat"${st.feat === 'later' ? ' checked' : ''}><span><b>${th('g2.lvl.later')}</b><small>${th('g2.lvl.laterHint')}</small></span></label>
+        ${missingBox(ctx, 'don')}
       </div></fieldset>`;
   };
   const featText = (id) => { const f = (srdClasses?.feats || []).find((x) => x.id === id); return f?.d ? `<details class="g2-det"><summary>${th('g2.lvl.featText')}</summary><div class="prose small" lang="${langue(ctx.lang, f, 'd')}">${ctx.md(texte(ctx.lang, f, 'd'))}</div></details>` : ''; };
@@ -186,6 +189,7 @@ export async function guidedLevelUp(ctx, c0) {
       if (ch.kind === 'subclass') {
         out.push(`<fieldset class="field" data-key="ch-sub"><legend>${th('g2.lvl.subclass')}</legend><p class="hint">${th('g2.lvl.subHint')}</p>
           <div class="stack tight">${ch.options.map((x) => `<label class="esp-visopt" data-key="sub-${x.id}"><input type="radio" name="sub" value="${x.id}" data-sc="sub"${st.subclass === x.id && !st.subFree ? ' checked' : ''}><span><b>${term(x.en, x.fr)}</b><small>${th(x.homebrew ? 'ai.lvl.hbSub' : 'g2.lvl.srdSub')}</small></span></label>`).join('')}</div>
+          ${missingBox(ctx, 'sousclasse', { cls: getClass(classId())?.en || '' })}
           <div class="field"><label for="g2-subfree">${th('g2.lvl.subFree')}</label><input id="g2-subfree" maxlength="60" autocomplete="off" value="${esc(st.subFree)}" data-si="subFree" data-keep="1" placeholder="${th('g2.lvl.subFreePh')}"><p class="hint">${th('g2.lvl.subFreeHint')}</p></div></fieldset>`);
       } else if (ch.kind === 'feat' || ch.kind === 'epic-boon') out.push(featBlock(o, ch.kind));
       else if (ch.kind === 'skill') {
@@ -318,6 +322,17 @@ export async function guidedLevelUp(ctx, c0) {
   const s = flowSheet({
     title: () => `${icon('levelup')} ${th('g2.lvl.title', { name: c.name })}`, wide: true, cls: 'g2-sheet', render,
     handlers: {
+      // 4.1 : sous-classe ou don d'un livre que la campagne n'a pas : le joueur le crée, il est proposé aussitôt
+      missing: async (b, s2) => {
+        const made = await openMissing(ctx, { kind: b.dataset.kind, cls: b.dataset.cls || '' });
+        if (!made) return;
+        hbItems = await hbLoad();
+        hbSubs = homebrewSubclasses(hbItems, spells);
+        hbFeats = hbFeatsOf(hbItems, c.sheet);
+        if (made.kind === 'sousclasse' && hbSubs.some((x) => x.id === made.ref)) { st.subclass = made.ref; st.subFree = ''; }
+        if (made.kind === 'don' && hbFeats.some((x) => x.ref === made.ref)) st.feat = made.ref;
+        s2.redraw();
+      },
       cls: (el, s2) => { st.classId = el.value; st.subclass = ''; st.subFree = ''; st.feat = ''; st.skills = []; st.expertise = []; st.cantrips = []; st.spells = []; st.spellbook = []; st.prepare = []; st.options = {}; st.tools = []; st.masteries = []; st.fspells = {}; st.replaceFrom = ''; st.replaceTo = ''; st.error = ''; s2.redraw(); },
       other: (el, s2) => { st.other = el.value; s2.redraw(); },
       method: (el, s2) => { st.method = el.value; st.touched = false; st.error = ''; s2.redraw(); },

@@ -108,7 +108,7 @@ function wirePaste(ctx, kind, sh, first) {
 }
 
 /** Formulaire complet d'une fiche ; résout la fiche au format SRD et la publication, ou null. o.prefill : lecture d'un bloc collé. */
-export async function editForm(ctx, kind, rec = null, { prefill = null } = {}) {
+export async function editForm(ctx, kind, rec = null, { prefill = null, player = false, guide = false } = {}) {
   const { t } = ctx;
   const v = { ...toForm(kind, prefill ? prefill.data : rec?.data || {}), published: rec ? rec.published : true };
   const fields = [
@@ -116,12 +116,15 @@ export async function editForm(ctx, kind, rec = null, { prefill = null } = {}) {
     { id: 'fr', label: t('hb.f.fr'), value: v.fr, maxlength: 120 },
     ...kindFields(ctx, kind, v),
     { id: 'd', label: t('hb.f.d'), value: v.d, type: 'textarea', rows: 6, full: true, hint: t('hb.mdHint') },
-    { id: 'published', label: t('hb.f.published'), value: v.published, type: 'checkbox', full: true, hint: t('hb.publishedHint') },
+    // 4.1 : la fiche d'un joueur est toujours publiée (le serveur l'impose), pas de case « publiée »
+    ...(player ? [] : [{ id: 'published', label: t('hb.f.published'), value: v.published, type: 'checkbox', full: true, hint: t('hb.publishedHint') }]),
   ];
   const pastable = PASTABLE.includes(kind);
-  const intro = `${prefill ? reportHtml(ctx, prefill) : ''}${pastable ? pasteBox(ctx) : ''}`;
+  // 4.1 (contenu manquant) : quelques mots pour remplir le formulaire sans connaître le format, selon le genre
+  const help = guide ? `<p class="banner small mq-guide" data-key="mq-guide">${ctx.icon('spark')}<span>${ctx.th('mq.guide.' + kind)}</span></p>` : '';
+  const intro = `${help}${prefill && (prefill.found?.length || prefill.missing?.length) ? reportHtml(ctx, prefill) : ''}${pastable ? pasteBox(ctx) : ''}`;
   const out = await ctx.form({ title: t(rec ? 'hb.editT' : 'hb.newT', { kind: t('outils.srd.k.' + kind) }), fields, ok: t('ui.save'), wide: true, intro, onMount: pastable ? (sh) => wirePaste(ctx, kind, sh, prefill) : undefined });
-  return out ? { data: fromForm(kind, out), published: !!out.published } : null;
+  return out ? { data: fromForm(kind, out), published: player ? true : !!out.published } : null;
 }
 
 /** Panneau « Contenu maison » (MJ). */
@@ -134,7 +137,7 @@ export function maisonPanel(ctx) {
   const only = new Set(ctx.campaign?.settings?.homebrewOnly || []);
   const byKind = HB_KINDS.map((k) => [k, items.filter((x) => x.kind === k)]).filter(([, l]) => l.length);
   const listHtml = byKind.length ? byKind.map(([k, l]) => `<h4 class="ou-h4" data-key="hbk-${k}">${th('outils.srd.k.' + k)} <span class="muted small">(${ctx.fmtNum(l.length)})</span></h4>
-    <ul class="list hb-list">${l.map((x) => `<li data-key="hb-${esc(x.id)}"><span class="grow"><span class="t">${ctx.srdTerm({ n: x.data.n, fr: x.data.fr }, { bold: false })}</span>${x.published ? '' : ` <span class="pill warn">${th('hb.draft')}</span>`}</span>
+    <ul class="list hb-list">${l.map((x) => `<li data-key="hb-${esc(x.id)}"><span class="grow"><span class="t">${ctx.srdTerm({ n: x.data.n, fr: x.data.fr }, { bold: false })}</span>${x.published ? '' : ` <span class="pill warn">${th('hb.draft')}</span>`}${x.byName && x.createdBy !== ctx.me?.id ? ` <small class="muted" data-key="hb-by">${th('mq.by', { name: x.byName })}</small>` : ''}</span>
       <a class="btn sm ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', id: x.kind, rest: [x.ref] }))}">${icon('book')}<span>${th('hb.see')}</span></a>
       <button type="button" class="btn sm" data-a="hb-edit" data-id="${esc(x.id)}">${icon('edit')}<span>${th('hb.edit')}</span></button>
       ${sendButton(ctx, x.kind, x.id, ctx.termText(x.data.n, x.data.fr))}
@@ -142,13 +145,15 @@ export function maisonPanel(ctx) {
     : `<p class="muted">${th('hb.none')}</p>`;
   const onlyHtml = `<fieldset class="field full hb-only" data-key="hb-only"><legend>${th('hb.onlyTitle')}</legend><p class="hint">${th('hb.onlyHint')}</p>
     <div class="chips">${HB_KINDS.map((k) => `<label class="chip check-chip"><input type="checkbox" data-a="hb-only" value="${k}"${only.has(k) ? ' checked' : ''}><span>${th('outils.srd.k.' + k)}</span></label>`).join('')}</div></fieldset>`;
+  // 4.1 : les joueurs ajoutent ce qui manque à leur personnage (settings.maisonJoueurs, oui par défaut)
+  const playersHtml = `<label class="check full" data-key="hb-players"><input type="checkbox" data-a="hb-players"${ctx.campaign?.settings?.maisonJoueurs === false ? '' : ' checked'}><span>${th('mq.set.label')}<small class="hint">${th('mq.set.hint')}</small></span></label>`;
   return `<p class="hint">${th('hb.intro')}</p>
     <div class="row wrap" data-key="hb-actions"><button type="button" class="btn primary" data-a="hb-new">${icon('plus')}<span>${th('hb.new')}</span></button>
       ${atelierButton(ctx)}
       <button type="button" class="btn" data-a="hb-paste">${icon('copy')}<span>${th('hbp.paste')}</span></button>
       <label class="btn"><input type="file" accept="application/json,.json" data-a="hb-import" class="sr">${icon('mjUpload')}<span>${th('hb.import')}</span></label>
       <a class="btn ghost" href="${esc(ctx.path('/homebrew/export'))}" download="contenu-maison.json">${icon('mjDownload')}<span>${th('hb.export')}</span></a></div>
-    ${listHtml}${onlyHtml}${hiddenPanel(ctx)}`;
+    ${listHtml}${onlyHtml}${playersHtml}${hiddenPanel(ctx)}`;
 }
 
 const refresh = (ctx) => { ctx.store.invalidate(KEY(ctx)); ctx.store.invalidate(ctx.path('/reference')); };
@@ -211,6 +216,10 @@ export const maisonActions = {
     const res = await ctx.api.post(ctx.path('/homebrew/import'), { items, mode: choice.mode === 'replace' ? 'replace' : 'add' }, { queue: false });
     refresh(ctx);
     ctx.toast(ctx.t('hb.imported', { created: res.created, replaced: res.replaced }), { type: 'ok' });
+  },
+  'hb-players': async (el, ctx) => {
+    const res = await ctx.api.patch(ctx.path(''), { settings: { maisonJoueurs: !!el.checked } }, { queue: false });
+    ctx.store.set(ctx.path(''), { ...(ctx.campaign || {}), ...res });
   },
   'hb-only': async (el, ctx) => {
     const boxes = [...document.querySelectorAll('input[data-a="hb-only"]')];

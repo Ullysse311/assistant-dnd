@@ -29,6 +29,8 @@ import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
 import { trinketRows, drawTrinket, trinketText, trinketItem } from '../../../shared/babioles.js'; // 4.0 (atelier-import) : babiole tirée à la création
+import { missingBox, openMissing } from './_manque.js'; // 4.1 : « Il me manque une option » (contenu maison du joueur)
+import { withHomebrewSpells } from './_manque-logic.js';
 
 const ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const abTerm = (id) => { const a = ABILITIES.find((x) => x.id === id); return a ? termText(a.en, a.fr) : id; };
@@ -46,15 +48,22 @@ const cap = (x) => String(x || '').replace(/^./, (m) => m.toUpperCase());
 
 /** Création guidée. o : { name, onDone(personnage) }. */
 export async function guidedCreation(ctx, o = {}) {
-  const [spells, equipment, srdClasses, trinketData] = await Promise.all([srdData('srd-sorts.json'), srdData('srd-equipement.json'), srdData('srd-classes.json'), srdData('babioles.json')]);
+  const [srdSpells, equipment, srdClasses, trinketData] = await Promise.all([srdData('srd-sorts.json'), srdData('srd-equipement.json'), srdData('srd-classes.json'), srdData('babioles.json')]);
   const trinkets = trinketRows(trinketData, ctx.campaign?.settings?.babioles || null); // table du SRD et babioles du MJ
   // 4.0 (atelier-import) : historiques maison publiés de la campagne, proposés comme « autre historique » (nom et texte)
   // 4.0 (finitions-b) : espèces maison publiées, proposées avec les espèces du SRD (taille et vitesse appliquées, traits en texte)
   const hbOf = (kind) => (ctx.path ? api.get(ctx.path(`/homebrew?kind=${kind}`)).then((r) => (r?.items || []).filter((x) => x.kind === kind && x.published !== false)).catch(() => []) : Promise.resolve([]));
-  const [hbBackgrounds, hbSpecies, hbFeats] = await Promise.all([hbOf('historique'), hbOf('espece'), hbOf('don')]);
-  // dons maison d'origine (type « Origin » / « Origine ») : proposés pour Polyvalent (humain)
-  const hbOrigin = hbFeats.filter((x) => /orig/i.test(String(x.data.ty || '')));
-  const lib = new Map((spells || []).map((r) => [r.id, r]));
+  let hbBackgrounds = [], hbSpecies = [], hbFeats = [], hbOrigin = [], spells = srdSpells || [], lib = new Map();
+  // 4.1 : relu après chaque fiche créée par « Il me manque une option » ; sorts maison publiés proposés avec ceux du SRD
+  const loadHb = async () => {
+    const [b, sp, f, so] = await Promise.all([hbOf('historique'), hbOf('espece'), hbOf('don'), hbOf('sort')]);
+    hbBackgrounds = b; hbSpecies = sp; hbFeats = f;
+    // dons maison d'origine (type « Origin » / « Origine ») : proposés pour Polyvalent (humain)
+    hbOrigin = hbFeats.filter((x) => /orig/i.test(String(x.data.ty || '')));
+    spells = withHomebrewSpells(srdSpells || [], so);
+    lib = new Map(spells.map((r) => [r.id, r]));
+  };
+  await loadHb();
   const st = {
     step: 'species', name: o.name || '', species: '', origin: {}, background: '', customBackground: '', bonusMode: '21', bonus: {}, backgroundTool: '',
     classId: '', skills: [], tools: [], options: {}, fightingStyle: '', method: 'standard', base: startBase('standard'), rolls: null,
@@ -134,7 +143,7 @@ export async function guidedCreation(ctx, o = {}) {
       if (srdSp?.tr?.length) parts.push(`<details class="g2-det" data-key="sp-tr"><summary>${th('g2.cr.traitsText', { name: termText(sp.en, sp.fr) })}</summary>${sousListe(ctx.lang, srdSp, 'tr').map((x) => `<div class="prose small"><p><b>${term(x.n, x.fr)}.</b></p><div lang="${langue(ctx.lang, x, 'd')}">${ctx.md(texte(ctx.lang, x, 'd') || '')}</div></div>`).join('')}</details>`);
       more = `<section class="g2-sub" data-key="sp-more"><h3>${th('g2.cr.speciesChoices', { name: termText(sp.en, sp.fr) })}</h3>${parts.join('') || `<p class="muted small">${th('g2.cr.noChoice')}</p>`}</section>`;
     }
-    return `${tip('g2.cr.tip.species')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.species')}">${cards}${hbCards}</div>${more}`;
+    return `${tip('g2.cr.tip.species')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.species')}">${cards}${hbCards}</div>${missingBox(ctx, 'espece')}${more}${st.species === 'human' ? missingBox(ctx, 'don') : ''}`;
   };
   const originHint = (k, x) => {
     if (k === 'ancestry') return esc(t('g2.cr.damage', { type: t('g2.dmg.' + x.damage) }));
@@ -180,7 +189,7 @@ export async function guidedCreation(ctx, o = {}) {
     // 4.0 (finitions-b) : texte officiel du SRD français de l'historique choisi (joueur en français)
     const vfBg = bg && !hbBg ? srdClasses?.vfBackgrounds?.[bg.id] : null;
     if (vfBg?.d) more = `<details class="g2-det" data-key="bg-vf"><summary>${th('ai.cr.hbBgText', { name: termText(bg.en, bg.fr) })}</summary><div class="prose small" lang="fr">${ctx.md(vfBg.d)}</div></details>${more}`;
-    return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${hbCards}${custom}</div>${more}`;
+    return `${tip('g2.cr.tip.background')}<div class="stack tight g2-cards" role="radiogroup" aria-label="${th('g2.cr.step.background')}">${cards}${hbCards}${custom}</div>${missingBox(ctx, 'historique')}${more}`;
   };
 
   // ------------------------------------------------------------ étape : classe
@@ -307,6 +316,7 @@ export async function guidedCreation(ctx, o = {}) {
         out.push(`<fieldset class="field" data-key="sp-p"><legend>${th('g2.cr.prepared', { n: st.spells.length, max: pmax })}</legend><p class="hint">${th('g2.cr.preparedBook')}</p>${spellPicks('spells', l1.filter((r) => st.spellbook.includes(r.id)), st.spells, pmax, sc.recommended.spells)}</fieldset>`);
       } else out.push(`<fieldset class="field" data-key="sp-p"><legend>${th('g2.cr.prepared', { n: st.spells.length, max: pmax })}</legend>${spellPicks('spells', l1, st.spells, pmax, sc.recommended.spells)}</fieldset>`);
       out.push(`<p class="hint">${th('g2.cr.spellsChange')}</p>`);
+      out.push(missingBox(ctx, 'sort', { cls: c.en }));
     }
     for (const mi of needsMagicInitiate(st)) {
       const fc = mi.where === 'background' ? st.feat : st.versatile;
@@ -439,6 +449,16 @@ export async function guidedCreation(ctx, o = {}) {
       back: (b, s2) => { const ss = steps(); moveTo(s2, ss[Math.max(0, ss.indexOf(st.step) - 1)]); },
       goto: (b, s2) => moveTo(s2, b.dataset.step),
       create: (b, s2) => create(s2),
+      // 4.1 : une option manque (contenu d'un livre que la campagne n'a pas) : le joueur la crée, l'étape la propose aussitôt
+      missing: async (b, s2) => {
+        const made = await openMissing(ctx, { kind: b.dataset.kind, cls: b.dataset.cls || '' });
+        if (!made) return;
+        await loadHb();
+        if (made.kind === 'espece' && st.step === 'species') { const hb = hbSpecies.find((x) => x.ref === made.ref); if (hb) { st.species = hb.ref; st.speciesHb = { n: hb.data.n, fr: hb.data.fr || '', sz: hb.data.sz || '', spd: hb.data.spd }; st.origin = {}; } }
+        if (made.kind === 'historique' && st.step === 'background') { const hb = hbBackgrounds.find((x) => x.ref === made.ref); if (hb) { st.hbBackground = hb.id; st.background = '__custom'; st.customBackground = termText(hb.data.n, hb.data.fr || hb.data.n).slice(0, 60); st.bonus = {}; st.backgroundTool = ''; } }
+        if (made.kind === 'don' && st.species === 'human' && hbOrigin.some((x) => x.ref === made.ref)) st.origin = { ...st.origin, versatileFeat: made.ref };
+        s2.redraw();
+      },
       trinket: (b, s2) => { st.trinket = drawTrinket(trinkets, () => (rand(1e9) - 1) / 1e9); s2.redraw(); if (st.trinket) announce(t('tbl.rolledA', { roll: st.trinket.roll, text: trinketText(st.trinket.row, ctx.lang) })); },
       trinketOff: (b, s2) => { st.trinket = null; s2.redraw(); },
       // espèce

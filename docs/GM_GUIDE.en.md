@@ -142,6 +142,8 @@ In an SRD 5.1, Level Up A5E or Black Flag campaign, players' **guided creation**
 
 This content is separate from the wiki's **homebrew items** (section 7), which remain campaign pages you give out as loot.
 
+**Players' additions** (4.1): during guided creation and level-up, a player who is missing a species, a background, a feat, a spell or a subclass from a book they own adds it themselves (**An option is missing**: a form, or a file prepared by their Claude). Their entry is **published straight away** and usable at once; you get a notification (**Company**) that opens the entry in **Rules**, and the homebrew list shows who it was "added by". You edit or remove it like your own; the player only touches theirs and never creates a monster, item, equipment, class or rule. Uncheck **Players can add what their character is missing** (at the bottom of **Homebrew content**) to turn this off. In a campaign run by the players, the organisers get the notification and manage all homebrew content.
+
 ### Import workshop and homebrew subclasses (4.0)
 <!-- aide: maison-import -->
 
