@@ -257,7 +257,11 @@ def t_fiche(b):
         txt = p.inner_text('.esp-card[data-key="res"]')
         assert 'Extra Attack' not in txt and 'Attaques par action Attaque' in txt, txt
     finally:
+        # quitter sa fiche avant de le supprimer (« Personnage » rouvrirait le dernier affiché) : sinon l'écran relit la
+        # chronique d'un personnage disparu (404 dans la console)
+        go(p, f'#/c/{c}/wiki'); settle(p, 600)
         api(p, 'DELETE', f'/api/campaigns/{c}/characters/{fid}')
+        settle(p, 600)
     clean(p); assert_clean(p, 'fiche')
     ctx.close()
 

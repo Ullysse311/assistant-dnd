@@ -438,8 +438,16 @@ def t_news(b):
         # le compte a vu une version plus ancienne : à la prochaine ouverture, la fenêtre des nouveautés
         p.evaluate("(v) => window.__GDG.prefs.setUserPrefs({ tour20: true, seenVersion: '2.5.0' })", version)
         settle(p, 900)
+        # (échec rare sous forte charge, pas encore expliqué : l'état utile est joint à l'erreur pour la prochaine fois)
+        trace = []
+        p.on('response', lambda r: trace.append((r.status, r.request.method, r.url.split('/api/')[-1][:50])) if ('/api/me' in r.url or '/api/help/news' in r.url) else None)
         p.reload(); p.wait_for_selector('body.ready')
-        p.wait_for_selector('dialog.sheet[open].aide-news-sheet', timeout=10000)
+        try:
+            p.wait_for_selector('dialog.sheet[open].aide-news-sheet', timeout=10000)
+        except Exception as e:
+            etat = p.evaluate("""() => { const u = window.__GDG.prefs.userPrefs(); return { vue: u.seenVersion, visite: u.tour20, version: window.__GDG.app.features && window.__GDG.app.features.version,
+              adresse: location.hash, ouverts: Array.from(document.querySelectorAll('dialog[open]')).map((d) => d.className) }; }""")
+            raise AssertionError(f'nouveautés absentes ({who}) : {etat} ; réponses {trace}') from e
         settle(p, 400)
         title = p.inner_text('dialog.sheet[open].aide-news-sheet .sheet-h, dialog.sheet[open].aide-news-sheet h2') if p.locator('dialog.sheet[open].aide-news-sheet h2').count() else p.inner_text('dialog.sheet[open].aide-news-sheet')
         assert (f'Quoi de neuf dans la {short}' if lang == 'fr' else f'What’s new in {short}') in p.inner_text('dialog.sheet[open].aide-news-sheet'), title
