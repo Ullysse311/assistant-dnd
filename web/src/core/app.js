@@ -18,7 +18,7 @@ import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
 import { titrePrefixe } from './essai.js';
 import { preparerZone } from './paquets.js';
-import { wantTexts } from './i18n.js';
+import { wantTexts, chargerAuGeste } from './i18n.js';
 import { themeReady } from './theme.js';
 import { installMotion, afterRender as motionAfterRender, vtBefore, vtAfter, vtDone, heroPending, setVibrate } from './motion.js';
 import { syncTilt } from './motion-lumiere.js';
@@ -203,8 +203,9 @@ export function registerWidget(w) {
   if (!w?.id || (typeof w.render !== 'function' && typeof w.load !== 'function')) throw new Error('Module invalide : ' + (w?.id || '?'));
   widgets.set(w.id, { sizes: ['s', 'm', 'l'], size: 'm', actions: {}, ...w });
 }
-// 4.0 (poids-2) : module déclaré à la demande (« export const lazy », src/widgets/index.js : { ...meta, load }) : chargé
-// au premier affichage, comme une vue ; ses textes et sa feuille sont ceux du noyau, déjà là
+// 4.0 (poids-2) : module déclaré à la demande (« export const lazy », src/widgets/index.js : { ...meta, src, load }) :
+// chargé au premier affichage, comme une vue ; sa feuille est celle du noyau, déjà là ; 4.0 (poids-3) : ses textes
+// (zone « geste:widgets/<module>.js ») arrivent avec lui
 const widgetLoads = new Map(); // id → { promise } | { echec: date }
 /** Charge un module du tableau de bord déclaré à la demande (une fois) ; l'écran se redessine à son arrivée. Rend son état :
  *  'pret' (module là, ou ordinaire), 'attente', 'echec' (hors ligne sans copie… : nouvel essai au plus toutes les 15 s). */
@@ -214,7 +215,7 @@ export function loadWidget(id) {
   const st = widgetLoads.get(id);
   if (st?.promise) return 'attente';
   if (st?.echec && Date.now() - st.echec < 15000) return 'echec';
-  const promise = w.load().then((mod) => {
+  const promise = (w.src ? chargerAuGeste(w.src, w.load) : w.load()).then((mod) => {
     const def = mod?.default;
     if (!def || def.id !== id || typeof def.render !== 'function') throw new Error('Module invalide : ' + id);
     widgets.set(id, { sizes: ['s', 'm', 'l'], size: 'm', actions: {}, ...def, load: w.load, loaded: true });

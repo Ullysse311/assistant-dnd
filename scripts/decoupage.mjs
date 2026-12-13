@@ -28,7 +28,7 @@ export const NOYAU = 'noyau';
  * code (montée de niveau, création guidée…) compte pour le noyau : c'est le noyau qui le demande ; 4.0 (poids-2) : s'il
  * n'est chargé que par des vues à la demande, il compte pour elles.
  */
-export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
+export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk, gestes = null }) {
   const rel = (k) => path.relative(dist, path.resolve(root, k)).split(path.sep).join('/');
   const src = (k) => path.relative(root, path.resolve(root, k)).split(path.sep).join('/');
   const socle = new Set([pk.entry, ...pk.preload]);
@@ -53,10 +53,18 @@ export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
   }
   const dyn = new Map(); // morceau chargé par import() (et ses imports directs) → zones de ceux qui le chargent
   const proprietaires = (r) => (socle.has(r) || noyau.has(r) ? [NOYAU] : parVue.has(r) ? [...parVue.get(r), ...(dyn.get(r) || [])] : [...(dyn.get(r) || [])]);
+  // 4.0 (poids-3) : un morceau « au geste » (gestes : Set des sources, relatifs à root, chargés par chargerAuGeste) chargé
+  // depuis le socle ou le noyau a sa propre zone de textes (zoneAuGeste) au lieu du noyau : ses textes arrivent avec lui
+  const auGeste = (de, vers) => {
+    if (!gestes || !(socle.has(de) || noyau.has(de))) return null;
+    const e = parRel.get(vers)?.entryPoint;
+    const s = e ? src(e) : null;
+    return s && gestes.has(s) ? [zoneAuGeste(s)] : null;
+  };
   for (let change = true; change;) {
     change = false;
     for (const [de, vers] of aretes) {
-      const z = proprietaires(de);
+      const z = auGeste(de, vers) || proprietaires(de);
       const pile = [vers];
       const vus = new Set();
       while (pile.length) {
@@ -79,6 +87,47 @@ export function zonesDesFichiers(metafile, { dist, root = process.cwd(), pk }) {
     for (const input of Object.keys(v.inputs || {})) for (const x of z) add(src(input), x);
   }
   return zones;
+}
+
+/**
+ * 4.0 (poids-3) : zone de textes d'un morceau chargé au geste depuis le socle ou le noyau (module de tableau de bord,
+ * parcours de la fiche…) : « geste:<source relatif à la racine> » ; core/i18n.js chargerAuGeste la demande avec lui.
+ */
+export const zoneAuGeste = (source) => `geste:${String(source).replace(/^web\/src\//, '')}`;
+/** Nom de fichier sûr pour une zone (dist/chunks/i18n-<langue>-<zone>-<empreinte>.json). */
+export const nomDeZone = (zone) => String(zone).replace(/^geste:/, 'geste-').replace(/\.m?js$/, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-');
+
+/**
+ * 4.0 (poids-3) : morceaux chargés au geste avec leurs textes, déclarés dans le code par
+ * « chargerAuGeste('<chemin sous web/src>', () => import('<module>')) » (core/i18n.js, sur une ligne). sources :
+ * Map(fichier relatif à la racine → texte). Rend Map(module relatif à la racine → fichiers qui le chargent ainsi). Lève
+ * une erreur lisible si le chemin ne désigne pas le module importé, ou si un autre import() du même module ne passe pas
+ * par chargerAuGeste (ses textes n'arriveraient pas avec lui : clé brute à l'écran).
+ */
+export function morceauxAuGeste(sources, { src = 'web/src' } = {}) {
+  const DECL = /chargerAuGeste\(\s*'([^']+)'\s*,\s*\(\)\s*=>\s*import\(\s*'([^']+)'\s*\)\s*\)/g;
+  const declares = new Map();
+  const cible = (f, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(f), spec));
+  // lignes de code seulement (un exemple dans un commentaire ne déclare rien)
+  const code = (txt) => txt.split('\n').filter((l) => !/^\s*(\/\/|\/?\*)/.test(l));
+  for (const [f, txt] of sources) {
+    for (const m of code(txt).join('\n').matchAll(DECL)) {
+      const mod = cible(f, m[2]);
+      if (mod !== `${src}/${m[1]}`) throw new Error(`${f} : chargerAuGeste('${m[1]}', () => import('${m[2]}')) : le chemin doit être celui du module chargé (${mod.replace(`${src}/`, '')}).`);
+      if (!declares.has(mod)) declares.set(mod, []);
+      declares.get(mod).push(f);
+    }
+  }
+  for (const [f, txt] of sources) {
+    for (const ligne of code(txt)) {
+      for (const m of ligne.matchAll(/\bimport\(\s*'([^']+)'\s*\)/g)) {
+        if (declares.has(cible(f, m[1])) && !/chargerAuGeste\(/.test(ligne)) {
+          throw new Error(`${f} : import('${m[1]}') d'un morceau chargé au geste : passer par chargerAuGeste (core/i18n.js), sinon ses textes n'arrivent pas avec lui.`);
+        }
+      }
+    }
+  }
+  return declares;
 }
 
 /** Zone retenue pour un ensemble de zones d'usage : le socle l'emporte, puis le noyau, puis une seule vue. */

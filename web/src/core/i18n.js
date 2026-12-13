@@ -68,6 +68,18 @@ export function wantTexts(z) {
   const enLigne = typeof navigator === 'undefined' || navigator.onLine !== false;
   return Promise.all(LANGS.filter((L) => L === lang || (partsOf[L].size && enLigne)).map((L) => (L === lang ? loadPart(L, z) : loadPart(L, z).catch(() => {}))));
 }
+/** 4.0 (poids-3) : zone de textes d'un morceau chargé au geste (chemin sous web/src : « views/_g1-flows.js »), comme
+ *  zoneAuGeste de scripts/decoupage.mjs. Sans texte propre (zone absente du manifeste), rien à charger. */
+export const zoneAuGeste = (chemin) => `geste:${chemin}`;
+/**
+ * Charge un morceau au geste (parcours de la fiche, module du tableau de bord…) avec ses textes : le module, une fois les
+ * deux arrivés. À écrire sur une ligne, « chargerAuGeste('views/_x.js', () => import('./_x.js')) » : l'assemblage
+ * (scripts/decoupage.mjs morceauxAuGeste) y lit le morceau et range ses textes avec lui ; tout autre import() du même
+ * module est refusé. Échec (hors ligne sans copie) : promesse rejetée, comme le morceau lui-même.
+ */
+export function chargerAuGeste(chemin, charger) {
+  return Promise.all([charger(), wantTexts(zoneAuGeste(chemin))]).then(([m]) => m);
+}
 /** Note la langue pour le service worker (il met de côté les textes de cette langue à son installation, web/sw.js). */
 function noteLang(l) {
   try { if (typeof caches !== 'undefined') caches.open('gdg-data-v1').then((c) => c.put('/__gdg-lang', new Response(l, { headers: { 'Content-Type': 'text/plain' } }))).catch(() => {}); } catch (e) { /* navigation privée */ }

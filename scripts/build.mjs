@@ -20,7 +20,7 @@ import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
 import { ecrire as ecrireVuesMcp } from './mcp-apps.mjs';
 import { APPARENCE_DEFAUT } from '../shared/apparences.js';
-import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, rangerTextes, rangerStyles, classeur, decouperFeuilles, cooccurrence, classesExigees, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, morceauxAuGeste, nomDeZone, rangerTextes, rangerStyles, classeur, decouperFeuilles, cooccurrence, classesExigees, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -49,6 +49,8 @@ let PUBLIC_LAZY = [];
 let VIEW_ZONES = [];
 /** 3.0 (UX13) : identifiants des écrans publics (« auth: false ») : l'amorce ne précharge pas le noyau pour eux. */
 let PUBLIC_IDS = [];
+/** 4.0 (poids-3) : modules du tableau de bord à la demande (sources relatifs à la racine) : leurs textes arrivent avec eux. */
+let WIDGETS_LAZY = [];
 /** Identifiant d'une vue d'après son source (« id: '…' » au premier niveau), ou le nom du fichier. */
 function viewIdOf(it) {
   if (it.lazy) return /\bid:\s*'([^']+)'/.exec(it.lazy)?.[1] || null;
@@ -70,7 +72,7 @@ function genRegistry(dir) {
     const file = path.join(abs, p);
     // 4.0 (poids-2) : un module du tableau de bord qui déclare « export const lazy » (catalogue, cadre) est chargé à la
     // demande, comme une vue (core/app.js loadWidget)
-    if (dir !== 'views') return { path: p, lazy: lazyMeta(fs.readFileSync(file, 'utf8'), `src/${dir}/${p.slice(2)}`)?.text || null };
+    if (dir !== 'views') return { path: p, file, lazy: lazyMeta(fs.readFileSync(file, 'utf8'), `src/${dir}/${p.slice(2)}`)?.text || null };
     const source = fs.readFileSync(file, 'utf8');
     const found = lazyMeta(source, `src/${dir}/${p.slice(2)}`);
     // 3.0 (UX13) : écran public (« auth: false ») → socle ; autre écran ordinaire → noyau de campagne
@@ -85,6 +87,7 @@ function genRegistry(dir) {
     const n = items.filter((it) => it.noyau).length;
     if (writeIfChanged(path.join(abs, '_noyau.js'), noyauCode(items))) log(`src/views/_noyau.js : ${n} écran(s) du noyau de campagne`);
   }
+  if (dir === 'widgets') WIDGETS_LAZY = items.filter((it) => it.lazy).map((it) => path.relative(ROOT, it.file).split(path.sep).join('/'));
   if (writeIfChanged(path.join(abs, 'index.js'), registryCode(dir, items))) log(`src/${dir}/index.js : ${items.length} entrée(s), dont ${items.filter((it) => it.lazy).length} à la demande`);
   return items.length;
 }
@@ -141,9 +144,21 @@ function sourcesDe(metafile) {
 
 /** 3.0 (UX13) : textes d'interface par zone (socle, noyau, vue à la demande), un fichier à empreinte par langue et zone. */
 const TEXTES_PARTAGES = 4;
+/** 4.0 (poids-3) : une zone de textes au geste plus petite (textes français) reste dans le noyau : pas de requête pour si peu. */
+const TEXTES_GESTE_MIN = 1024;
 function decouperTextes(dicts, sources, zones) {
   // 4.0 (poids) : une clé lue par quelques vues seulement (au plus TEXTES_PARTAGES) part avec chacune d'elles
   const { parZone } = rangerTextes(Object.keys(dicts.fr), sources, zones, { partage: TEXTES_PARTAGES });
+  // 4.0 (poids-3) : zones des morceaux chargés au geste (« geste:<chemin> ») ; les plus petites rejoignent le noyau
+  const octets = (cles) => Buffer.byteLength(JSON.stringify(Object.fromEntries(cles.filter((k) => k in dicts.fr).map((k) => [k, dicts.fr[k]]))));
+  for (const [zone, cles] of [...parZone]) {
+    if (!zone.startsWith('geste:') || octets(cles) >= TEXTES_GESTE_MIN) continue;
+    parZone.delete(zone);
+    if (!parZone.has(Z_NOYAU)) parZone.set(Z_NOYAU, []);
+    const noyau = parZone.get(Z_NOYAU);
+    const deja = new Set(noyau);
+    for (const k of cles) if (!deja.has(k)) noyau.push(k);
+  }
   const textes = { fr: {}, en: {} };
   const compte = {};
   for (const [zone, cles] of parZone) {
@@ -151,7 +166,7 @@ function decouperTextes(dicts, sources, zones) {
     for (const l of ['fr', 'en']) {
       const part = {};
       for (const k of cles) if (k in dicts[l]) part[k] = dicts[l][k];
-      textes[l][zone] = ecrireMorceau(`i18n-${l}-${zone}`, 'json', JSON.stringify(part));
+      textes[l][zone] = ecrireMorceau(`i18n-${l}-${nomDeZone(zone)}`, 'json', JSON.stringify(part));
     }
   }
   return { textes, compte };
@@ -329,7 +344,11 @@ async function buildAll() {
   const sources = sourcesDe(res.metafile);
   const vues = new Map(VIEW_ZONES);
   const css = await buildCss({ sources, zones, vues });
-  const tx = decouperTextes(dicts.dicts, sources, zones);
+  // 4.0 (poids-3) : les textes d'un morceau chargé au geste depuis le socle ou le noyau (modules du tableau de bord,
+  // parcours de la fiche… : chargerAuGeste de core/i18n.js) arrivent avec lui ; ses feuilles restent celles du noyau
+  const gestes = new Set([...WIDGETS_LAZY, ...morceauxAuGeste(sources).keys()]);
+  const tx = decouperTextes(dicts.dicts, sources, zonesDesFichiers(res.metafile, { dist: DIST, root: process.cwd(), pk, gestes }));
+  const nGestes = Object.keys(tx.textes.fr).filter((z) => z.startsWith('geste:')).length;
   const textFiles = [...Object.values(tx.textes.fr), ...Object.values(tx.textes.en)];
   // amorce : GET /api/me et les textes du socle lancés avant que le socle n'arrive (decoupage.mjs, amorceCode)
   const amorce = ecrireMorceau('amorce', 'js', amorceCode({ fr: tx.textes.fr[SOCLE], en: tx.textes.en[SOCLE] }, {
@@ -368,7 +387,7 @@ async function buildAll() {
   else z = await precompress(compressible);
   const lazyKo = pk.lazy.reduce((s, l) => s + l.octets, 0);
   const texteSocle = fs.statSync(path.join(DIST, tx.textes.fr.socle || tx.textes.fr[SOCLE] || 'i18n-fr.json')).size;
-  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css et sa fin ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes dont ${css.regles.sorties} règles sorties vers leur zone, ${(css.regles.sortis / 1024).toFixed(0)} Ko, ${css.regles.copiees} recopiées pour la cascade, ${(css.regles.copies / 1024).toFixed(0)} Ko ; ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés), ${nv} vue(s), ${nw} module(s), ${vuesMcp.vues} vue(s) MCP Apps (${(vuesMcp.octets / 1024).toFixed(0)} Ko)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
+  log(`ok en ${Date.now() - t0} ms : socle ${(pk.socle.octets / 1024).toFixed(0)} Ko (${pk.socle.fichiers} fichier(s)), noyau ${((pk.noyau?.octets || 0) / 1024).toFixed(0)} Ko, ${pk.lazy.length} vue(s) à la demande ${(lazyKo / 1024).toFixed(0)} Ko, app.css et sa fin ${(css.bytes / 1024).toFixed(0)} Ko (${css.feuilles.socle} feuilles communes dont ${css.regles.sorties} règles sorties vers leur zone, ${(css.regles.sortis / 1024).toFixed(0)} Ko, ${css.regles.copiees} recopiées pour la cascade, ${(css.regles.copies / 1024).toFixed(0)} Ko ; ${css.feuilles.ailleurs} par écran, ${css.themes} thèmes à part : ${(css.octetsAutres / 1024).toFixed(0)} Ko), textes du socle ${(texteSocle / 1024).toFixed(0)} Ko (${tx.compte[SOCLE] || 0} / ${dicts.fr} clés, ${nGestes} zone(s) au geste), ${nv} vue(s), ${nw} module(s), ${vuesMcp.vues} vue(s) MCP Apps (${(vuesMcp.octets / 1024).toFixed(0)} Ko)${z ? `, précompressé ${(z.octets / 1024).toFixed(0)} → ${(z.br / 1024).toFixed(0)} Ko (Brotli)` : ''}, version ${version}`);
 }
 
 try {

@@ -8,7 +8,7 @@
    - fiche d'un PJ vue par le MJ (ce que le joueur lui montre, ses bonus du MJ, son XP).
    Toutes les écritures passent par le serveur, qui vérifie le rôle ; l'interface ne fait que proposer. */
 import { esc } from '../core/util.js';
-import { t } from '../core/i18n.js';
+import { t, chargerAuGeste } from '../core/i18n.js';
 import { sheet } from '../core/dom.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { derive } from '../../../shared/rules/character.js';
@@ -276,8 +276,8 @@ export async function openCharacterGm(ctx, c) {
     if (link) { ev.preventDefault(); s.close(); go(link.getAttribute('href')); return; } // la feuille se ferme, puis l'écran change
     if (ev.target.closest('[data-xp]')) { s.close(); await openXpAward(ctx, { characterIds: [c.id] }); return; }
     // 3.1 (lot 5) : frise de la fiche (JO5, selon ce que le joueur montre) et objets inconnus (JO11), chargées à la demande
-    if (ev.target.closest('[data-frise]')) { (await import('./_fiche-frise.js')).openFrise(ctx, c); return; }
-    if (ev.target.closest('[data-inconnus]')) { (await import('./_objets-inconnus.js')).openInconnus(ctx, c); return; }
+    if (ev.target.closest('[data-frise]')) { (await chargerAuGeste('views/_fiche-frise.js', () => import('./_fiche-frise.js'))).openFrise(ctx, c); return; }
+    if (ev.target.closest('[data-inconnus]')) { (await chargerAuGeste('views/_objets-inconnus.js', () => import('./_objets-inconnus.js'))).openInconnus(ctx, c); return; }
     const rm = ev.target.closest('[data-brm]');
     if (rm) {
       const b = items.find((x) => x.id === rm.dataset.brm);

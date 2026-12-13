@@ -7,7 +7,7 @@ import { defeatedXp } from './_soiree-logic.js';
 import { dealtOf, dealtText } from './_q2-logic.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { api } from '../core/api.js';
-import { t, th, fmtDate, fmtRel } from '../core/i18n.js';
+import { t, th, fmtDate, fmtRel, chargerAuGeste } from '../core/i18n.js';
 import { icon } from '../core/icons.js';
 import { esc } from '../core/util.js';
 import { sheet, toast } from '../core/dom.js';
@@ -34,7 +34,7 @@ export async function openGmBilan(ctx, combat) {
   });
   // 3.1 (BK4) : dégâts infligés, reçus et soins par combattant, lus dans le journal du combat (chargé à la demande)
   const slot = s.el.querySelector('.jf-bilan-slot');
-  if (slot) import('./_fiche-frise.js').then((m) => m.remplirBilanCombat(slot, ctx, combat.id)).catch(() => { slot.remove(); });
+  if (slot) chargerAuGeste('views/_fiche-frise.js', () => import('./_fiche-frise.js')).then((m) => m.remplirBilanCombat(slot, ctx, combat.id)).catch(() => { slot.remove(); });
 }
 
 /** Combats terminés (meneur) : pour rouvrir leur bilan. */

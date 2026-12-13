@@ -6,7 +6,7 @@
    dès que le doigt se pose sur un bouton qui y mène. Échec (hors ligne sans copie, nouvelle version installée) : un
    message clair, rien d'autre ne change. Les gestes sans feuille (réserve ±, charge d'un objet, « Ouvrir le sac »,
    armure liée, personnage actif, frise, objet inconnu) restent ici. */
-import { t } from '../core/i18n.js';
+import { t, chargerAuGeste } from '../core/i18n.js';
 import { toast } from '../core/dom.js';
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
@@ -16,8 +16,11 @@ import { registerGlobalActions } from '../core/actions.js';
 import { act, charsKey, hooks } from './_espace.js';
 import { charOfEl } from './_fiche-rendus.js';
 
-const objets = () => import('./_g1-flows.js');
-const espace = () => import('./_espace-flows.js');
+// 4.0 (poids-3) : chaque morceau arrive avec ses textes (zone « au geste », core/i18n.js chargerAuGeste)
+const objets = () => chargerAuGeste('views/_g1-flows.js', () => import('./_g1-flows.js'));
+const espace = () => chargerAuGeste('views/_espace-flows.js', () => import('./_espace-flows.js'));
+const frise = () => chargerAuGeste('views/_fiche-frise.js', () => import('./_fiche-frise.js'));
+const inconnus = () => chargerAuGeste('views/_objets-inconnus.js', () => import('./_objets-inconnus.js'));
 
 /** Charge un morceau de parcours ; en cas d'échec, le dit (hors ligne ou non) et rend null. */
 async function part(loader) {
@@ -70,11 +73,11 @@ registerGlobalActions({
   'esp-noop': () => {},
   // 3.1 (lot 5, journal-fiche) : frise de la fiche (JO5) et identification d'un objet inconnu (JO11), à la demande.
   // <button data-a="jf-frise" data-id="<personnage>"> ; <button data-a="jf-identify" data-char="<personnage>" data-item="<objet du sac>">
-  'jf-frise': async (el, ctx) => { const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.id); if (c) (await import('./_fiche-frise.js')).openFrise(ctx, c); },
+  'jf-frise': async (el, ctx) => { const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.id); if (c) (await frise()).openFrise(ctx, c); },
   'jf-identify': async (el, ctx) => {
     const c = (store.get(charsKey(ctx))?.items || []).find((x) => x.id === el.dataset.char);
     const it = (c?.sheet?.inventory || []).find((x) => x.id === el.dataset.item);
-    if (c && it) (await import('./_objets-inconnus.js')).identifierFlow(ctx, c, it);
+    if (c && it) (await inconnus()).identifierFlow(ctx, c, it);
   },
   'esp-set-active': (el, ctx) => { ctx.setCampaignPrefs({ activeCharacter: el.value || el.dataset.id }); toast(t('espace.char.activeNow', { name: (store.get(charsKey(ctx))?.items || []).find((x) => x.id === (el.value || el.dataset.id))?.name || '' })); },
 });
@@ -90,7 +93,7 @@ api.events.on((evt) => {
   toast(t('jf.i.received', { name: mien.name }), { type: 'ok', ms: 12000, action: { label: t('jf.i.ok'), run: async () => {
     const c = await api.get(ctx.path(`/characters/${evt.characterId}`));
     const it = (c?.sheet?.inventory || []).find((x) => x.id === evt.itemId);
-    if (it) (await import('./_objets-inconnus.js')).identifierFlow(ctx, c, it);
+    if (it) (await inconnus()).identifierFlow(ctx, c, it);
   } } });
 });
 

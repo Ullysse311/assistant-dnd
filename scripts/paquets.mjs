@@ -97,8 +97,11 @@ export function navKeysOutside(source) {
 export function registryCode(dir, items) {
   const name = (i) => `m${i}`;
   items = items.filter((it) => !it.noyau);
+  // 4.0 (poids-3) : un module du tableau de bord à la demande porte aussi son chemin (src) : ses textes ont leur zone
+  // (zoneAuGeste de scripts/decoupage.mjs), demandée avec lui par core/app.js loadWidget
+  const src = (it) => (dir === 'views' ? '' : ` src: '${dir}/${it.path.replace(/^\.\//, '')}',`);
   const lines = items.map((it, i) => (it.lazy
-    ? `const ${name(i)} = { ...${it.lazy}, load: () => import('${it.path}') };`
+    ? `const ${name(i)} = { ...${it.lazy},${src(it)} load: () => import('${it.path}') };`
     : `import ${name(i)} from '${it.path}';`));
   const n = items.filter((it) => it.lazy).length;
   return `// Généré par scripts/build.mjs : ne pas modifier à la main.\n// Chaque fichier de src/${dir}/ (ou dossier avec index.js) exporte par défaut sa définition.\n`

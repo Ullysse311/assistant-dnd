@@ -3,7 +3,7 @@
    plus de 100 Ko) sont chargés au premier geste qui les ouvre (import() : morceau à part, mis en cache hors ligne par
    le service worker comme les écrans chargés à la demande). Le morceau part dès que le doigt se pose sur un bouton qui
    y mène. Échec (hors ligne sans copie, nouvelle version installée) : un message clair, rien d'autre ne change. */
-import { t, th } from '../core/i18n.js';
+import { t, th, chargerAuGeste } from '../core/i18n.js';
 import { esc } from '../core/util.js';
 import { icon } from '../core/icons.js';
 import { toast } from '../core/dom.js';
@@ -14,10 +14,11 @@ import { progressionMode, xpView, pendingFeats } from './_perso-logic.js';
 import { isClassic } from '../../../shared/rulesets.js';
 import { currentRuleset } from '../core/ruleset.js';
 
-const niveau = () => import('./_perso-niveau.js');
-const creation = () => import('./_perso-creation.js');
+// 4.0 (poids-3) : chaque parcours arrive avec ses textes (zone « au geste », core/i18n.js chargerAuGeste)
+const niveau = () => chargerAuGeste('views/_perso-niveau.js', () => import('./_perso-niveau.js'));
+const creation = () => chargerAuGeste('views/_perso-creation.js', () => import('./_perso-creation.js'));
 // 2.10 (T4) : fiches des versions de règles de 2014 (SRD 5.1, A5E, BFRD) : création et montée de niveau à part
-const classique = () => import('./_perso-classique.js');
+const classique = () => chargerAuGeste('views/_perso-classique.js', () => import('./_perso-classique.js'));
 const classicCampaign = (ctx) => isClassic(ctx?.campaign?.settings?.ruleset);
 
 /** Charge un parcours ; en cas d'échec, le dit (hors ligne ou non) et rend null. */
