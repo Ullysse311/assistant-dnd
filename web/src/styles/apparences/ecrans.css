@@ -81,48 +81,9 @@
   :root .ou-navi[aria-current="true"]::before { left: -1px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
 }
 
-/* ------------------------------------------------------------ accueil des campagnes : de grandes cartes illustrées */
-:root .wide-auth { width: min(1120px, 100%); }
-:root .wide-auth > .auth-h { align-items: flex-start; text-align: left; gap: var(--esp-1); padding: 0 0 var(--esp-3); color: var(--texte); }
-:root .wide-auth > .auth-h .emblem { display: none; }
-:root .wide-auth > .auth-h h1 { font-size: var(--t-3xl); }
-@media (min-width: 900px) { :root .wide-auth > .auth-h h1 { font-size: var(--t-4xl); } }
-:root .wide-auth > .auth-h p { color: var(--texte-2); font-size: var(--t-m); }
-/* auto-fit : une seule table occupe toute la largeur (la table du soir en grand), deux se partagent la ligne */
-:root .wide-auth .clist { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: var(--esp-4); }
-:root .ccard {
-  position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center; gap: var(--esp-3); padding: calc(var(--couv-h, 176px) + var(--esp-3)) var(--esp-4) var(--esp-4) calc(var(--esp-4) + 56px + var(--esp-4));
-  border-radius: var(--r-3); background: var(--surface); border: 1px solid var(--bord); box-shadow: var(--elev-1); color: var(--texte);
-}
-/* l'image : une carte générée (teinte propre à la place de la carte dans la liste, dessin donné par l'apparence) */
-:root .ccard::before, :root .ccard::after {
-  content: ""; position: absolute; inset: 0 0 auto 0; height: var(--couv-h, 176px); z-index: -1; pointer-events: none;
-}
-:root .ccard::before { background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 16%, var(--surface)); border-bottom: 1px solid var(--bord); }
-:root .ccard::after {
-  background: color-mix(in oklch, var(--ccard-teinte, var(--action)) 55%, var(--surface));
-  -webkit-mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
-  mask: var(--couverture-dessin, linear-gradient(#0000, #0000)) var(--ccard-x, 30%) 40% / max(720px, 100%) auto no-repeat;
-}
-:root .clist > .ccard:nth-child(8n+2) { --ccard-teinte: var(--joueur-5); --ccard-x: 70%; }
-:root .clist > .ccard:nth-child(8n+3) { --ccard-teinte: var(--joueur-4); --ccard-x: 10%; }
-:root .clist > .ccard:nth-child(8n+4) { --ccard-teinte: var(--joueur-7); --ccard-x: 90%; }
-:root .clist > .ccard:nth-child(8n+5) { --ccard-teinte: var(--joueur-2); --ccard-x: 50%; }
-:root .clist > .ccard:nth-child(8n+6) { --ccard-teinte: var(--joueur-6); --ccard-x: 20%; }
-:root .clist > .ccard:nth-child(8n+7) { --ccard-teinte: var(--joueur-1); --ccard-x: 80%; }
-:root .clist > .ccard:nth-child(8n) { --ccard-teinte: var(--joueur-8); --ccard-x: 0%; }
-:root .ccard > .emblem {
-  position: absolute; left: var(--esp-4); top: calc(var(--couv-h, 176px) - 28px); width: 56px; height: 56px; border-radius: var(--r-2); background: var(--surface); color: var(--texte);
-  box-shadow: inset 0 0 0 2px var(--texte), var(--elev-1);
-}
-:root .ccard > .emblem .ic { width: 28px; height: 28px; }
-:root .ccard .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-:root .ccard .grow b { font-family: var(--police-titre); font-size: var(--t-l); line-height: var(--ht-titre, 1.15); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:root .ccard .grow > span { font-size: var(--t-s); color: var(--texte-2); }
-:root .ccard:hover { border-color: var(--action); box-shadow: var(--elev-2); }
-:root .ccard.cv-off::before { filter: grayscale(1); }
-:root .wide-auth > .row { justify-content: flex-start; }
+/* ------------------------------------------------------------ accueil des campagnes : de grandes cartes illustrées
+   4.0.2 (chantier accueil-campagnes) : tout l'accueil des campagnes est dans styles/hall.css (en-tête, cartes, sceau,
+   couverture, état vide) ; plus rien ici. */
 
 /* ------------------------------------------------------------ Réglages → Apparence : styles/apparence-reglages.css (4.0 premium, premium-ecrans) */
 

@@ -149,6 +149,21 @@ const ROUTES = [
     save(); return ok({ user: pub(me) });
   }],
   ['GET', /^\/api\/campaigns$/, ({ me }) => ok({ items: campaignsOf(me) })],
+  // 4.0.2 (accueil-campagnes) : résumé de l'accueil des campagnes (comme services/hall.js, avec les droits du compte)
+  ['GET', /^\/api\/me\/hall$/, ({ me }) => ok({ at: now(), items: campaignsOf(me).map((c) => {
+    const a = { me, role: c.role };
+    const persos = db.characters.filter((x) => x.campaignId === c.id && x.ownerId === me.id && x.status === 'active').slice(0, 3).map((x) => {
+      const p = presentChar(x, a);
+      return { id: p.id, campaignId: p.campaignId, ownerId: p.ownerId, name: p.name, portrait: p.portrait, classes: p.classes, level: p.level };
+    });
+    const autres = db.memberships.filter((x) => x.campaignId === c.id && x.userId !== me.id);
+    const membres = autres.slice(0, 6).map((ms) => {
+      const ch = db.characters.find((x) => x.campaignId === c.id && x.ownerId === ms.userId && x.status === 'active');
+      return { id: ms.userId, name: nameOf(ms.userId), role: ms.role, perso: ch ? { id: ch.id, campaignId: c.id, ownerId: ch.ownerId, name: ch.name, portrait: ch.sheet.portrait || null } : null };
+    });
+    const lues = db.entries.filter((e) => e.campaignId === c.id && canRead(e, a) && !e.deletedAt).map((e) => e.updatedAt).sort();
+    return { id: c.id, today: now().slice(0, 10), couverture: { image: null, carte: null }, persos, membres, membresTotal: autres.length, enCours: null, prochaine: null, sondage: null, activite: lues[lues.length - 1] || null };
+  }) })],
   ['GET', /^\/api\/campaigns\/([^/]+)$/, ({ c, ms }) => ok({ id: c.id, name: c.name, settings: c.settings, createdAt: c.createdAt, role: ms.role, prefs: ms.prefs || {}, members: members(c.id) })],
   ['GET', /^\/api\/campaigns\/([^/]+)\/members$/, ({ c }) => ok({ items: members(c.id) })],
   ['GET', /^\/api\/campaigns\/([^/]+)\/prefs$/, ({ ms }) => ok(ms.prefs || {})],

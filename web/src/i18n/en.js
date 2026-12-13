@@ -76,11 +76,8 @@ export default {
   'role.player': 'Player',
   'role.guest': 'Guest',
 
-  'camp.hello': 'Hello, {name}',
-  'camp.choose': 'Which table are you joining tonight?',
   'camp.members': { one: '{n} member', other: '{n} members' },
   'camp.guild': 'Guild: {name}',
-  'camp.none': 'You are not part of any campaign yet. Ask your GM for an invitation link.',
 
   'sync.online': 'Up to date',
   'sync.connecting': 'Connecting to live updates…',

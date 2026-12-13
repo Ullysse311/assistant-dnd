@@ -85,11 +85,8 @@ export default {
   'role.guest': 'Invité',
 
   // ---- campagnes
-  'camp.hello': 'Bonjour, {name}',
-  'camp.choose': 'Quelle table rejoins-tu ce soir ?',
   'camp.members': { one: '{n} membre', other: '{n} membres' },
   'camp.guild': 'Guilde : {name}',
-  'camp.none': 'Tu ne fais encore partie d’aucune campagne. Demande un lien d’invitation à ton MJ.',
 
   // ---- synchronisation
   'sync.online': 'Synchronisé',

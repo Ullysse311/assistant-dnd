@@ -30,9 +30,11 @@ export const sansBac = (list) => (list || []).filter((c) => !bacDe(c.settings));
 
 /**
  * Bloc du hall : offre d'essai (aucune campagne d'essai), ou l'essai en cours. `seul` : le compte n'a aucune vraie
- * campagne (l'offre est alors dépliée et mise en avant).
+ * campagne (l'offre est alors dépliée et mise en avant). 4.0.2 (accueil-campagnes) : `plein` (par défaut `seul`) : le
+ * bouton plein de l'essai ; jamais à côté de vraies campagnes (leurs cartes sont le premier geste de l'écran) ni quand
+ * l'écran a déjà « Créer une campagne » en bouton plein.
  */
-export function bacHall(ctx, list, { seul = false } = {}) {
+export function bacHall(ctx, list, { seul = false, plein = seul } = {}) {
   if (!ctx.me) return '';
   const c = bacDansListe(list, ctx.me);
   if (c) {
@@ -42,10 +44,10 @@ export function bacHall(ctx, list, { seul = false } = {}) {
       <h2 id="bac-hall-t">${icon('tour')}<span>${th('bac.hall.mine')}</span></h2>
       <p>${th(`bac.role.${a.role}`)} · ${etat}</p>
       <p class="small muted">${th('bac.hall.private')}</p>
-      <div class="row"><a class="btn primary" data-key="bac-resume" href="${esc(href({ cid: c.id }))}">${icon('right')}<span>${th('bac.hall.resume')}</span></a>
+      <div class="row"><a class="btn${plein ? ' primary' : ''}" data-key="bac-resume" href="${esc(href({ cid: c.id }))}">${icon('right')}<span>${th('bac.hall.resume')}</span></a>
         <button type="button" class="btn ghost" data-a="bac-del">${icon('trash')}<span>${th('bac.del.btn')}</span></button></div></section>`;
   }
-  const boutons = BAC_ROLES.map((r) => `<button type="button" class="btn${r === 'player' ? ' primary' : ''}" data-a="bac-open" data-role="${r}">${icon(r === 'gm' ? 'castle' : 'shield')}<span>${th(`bac.open.${r}`)}</span></button>`).join('');
+  const boutons = BAC_ROLES.map((r) => `<button type="button" class="btn${r === 'player' && plein ? ' primary' : ''}" data-a="bac-open" data-role="${r}">${icon(r === 'gm' ? 'castle' : 'shield')}<span>${th(`bac.open.${r}`)}</span></button>`).join('');
   const corps = `<p>${th('bac.offer.text')}</p><p class="small muted">${th('bac.offer.private')}</p><div class="row bac-roles">${boutons}</div>`;
   return seul
     ? `<section class="card bac-hall bac-offer" data-key="bac-offer" aria-labelledby="bac-offer-t"><h2 id="bac-offer-t">${icon('tour')}<span>${th('bac.offer.title')}</span></h2>${corps}</section>`
