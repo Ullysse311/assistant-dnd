@@ -7,7 +7,7 @@
    Logique pure : _aide-logic.js et shared/help.js ; bulle des tutoriels, aide de l'écran et premiers pas : _aide.js. */
 import { commandsHtml } from './regles.js';
 import { attributionHtml } from './_outils.js';
-import { useHelp, sectionBody, introBody, chipsHtml, firstStepsCard, tutosDone, newsBody } from './_aide.js';
+import { useHelp, sectionBody, introBody, chipsHtml, firstStepsCard, stepsEnAttente, tutosDone, newsBody } from './_aide.js';
 import {
   NEWS_ID, searchHelp, findSection, helpHash, sectionRef, guideOrder, tutoGroups, searchTutos, tutoSteps, snippetParts,
 } from './_aide-logic.js';
@@ -157,8 +157,12 @@ const head1 = (ctx, title, sub = '') => `<header class="view-h" data-key="head">
 const atelierCard = (ctx) => `<section class="card" aria-labelledby="aide-atelier" data-key="atelier"><div class="card-h"><h2 id="aide-atelier">${ctx.icon('brush')}${ctx.th('atelier.lien')}</h2></div>
     <p>${ctx.th('atelier.lien.desc')}</p><a class="btn" href="#/atelier">${ctx.th('atelier.title')}</a></section>`;
 function homeHtml(ctx, index, q) {
+  const top = `${head1(ctx, ctx.th('outils.help.title'), ctx.th('aide.intro'))}${searchBox(ctx)}`;
+  // les premiers pas et les nouveautés s'inséraient au-dessus des tutoriels à leur arrivée (une colonne : tout descendait) :
+  // le corps attend l'index des guides et les premiers pas, puis vient d'un bloc
+  if ((!index && !q.error) || stepsEnAttente(ctx)) return top;
   const col = `${firstStepsCard(ctx)}${newsCard(ctx, index)}`;
-  return `${head1(ctx, ctx.th('outils.help.title'), ctx.th('aide.intro'))}${searchBox(ctx)}
+  return `${top}
     <div class="ou-help aide-home" data-key="home">${col ? `<div class="aide-col" data-key="col">${col}</div>` : ''}${tutosCard(ctx)}${guidesCard(ctx, index, q)}${classicCards(ctx)}${atelierCard(ctx)}</div>`;
 }
 

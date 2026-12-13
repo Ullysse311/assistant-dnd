@@ -57,7 +57,7 @@ function gallery(ctx, q, gm) {
   if (q.error) return errBox(ctx, q.error);
   const items = q.data?.items || [];
   noticeNew(ctx, items);
-  if (!items.length) return emptyBox(ctx, gm ? 'mj.doc.noneRevealedGm' : 'mj.doc.noneRevealed');
+  if (!items.length) return emptyBox(ctx, gm ? 'mj.doc.noneRevealedGm' : ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.doc.none' : 'mj.doc.noneRevealed');
   return `<div class="mj-docs">${items.map((e) => card(ctx, e, { gm: gm && e.mine })).join('')}</div>`;
 }
 
@@ -122,7 +122,7 @@ export default {
     const gm = isGm(ctx);
     if (!gm) {
       const pub = ctx.use(mineKey(ctx));
-      return `${head(ctx, 'nav.documents', 'mj.doc.intro')}${MX.sectionHtml(ctx)}<section data-key="gal" aria-label="${ctx.th('mj.doc.revealedList')}">${gallery(ctx, pub, false)}</section>`;
+      return `${head(ctx, 'nav.documents', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.doc.intro' : 'mj.doc.intro')}${MX.sectionHtml(ctx)}<section data-key="gal" aria-label="${ctx.th('mj.doc.revealedList')}">${gallery(ctx, pub, false)}</section>`;
     }
     const pub = ctx.use(pubKey(ctx));
     const prep = ctx.use(prepKey(ctx));

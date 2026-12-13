@@ -26,6 +26,7 @@ import { apply as applyRule, hpState, parseCommand, helpFor, isAction, actionLab
 import { noteTitle, extractTags, sameTitle, templateData, nextNumber, fieldDefs, mainField, d20Mods } from './_espace-logic.js';
 export { d20Mods };
 import { mdEntry } from './_shared.js';
+import { sansMj } from './_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
 import { offersOf, CONFIRM_CODES } from './_g1-logic.js';
 import { physicalDice, askGiven } from './_soiree-des.js'; // chantier F : dés physiques (« J'ai lancé : __ »)
 import { afterRoll } from './_des-fx.js'; // dés animés : petite carte du lanceur et son des dés
@@ -469,7 +470,7 @@ export async function pickVisibility(ctx, e) {
   const v = await new Promise((res) => {
     const s = openSheet({
       title: `${icon('eye')} ${th('espace.vis.title')}`,
-      body: `<p class="muted">${th('espace.vis.intro', { title: e.title || t('espace.untitled') })}</p><div class="stack tight esp-visopts" role="radiogroup" aria-label="${th('espace.vis.title')}">${VIS.map(opt).join('')}</div>${who}`,
+      body: `<p class="muted">${th('espace.vis.intro', { title: e.title || t('espace.untitled') })}</p><div class="stack tight esp-visopts" role="radiogroup" aria-label="${th('espace.vis.title')}">${sansMj(ctx, VIS, cur).map(opt).join('')}</div>${who}`,
       foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${th('ui.save')}</button>`,
       onClose: (x) => res(x && typeof x === 'object' ? x : null),
     });

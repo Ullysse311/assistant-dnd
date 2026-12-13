@@ -283,7 +283,7 @@ export async function guidedLevelUp(ctx, c0) {
     if ((r.msgs || []).some((m) => m?.code === 'asi-pending')) infos.unshift({ t: 'info', m: t('g2.lvl.featLater') });
     const hints = (r.msgs || []).filter((m) => m?.code === 'spells-can-change');
     return `<p class="lead"><b>${esc(r.q)}</b></p>${light ? `<p>${esc(r.d)}</p>` : ''}
-      ${light ? '' : `<p class="row g2-askrow"><button type="button" class="btn ghost sm" data-sa="askgm">${icon('castle')}<span>${th('g2.lvl.askGm')}</span></button><small class="muted">${th('g2.lvl.askGmShort')}</small></p>`}
+      ${light || ctx.campaign?.settings?.tenue === 'joueurs' ? '' : `<p class="row g2-askrow"><button type="button" class="btn ghost sm" data-sa="askgm">${icon('castle')}<span>${th('g2.lvl.askGm')}</span></button><small class="muted">${th('g2.lvl.askGmShort')}</small></p>`}
       ${changes ? `<h3>${th('g2.lvl.changes')}</h3><ul class="g2-recap">${changes}</ul>` : ''}${feats}
       ${infos.length ? `<ul class="g2-msgs">${infos.map((m) => `<li class="${m.t === 'warn' ? 'warn' : ''}">${icon(m.t === 'warn' ? 'bolt' : 'check')}<span>${esc(m.m)}</span></li>`).join('')}</ul>` : ''}
       ${hints.map((m) => `<p class="hint">${icon('clock')} ${esc(m.m)}</p>`).join('')}`;

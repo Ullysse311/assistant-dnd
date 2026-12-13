@@ -12,7 +12,7 @@ import { entryReadableSql, sqlParams } from '../lib/perms.js';
 import { offTypesSql } from '../lib/modules.js';
 import { campaignTz, localDate, zonedToUtc } from '../lib/fuseau.js';
 import { publicImageOf } from '../../shared/mapdata.js';
-import { prochaineSoiree, choisirFond, frise, texteCourt } from '../../shared/couverture.js';
+import { prochaineSoiree, choisirFond, frise, texteCourt, sansGuillemets } from '../../shared/couverture.js';
 import { vocabWord } from '../../shared/modules.js';
 
 /**
@@ -56,7 +56,7 @@ export function couverture(ctx, actor, { now = Date.now() } = {}) {
 
   // ---- citation publiée la plus récente
   const q = ctx.db.prepare(`SELECT e.title, e.body, e.data FROM entries e WHERE ${pub} AND e.type = 'quote' ORDER BY e.created_at DESC LIMIT 1`).get(p);
-  const citation = q ? { text: texteCourt(q.title, q.body, 200), author: String(parseJson(q.data).author || '').slice(0, 80) || null } : null;
+  const citation = q ? { text: sansGuillemets(texteCourt(q.title, q.body, 200)), author: String(parseJson(q.data).author || '').slice(0, 80) || null } : null;
 
   const lang = actor.user?.lang === 'en' ? 'en' : 'fr';
   return {

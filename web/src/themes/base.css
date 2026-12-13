@@ -317,6 +317,10 @@ a.elink { white-space: nowrap; }
 .list .s { font-size: var(--t-s); color: var(--on-muted); }
 .list a.li-link { color: inherit; text-decoration: none; display: flex; flex-direction: column; min-height: 44px; justify-content: center; }
 .list a.li-link:hover .t { text-decoration: underline; }
+/* revue-ecrans : une ligne de liste qui est un bouton (« Poser un sondage »…) se dessine comme une ligne-lien, jamais en
+   bouton natif du navigateur ; :where garde la spécificité basse (les listes qui ont leur propre dessin l'emportent) */
+.list :where(button.li-link:not(.btn)) { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; min-height: 44px; justify-content: center; }
+.list :where(button.li-link:not(.btn)):hover .t { text-decoration: underline; }
 .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-2); }
 .kv > div { background: var(--surface2); border-radius: var(--radius); padding: var(--esp-1) var(--esp-2); }
 .kv span { display: block; color: var(--muted); font-size: var(--t-s); }

@@ -19,7 +19,7 @@ import { firstStepsMini } from './_aide.js';
 import { DASH, layoutOf, saveLayout, gmTemplates, headButtons, viewTabs, editBar, editingLine, gripHelp, layoutActions, layoutKeys, installLayoutDrag } from './_vues.js';
 import { widgetOn } from '../core/modules.js';
 import { skelLines } from './_mj.js';
-import { couvertureHtml } from './_couverture.js'; // 3.2 (lot 9, VP10) : l'accueil en couverture de livre
+import { couvertureHtml, couvEnAttente } from './_couverture.js'; // 3.2 (lot 9, VP10) : l'accueil en couverture de livre
 import { absenceCardHtml } from './_notifs.js'; // 3.2 (lot 10, UX8) : « pendant ton absence »
 
 const current = (ctx) => layoutOf(ctx, DASH);
@@ -56,6 +56,7 @@ function guestHome(ctx) {
   const list = rememberTitles(docs.data?.items || []);
   const papers = docs.loading ? '' : `<section class="card" data-key="g-docs" aria-labelledby="g-docs-h"><div class="card-h"><h2 id="g-docs-h">${icon('scroll')}${th('liens.guest.docs')}</h2></div>
       ${list.length ? `<ul class="list">${list.map((e) => `<li data-key="gd-${esc(e.id)}"><a class="li-link" href="${esc(ctx.href({ cid: ctx.cid, view: views.has('documents') ? 'documents' : 'wiki', ...(views.has('documents') ? {} : { id: e.id }) }))}"><span class="t">${esc(e.title || '')}</span><span class="s">${esc(ctx.fmtRel(e.revealedAt || e.updatedAt))}</span></a></li>`).join('')}</ul>` : `<p class="muted small">${th('liens.guest.noDocs')}</p>`}</section>`;
+  if (couvEnAttente(ctx)) return couvertureHtml(ctx, { boutons: `<span class="pill line liens-ro">${icon('lock')}<span>${th('liens.guest.readOnly')}</span></span>` }); // revue-ecrans : d'un bloc
   return `${couvertureHtml(ctx, { boutons: `<span class="pill line liens-ro">${icon('lock')}<span>${th('liens.guest.readOnly')}</span></span>` })}
     <div class="liens-guest stack" data-key="guest">
       <section class="card" data-key="g-prev" aria-labelledby="g-prev-h"><div class="card-h"><h2 id="g-prev-h">${icon('scroll')}${th('liens.prev.title')}</h2></div>${prev}
@@ -121,6 +122,7 @@ export default {
     const head = editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
       <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${live ? '' : back}${headButtons(ctx, DASH, d, { editing })}`, live, colonne });
 
+    if (!editing && couvEnAttente(ctx)) return head; // revue-ecrans : la suite arrive avec la couverture, d'un bloc
     if (!d) {
       return `${head}<section class="card" data-key="welcome" aria-labelledby="welcome-h"><div class="card-h"><h2 id="welcome-h">${icon('layout')}${th('dash.welcome')}</h2></div>
         <p class="muted">${th('dash.welcome.intro')}</p>${templatesHtml(ctx)}

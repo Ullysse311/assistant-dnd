@@ -8,7 +8,7 @@
    l'écran. La citation est gardée sur l'appareil pour le chargement suivant (VP44, amorce de scripts/decoupage.mjs). */
 import { compteRebours } from '../../../shared/couverture.js';
 import { portraitHtml as corePortrait } from '../core/portrait.js';
-import { carteHeros } from './_soir-heros.js'; // 4.0 premium : carte héroïque dessinée par le moteur des cartes
+import { carteHeros, cartesEnRoute } from './_soir-heros.js'; // 4.0 premium : carte héroïque dessinée par le moteur des cartes
 import { views } from '../core/app.js';
 import { tenueLigne } from './_table-joueurs.js'; // 4.0 (table-joueurs)
 
@@ -109,6 +109,16 @@ function repereHtml(ctx) {
 }
 
 /**
+ * revue-ecrans : l'accueil attend-il encore sa couverture ou la liste des cartes ? Tant que oui, il ne montre que l'en-tête
+ * et le squelette du panneau : le reste (derniers événements, colonne, modules du tableau de bord) arrive d'un bloc, sans
+ * rien pousser (saut de mise en page au premier affichage).
+ */
+export function couvEnAttente(ctx) {
+  const q = ctx.use(couvKey(ctx), { ttl: 60000 });
+  return (q.loading && !q.data) || (!!q.data && cartesEnRoute(ctx, q.data));
+}
+
+/**
  * Accueil « couverture » (4.0 premium : titre en serif, citation, carte héroïque et panneau givré de la session, puis
  * derniers événements et colonne des cartes du moment). sous : sous-titre (nom du personnage) ; greet : salut ;
  * boutons : HTML des boutons de l'en-tête (Personnaliser, vues…), gardés tels quels ; live : session en cours vue par
@@ -121,9 +131,13 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '', live 
   const name = b.name || ctx.campaign?.name || '';
   const tj = tenueLigne(ctx); // 4.0 (table-joueurs) : tenue par les joueurs, MJ hors Grimoire
   if (q.data) { retenirCitation(ctx.t, ctx.cid, b.citation); if (b.prochaine) animerRebours(ctx.t, b.today); }
-  const carte = q.data ? carteHeros(ctx, b) : null;
+  const heros0 = q.data ? carteHeros(ctx, b) : null;
+  // revue-ecrans : tant que la couverture ou la liste des cartes arrive, un seul état d'attente (squelette du panneau) et
+  // rien dessous : la suite (derniers événements, colonne) arrive d'un coup, sans rien pousser (saut au premier affichage)
+  const attente = couvEnAttente(ctx) || !!heros0?.liste;
+  const carte = heros0?.liste ? null : heros0;
   const cit = b.citation ? `<blockquote class="couv-cit couv-m"><p>${th('couv.quote', { text: b.citation.text })}</p>${b.citation.author ? `<footer>${esc(b.citation.author)}</footer>` : ''}</blockquote>` : '';
-  const panneau = q.loading && !q.data ? `<section class="couv-next couv-attente" data-key="couv-next"><span class="skel" style="width:60%"></span><span class="skel" style="width:80%"></span></section>` : prochaineHtml(ctx, b, live);
+  const panneau = attente ? `<section class="couv-next couv-attente" data-key="couv-next"><span class="skel" style="width:60%"></span><span class="skel" style="width:80%"></span></section>` : prochaineHtml(ctx, b, live);
   const lien = carte?.id && views.has('carte') ? `<a class="couv-carte-lien" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte', id: carte.id }))}">${icon('map')}<span class="couv-m">${esc(carte.titre)}</span><span class="sr"> · ${th('pe.heros.open')}</span></a>` : '';
   const heros = carte
     ? `<section class="couv-heros${carte.image ? ' couv-heros-img' : ''}${carte.attente ? ' couv-heros-attente' : ''}" data-key="couv-heros" aria-label="${th('pe.heros.label')}"${carte.style ? ` style="${carte.style}"` : ''}>
@@ -135,5 +149,5 @@ export function couvertureHtml(ctx, { sous = '', greet = '', boutons = '', live 
       <div class="couv-titre"><p class="couv-k">${esc(sous || ctx.t('couv.kicker'))}</p><h1>${esc(name)}</h1>${greet ? `<p class="greet">${esc(greet)}</p>` : ''}${tj ? `<p class="greet couv-tenue" data-key="couv-tenue">${esc(tj)}</p>` : ''}${cit}</div>
       ${boutons ? `<div class="row couv-btns">${boutons}</div>` : ''}</header>
     ${heros}
-    <div class="couv-suite${colonne.trim() ? '' : ' couv-suite-seule'}">${q.loading && !q.data ? '' : friseHtml(ctx, b)}${colonne.trim() ? `<div class="couv-col stack" data-key="couv-col">${colonne}</div>` : ''}</div></div>`;
+    ${attente ? '' : `<div class="couv-suite${colonne.trim() ? '' : ' couv-suite-seule'}">${friseHtml(ctx, b)}${colonne.trim() ? `<div class="couv-col stack" data-key="couv-col">${colonne}</div>` : ''}</div>`}</div>`;
 }

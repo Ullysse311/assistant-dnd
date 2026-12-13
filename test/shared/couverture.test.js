@@ -2,7 +2,7 @@
 // (publié seulement), frise.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prochaineSoiree, compteRebours, choisirFond, frise, texteCourt, joursEntre, GRACE_MS } from '../../shared/couverture.js';
+import { prochaineSoiree, compteRebours, choisirFond, frise, texteCourt, sansGuillemets, joursEntre, GRACE_MS } from '../../shared/couverture.js';
 import { zonedToUtc } from '../../server/lib/fuseau.js';
 
 const NOW = Date.parse('2026-12-09T18:00:00Z');
@@ -112,4 +112,18 @@ test('frise : publiée seulement, du plus ancien au plus récent, 6 au plus, tex
   assert.equal(texteCourt('', 'Première ligne\nseconde'), 'Première ligne');
   assert.equal(texteCourt('Titre', 'corps'), 'Titre');
   assert.equal(texteCourt('', `Voir [[entry:abc123def456]] ${'x'.repeat(200)}`).length, 90);
+});
+
+// 4.0.2 (revue-ecrans) : la couverture met la citation entre guillemets ; ceux qu'un membre a tapés ne se doublent plus
+test('sansGuillemets : retire une paire de guillemets autour de la citation, rien d’autre', () => {
+  assert.equal(sansGuillemets('“Never trust a dry ferryman.”'), 'Never trust a dry ferryman.');
+  assert.equal(sansGuillemets('« Le gué ne pardonne pas »'), 'Le gué ne pardonne pas');
+  assert.equal(sansGuillemets('"Run!"'), 'Run!');
+  assert.equal(sansGuillemets('„Wer da?“'), 'Wer da?');
+  assert.equal(sansGuillemets('Sans guillemets'), 'Sans guillemets');
+  assert.equal(sansGuillemets('Il a dit « non » deux fois'), 'Il a dit « non » deux fois', 'guillemets au milieu : gardés');
+  assert.equal(sansGuillemets('« Début seulement'), '« Début seulement', 'un seul guillemet : gardé');
+  assert.equal(sansGuillemets('l’orage’'), 'l’orage’', 'apostrophes : gardées');
+  assert.equal(sansGuillemets('“”'), '“”', 'rien entre les guillemets : gardé');
+  assert.equal(sansGuillemets(null), '');
 });

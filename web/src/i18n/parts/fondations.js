@@ -94,8 +94,8 @@ export default {
     'fd.set.tabsHint': 'Décoche un écran pour le retirer de son espace. Les réglages restent toujours accessibles.',
     // une seule confirmation de publication au groupe
     'fd.publish.title': 'Publier au groupe ?',
-    'fd.publish.text': 'Ce que tu publies au groupe est lisible par toute la table (joueurs, MJ et invités). Tu peux dépublier d’un geste avec la puce de visibilité. Cette question ne reviendra plus.',
-    'fd.publish.textTitle': 'Toute la table (joueurs, MJ et invités) pourra lire « {title} ». Tu peux dépublier d’un geste avec la puce de visibilité. Cette question ne reviendra plus.',
+    'fd.publish.text': 'Ce que tu publies au groupe est lisible par toute la table, invités compris. Tu peux dépublier d’un geste avec la puce de visibilité. Cette question ne reviendra plus.',
+    'fd.publish.textTitle': 'Toute la table, invités compris, pourra lire « {title} ». Tu peux dépublier d’un geste avec la puce de visibilité. Cette question ne reviendra plus.',
     'fd.publish.ok': 'Publier au groupe',
     // thèmes 2.0
     'theme.registre': 'Registre',
@@ -189,8 +189,8 @@ export default {
     'fd.set.ambientOn': 'Softer colours (on this device)',
     'fd.set.tabsHint': 'Untick a screen to remove it from its space. Settings always stay available.',
     'fd.publish.title': 'Share with the group?',
-    'fd.publish.text': 'Anything you share with the group can be read by the whole table (players, GM and guests). You can unshare it in one tap with the visibility chip. You won’t be asked again.',
-    'fd.publish.textTitle': 'The whole table (players, GM and guests) will be able to read “{title}”. You can unshare it in one tap with the visibility chip. You won’t be asked again.',
+    'fd.publish.text': 'Anything you share with the group can be read by the whole table, guests included. You can unshare it in one tap with the visibility chip. You won’t be asked again.',
+    'fd.publish.textTitle': 'The whole table, guests included, will be able to read “{title}”. You can unshare it in one tap with the visibility chip. You won’t be asked again.',
     'fd.publish.ok': 'Share with the group',
     'theme.registre': 'Ledger',
     'theme.registre.desc': 'Ledger paper, blue-black ink, red sealing wax: the 2.0 theme.',

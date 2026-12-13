@@ -2,6 +2,7 @@
    l'a, visibilité Privé / MJ / Groupe), historique (le mien, et les jets publics des autres en temps réel) et
    statistiques (les miennes, celles des membres qui l'acceptent, « dé maudit » et « dé béni », consentement expliqué). */
 import * as S from './_soiree.js';
+import { visPermise } from './_table-joueurs.js'; // revue-ecrans : pas de jet « MJ » entre joueurs
 import { diceBadges } from './_soiree-logic.js';
 import { roll } from '../../../shared/rules/dice.js';
 import { derive } from '../../../shared/rules/character.js';
@@ -22,7 +23,7 @@ function sheetInfo(ctx) {
   try { const d = derive(c.sheet); return { luck: !!d.luck, init: d.init - d.d20malus, name: c.name, id: c.id }; } catch (e) { return null; }
 }
 const modeOf = (ctx) => (MODES.includes(ctx.ui.mode) ? ctx.ui.mode : 'normal');
-const visOf = (ctx) => (S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : S.VIS.includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');
+const visOf = (ctx) => visPermise(ctx, S.VIS.includes(ctx.ui.vis) ? ctx.ui.vis : S.VIS.includes(ctx.prefs.defaultVisibility) ? ctx.prefs.defaultVisibility : 'private');
 const luckOn = (ctx, info) => !!info?.luck && ctx.ui.luck !== false && ctx.prefs?.soireeLuck !== false;
 const signed = (n) => `${n >= 0 ? '+' : ''}${n}`;
 

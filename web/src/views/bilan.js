@@ -26,7 +26,7 @@ function recapPage(ctx) {
   if (lq.error) return errHtml(ctx, lq.error);
   const items = lq.data?.items || [];
   const cur = pickSession(items, ctx.route.id);
-  if (!cur) return `<div class="card empty" data-key="rc-none"><p>${th(gm ? 'recap.none.gm' : 'recap.none.player')}</p></div>`;
+  if (!cur) return `<div class="card empty" data-key="rc-none"><p>${th(gm ? 'recap.none.gm' : ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.recap.none' : 'recap.none.player')}</p></div>`;
   const label = (x) => `${x.title}${x.startedAt ? ` · ${ctx.fmtDate(x.startedAt, 'medium')}` : ''}${gm && !x.published ? ` · ${ctx.t('recap.state.draft')}` : ''}`;
   const picker = items.length > 1 ? `<label class="rc-pick" data-key="rc-pick"><span>${th('recap.pick')}</span><select data-a="rc-pick">${items.map((x) => `<option value="${esc(x.sessionId)}"${x.sessionId === cur.sessionId ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}</select></label>` : '';
   const q = useRecap(ctx, cur.sessionId);

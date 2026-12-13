@@ -13,6 +13,7 @@ import { app } from '../core/app.js';
 import { store } from '../core/store.js';
 import { getLang, termText } from '../core/i18n.js';
 import { isGm, useMonsters } from './_mj.js';
+import { modeJoueurs } from './_table-joueurs.js';
 import { charsKey } from './_mj-pj.js';
 import { indexMonsters, combatants as encCombatants } from './_mj-enc.js';
 import { monsterName } from './_soiree-logic.js';
@@ -341,7 +342,9 @@ function combatBox(ctx, map, bd, combat) {
       <div class="row">${todo ? `<button type="button" class="btn sm primary" data-a="bt-place">${icon('plus')}<span>${th('plateau.fight.place', { n: todo })}</span></button>` : ''}
       <a class="btn sm" href="#/c/${esc(ctx.cid)}/combat">${icon('sword')}<span>${th('plateau.fight.open')}</span></a></div></div>`;
   }
-  if (!bd.canEdit || !isGm(ctx)) return '';
+  // revue-ecrans : en campagne entre joueurs, l'auteur de la carte (qui la modifie) lance le combat depuis le plateau,
+  // comme n'importe quel joueur le lance depuis l'écran Combat ; ailleurs, le MJ
+  if (!bd.canEdit || !(isGm(ctx) || modeJoueurs(ctx))) return '';
   const n = fighters(b).length;
   return n ? `<div class="row ct-fightbox" data-key="fight"><button type="button" class="btn sm primary" data-a="bt-fight">${icon('ctFight')}<span>${th('plateau.fight.start', { n })}</span></button></div>` : '';
 }

@@ -625,7 +625,7 @@ export default {
       const mineOpen = S.myChars(ctx).find((c) => c.sheet?.combat?.active);
       return `${head}${mineOpen ? bilanPromptHtml(ctx, mineOpen) : ''}<section class="card empty so-none" data-key="none"><p class="so-big">${icon('sword')}</p><p>${th('soiree.combat.none')}</p>
         ${S.isGm(ctx) ? `<button type="button" class="btn" data-a="sv-callinit">${icon('d20')}<span>${th('soir.gm.callInit')}</span></button>` : ''}
-        ${S.isGuest(ctx) ? '' : `<button type="button" class="btn primary lg" data-a="cb-start">${icon('sword')}<span>${th('soiree.combat.start')}</span></button><p class="hint">${th('soiree.combat.startHint')}</p>`}</section>
+        ${S.isGuest(ctx) ? '' : `<button type="button" class="btn primary lg" data-a="cb-start">${icon('sword')}<span>${th('soiree.combat.start')}</span></button><p class="hint">${th(ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.combat.startHint' : 'soiree.combat.startHint')}</p>`}</section>
         ${endedCombatsHtml(ctx)}`;
     }
     return head + renderCombat(ctx, combat);

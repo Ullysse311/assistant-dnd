@@ -105,6 +105,22 @@ export function texteCourt(title, body, max = 90) {
 }
 
 /**
+ * 4.0.2 (revue-ecrans) : citation sans la paire de guillemets qu'un membre a pu taper autour (la couverture et l'écran de
+ * table l'entourent déjà) ; des guillemets au milieu, un guillemet seul ou des apostrophes restent.
+ */
+const PAIRES = [['“', '”'], ['«', '»'], ['"', '"'], ['„', '“'], ['‘', '’'], ['‹', '›']];
+export function sansGuillemets(texte) {
+  const t = String(texte ?? '').trim();
+  for (const [a, b] of PAIRES) {
+    if (t.length > 2 && t.startsWith(a) && t.endsWith(b)) {
+      const dedans = t.slice(a.length, t.length - b.length).trim();
+      if (dedans && !dedans.includes(a) && !dedans.includes(b)) return dedans;
+    }
+  }
+  return t;
+}
+
+/**
  * Frise des derniers événements publiés (lignes du fil, séances), du plus ancien au plus récent (lecture de gauche à
  * droite), FRISE_MAX au plus. Une ligne non publiée (au MJ, privée) est écartée ici aussi, par prudence.
  * @param {Array<{ id: string, type: string, title?: string, body?: string, visibility?: string, createdAt: string, kind?: string|null }>} items

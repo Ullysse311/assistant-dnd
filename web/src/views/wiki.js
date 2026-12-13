@@ -508,7 +508,7 @@ async function newEntrySheet(ctx) {
       { id: 'summary', label: t('wiki.f.summary'), maxlength: 240, full: true, hint: t('wiki.f.summaryHint') },
       { id: 'body', label: t('wiki.f.body'), type: 'textarea', rows: 5, full: true, hint: t('wiki.edit.mdHint') },
       { id: 'tags', label: t('wiki.f.tags'), maxlength: 400, full: true, hint: t('wiki.f.tagsHint') },
-      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: W.newVisOptions(), full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
+      { id: 'visibility', label: t('wiki.vis.who'), type: 'seg', value: W.newVis(ctx), options: W.newVisOptions(ctx), full: true, hint: t(W.isGm(ctx) ? 'wiki.new.visHintGm' : 'wiki.new.visHint') },
     ],
   });
   if (!v) return;

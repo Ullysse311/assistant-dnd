@@ -13,6 +13,7 @@ import { vocabWord, isOn } from '../../../shared/modules.js';
 import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
 import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude, suiviDecouvertes } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
+import { sansMj, visPermise } from './_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
 import { videHtml, erreurHtml } from './_vide.js';
 import { blasonSvg, TYPES_BLASON } from './_blason.js'; // 3.1 (lot 5, VP3)
 import { fusionner as fusionnerHorsLigne } from '../core/file-logique.js'; // 3.2 (UX10)
@@ -64,10 +65,10 @@ export const isGm = (ctx) => ctx.role === 'gm';
 export function newVis(ctx) {
   const p = ctx.prefs?.defaultVisibility;
   if (isGm(ctx)) return p === 'group' ? 'group' : 'gm';
-  return ['private', 'gm', 'group'].includes(p) ? p : 'private';
+  return visPermise(ctx, ['private', 'gm', 'group'].includes(p) ? p : 'private');
 }
 /** Choix de visibilité à la création : Groupe, MJ, Privé, Choisis… (seg d'un formulaire). */
-export const newVisOptions = () => [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')], ['custom', t('reg.vis.pick')]];
+export const newVisOptions = (ctx) => sansMj(ctx, [['group', t('vis.group')], ['gm', t('vis.gm')], ['private', t('vis.private')], ['custom', t('reg.vis.pick')]]);
 /** Feuille « Qui peut lire ? » : personnes de la campagne à cocher. Renvoie la liste d'identifiants, ou null si annulé. */
 export function pickPeople(ctx, { title = '', acl = [] } = {}) {
   const others = members(ctx).filter((m) => m.id !== ctx.me?.id);
@@ -256,6 +257,7 @@ export function visChip(ctx, e) {
 }
 /** Seg de visibilité pour un formulaire de création (radios name=visibility). */
 export function visSeg(ctx, value = 'group', { options = ['private', 'gm', 'group'], name = 'visibility' } = {}) {
+  options = sansMj(ctx, options, value);
   return `<fieldset class="field full wk-visseg"><legend>${th('wiki.vis.who')}</legend><span class="seg sm" role="radiogroup">${options.map((v) => `<label><input type="radio" name="${esc(name)}" value="${v}"${v === value ? ' checked' : ''}><span>${ctx.icon(VIS_ICON[v])}${esc(visLabel(v))}</span></label>`).join('')}</span><span class="hint">${th('wiki.vis.hint')}</span></fieldset>`;
 }
 /**
