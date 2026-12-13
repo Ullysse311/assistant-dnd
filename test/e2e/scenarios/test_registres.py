@@ -263,10 +263,13 @@ def t_bestiaire(b):
         assert 'Rumeur' in card.inner_text() and 'entry:' not in card.inner_text() and '(session 4)' in card.inner_text(), card.inner_text()
         go(p, f'#/c/{c}/wiki/{e["id"]}'); settle(p, 1200)
         assert 'Goblin Warrior' in p.inner_text('.wk-srd')
+        assert 'FP 1/4 · fée' in p.inner_text('.wk-srd'), p.inner_text('.wk-srd')
         assert p.locator('.wk-srd [data-a="wk-srd-show"]').count() == 0, 'statistiques cachées par défaut (après révélation)'
         # le MJ montre les statistiques depuis la fiche
         g.evaluate(f"location.hash = '#/c/{c}/wiki/{e['id']}'"); settle(g, 1500)
         g.wait_for_selector('.wk-srd [data-a="wk-srd-reveal"]')
+        # 4.0.2 : le sous-titre de la fiche liée suit la langue de l'interface (« FP 1/4 · fée » en français)
+        assert 'CR 1/4 · fey' in g.inner_text('.wk-srd') and 'FP ' not in g.inner_text('.wk-srd'), g.inner_text('.wk-srd')
         cocher(g, '.wk-srd [data-a="wk-srd-reveal"]'); settle(g, 1200)
         assert api(g, 'GET', f'/api/campaigns/{c}/entries/{e["id"]}')['body']['data']['srdShown'] is True
         go(p, f'#/c/{c}/regles'); go(p, f'#/c/{c}/wiki/{e["id"]}'); settle(p, 1500)

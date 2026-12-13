@@ -11,7 +11,7 @@ import { app } from '../core/app.js';
 import { setLeaveGuard, go } from '../core/router.js';
 import { parseTags, mentionedIds, insertAt, titleFrom, diffLines, diffStats, hasConflictMarkers, markHtml, dayKey, npcAttitude, NPC_ATTITUDES, plainText, srdMonsterId, cleanCredit, IMAGE_LICENSES, mergeData } from './_wikilib.js';
 import { useIndex, monsterBody } from './regles.js';
-import { attributionHtml } from './_outils.js';
+import { attributionHtml, srdSub } from './_outils.js';
 import * as W from './_wiki.js';
 import { itemRows, itemFormHtml, readItemForm, itemActionsHtml, giveItem } from './_objet.js'; // fiche « objet » structurée (chantier H)
 import { mdEntry, rememberTitles } from './_shared.js';
@@ -345,7 +345,7 @@ function srdHtml(ctx, e, can) {
   const reveal = gm && rule.mode === 'revealed' && can ? `<label class="check wk-srd-reveal"><input type="checkbox" data-a="wk-srd-reveal"${e.data?.srdShown ? ' checked' : ''}><span>${th('reg.srd.reveal')}<small>${th('reg.srd.revealHint')}</small></span></label>` : '';
   const gmNote = gm ? `<p class="small muted">${th('reg.srd.gmMode', { mode: ctx.t('reg.srd.mode.' + rule.mode) })} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles', params: { srdset: 1 } }))}">${th('reg.srd.change')}</a></p>` : '';
   return `<section class="wk-srd" aria-labelledby="wk-srd-h" data-key="srd"><h2 class="wk-h3" id="wk-srd-h">${icon('book')} ${th('reg.srd.title')}</h2>
-    <p><b>${name}</b>${r ? ` <span class="small muted">${esc(r.sub || '')}</span>` : ''}</p>
+    <p><b>${name}</b>${r?.sub ? ` <span class="small muted">${esc(srdSub(r, ctx.lang))}</span>` : ''}</p>
     ${see ? `<button type="button" class="btn sm" data-a="wk-srd-show" aria-expanded="${open}">${icon(open ? 'eyeoff' : 'eye')}<span>${th(open ? 'reg.srd.hide' : 'reg.srd.show')}</span></button>${stats}`
     : `<p class="small muted wk-nostats">${icon('lock')} ${th(rule.mode === 'never' ? 'reg.srd.hiddenNever' : 'reg.srd.hiddenRevealed')}</p>`}
     ${reveal}${gmNote}${tools}</section>`;
