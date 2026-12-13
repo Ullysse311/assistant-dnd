@@ -58,7 +58,7 @@ export const DOMAINES = {
     role: 'Campagnes, membres, invitations, réglages, quotas et cycle de vie (archive, transmission, clone, export et import '
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
-      + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, '
+      + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, accueil des campagnes, '
       + 'succès du groupe, Slack et Discord, campagne d’essai des premiers pas.',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
@@ -73,6 +73,8 @@ export const DOMAINES = {
       'discord',
       // 4.0 (table-joueurs) : campagne tenue par les joueurs (création, organisateurs, bascule), personnages hors Grimoire
       'tablejoueurs',
+      // 4.0.2 (accueil-campagnes) : résumé de l'accueil des campagnes (GET /me/hall), lu avec les droits du compte
+      'hall',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage
@@ -112,8 +114,9 @@ export const DOMAINES = {
       // 3.2 (AD3) : saveSheetAs, une fiche rendue par l'administration passe par la fiche (révision, journal, annulable)
       // 4.0 (table-joueurs) : estHors, horsModifiable, updateSheet : personnage hors Grimoire (fiche légère tenue par la
       // table, écrite par updateSheet), inscrit au combat par tout joueur
-      characters: ['applyAction', 'createSync', 'estHors', 'get', 'horsModifiable', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'rulesSync',
-        'saveSheetAs', 'updateSheet'],
+      // 4.0.2 (accueil-campagnes) : project, la fiche projetée selon le partage (campagne/hall : classe et niveau sur la carte)
+      characters: ['applyAction', 'createSync', 'estHors', 'get', 'horsModifiable', 'hpState', 'list', 'loadRules', 'onCharacterPublished', 'portraitOf', 'project',
+        'rulesSync', 'saveSheetAs', 'updateSheet'],
       // livre de campagne (exports)
       chronicle: ['forBook'],
       // suppression d'un compte : ses dons en attente sont refusés

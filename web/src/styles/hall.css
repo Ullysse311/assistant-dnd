@@ -1,0 +1,195 @@
+/* 4.0.2 (chantier accueil-campagnes) : l'accueil des campagnes (views/campaigns.js, views/_hall.js). Julien : « la page
+   d'accueil est particulièrement vide, habille-la ». Sobriété des grands produits : l'identité passe par la carte de la
+   campagne, ses portraits et son sceau, dans l'encre de l'apparence (jetons seulement, aucune couleur écrite ici).
+   - en-tête à gauche : salut en serif, ligne du jour, la table de jeu vue de dessus au trait (petite, jamais elle ne
+     pousse les campagnes sous la ligne de flottaison du téléphone) ;
+   - cartes : couverture de hauteur fixe (rien ne saute quand la carte se dessine : stabilité), image publiée, carte de
+     région cadrée comme la carte héroïque (couverture.css .couv-fond), ou le sceau sur ses courbes de niveau, à la teinte
+     de la campagne (--hl-teinte : une couleur de joueur tirée de son identifiant) ; un petit sceau à cheval sur le bord ;
+     une seule campagne : la carte en grand, couverture à gauche (PC) ;
+   - les faits en pastilles séparées (jamais une suite de points médians), l'état « en direct » par un point fixe ;
+   - « Une autre table » et la campagne d'essai côte à côte, réglages et déconnexion en pied de page, discrets.
+   Remplace les couvertures générées de styles/apparences/ecrans.css (--couverture-dessin, retiré de la charte). */
+
+:root .wide-auth.hl { width: min(1120px, 100%); gap: var(--s-6); margin-top: clamp(var(--s-4), 4vh, var(--s-8)); padding-bottom: var(--s-6); }
+.hl { --hl-couv-h: 176px; --hl-sceau: 60px; }
+
+/* ── en-tête ── */
+:root .hl > .hl-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-5); padding: 0; text-align: left; color: var(--text); }
+.hl-tete-t { min-width: 0; }
+:root .hl-tete h1 { margin: 0; font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: var(--t-40);
+  line-height: 1.08; letter-spacing: -0.018em; color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
+:root .hl-tete h1::before, :root .hl-tete h1::after { content: none; display: none; }
+:root .hl-tete .hl-ligne { margin: var(--s-2) 0 0; max-width: 60ch; font-size: var(--t-17); line-height: 1.45; color: var(--text-2); }
+
+/* la table de jeu vue de dessus : trait à l'encre discrète de l'apparence, le chemin et la flamme à la couleur de la marque */
+.hl-illu { display: block; width: 216px; height: auto; color: var(--text-3); overflow: visible; }
+.hl-illu * { vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.hl-i-chaises rect { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6; }
+.hl-i-table { fill: color-mix(in oklab, currentColor 7%, transparent); stroke: currentColor; stroke-width: 1.5; }
+.hl-i-carte { fill: var(--surface); stroke: currentColor; stroke-width: 1; }
+.hl-i-rouleau { fill: var(--surface-2); stroke: currentColor; stroke-width: 1; }
+.hl-i-hex { fill: none; stroke: currentColor; stroke-width: .75; opacity: .4; }
+.hl-i-relief { fill: none; stroke: currentColor; stroke-width: 1; }
+.hl-i-chemin { fill: none; stroke: var(--marque); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.hl-i-but { fill: none; stroke: var(--marque); stroke-width: 1.75; }
+.hl-i-de { fill: var(--surface); stroke: currentColor; stroke-width: 1; }
+.hl-i-pip { fill: currentColor; stroke: none; }
+.hl-i-bougie { fill: var(--surface); stroke: currentColor; stroke-width: 1; }
+.hl-i-flamme { fill: var(--marque); stroke: none; }
+.hl-i-pion { fill: color-mix(in oklab, var(--marque) 28%, var(--surface)); stroke: currentColor; stroke-width: 1; }
+
+/* ── la liste : une table en grand, deux qui se partagent la ligne, trois au plus par ligne ── */
+:root .hl .clist { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--s-5); }
+
+/* ── carte d'une campagne ── */
+:root .hl .hl-carte { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: stretch; gap: 0; min-height: 0; padding: 0;
+  overflow: hidden; border: 0; border-radius: var(--r-4); background: var(--surface); color: var(--text); box-shadow: var(--e-1); text-decoration: none; filter: none; transform: none; }
+:root .hl .hl-carte:hover { filter: none; transform: none; box-shadow: var(--e-2); }
+:root .hl .hl-carte:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--r-4); }
+:root .hl .hl-carte::before, :root .hl .hl-carte::after { content: none; }
+
+/* couverture : hauteur fixe ; le sceau, la carte ou l'image s'y posent sans rien pousser */
+.hl-couv { position: relative; display: block; flex: none; height: var(--hl-couv-h); overflow: hidden; background: var(--surface-3); }
+.hl-couv-carte, .hl-couv-image { background: var(--couv-papier, var(--surface-3)); }
+/* la carte héroïque dans le cadre de la couverture (mêmes unités de conteneur que couverture.css) ; au téléphone, la règle
+   de couverture.css qui rend .couv-fond relatif ne vaut pas ici */
+.hl-couv > .couv-fond { position: absolute; inset: 0; height: auto; --hmax: var(--hl-couv-h); --mmax: var(--s-3); --fx: .5; --fy: .55; --reserve: 0px; }
+.hl-couv.hl-attente > .couv-fond { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
+/* sceau en couverture : posé sur ses courbes de niveau, à la teinte de la campagne */
+.hl-couv-sceau { display: grid; place-items: center;
+  background:
+    repeating-radial-gradient(circle at 50% 50%, transparent 0 15px, color-mix(in oklab, var(--hl-teinte) 24%, transparent) 15px 16px),
+    color-mix(in oklab, var(--hl-teinte) 10%, var(--surface-2)); }
+.hl-couv-sceau::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, transparent 30%, color-mix(in oklab, var(--hl-teinte) 10%, var(--surface-2)) 78%); }
+.hl-couv-sceau > .hl-sceau { position: relative; z-index: 1; }
+.hl-squelette > .hl-couv { background: linear-gradient(110deg, var(--surface-3) 30%, var(--surface-2) 50%, var(--surface-3) 70%); }
+
+/* « En direct » : un point fixe (aucun clignotement), sur la couverture */
+.hl-direct { position: absolute; z-index: 2; left: var(--s-3); top: var(--s-3); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px;
+  border-radius: var(--r-plein); background: var(--surface); color: var(--text); font-size: var(--t-13); font-weight: 600; box-shadow: var(--e-1); }
+.hl-point { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
+
+/* le sceau : initiales (ou armoiries de la guilde) cerclées du nom ; encre de l'apparence, teinte de la campagne */
+.hl-sceau { display: block; width: var(--hl-sceau); height: var(--hl-sceau); flex: none; border-radius: 50%; }
+.hl-sceau-grand { width: 112px; height: 112px; }
+.hl-sceau-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hl-s-fond { fill: var(--surface); stroke: none; }
+.hl-sceau-grand .hl-s-fond { filter: drop-shadow(0 2px 6px color-mix(in oklab, var(--ombre) 18%, transparent)); }
+.hl-s-trait { fill: none; stroke: color-mix(in oklab, var(--hl-teinte) 70%, var(--text)); stroke-width: 1.25; }
+.hl-s-leg { fill: var(--text-2); font-family: var(--sans); font-size: 9.5px; font-weight: 600; letter-spacing: .02em; }
+.hl-s-ini { fill: var(--text); font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: 36px; letter-spacing: -0.01em; }
+.hl-s-ini[data-n="2"] { font-size: 31px; }
+/* le petit sceau, à cheval sur le bord de la couverture, à droite (le nom reste à gauche) */
+.hl-carte > .hl-sceau { position: absolute; z-index: 2; right: var(--s-4); top: calc(var(--hl-couv-h) - var(--hl-sceau) / 2);
+  filter: drop-shadow(0 1px 3px color-mix(in oklab, var(--ombre) 22%, transparent)); }
+
+/* corps */
+.hl-corps { display: flex; flex-direction: column; gap: var(--s-3); flex: 1 1 auto; min-width: 0; padding: var(--s-4) var(--s-5) var(--s-4); }
+:root .hl .hl-carte .hl-nom { display: block; margin: 0; font-family: var(--serif); font-variation-settings: var(--serif-reglage); font-weight: 500; font-size: var(--t-24);
+  line-height: 1.15; letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; white-space: normal; }
+.hl-carte:not(.hl-sans-sceau) .hl-nom { padding-right: calc(var(--hl-sceau) + var(--s-2)); }
+.hl-faits { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); margin-top: calc(-1 * var(--s-1)); font-size: var(--t-13); color: var(--text-2); }
+.hl-faits > span { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 var(--s-2); border-radius: var(--r-plein); background: var(--surface-2); }
+.hl-faits > .hl-role { background: color-mix(in oklab, var(--hl-teinte) 16%, var(--surface)); color: var(--text); font-weight: 600; }
+.hl-faits .ic { width: 14px; height: 14px; }
+
+.hl-perso { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.hl-perso > .pt { flex: none; }
+.hl-perso-t { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+:root .hl .hl-perso-t b { font-family: var(--sans); font-size: var(--t-15); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-perso-t small { font-size: var(--t-13); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-perso-plus { font-size: var(--t-13); color: var(--text-3); }
+.hl-perso-vide { color: var(--text-3); font-size: var(--t-14); }
+.hl-perso-vide > .ic { width: 18px; height: 18px; }
+
+.hl-quand { display: flex; align-items: center; flex-wrap: wrap; gap: 2px var(--s-2); font-size: var(--t-14); line-height: 1.35; }
+.hl-quand > .ic { width: 16px; height: 16px; color: var(--text-3); }
+.hl-quand .hl-k { color: var(--text-2); }
+.hl-quand .hl-v { color: var(--text); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.hl-quand-live .hl-point { margin: 0 4px; }
+
+.hl-pied { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin-top: auto; padding-top: var(--s-3);
+  border-top: 1px solid var(--line); }
+.hl-membres { display: inline-flex; align-items: center; padding-left: 6px; }
+.hl-pastille { display: inline-flex; margin-left: -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.hl-pastille > .pt { width: 28px; height: 28px; }
+.hl-pastille.hl-mj { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--marque); }
+.hl-pastille-n { margin-left: var(--s-2); font-size: var(--t-13); font-weight: 600; color: var(--text-2); }
+.hl-act { font-size: var(--t-13); color: var(--text-3); }
+
+/* campagnes archivées : le sceau seul, en retrait */
+.hl-carte.cv-off .hl-couv-sceau { filter: grayscale(1); }
+
+/* une seule campagne (PC) : la carte en grand, la couverture à gauche, sur toute la hauteur */
+@media (min-width: 900px) {
+  :root .hl .clist > .hl-carte:only-child { flex-direction: row; min-height: 288px; }
+  .clist > .hl-carte:only-child > .hl-couv { flex: 1 1 58%; height: auto; min-height: 288px; --hl-couv-h: 288px; }
+  .clist > .hl-carte:only-child > .hl-couv-sceau > .hl-sceau-grand { width: 148px; height: 148px; }
+  .clist > .hl-carte:only-child { --hl-sceau: 72px; }
+  .clist > .hl-carte:only-child > .hl-corps { flex: 0 1 42%; padding: var(--s-6) var(--s-6) var(--s-5) calc(var(--hl-sceau) / 2 + var(--s-5)); gap: var(--s-4); }
+  /* le sceau à cheval sur la couverture et la page, à mi-hauteur */
+  .clist > .hl-carte:only-child > .hl-sceau { top: calc(50% - var(--hl-sceau) / 2); right: auto; left: calc(58% - var(--hl-sceau) / 2); }
+  .clist > .hl-carte:only-child:not(.hl-sans-sceau) .hl-nom { padding-right: 0; }
+  :root .hl .clist > .hl-carte:only-child .hl-nom { font-size: var(--t-32); }
+}
+
+/* ── une autre table, campagne d'essai ── */
+.hl-suite { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--s-5); align-items: start; }
+:root .hl-suite > .card { margin: 0; max-width: 100%; }
+.hl-autre h2 { margin: 0 0 var(--s-1); font-size: var(--t-17); font-weight: 600; }
+.hl-autre > p { margin: 0 0 var(--s-4); font-size: var(--t-14); color: var(--text-2); }
+.hl-boutons { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.hl-boutons > .cv-limit { flex-basis: 100%; margin: 0; color: var(--text-2); }
+
+/* ── pied de page : le compte, discret ── */
+:root .hl > .hl-compte { display: flex; flex-wrap: wrap; gap: var(--s-2); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+
+/* ── état vide : le Grimoire en deux phrases, deux chemins ── */
+.hl-vide { display: flex; flex-direction: column; gap: var(--s-5); }
+.hl-vide-q { margin: 0; max-width: 62ch; font-size: var(--t-17); line-height: 1.5; color: var(--text-2); }
+.hl-chemins { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--s-5); align-items: start; }
+:root .hl-chemin h3 { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-2); font-family: var(--serif); font-variation-settings: var(--serif-reglage);
+  font-weight: 500; font-size: var(--t-24); line-height: 1.2; }
+.hl-chemin h3 > .ic { width: 22px; height: 22px; color: var(--text-3); }
+.hl-chemin > p { margin: 0 0 var(--s-4); font-size: var(--t-15); color: var(--text-2); }
+.hl-join > label { display: block; margin-bottom: var(--s-1); font-size: var(--t-14); font-weight: 600; color: var(--text); }
+.hl-join-row { display: flex; gap: var(--s-2); }
+.hl-join-row > input { flex: 1 1 auto; min-width: 0; }
+.hl-join-row > .btn { flex: none; }
+
+/* ── téléphone ── */
+@media (max-width: 719.98px) {
+  .hl { --hl-couv-h: 136px; --hl-sceau: 52px; }
+  :root .wide-auth.hl { gap: var(--s-5); margin-top: var(--s-3); }
+  :root .hl > .hl-tete { align-items: start; gap: var(--s-3); }
+  :root .hl-tete h1 { font-size: var(--t-32); }
+  :root .hl-tete .hl-ligne { font-size: var(--t-15); }
+  .hl-illu { width: 92px; margin-top: 6px; }
+  .hl-illu .hl-i-chaises, .hl-illu .hl-i-hex { display: none; }
+  .hl-sceau-grand { width: 92px; height: 92px; }
+  .hl-corps { padding: var(--s-4); }
+  :root .hl .hl-carte .hl-nom { font-size: var(--t-20); }
+  .hl-join-row { flex-wrap: wrap; }
+  .hl-join-row > .btn { flex: 1 1 auto; justify-content: center; }
+  :root .hl-chemin h3 { font-size: var(--t-20); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root .hl .hl-carte { transition: none; }
+}
+@media (forced-colors: active) {
+  .hl-couv, :root .hl .hl-carte { border: 1px solid CanvasText; }
+  .hl-s-trait { stroke: CanvasText; }
+  .hl-s-fond { fill: Canvas; }
+  .hl-s-leg, .hl-s-ini { fill: CanvasText; }
+  .hl-point { forced-color-adjust: none; background: Highlight; box-shadow: none; }
+  .hl-illu { color: CanvasText; }
+  .hl-i-chemin, .hl-i-but { stroke: CanvasText; }
+  .hl-i-flamme { fill: CanvasText; }
+}
+@media print {
+  .hl-illu, .hl > .hl-compte, .hl-suite { display: none; }
+  :root .hl .hl-carte { box-shadow: none; border: 1px solid; break-inside: avoid; }
+}

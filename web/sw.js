@@ -56,6 +56,8 @@ const LECTURES = [
   /^\/api\/campaigns\/[\w-]+\/sessions\/live$/,
   // 4.0 (finitions-c) : accueil d'un espace (« quoi de neuf » depuis ta dernière visite, views/_hub.js)
   /^\/api\/campaigns\/[\w-]+\/hubs\/[\w-]+$/,
+  // 4.0.2 (accueil-campagnes) : de quoi habiller les cartes de l'écran des campagnes (services/hall.js)
+  /^\/api\/me\/hall$/,
 ];
 // lectures dont la recherche ne fait que régler un détail (?seen=… : depuis quand compter les nouveautés) : hors ligne,
 // la dernière copie de la même adresse sert, quelle que soit sa recherche (la visite d'une page change ?seen=)
