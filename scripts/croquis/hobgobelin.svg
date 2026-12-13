@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Hobgobelin (Hobgoblin Warrior, SRD 5.2.1) : gobelinoïde martial, casque à crête et nasal, oreilles pointues, regard dur -->
+<!-- oreilles pointues -->
+<path fill="#000" d="M150 230 L20 170 L60 240 L40 250 L150 300 Z M362 230 L492 170 L452 240 L472 250 L362 300 Z"/>
+<!-- visage -->
+<path fill="#000" d="M256 150 C190 150 148 200 148 270 C148 350 190 420 256 450 C322 420 364 350 364 270 C364 200 322 150 256 150 Z"/>
+<!-- crête du casque -->
+<path fill="#000" d="M196 120 C200 70 230 40 256 30 C282 40 312 70 316 120 Z"/>
+<path fill="none" stroke="#fff" stroke-width="6" d="M220 112 L230 62 M244 112 L248 44 M268 112 L264 44 M292 112 L282 62"/>
+<!-- casque, couvre-joues et nasal -->
+<path fill="none" stroke="#fff" stroke-width="10" d="M142 252 C150 170 200 130 256 130 C312 130 362 170 370 252"/>
+<path fill="#000" d="M136 250 C136 160 190 118 256 118 C322 118 376 160 376 250 L340 254 C334 214 300 196 270 196 L268 280 L244 280 L242 196 C212 196 178 214 172 254 Z"/>
+<path fill="none" stroke="#fff" stroke-width="8" d="M150 238 C160 170 200 140 256 140 C312 140 352 170 362 238"/>
+<!-- yeux, bouche sévère -->
+<path fill="#fff" d="M186 236 L232 246 C224 262 200 264 186 236 Z M326 236 L280 246 C288 262 312 264 326 236 Z"/>
+<path fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" d="M210 360 C240 350 272 350 302 360"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M220 306 L236 316 M292 306 L276 316"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Gnome (wiki de la table : « red-haired gnomes ») : tignasse ébouriffée, grandes oreilles pointues, gros nez, barbe en pointe -->
+<!-- tignasse -->
+<path fill="#000" d="M120 230 L80 190 L118 186 L72 130 L130 142 L110 80 L168 112 L170 48 L216 96 L240 30 L268 92 L304 36 L318 100 L366 56 L360 118 L420 90 L398 148 L450 140 L404 190 L440 200 L392 232 Z"/>
+<!-- oreilles pointues -->
+<path fill="#000" d="M140 250 L40 200 L70 250 L60 262 L130 300 Z M372 250 L472 200 L442 250 L452 262 L382 300 Z"/>
+<!-- visage -->
+<path fill="#000" d="M256 140 C190 140 140 180 140 250 C140 310 165 350 200 372 L256 470 L312 372 C347 350 372 310 372 250 C372 180 322 140 256 140 Z"/>
+<!-- yeux malicieux, sourcils, nez, sourire, barbe -->
+<path fill="#fff" d="M188 236 C200 222 222 222 232 236 C220 246 200 246 188 236 Z M280 236 C290 222 312 222 324 236 C312 246 292 246 280 236 Z"/>
+<path fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" d="M180 208 L234 218 M332 208 L278 218"/>
+<path fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" d="M244 238 C236 270 222 290 236 302 C246 310 266 310 276 302 C290 290 276 270 268 238"/>
+<path fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" d="M206 322 C230 344 282 344 306 322"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M230 372 L256 430 L282 372"/>
+</svg>

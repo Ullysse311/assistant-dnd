@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Gobelours (Bugbear, SRD 5.2.1) : grand gobelinoïde velu, oreilles d'ours, crinière hirsute, nez épaté, crocs -->
+<!-- oreilles rondes -->
+<circle cx="138" cy="110" r="52" fill="#000"/><circle cx="374" cy="110" r="52" fill="#000"/>
+<circle cx="138" cy="110" r="22" fill="#fff"/><circle cx="374" cy="110" r="22" fill="#fff"/>
+<!-- tête hirsute -->
+<path fill="#000" d="M256 70 L280 92 L310 74 L326 104 L362 100 L366 136 L400 146 L392 180 L426 200 L404 228 L438 256 L408 276 L434 308 L398 318 L414 356 L376 360 L380 400 L344 396 L336 436 L304 420 L288 462 L256 438 L224 462 L208 420 L176 436 L168 396 L132 400 L136 360 L98 356 L114 318 L78 308 L104 276 L74 256 L108 228 L86 200 L120 180 L112 146 L146 136 L150 100 L186 104 L202 74 L232 92 Z"/>
+<!-- arcade, yeux -->
+<path fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" d="M168 200 L240 222 M344 200 L272 222"/>
+<path fill="#fff" d="M182 232 C196 222 220 224 232 238 C216 248 196 246 182 232 Z M330 232 C316 222 292 224 280 238 C296 248 316 246 330 232 Z"/>
+<circle cx="210" cy="236" r="7" fill="#000"/><circle cx="302" cy="236" r="7" fill="#000"/>
+<!-- nez épaté -->
+<path fill="#fff" d="M240 250 L272 250 L298 300 C284 316 228 316 214 300 Z"/>
+<path fill="#000" d="M232 298 C240 288 252 292 250 302 Z M280 298 C272 288 260 292 262 302 Z M252 262 L260 262 L268 286 L244 286 Z"/>
+<!-- gueule et crocs -->
+<path fill="#fff" d="M178 334 C220 354 292 354 334 334 C320 372 290 390 256 390 C222 390 192 372 178 334 Z"/>
+<path fill="#000" d="M196 340 L210 380 L222 346 Z M316 340 L302 380 L290 346 Z M236 386 L246 360 L256 388 Z M276 386 L266 360 L256 388 Z"/>
+</svg>

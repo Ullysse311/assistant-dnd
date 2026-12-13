@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Incube (Incubus, SRD 5.2.1) : fiélon aux ailes de chauve-souris, cornes recourbées, carrure large, queue -->
+<!-- ailes (gauche, puis en miroir) -->
+<path fill="#000" d="M228 210 C180 150 120 90 40 60 Q90 130 42 180 Q105 190 70 262 Q140 252 128 330 Q185 300 230 300 Z"/>
+<path fill="#000" transform="translate(512 0) scale(-1 1)" d="M228 210 C180 150 120 90 40 60 Q90 130 42 180 Q105 190 70 262 Q140 252 128 330 Q185 300 230 300 Z"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M200 220 L60 182 M205 240 L88 262 M212 262 L135 320 M312 220 L452 182 M307 240 L424 262 M300 262 L377 320"/>
+<!-- interstice autour du corps -->
+<path fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round" d="M232 160 L180 190 L222 300 L196 500 M280 160 L332 190 L290 300 L316 500"/>
+<!-- cornes -->
+<path fill="#000" d="M236 96 C218 80 212 58 222 30 C226 55 238 70 254 80 Z M276 96 C294 80 300 58 290 30 C286 55 274 70 258 80 Z"/>
+<!-- tête -->
+<path fill="#000" d="M256 72 C232 72 220 92 220 116 C220 140 232 160 256 164 C280 160 292 140 292 116 C292 92 280 72 256 72 Z"/>
+<!-- corps : épaules larges, taille fine, jambes -->
+<path fill="#000" d="M240 156 L272 156 L276 176 C300 180 322 188 330 200 L312 260 C300 280 290 296 288 312 L304 500 L264 500 L256 360 L248 500 L208 500 L224 312 C222 296 212 280 200 260 L182 200 C190 188 212 180 236 176 Z"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M226 214 C240 224 272 224 286 214 M256 232 L256 290"/>
+<!-- queue -->
+<path fill="none" stroke="#000" stroke-width="12" stroke-linecap="round" d="M300 420 C350 430 380 460 410 455 C430 452 440 440 440 425"/>
+<path fill="#000" d="M440 392 L462 432 L440 428 L420 436 Z"/>
+</svg>

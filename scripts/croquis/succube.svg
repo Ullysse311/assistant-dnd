@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Succube (Succubus, SRD 5.2.1) : fiélonne aux ailes de chauve-souris, cornes recourbées, longue robe, queue -->
+<!-- ailes (gauche, puis en miroir) -->
+<path fill="#000" d="M228 210 C180 150 120 90 40 60 Q90 130 42 180 Q105 190 70 262 Q140 252 128 330 Q185 300 230 300 Z"/>
+<path fill="#000" transform="translate(512 0) scale(-1 1)" d="M228 210 C180 150 120 90 40 60 Q90 130 42 180 Q105 190 70 262 Q140 252 128 330 Q185 300 230 300 Z"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M200 220 L60 182 M205 240 L88 262 M212 262 L135 320 M312 220 L452 182 M307 240 L424 262 M300 262 L377 320"/>
+<!-- interstice autour du corps -->
+<path fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round" d="M232 168 L208 200 L236 300 L190 500 M280 168 L304 200 L276 300 L322 500"/>
+<!-- cornes -->
+<path fill="#000" d="M236 96 C218 80 212 58 222 30 C226 55 238 70 254 80 Z M276 96 C294 80 300 58 290 30 C286 55 274 70 258 80 Z"/>
+<!-- tête et chevelure -->
+<path fill="#000" d="M256 72 C230 72 218 92 218 118 C218 150 210 175 196 190 C215 192 232 186 240 172 L272 172 C280 186 297 192 316 190 C302 175 294 150 294 118 C294 92 282 72 256 72 Z"/>
+<!-- corps et robe -->
+<path fill="#000" d="M240 160 L272 160 L274 178 C290 182 300 192 304 206 L292 250 C286 268 280 284 280 300 C300 370 318 440 330 505 L182 505 C194 440 212 370 232 300 C232 284 226 268 220 250 L208 206 C212 192 222 182 238 178 Z"/>
+<!-- queue -->
+<path fill="none" stroke="#000" stroke-width="12" stroke-linecap="round" d="M300 420 C350 430 380 460 410 455 C430 452 440 440 440 425"/>
+<path fill="#000" d="M440 392 L462 432 L440 428 L420 436 Z"/>
+</svg>

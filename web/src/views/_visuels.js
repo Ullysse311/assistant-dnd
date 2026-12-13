@@ -11,6 +11,8 @@ import { iconeOf, auteurOf, iconeSvg as svgIcone, visuelsParFiche, vignetteHtml 
 
 const LICENCE_ICONES_URL = 'https://creativecommons.org/licenses/by/3.0/';
 const SOURCE_ICONES = 'https://game-icons.net';
+/** Croquis original du Grimoire (« croquis/<nom> », shared/visuels.js estCroquis) : crédité au Grimoire, à part. */
+const estCroquis = (nom) => String(nom || '').startsWith('croquis/');
 
 const DAY = 24 * 3600 * 1000;
 /** Carte des icônes de la campagne (version de règles + contenu maison), ou null pendant le chargement. */
@@ -46,7 +48,9 @@ function legende(ctx, v, icone, auteur) {
     if (!v.showPlayers) parts.push(`<span class="pill warn">${th('visu.gmOnly')}</span>`);
     return parts.join(' · ');
   }
-  parts.push(`<span>${th('visu.iconBy', { author: auteur || 'game-icons.net' })}</span>`, '<span lang="en">CC BY 3.0</span>');
+  // 4.0.2 (visuels-fideles) : un croquis original du Grimoire n'est ni de game-icons.net ni sous CC BY 3.0
+  if (estCroquis(icone)) parts.push(`<span class="vis-croquis">${th('visu.sketch')}</span>`);
+  else parts.push(`<span>${th('visu.iconBy', { author: auteur || 'game-icons.net' })}</span>`, '<span lang="en">CC BY 3.0</span>');
   parts.push(`<a href="${esc(ctx.href({ cid: ctx.cid, view: 'regles' }))}?tab=credits" data-key="vis-credits-l">${th('visu.credits')}</a>`);
   return parts.join(' · ');
 }
@@ -133,12 +137,16 @@ export function creditsPage(ctx) {
     <p class="small"><a href="${esc(SOURCE_ICONES)}" target="_blank" rel="noopener noreferrer">game-icons.net</a> · <a href="${esc(LICENCE_ICONES_URL)}" target="_blank" rel="noopener noreferrer" lang="en">Creative Commons Attribution 3.0 (CC BY 3.0)</a></p>`;
   if (!q.data) return `<section class="card vis-credits" aria-labelledby="vis-cr-h" data-key="vis-credits">${head}${q.error ? `<p class="bad">${th('outils.loadError')}</p>` : ''}</section>`;
   const par = new Map();
-  for (const [nom, a] of Object.entries(q.data)) { if (!par.has(a)) par.set(a, []); par.get(a).push(nom); }
+  const croquis = [];
+  for (const [nom, a] of Object.entries(q.data)) { if (estCroquis(nom)) { croquis.push(nom); continue; } if (!par.has(a)) par.set(a, []); par.get(a).push(nom); }
   const ic = useIcones(ctx);
   const AUTEURS = ic?.authors || {};
   const auteurs = [...par.keys()].sort((a, b) => String(AUTEURS[a] || a).localeCompare(String(AUTEURS[b] || b)));
   return `<section class="card vis-credits" aria-labelledby="vis-cr-h" data-key="vis-credits">${head}
-    <p class="small muted">${th('visu.creditsCount', { n: Object.keys(q.data).length, a: auteurs.length })}</p>
+    <p class="small muted">${th('visu.creditsCount', { n: Object.keys(q.data).length - croquis.length, a: auteurs.length })}</p>
     ${auteurs.map((a) => `<section class="vis-cr-a" data-key="cr-${esc(a)}"><h3>${th('visu.iconsBy', { author: AUTEURS[a] || a })} <span class="small muted" lang="en">${(ic?.cc0 || []).includes(a) ? 'CC0' : 'CC BY 3.0'}</span></h3>
-      <ul class="vis-cr-list">${par.get(a).sort().map((n) => `<li title="${esc(n)}">${iconeSvg(ctx, n)}<span lang="en">${esc(n)}</span></li>`).join('')}</ul></section>`).join('')}</section>`;
+      <ul class="vis-cr-list">${par.get(a).sort().map((n) => `<li title="${esc(n)}">${iconeSvg(ctx, n)}<span lang="en">${esc(n)}</span></li>`).join('')}</ul></section>`).join('')}
+    ${croquis.length ? `<section class="vis-cr-a" data-key="cr-croquis"><h3>${th('visu.sketchesTitle')} <span class="small muted">${th('visu.sketchesCount', { n: croquis.length })}</span></h3>
+      <p class="small">${th('visu.sketchesIntro')}</p>
+      <ul class="vis-cr-list">${croquis.sort().map((n) => `<li title="${esc(n.slice(8))}">${iconeSvg(ctx, n)}<span>${esc(n.slice(8))}</span></li>`).join('')}</ul></section>` : ''}</section>`;
 }

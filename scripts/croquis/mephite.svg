@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Méphite (Dust, Ice, Magma, Steam Mephit, SRD 5.2.1) : petit esprit élémentaire ailé, trapu, entouré de particules -->
+<!-- ailes -->
+<path fill="#000" d="M200 270 C150 230 110 180 90 110 Q130 150 150 140 Q140 190 180 190 Q170 220 210 228 Z"/>
+<path fill="#000" transform="translate(512 0) scale(-1 1)" d="M200 270 C150 230 110 180 90 110 Q130 150 150 140 Q140 190 180 190 Q170 220 210 228 Z"/>
+<!-- corps trapu, bras, jambes -->
+<ellipse cx="256" cy="330" rx="78" ry="88" fill="#000"/>
+<path fill="none" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M196 300 L150 340 L160 380 M316 300 L362 340 L352 380 M226 400 L214 460 L190 470 M286 400 L298 460 L322 470"/>
+<path fill="#000" d="M146 376 L150 404 L164 382 L176 400 L170 374 Z M366 376 L362 404 L348 382 L336 400 L342 374 Z"/>
+<!-- tête aux oreilles pointues, crête de flammes ou de givre -->
+<path fill="#000" d="M256 140 C210 140 186 172 186 210 C186 248 214 272 256 272 C298 272 326 248 326 210 C326 172 302 140 256 140 Z"/>
+<path fill="#000" d="M196 196 L132 160 L190 230 Z M316 196 L380 160 L322 230 Z"/>
+<path fill="#000" d="M212 152 L206 100 L234 140 L246 74 L262 136 L284 88 L292 146 L318 116 L306 166 Z"/>
+<path fill="#fff" d="M214 204 L244 214 C238 226 222 226 214 204 Z M298 204 L268 214 C274 226 290 226 298 204 Z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M226 242 C244 254 268 254 286 242"/>
+<!-- particules -->
+<path fill="#000" d="M70 260 L82 248 L94 260 L82 272 Z M60 340 L70 330 L80 340 L70 350 Z M104 420 L116 408 L128 420 L116 432 Z M418 260 L430 248 L442 260 L430 272 Z M432 340 L442 330 L452 340 L442 350 Z M384 420 L396 408 L408 420 L396 432 Z M110 60 L120 50 L130 60 L120 70 Z M392 60 L402 50 L412 60 L402 70 Z"/>
+</svg>

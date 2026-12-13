@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Arme ardente (Flame Tongue, SRD 5.2.1) : épée dont la lame est léchée de flammes -->
+<!-- flammes qui montent de la lame -->
+<path fill="#000" d="M175 300 C140 270 135 220 160 180 C162 215 178 232 198 240 C180 200 188 150 225 115 C222 160 238 185 262 198 C255 150 275 110 315 85 C305 130 318 160 345 168 C345 130 365 100 400 82 L420 140 L210 345 Z"/>
+<!-- interstice autour de la lame -->
+<path fill="none" stroke="#fff" stroke-width="34" stroke-linejoin="round" d="M150 362 L440 72"/>
+<!-- lame -->
+<path fill="#000" d="M148 340 L410 78 L462 50 L434 102 L172 364 Z"/>
+<path fill="none" stroke="#fff" stroke-width="5" d="M178 334 L420 92"/>
+<!-- garde, poignée, pommeau -->
+<path fill="#000" d="M92 330 L112 310 L202 400 L182 420 Z"/>
+<path fill="#000" d="M140 370 L162 392 L92 462 L70 440 Z"/>
+<circle cx="66" cy="466" r="26" fill="#000"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Tieffelin (Tiefling, SRD 5.2.1) : visage de profil, grande corne recourbée, oreille pointue, longue chevelure -->
+<!-- chevelure -->
+<path fill="#000" d="M210 120 C150 140 120 200 118 270 C116 340 100 400 70 450 L110 440 L100 490 L140 452 L150 500 L176 446 L196 492 L206 420 Z"/>
+<!-- tête, cou, épaules -->
+<path fill="#000" d="M190 512 C200 460 220 430 240 400 L244 360 C220 340 204 300 200 250 C196 180 236 130 300 128
+ C330 128 344 140 346 160 L350 186 C352 200 360 214 372 230 C378 238 374 246 364 248 L354 250 L358 266 L352 274 L358 284 L352 292
+ C352 306 348 318 340 326 C330 334 310 338 296 342 L292 380 C320 400 360 430 390 512 Z"/>
+<!-- corne recourbée vers l'arrière, effilée -->
+<path fill="none" stroke="#fff" stroke-width="16" stroke-linejoin="round" d="M322 142 C332 80 292 38 230 34 C178 32 136 60 126 104 L150 82 C176 62 216 62 246 72 C276 84 292 110 288 142"/>
+<path fill="#000" d="M322 142 C332 80 292 38 230 34 C178 32 136 60 126 104 L150 82 C176 62 216 62 246 72 C276 84 292 110 288 142 Z"/>
+<path fill="none" stroke="#fff" stroke-width="5" d="M300 68 L280 84 M268 44 L256 68 M228 36 L226 62 M188 42 L196 64"/>
+<!-- oreille pointue -->
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" d="M240 224 L184 188 L222 262"/>
+<!-- œil, sourcil -->
+<path fill="#fff" d="M308 188 C318 178 334 178 342 188 C332 196 318 198 308 188 Z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M300 168 L344 172"/>
+</svg>

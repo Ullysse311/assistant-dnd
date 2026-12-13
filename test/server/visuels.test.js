@@ -33,8 +33,9 @@ test('chaque fiche de chaque version de règles a une icône livrée, avec son a
     }
   }
   assert.ok(n > 4000, `${n} fiches vérifiées`);
-  // seules les icônes utiles sont livrées, chacune avec un auteur connu
-  const files = fs.readdirSync(ICONES).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)).sort();
+  // seules les icônes utiles sont livrées, chacune avec un auteur connu (4.0.2 : croquis originaux dans web/icones/croquis/)
+  const files = [...fs.readdirSync(ICONES).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)),
+    ...fs.readdirSync(path.join(ICONES, 'croquis')).filter((f) => f.endsWith('.svg')).map((f) => `croquis/${f.slice(0, -4)}`)].sort();
   assert.deepEqual(files, iconesCitees());
   for (const ic of files) assert.ok(AUTEURS[credits[ic]], `auteur de ${ic}`);
   // teintables : aucune couleur, aucun fond, la forme dans #i
@@ -42,7 +43,8 @@ test('chaque fiche de chaque version de règles a une icône livrée, avec son a
 });
 
 test('correspondances précises, puis par type, catégorie, école ou dégâts', () => {
-  assert.equal(iconeDe('monstre', { n: 'Owlbear', ty: 'monstrosity' }), 'bear-head');
+  // 4.0.2 (visuels-fideles) : le hibours a son croquis original, plus la tête d'ours d'un autre animal
+  assert.equal(iconeDe('monstre', { n: 'Owlbear', ty: 'monstrosity' }), 'croquis/hibours');
   assert.equal(iconeDe('monstre', { n: 'Goblin Warrior', ty: 'fey' }), 'goblin-head');
   assert.equal(iconeDe('monstre', { n: 'Zzz Inconnu', ty: 'undead' }), 'skull-crossed-bones');
   assert.equal(iconeDe('monstre', { n: 'Zzz', ty: 'swarm of tiny beasts' }), 'bee');
@@ -101,7 +103,7 @@ test('carte des icônes de la campagne : version de règles et contenu maison', 
   const r = await P.julien.get(C('/visuels/icones'));
   assert.equal(r.status, 200);
   const { icons, by, map } = r.body;
-  assert.equal(icons[map.monstre.owlbear], 'bear-head');
+  assert.equal(icons[map.monstre.owlbear], 'croquis/hibours');
   assert.equal(icons[map.monstre['hb-spectre-des-brumes']], 'spectre');
   assert.ok(by.every((a) => a), 'auteur de chaque icône');
   assert.ok(Object.keys(map.sort).length > 300 && Object.keys(map.objet).length > 200);
@@ -234,4 +236,20 @@ test('connecteur Claude : srd_get donne l’adresse du visuel visible, sinon de 
     assert.equal(gw.structuredContent.visual.type, 'icon', textOf(gw));
     assert.doesNotMatch(textOf(gw), new RegExp(g.body.id));
   } finally { await m.close().catch(() => {}); await P.gm.patch(C(''), { settings: { srdStats: 'always' } }); }
+});
+
+// 4.0.2 (visuels-fideles) : une sous-classe maison prend l'icône de sa classe parente (écrite en français), et le MJ
+// peut toujours poser sa propre image sur une fiche maison.
+test('contenu maison : sous-classe de guerrier → icône martiale ; le MJ y pose son image, le joueur la voit', async () => {
+  const hb = await P.gm.post(C('/homebrew'), { kind: 'sousclasse', data: { n: 'Voie des épines', cls: 'Guerrier' }, published: true });
+  assert.ok(hb.status < 300, hb.text);
+  await P.gm.post(C('/homebrew'), { kind: 'monstre', data: { n: 'Kobold des cavernes', ty: 'dragon', sz: 'Small', cr: 1 }, published: true });
+  const { icons, map, by, authors } = (await P.julien.get(C('/visuels/icones'))).body;
+  assert.equal(icons[map.sousclasse['hb-voie-des-epines']], 'crossed-swords');
+  const k = map.monstre['hb-kobold-des-cavernes'];
+  assert.equal(icons[k], 'croquis/kobold');
+  assert.equal(authors[by[k]], 'Grimoire de la Guilde', 'croquis crédité au Grimoire');
+  const v = await P.gm.post(C('/visuels'), { kind: 'sousclasse', ref: 'hb-voie-des-epines', assetId: await upload(P.gm), alt: 'Blason', credit: 'Le MJ', license: 'own' });
+  assert.equal(v.status, 201, v.text);
+  assert.ok((await P.julien.get(C('/visuels'))).body.items.some((x) => x.ref === 'hb-voie-des-epines'));
 });

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Goule (Ghoul, SRD 5.2.1) : tête chauve et décharnée, oreilles pointues, yeux enfoncés, gueule de crocs, longue langue, griffes -->
+<!-- mains griffues -->
+<g>
+<path fill="none" stroke="#000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M70 500 L84 400 L54 330 M84 400 L80 316 M84 400 L108 324 M84 400 L132 350"/>
+<path fill="#000" d="M54 330 L36 284 L64 322 Z M80 316 L76 266 L90 314 Z M108 324 L118 276 L118 328 Z M132 350 L156 312 L140 356 Z"/>
+<circle cx="86" cy="420" r="26" fill="#000"/>
+</g>
+<g transform="translate(512 0) scale(-1 1)">
+<path fill="none" stroke="#000" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" d="M70 500 L84 400 L54 330 M84 400 L80 316 M84 400 L108 324 M84 400 L132 350"/>
+<path fill="#000" d="M54 330 L36 284 L64 322 Z M80 316 L76 266 L90 314 Z M108 324 L118 276 L118 328 Z M132 350 L156 312 L140 356 Z"/>
+<circle cx="86" cy="420" r="26" fill="#000"/>
+</g>
+<!-- oreilles pointues -->
+<path fill="#000" d="M170 190 L110 80 L196 160 Z M342 190 L402 80 L316 160 Z"/>
+<!-- crâne allongé et mâchoire -->
+<path fill="#000" d="M256 40 C196 40 160 90 160 160 C160 210 172 250 190 280 C196 330 220 370 256 380 C292 370 316 330 322 280 C340 250 352 210 352 160 C352 90 316 40 256 40 Z"/>
+<!-- orbites, yeux luisants, nez, joues creuses -->
+<path fill="#fff" d="M192 158 C206 140 234 142 244 168 C228 180 204 178 192 158 Z M320 158 C306 140 278 142 268 168 C284 180 308 178 320 158 Z"/>
+<circle cx="222" cy="162" r="6" fill="#000"/><circle cx="290" cy="162" r="6" fill="#000"/>
+<path fill="#fff" d="M248 190 L264 190 L256 214 Z"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M184 200 C192 230 200 246 212 258 M328 200 C320 230 312 246 300 258"/>
+<!-- gueule béante, crocs, langue -->
+<path fill="#fff" d="M210 266 C236 256 276 256 302 266 C300 310 284 344 256 352 C228 344 212 310 210 266 Z"/>
+<path fill="#000" d="M220 268 L230 296 L240 266 Z M246 264 L256 292 L266 264 Z M272 266 L282 296 L292 268 Z M222 320 L234 300 L240 328 Z M290 320 L278 300 L272 328 Z"/>
+<path fill="#000" d="M244 312 C240 360 246 410 262 450 C268 466 284 470 290 456 C276 420 270 370 270 312 Z"/>
+<path fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" d="M236 360 C240 400 250 440 266 470 C280 486 300 480 300 462"/>
+</svg>

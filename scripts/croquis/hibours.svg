@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Hibours (Owlbear, SRD 5.2.1) : tête de hibou au bec crochu, corps d'ours massif, pattes griffues levées -->
+<!-- corps -->
+<path fill="#000" d="M30 512 C30 420 85 350 170 328 L342 328 C427 350 482 420 482 512 Z"/>
+<!-- bras et pattes (gauche, puis le même en miroir) -->
+<g id="bras">
+<path fill="none" stroke="#000" stroke-width="78" stroke-linecap="round" d="M160 395 C115 345 92 290 82 228"/>
+<circle cx="80" cy="200" r="46" fill="#000"/>
+<path fill="#000" d="M44 186 C26 160 24 132 34 108 C42 136 54 152 70 164 Z M74 160 C66 128 70 100 84 78 C88 108 96 126 108 140 Z M106 170 C108 140 120 116 140 100 C136 128 136 148 142 164 Z"/>
+</g>
+<g transform="translate(512 0) scale(-1 1)">
+<path fill="none" stroke="#000" stroke-width="78" stroke-linecap="round" d="M160 395 C115 345 92 290 82 228"/>
+<circle cx="80" cy="200" r="46" fill="#000"/>
+<path fill="#000" d="M44 186 C26 160 24 132 34 108 C42 136 54 152 70 164 Z M74 160 C66 128 70 100 84 78 C88 108 96 126 108 140 Z M106 170 C108 140 120 116 140 100 C136 128 136 148 142 164 Z"/>
+</g>
+<!-- interstice entre bras et tête -->
+<path fill="none" stroke="#fff" stroke-width="10" d="M256 352 C185 352 140 300 135 225 C133 190 142 160 160 135 M256 352 C327 352 372 300 377 225 C379 190 370 160 352 135"/>
+<!-- tête -->
+<path fill="#000" d="M256 350 C180 350 140 295 140 222 C140 180 152 148 172 126 L150 58 L182 84 L176 40 L210 86 L226 104 C238 100 247 98 256 98 C265 98 274 100 286 104 L302 86 L336 40 L330 84 L362 58 L340 126 C360 148 372 180 372 222 C372 295 332 350 256 350 Z"/>
+<!-- disque facial -->
+<path fill="none" stroke="#fff" stroke-width="9" d="M256 150 C220 128 175 145 170 198 C166 245 205 275 240 290 L256 316 L272 290 C307 275 346 245 342 198 C337 145 292 128 256 150 Z"/>
+<!-- yeux -->
+<circle cx="212" cy="205" r="32" fill="#fff"/><circle cx="300" cy="205" r="32" fill="#fff"/>
+<circle cx="218" cy="208" r="15" fill="#000"/><circle cx="294" cy="208" r="15" fill="#000"/>
+<!-- bec crochu -->
+<path fill="#fff" d="M228 232 C242 220 270 220 284 232 L278 282 C272 302 262 314 250 322 C252 306 248 296 240 288 Z"/>
+<path fill="#000" d="M237 238 C248 230 264 230 275 238 L270 278 C266 292 260 300 254 306 C254 296 250 288 245 282 Z"/>
+<!-- fourrure du poitrail -->
+<path fill="none" stroke="#fff" stroke-width="9" d="M190 420 L215 445 L240 420 M272 420 L297 445 L322 420 M231 470 L256 495 L281 470"/>
+</svg>

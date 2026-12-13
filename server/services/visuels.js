@@ -21,7 +21,7 @@ import * as srd from './srd.js';
 import { HB_KINDS, isHiddenRef, onlyKinds } from './homebrew.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { srdStatsRule } from '../mcp/v2.js';
-import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS, AUTEURS_CC0, ICONES_GENRES, SOURCE_ICONES, LICENCE_ICONES } from '../../shared/visuels.js';
+import { iconeDe, GENRES_VISUELS, nettoyerCredit, visibleDuJoueur, AUTEURS, AUTEURS_CC0, ICONES_GENRES, SOURCE_ICONES, LICENCE_ICONES, LICENCE_CROQUIS, estCroquis } from '../../shared/visuels.js';
 
 const REF_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,119}$/;
 /** Propositions en attente au plus, par joueur et par campagne (contre l'envoi en masse). */
@@ -137,7 +137,10 @@ export function visuelMcp(ctx, actor, kind, ref) {
   const v = visualFor(ctx, actor, kind, ref);
   if (v) return { type: 'picture', url: `${base}${v.url}`, alt: v.alt, credit: v.credit, source: v.source, license: v.license };
   const ic = iconOf(ctx, actor, kind, ref);
-  return ic ? { type: 'icon', url: `${base}${ic.url}`, credit: ic.author, source: SOURCE_ICONES, license: LICENCE_ICONES } : null;
+  if (!ic) return null;
+  // 4.0.2 (visuels-fideles) : un croquis original du Grimoire n'a ni source externe ni licence CC BY
+  if (estCroquis(ic.icon)) return { type: 'icon', url: `${base}${ic.url}`, credit: ic.author, source: null, license: LICENCE_CROQUIS };
+  return { type: 'icon', url: `${base}${ic.url}`, credit: ic.author, source: SOURCE_ICONES, license: LICENCE_ICONES };
 }
 
 /** Historique des propositions : toutes pour le MJ, les siennes pour un joueur (les plus récentes d'abord, 200 au plus). */

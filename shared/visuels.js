@@ -21,12 +21,20 @@ export const AUTEURS = Object.freeze({
   darkzaitzev: 'DarkZaitzev', spencerdub: 'SpencerDub', generalace135: 'GeneralAce135', zajkonur: 'Zajkonur', catsu: 'Catsu',
   starseeker: 'Starseeker', 'pepijn-poolman': 'Pepijn Poolman', 'pierre-leducq': 'Pierre Leducq', 'caro-asercion': 'Caro Asercion',
   seregacthtuf: 'SeregaCthtuf', badges: 'Delapouite', 'various-artists': 'Various artists',
+  // 4.0.2 (visuels-fideles) : croquis originaux du Grimoire (web/icones/croquis/), crédités à part des auteurs de game-icons
+  grimoire: 'Grimoire de la Guilde',
 });
 /** Auteurs publiés sous CC0 d'après la licence du dépôt game-icons (les autres : CC BY 3.0). */
 export const AUTEURS_CC0 = Object.freeze(['viscious-speed', 'zeromancer']);
 export const LICENCE_ICONES = 'CC BY 3.0';
 export const LICENCE_ICONES_URL = 'https://creativecommons.org/licenses/by/3.0/';
 export const SOURCE_ICONES = 'https://game-icons.net';
+/** Croquis originaux du Grimoire (4.0.2, visuels-fideles) : « croquis/<nom> », fichier web/icones/croquis/<nom>.svg dessiné
+ *  d'après le SRD 5.2.1 (sources : scripts/croquis/, tracé par scripts/croquis.py), crédité au Grimoire, pas à game-icons. */
+export const AUTEUR_CROQUIS = 'grimoire';
+export const LICENCE_CROQUIS = 'croquis original du Grimoire';
+/** @param {string} nom */
+export const estCroquis = (nom) => String(nom || '').startsWith('croquis/');
 
 /** Genres de fiche de la référence (services/srd.js KINDS) qui peuvent porter un visuel de campagne. */
 export const GENRES_VISUELS = Object.freeze(['sort', 'monstre', 'objet', 'equipement', 'glossaire', 'action', 'etat', 'regle', 'outil', 'aptitude', 'sousclasse', 'don', 'espece', 'historique', 'maitrise', 'propriete', 'poison', 'classe']);
@@ -47,15 +55,15 @@ const MONSTRES = [
   [/weretiger|tigre-garou/, 'tiger-head'], [/wereboar|sanglier-garou/, 'boar'], [/werebear|ours-garou/, 'bear-head'],
   [/minotaur skeleton|minotaure squelette/, 'horned-skull'], [/warhorse skeleton|destrier squelette/, 'horse-head'],
   [/ogre zombie|ogre zombi/, 'shambling-zombie'], [/troll limb|abattis de troll/, 'troll'],
-  [/swarm of ravens|nuée de corbeaux/, 'crow-dive'], [/crawling claws?|sénestres?/, 'severed-hand'], [/swarm of insects|nuée d'insectes/, 'bee'],
-  [/dragon turtle|dragon-tortue/, 'turtle-shell'], [/owlbear|hibours|ours-hibou/, 'bear-head'],
+  [/swarm of ravens|nuée de corbeaux/, 'crow-dive'], [/crawling claws?|sénestres?/, 'severed-hand'], [/hell hound|molosses? infern/, 'croquis/molosse-infernal'], [/swarm of insects|nuée d'insectes/, 'bee'],
+  [/dragon turtle|dragon-tortue/, 'turtle-shell'], [/owlbear|hibours|ours-hibou/, 'croquis/hibours'],
   // dragons
   [/wyvern|vouivre/, 'wyvern'], [/dragon|wyrmling|\bdrake/, 'dragon-head'],
   // gobelinoïdes, kobolds, gnolls, petits peuples
-  [/kobold/, 'evil-minion'], [/hobgoblin|hobgobelin/, 'goblin-head'], [/bugbear|gobelours/, 'bully-minion'], [/\bgoblin|gobelin/, 'goblin-head'],
-  [/\borcs?\b/, 'orc-head'], [/gnoll/, 'hyena-head'], [/lizardfolk|homme-lézard|hommes-lézards/, 'lizardman'], [/\bgnomes?\b/, 'bad-gnome'],
+  [/kobold/, 'croquis/kobold'], [/hobgoblin|hobgobelin/, 'croquis/hobgobelin'], [/bugbear|gobelours/, 'croquis/gobelours'], [/\bgoblin|gobelin/, 'goblin-head'],
+  [/\borcs?\b/, 'orc-head'], [/gnoll/, 'croquis/gnoll'], [/lizardfolk|homme-lézard|hommes-lézards/, 'lizardman'], [/red-haired gnome|gnomes? roux/, 'croquis/gnome-roux'], [/\bgnomes?\b/, 'bad-gnome'],
   // géants
-  [/\btrolls?\b/, 'troll'], [/\boni\b/, 'oni'], [/ettin|merrow|\bogres?\b/, 'ogre'],
+  [/\btrolls?\b/, 'troll'], [/\boni\b/, 'oni'], [/\bogres?\b/, 'ogre'], [/ettin/, 'giant'],
   [/\bgiant\b(?! (ape|badger|bat|boar|centipede|constrictor|crab|crocodile|eagle|elk|fire|fly|frog|goat|hyena|lizard|octopus|owl|poisonous|rat|scorpion|sea|shark|spider|toad|venomous|vulture|wasp|weasel|wolf))|(^|\| )géant\b|colossus/, 'giant'],
   // insectes, arachnides
   [/drider|ettercap/, 'spider-face'], [/spider|araignée/, 'spider-alt'], [/scorpion/, 'scorpion'], [/centipede|mille-pattes/, 'centipede'],
@@ -63,7 +71,7 @@ const MONSTRES = [
   // serpents
   [/naga|couatl/, 'snake'], [/venomous|venimeu|cobra|viper|vipère/, 'cobra'], [/snake|serpent/, 'snake'],
   // canidés
-  [/dire wolf|loup sanguinaire/, 'direwolf'], [/\bwolf|\bloups?\b|worg/, 'wolf-head'], [/hyena|hyène/, 'hyena-head'],
+  [/wolf-like|semblable à un loup|bête-loup/, 'croquis/bete-loup'], [/dire wolf|loup sanguinaire/, 'direwolf'], [/\bwolf|\bloups?\b|worg/, 'wolf-head'], [/hyena|hyène/, 'hyena-head'],
   [/jackal|chacal|mastiff|molosse|\bdogs?\b|hound|\bchiens?\b/, 'hound'],
   // ours, sangliers, rats, félins, chauves-souris
   [/polar bear|ours polaire/, 'polar-bear'], [/\bbears?\b|\bours\b/, 'bear-head'], [/\bboars?\b|sanglier/, 'boar'], [/\brats?\b/, 'rat'],
@@ -91,10 +99,11 @@ const MONSTRES = [
   [/minotaur/, 'minotaur'], [/sahuagin/, 'fish-monster'], [/merfolk|thalasséen|mermaid|sirène|triton/, 'mermaid'], [/gorgon/, 'charging-bull'],
   [/cockatrice/, 'rooster'], [/basilisk|basilic/, 'horned-reptile'], [/doppelganger/, 'duality-mask'], [/mimic|mimique/, 'mimic-chest'],
   [/purple worm|ver pourpre|\bworms?\b/, 'worm-mouth'],
-  [/chimera|chimère|manticore|behir|béhir|lamia|lamie|bulette|remorhaz|rust monster|oxydeur|tarrasque|tarasque/, 'monster-grasp'],
+  [/stirge|strige/, 'croquis/strige'],
+  [/merrow|chimera|chimère|manticore|behir|béhir|lamia|lamie|bulette|remorhaz|rust monster|oxydeur|tarrasque|tarasque/, 'monster-grasp'],
   // morts-vivants
   [/vampire/, 'vampire-dracula'], [/\blich|liche/, 'crowned-skull'], [/skeleton|squelette/, 'skeleton'], [/zombie|zombi/, 'shambling-zombie'],
-  [/mummy|momie/, 'mummy-head'], [/ghoul|goule|ghast|blême/, 'raise-zombie'], [/wight|nécronte|nécrophage/, 'spectre'], [/ghost|fantôme/, 'ghost'],
+  [/mummy|momie/, 'mummy-head'], [/ghoul|goule|ghast|blême/, 'croquis/goule'], [/wight|nécronte|nécrophage/, 'croquis/necronte'], [/ghost|fantôme/, 'ghost'],
   [/wraith|âme-en-peine/, 'haunting'], [/shadow|\bombres?\b/, 'shadow-follower'], [/will-o|feu follet/, 'ball-glow'], [/specter|spectre|banshee/, 'spectre'],
   [/death knight|chevalier de la mort/, 'black-knight-helm'],
   // créatures artificielles
@@ -105,14 +114,14 @@ const MONSTRES = [
   [/jelly|pudding|\booze|\bcube|\bvase|gelée|pouding/, 'slime'], [/fung|shrieker|mycolid|criard|thallophyte|champignon/, 'mushroom-gills'],
   [/shambling mound|tertre errant/, 'shambling-mound'], [/treant|sylvanien|\btree\b|\barbres?\b|shrub|arbuste|blight/, 'tree-face'],
   // fées
-  [/\bhags?\b|guenaude/, 'witch-face'], [/dryad|dryade|sprite|pixie|satyr|satyre|fairy|\bfée|follet/, 'fairy'],
+  [/\bhags?\b|guenaude/, 'croquis/guenaude'], [/meenlock/, 'croquis/meenlock'], [/dryad|dryade|sprite|pixie|satyr|satyre|fairy|\bfée|follet/, 'fairy'],
   // élémentaires
-  [/djinn/, 'djinn'], [/efreeti|éfrit|ifrit/, 'ifrit'], [/salamander|salamandre/, 'salamander'], [/magmin|magmatique/, 'spark-spirit'],
-  [/mephit|méphite/, 'spark-spirit'], [/azer/, 'fire-silhouette'], [/invisible stalker|traqueur invisible/, 'invisible'],
+  [/djinn/, 'djinn'], [/efreeti|éfrit|ifrit/, 'ifrit'], [/salamander|salamandre/, 'salamander'], [/mephit|méphite/, 'croquis/mephite'],
+  [/magmin|magmatique/, 'spark-spirit'], [/azer/, 'fire-silhouette'], [/invisible stalker|traqueur invisible/, 'invisible'],
   [/air elemental|élémentaire de l'air/, 'tornado'], [/water elemental|élémentaire de l'eau/, 'water-splash'],
   [/earth elemental|élémentaire de la terre|xorn/, 'rock-golem'], [/fire elemental|élémentaire du feu/, 'fire-silhouette'],
   // fiélons
-  [/succub|incub/, 'imp-laugh'], [/\bimps?\b|diablotin/, 'imp'],
+  [/succub/, 'croquis/succube'], [/incub/, 'croquis/incube'], [/\bimps?\b|diablotin/, 'imp'],
   [/devil|diable|lemure|lémure|erinyes|érinye|pit fiend|diantrefosse|rakshasa/, 'devil-mask'],
   [/demon|démon|balor|vrock|hezrou|glabrezu|marilith|nalfeshn|quasit|dretch/, 'daemon-skull'],
   // célestes, aberrations
@@ -153,7 +162,7 @@ const OBJETS = [
   [/ammunition|munition|\barrows?\b|\bbolts?\b|flèche/, 'arrowhead'], [/energy bow/, 'lightning-bow'], [/\bbows?\b|oathbow|\barc\b/, 'bow-arrow'],
   [/greatclub|\bclub|massue|gourdin/, 'wood-club'], [/\baxe|hache/, 'battle-axe'], [/hammer|\bmaul|marteau|maillet/, 'warhammer'],
   [/dagger of venom/, 'dripping-knife'], [/dagger|dague/, 'stiletto'], [/trident/, 'harpoon-trident'], [/\bmace|morningstar|masse/, 'mace-head'],
-  [/javelin|spear|javeline|lance/, 'spears'], [/scimitar|cimeterre/, 'crossed-sabres'], [/sun blade/, 'energy-sword'], [/dancing sword/, 'spinning-sword'],
+  [/javelin|spear|javeline|lance/, 'spears'], [/scimitar|cimeterre/, 'crossed-sabres'], [/flame tongue|langue de feu|arme ardente|épée ardente/, 'croquis/arme-ardente'], [/sun blade/, 'energy-sword'], [/dancing sword/, 'spinning-sword'],
   [/holy avenger|vengeresse/, 'winged-sword'], [/luck blade/, 'relic-blade'], [/life stealing/, 'bloody-sword'], [/nine lives/, 'dripping-sword'],
   [/sword of wounding/, 'sword-wound'], [/vorpal/, 'sword-slice'], [/sword of sharpness/, 'pointy-sword'], [/\bdefender\b/, 'shining-sword'],
   [/sword|blade|brand|rapier|holy avenger|vorpal|nine lives|defender|slayer|tongue|épée|lame/, 'broadsword'], [/weapon|arme/, 'crossed-swords'],
@@ -257,8 +266,8 @@ const ECOLES = { abjuration: 'shield-reflect', conjuration: 'magic-swirl', divin
 
 /** Espèces d'après leur nom (anglais ou français). */
 const ESPECES = [[/dragonborn|drakéide/, 'dragon-head'], [/dwarf|\bnain/, 'dwarf-face'], [/half-elf|demi-elfe/, 'woman-elf-face'], [/\belf|elfe|eladrin/, 'woman-elf-face'],
-  [/gnome/, 'bad-gnome'], [/goliath|giant|géant/, 'giant'], [/halfling|halfelin/, 'hobbit-dwelling'], [/half-orc|demi-orc|\borcs?\b/, 'orc-head'],
-  [/tiefling|tieffelin/, 'horned-helm'], [/human|humain/, 'person'], [/aasimar/, 'angel-wings']];
+  [/gnome/, 'bad-gnome'], [/goliath|giant|géant/, 'giant'], [/halfling|halfelin/, 'croquis/halfelin'], [/half-orc|demi-orc|\borcs?\b/, 'orc-head'],
+  [/tiefling|tieffelin/, 'croquis/tieffelin'], [/human|humain/, 'person'], [/aasimar/, 'angel-wings']];
 /** Classes (et leurs aptitudes) d'après le nom de la classe : anglais, français ou identifiant. */
 const CLASSES = [[/barbarian|barbare|berserker/, 'barbarian'], [/\bbard|barde/, 'lyre'], [/cleric|clerc/, 'holy-symbol'], [/druid/, 'oak-leaf'],
   [/fighter|guerrier|champion|marshal|battle master|maître de guerre/, 'crossed-swords'], [/\bmonk|moine/, 'fist'], [/paladin/, 'templar-shield'],

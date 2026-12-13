@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Kobold (Kobold Warrior, SRD 5.2.1) : petit draconique trapu, museau, cornes en arrière, queue, lance au poing -->
+<!-- lance -->
+<path fill="none" stroke="#000" stroke-width="12" stroke-linecap="round" d="M150 120 L178 500"/>
+<path fill="#000" d="M146 18 L168 92 L152 128 L128 96 Z"/>
+<!-- queue -->
+<path fill="#000" d="M300 330 C350 350 400 390 430 440 C450 470 475 485 505 488 C470 500 430 492 400 462 C370 432 330 400 290 380 Z"/>
+<!-- jambes (côté éloigné puis proche) -->
+<path fill="none" stroke="#000" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" d="M300 350 L330 410 L300 460 L330 488"/>
+<path fill="none" stroke="#000" stroke-width="34" stroke-linecap="round" stroke-linejoin="round" d="M270 350 L230 410 L262 458 L218 488"/>
+<path fill="#000" d="M196 480 L230 474 L240 500 L190 502 Z M318 476 L350 480 L352 502 L312 500 Z"/>
+<!-- torse -->
+<path fill="#000" d="M210 210 C250 196 300 220 310 270 C318 310 310 350 290 370 C260 380 236 370 228 340 C220 300 200 250 210 210 Z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M236 260 C250 262 266 266 280 274 M236 290 C252 292 268 296 284 304 M240 320 C256 322 270 326 286 334"/>
+<!-- bras qui tient la lance -->
+<path fill="none" stroke="#000" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" d="M240 232 L212 288 L166 272"/>
+<circle cx="164" cy="272" r="20" fill="#000"/>
+<!-- tête : museau, cornes, collerette -->
+<path fill="#000" d="M196 120 C214 98 248 92 274 104 L330 60 L310 104 L360 96 L316 128 L320 150 C326 176 300 206 268 214 C240 218 224 212 212 204 C190 200 160 196 120 190 C104 186 102 170 114 164 C140 152 170 138 196 120 Z"/>
+<path fill="#fff" d="M226 136 C236 128 250 128 256 138 C246 146 234 146 226 136 Z"/>
+<circle cx="126" cy="170" r="5" fill="#fff"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M124 184 C150 182 176 186 204 196"/>
+</svg>

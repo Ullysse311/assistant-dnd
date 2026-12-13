@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Guenaude (Hag, SRD 5.2.1) : vieille femme encapuchonnée, de profil, nez crochu verruqueux, menton en galoche -->
+<!-- capuchon, profil et cape d'un seul tenant -->
+<path fill="#000" d="M60 512 C48 380 62 250 100 175 C135 110 195 72 262 70 C300 70 325 78 338 92
+ L348 122 L342 150 L352 166 L366 190 L374 205 C392 222 420 246 444 266 C452 274 450 284 440 286
+ L402 280 L392 288 L378 300 L372 306 L386 314 C394 322 404 336 418 352 C422 362 416 372 404 370
+ L366 364 L340 360 L332 380 C360 395 388 430 406 470 L420 512 Z"/>
+<!-- bord du capuchon, mèches, œil, bouche, verrue -->
+<path fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" d="M330 96 C296 150 292 260 326 372"/>
+<path fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" d="M306 140 C292 200 300 260 290 330 M286 160 C272 220 282 280 268 350"/>
+<path fill="#fff" d="M344 208 C352 198 364 196 372 204 C364 212 352 214 344 208 Z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M338 186 L370 190 M368 304 C380 302 390 298 396 292"/>
+<circle cx="416" cy="252" r="7" fill="#fff"/>
+</svg>

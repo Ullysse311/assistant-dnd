@@ -3,13 +3,15 @@
 // icônes citées par shared/visuels.js, prêtes à être teintées par le thème (fond noir retiré, aucune couleur : la forme
 // prend `currentColor` via <use href="/icones/<nom>.svg#i">), et écrit web/icones/credits.json (icône → dossier de
 // l'auteur). Outil de développement : le résultat est versionné, le serveur ne lit jamais le dépôt d'origine.
+// 4.0.2 (visuels-fideles) : les icônes « croquis/<nom> » sont des croquis originaux du Grimoire, déjà dans
+// web/icones/croquis/ (tracés par scripts/croquis.py) : rien à copier, seulement vérifiés et crédités au Grimoire.
 //   node scripts/icones.mjs [--source=/chemin/game-icons] [--verifier] [--lucide]
 // --verifier : ne copie rien, sort en erreur si une icône citée manque dans web/icones/ ou dans credits.json, ou si le
 // sprite Lucide n'est pas à jour ; --lucide : écrit seulement le sprite des icônes d'outil (web/icons/lucide.svg).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { iconesCitees, AUTEURS } from '../shared/visuels.js';
+import { iconesCitees, AUTEURS, AUTEUR_CROQUIS, estCroquis } from '../shared/visuels.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'web', 'icones');
@@ -63,7 +65,7 @@ if (principal && (process.argv.includes('--lucide') || verifier)) {
 const noms = iconesCitees();
 if (!principal) { /* importé (tests) : rien à faire */ } else if (verifier) {
   const credits = JSON.parse(fs.readFileSync(path.join(OUT, 'credits.json'), 'utf8'));
-  const manque = noms.filter((n) => !fs.existsSync(path.join(OUT, `${n}.svg`)) || !credits[n]);
+  const manque = noms.filter((n) => !fs.existsSync(path.join(OUT, `${n}.svg`)) || !credits[n] || (estCroquis(n) && credits[n] !== AUTEUR_CROQUIS));
   if (manque.length) { console.error(`icônes manquantes : ${manque.join(', ')}`); process.exit(1); }
   console.log(`${noms.length} icônes présentes`);
   process.exit(0);
@@ -77,6 +79,7 @@ function copierGameIcons() {
   const credits = {};
   const manque = [];
   for (const n of noms) {
+    if (estCroquis(n)) { if (fs.existsSync(path.join(OUT, `${n}.svg`))) credits[n] = AUTEUR_CROQUIS; else manque.push(n); continue; }
     const a = auteurs.find((x) => fs.existsSync(path.join(SOURCE, x, `${n}.svg`)));
     if (!a) { manque.push(n); continue; }
     fs.writeFileSync(path.join(OUT, `${n}.svg`), teintable(fs.readFileSync(path.join(SOURCE, a, `${n}.svg`), 'utf8')));
@@ -86,5 +89,5 @@ function copierGameIcons() {
   for (const f of fs.readdirSync(OUT)) if (f.endsWith('.svg') && !credits[f.slice(0, -4)]) fs.unlinkSync(path.join(OUT, f));
   fs.writeFileSync(path.join(OUT, 'credits.json'), `${JSON.stringify(Object.fromEntries(Object.entries(credits).sort()), null, 0)}\n`);
   if (manque.length) { console.error(`introuvables dans ${SOURCE} : ${manque.join(', ')}`); process.exit(1); }
-  console.log(`${noms.length} icônes copiées dans web/icones/`);
+  console.log(`${noms.length} icônes dans web/icones/ (dont ${noms.filter(estCroquis).length} croquis originaux)`);
 }

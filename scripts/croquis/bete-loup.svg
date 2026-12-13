@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Créature à l'allure de loup (wiki de la table) : bête efflanquée en marche, poil hérissé, tête basse, gueule ouverte -->
+<!-- pattes du côté éloigné -->
+<path fill="none" stroke="#000" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" d="M248 312 L252 400 L238 472 L218 482 M362 312 L356 400 L372 470 L350 482"/>
+<!-- corps -->
+<path fill="#000" d="M30 300 L60 282 L110 262 L140 245 L150 238 L165 186 L185 240 L200 232
+ L215 215 L225 188 L240 212 L252 178 L268 206 L284 174 L298 202 L316 178 L328 204 L348 186 L358 210
+ L390 215 L420 225 L440 222 C470 230 495 255 505 285 L482 274 L470 292 L455 266 L432 258
+ L452 320 L472 378 L462 388 L446 462 L452 494 L398 494 L410 478 L428 470 L432 400 L420 360 L392 322
+ L340 314 L280 318 L222 312 L206 330 L196 400 L172 470 L180 482 L180 494 L118 494 L130 478 L150 470 L168 396 L166 336
+ L150 320 L120 318 L90 322 L55 320 L42 314 L104 302 L36 307 Z"/>
+<!-- crocs -->
+<path fill="#000" d="M60 306 L66 318 L72 305 Z M84 304 L89 314 L94 303 Z"/>
+<!-- œil, épaule et cuisse -->
+<path fill="#fff" d="M118 262 L146 254 L134 268 Z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" d="M222 300 C236 280 238 255 226 236 M384 300 C400 275 402 250 390 230"/>
+<!-- griffes -->
+<path fill="#000" d="M398 494 L384 502 L404 502 Z M118 494 L104 502 L124 502 Z"/>
+</svg>
