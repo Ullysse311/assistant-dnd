@@ -435,6 +435,29 @@ export const cas = [
     ],
   },
   {
+    id: 'campagnes.accueil',
+    titre: { fr: 'Accueil des campagnes : chaque campagne illustrée, ce qui donne envie d’entrer, rejoindre avec un lien (4.0.2)' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir l’écran des campagnes (menu … → Changer de campagne)',
+      'Lire sur chaque carte : couverture (image, carte de région ou sceau), son personnage, la table, la session en direct ou la prochaine, la dernière activité',
+      'Sans campagne : coller un lien d’invitation pour rejoindre une table avec ce compte',
+    ],
+    attendu: 'Seulement ses campagnes, non archivées, sans l’essai ; rien qu’il ne verrait dans la campagne (contenu publié à la table, '
+      + 'fiches selon leur partage, notes privées jamais) ; en direct d’abord, puis la prochaine session, puis l’activité',
+    elements: [
+      'route:GET /me/hall',
+      'ecran:campaigns',
+      'aide:accueil',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/hall.test.js',
+      'unit:test/shared/hall.test.js',
+      'e2e:test_accueil_campagnes.py',
+    ],
+  },
+  {
     id: 'campagnes.fichiers',
     titre: { fr: 'Fichiers envoyés (images, PDF) de la campagne' },
     acteur: 'joueur',

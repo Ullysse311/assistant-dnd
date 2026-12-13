@@ -71,7 +71,7 @@ Accents (couleur des actions) : Glace, Lac d'altitude, Alpage, Gentiane, Lichen,
 
 **Gestes signature.** Critique : la balise du résultat s'allume (anneau de la marque, chiffre rouge). Échec : un petit éboulis tombe sous le chiffre. Horloges : segments remplis de la couleur de la marque, filet épaissi quand l'horloge est pleine. Initiative : le combattant actif porte des bandes de balisage. Créature découverte : la fiche est balisée d'un trait de la marque qui se resserre sur elle, puis s'efface. Tous coupés avec les animations réduites.
 
-**Cartes générées.** À l'accueil des campagnes, chaque campagne a une grande carte illustrée par des courbes de niveau dans sa propre teinte (la place de la carte dans la liste) ; l'emblème est posé dans un carré de symbole.
+**Cartes des campagnes** (4.0.2, accueil-campagnes ; `styles/hall.css`). À l'accueil des campagnes, chaque campagne a une grande carte dont la couverture n'est jamais un aplat vide : l'image publiée retenue par sa couverture, sinon sa carte de région (ou du monde) dessinée comme la carte héroïque de Ce soir, sinon son **sceau** posé sur des courbes de niveau. Le sceau (initiales en serif, ou armoiries de la guilde, cerclées du nom de la campagne et de la guilde) est à l'encre de l'apparence, dans la teinte propre de la campagne (`--hl-teinte` : une couleur de joueur tirée de son identifiant) ; un petit sceau est posé à cheval sur le bord de la couverture. Les faits (rôle, guilde, membres) sont des pastilles séparées ; « En direct » est un point fixe, sans clignotement ; le nom de la campagne est en serif.
 
 ## 3 bis. Mécanismes communs (4.0, apparences-a)
 
@@ -144,7 +144,7 @@ Accents : Laiton, Cuivre, Étain, Vert-de-gris, Verre de bouteille, Prunelle (de
 
 **Gestes signature** (mouvement « chope posée » : on pose, léger rebond). Critique : éclat de laiton (anneau et lueur). Échec critique : coup d'éponge (le chiffre s'estompe de côté puis revient, une traînée reste). Horloge : le dernier palier rempli vacille deux fois comme une flamme. Tour d'initiative : la ligne active soulignée d'un trait de craie qui se trace. Créature découverte : la fiche s'écrit à la craie (elle sort d'un voile de poussière). État vide : une chope.
 
-**Couverture** (`--couverture-dessin`) : l'enseigne pendue à sa potence, au trait.
+**Couverture** (`--couverture-dessin`) : l'enseigne pendue à sa potence, au trait (jeton gardé, plus lu depuis la 4.0.2 : l'accueil des campagnes montre le sceau de chaque campagne).
 
 ## 3 sexies. Carnet de rôdeur (forêt)
 
@@ -171,7 +171,7 @@ Accents : Mousse, Rivière, Lichen, Myrtille, Écorce, Bruyère.
 
 **Gestes signature** (mouvement « se pose » : la carte se pose, à peine de travers). Critique : une tache de couleur fleurit derrière le chiffre. Échec critique : l'encre bave autour du chiffre. Horloge : le dernier palier se déroule comme une crosse de fougère. Créature découverte : sa fiche (statistiques visibles : `.card.ou-entry` des Règles, `.wk-srd-stats` du bestiaire) porte un bout de ruban ; cachée (cadenas), pas de ruban. Au moment où le MJ la révèle (geste du contrat), la fiche se pose de travers puis se redresse, et le ruban vient l'épingler. État vide : une fougère.
 
-**Couverture** (`--couverture-dessin`) : trois frondes de fougère à l'encre.
+**Couverture** (`--couverture-dessin`) : trois frondes de fougère à l'encre (jeton gardé, plus lu depuis la 4.0.2 : l'accueil des campagnes montre le sceau de chaque campagne).
 
 ## 4. Composants
 
@@ -189,7 +189,7 @@ Accents : Mousse, Rivière, Lichen, Myrtille, Écorce, Bruyère.
 
 - **Téléphone** : un en-tête de 48 px qui se replie au défilement ; le personnage (PV, CA, inspiration) fondu dans l'en-tête des écrans de jeu ; un sondage ouvert devient une pastille de l'en-tête qui ouvre une feuille ; rangées d'onglets avec un fondu au bord qui dit qu'on peut faire défiler.
 - **Ordinateur** : une seule barre de contexte (le personnage à droite de l'en-tête) ; largeur utile de 1240 px, 1560 px à partir de 1600 px d'écran ; une colonne vide ne reste jamais (Mes sorts sans sorts passe en une colonne).
-- **Accueil des campagnes** : le titre à gauche, de grandes cartes illustrées.
+- **Accueil des campagnes** (4.0.2) : le titre à gauche (salut selon l'heure en serif, une ligne du jour juste) avec, à droite, la table de jeu vue de dessus au trait (petite au téléphone, jamais elle ne pousse les campagnes sous la ligne de flottaison) ; de grandes cartes illustrées (une seule campagne : en grand, couverture à gauche au PC) ; dessous, « Une autre table » (créer, rejoindre) à côté de l'essai, en boutons contour ; réglages et déconnexion en pied de page, discrets. Sans campagne : deux phrases et deux chemins.
 - **Retirés en 4.0** : le décor derrière les titres (tableaux), le papier réglé, les doubles filets (sauf comme dessin d'une apparence : cadre gravé de Taille-douce, folio de Codex), le sceau sur les titres, le menu des réglages en boutons-pilules (une simple liste).
 
 ## 6. Ce qu'on s'interdit
