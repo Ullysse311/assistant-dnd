@@ -31,50 +31,138 @@ export const SOURCE_ICONES = 'https://game-icons.net';
 /** Genres de fiche de la référence (services/srd.js KINDS) qui peuvent porter un visuel de campagne. */
 export const GENRES_VISUELS = Object.freeze(['sort', 'monstre', 'objet', 'equipement', 'glossaire', 'action', 'etat', 'regle', 'outil', 'aptitude', 'sousclasse', 'don', 'espece', 'historique', 'maitrise', 'propriete', 'poison', 'classe']);
 
-// ------------------------------------------------------------ correspondances (nom anglais → icône), dans l'ordre
+// ------------------------------------------------------------ correspondances (nom → icône), dans l'ordre
+// 4.0.2 (chantier visuels-fideles) : chaque correspondance a été revue fiche par fiche d'après la description du SRD
+// (suivi : grimoire/v4/suivi/visuels-fideles-audit.md). Règles : une créature nommée ne reçoit jamais l'icône d'une autre
+// créature nommée (test : paires interdites et icônes propres) ; quand aucune icône de game-icons.net ne la représente,
+// un croquis original du Grimoire (web/icones/croquis/<nom>.svg, sources dans scripts/croquis/) ; à défaut, l'icône de
+// sa famille. Les expressions lisent le nom anglais puis le nom français (« Owlbear | Hibours ») : le contenu maison
+// écrit en français trouve aussi son icône. Mots entiers (\b) : « Devouring » n'est pas un anneau, « Blight » pas une lumière.
 /** @typedef {[RegExp, string]} Regle */
 /** @type {Regle[]} Monstres d'après leur nom (le premier qui correspond). */
 const MONSTRES = [
-  [/owlbear/, 'bear-head'], [/dragon turtle/, 'turtle-shell'], [/pseudodragon|wyrmling|half-(red )?dragon|dragon|drake|wyvern|wyrdling/, 'dragon-head'],
-  [/goblin/, 'goblin-head'], [/hobgoblin/, 'goblin-head'], [/bugbear/, 'goblin-head'], [/orc\b|orc warlord/, 'orc-head'], [/kobold/, 'lizardman'],
-  [/lizardfolk|lizard/, 'lizardman'], [/troll/, 'troll'], [/ogre|oni|ettin/, 'ogre'], [/giant(?! (ape|badger|bat|boar|centipede|constrictor|crab|crocodile|eagle|elk|fire|fly|frog|goat|hyena|lizard|octopus|owl|poisonous|rat|scorpion|sea|shark|spider|toad|venomous|vulture|wasp|weasel|wolf))|cyclops|colossus/, 'giant'],
-  [/spider|ettercap|drider/, 'spider-face'], [/scorpion/, 'scorpion'], [/centipede/, 'centipede'], [/beetle/, 'beetle-shell'], [/wasp|bee\b|insect|fly\b|stirge/, 'bee'],
-  [/snake|naga|couatl/, 'snake'], [/wolf|worg/, 'wolf-head'], [/bear\b|bear,|werebear/, 'bear-head'], [/boar|wereboar/, 'boar'], [/rat\b|rat,|rats\b|wererat/, 'rat'],
-  [/tiger|lion|panther|cat\b|saber/, 'lion'], [/bat\b|bat,|bats\b/, 'bat'], [/owl/, 'owl'], [/eagle|hawk|vulture|raven|crow|roc\b|axe beak/, 'eagle-head'],
-  [/griff|hippogriff|pegasus/, 'griffin-symbol'], [/unicorn/, 'unicorn'], [/horse|pony|warhorse|nightmare|mule|donkey|camel|hippocampus/, 'horse-head'],
-  [/shark|quipper|piranha|hagfish/, 'shark-jaws'], [/octopus|kraken|squid/, 'octopus'], [/crab/, 'crab'], [/frog|toad/, 'frog'], [/crocodile/, 'horned-reptile'],
-  [/elephant|mammoth/, 'elephant-head'], [/tyrannosaurus|allosaurus|velociraptor|dinosaur/, 't-rex-skull'], [/triceratops|ankylosaurus/, 'triceratops-head'],
-  [/deer|elk|goat/, 'deer-head'], [/hyena|jackal|mastiff|hound|dog\b|death dog/, 'hound'], [/ape|baboon/, 'monkey'], [/badger|weasel/, 'badger'],
-  [/whale|orca|plesiosaurus|archelon|sea horse|seahorse/, 'whale-tail'], [/hydra/, 'hydra'], [/chimera|manticore|gorgon|cockatrice|basilisk/, 'horned-reptile'],
-  [/sphinx/, 'egyptian-sphinx'], [/harpy/, 'harpy'], [/medusa/, 'medusa-head'], [/centaur/, 'centaur'], [/minotaur/, 'minotaur'], [/merfolk|merrow|sahuagin/, 'mermaid'],
-  [/vampire/, 'vampire-dracula'], [/lich/, 'crowned-skull'], [/skeleton/, 'skeleton'], [/zombie/, 'shambling-zombie'], [/mummy/, 'mummy-head'],
-  [/ghost|specter|spectre|wraith|shadow|banshee|wight|will-o/, 'spectre'], [/ghoul|ghast/, 'raise-zombie'], [/death knight/, 'black-knight-helm'],
-  [/golem|animated armor|shield guardian|homunculus|robot|mechanist/, 'robot-golem'], [/gargoyle/, 'gargoyle'], [/mimic/, 'mimic-chest'],
-  [/jelly|pudding|ooze|cube/, 'slime'], [/fung|shrieker|mycolid|bloom|blossom/, 'mushroom-gills'], [/treant|tree|shrub|wood herald|shambling mound/, 'tree-face'],
-  [/dryad|sprite|pixie|satyr|fairy/, 'fairy'], [/hag/, 'witch-face'], [/djinni|efreeti|genie/, 'djinn'], [/mephit|magmin|salamander|azer/, 'fire-silhouette'],
-  [/air elemental|invisible stalker/, 'tornado'], [/water elemental/, 'water-splash'], [/earth elemental|xorn/, 'rock-golem'], [/fire elemental/, 'flame'],
-  [/devil|imp\b|lemure|erinyes|pit fiend/, 'devil-mask'], [/demon|balor|vrock|hezrou|glabrezu|marilith|nalfeshnee|dretch|quasit|succubus|incubus|rakshasa/, 'imp-laugh'],
-  [/deva|planetar|solar|angel/, 'angel-wings'], [/aboleth|chuul|otyugh|gibbering|cloaker|roper|grick|darkmantle|tentacle/, 'tentacle-strike'],
-  [/purple worm|bulette|remorhaz|ankheg|rust monster|tarrasque|worm/, 'worm-mouth'], [/mage|archmage|wizard|apprentice|alchemist/, 'wizard-face'],
-  [/priest|acolyte|cult|druid|archdruid/, 'cowled'], [/assassin|spy|thug|bandit|pirate|scout/, 'hood'], [/knight|guard|veteran|warrior|gladiator|berserker|soldier|infantry|captain|champion|tough/, 'visored-helm'],
-  [/noble|bard|virtuoso/, 'crown'], [/commoner/, 'person'], [/drow|elf|gnome|duergar/, 'elf-ear'], [/doppelganger/, 'duality-mask'],
+  // formes et variantes qui portent le nom d'une autre créature : d'abord
+  [/vampire, bat form|forme de chauve-souris/, 'bat'], [/vampire, mist form|forme de brume/, 'fog'],
+  [/werewolf, wolf form|forme de loup/, 'wolf-head'], [/werewolf|loup-garou/, 'werewolf'], [/wererat|rat-garou/, 'rat'],
+  [/weretiger|tigre-garou/, 'tiger-head'], [/wereboar|sanglier-garou/, 'boar'], [/werebear|ours-garou/, 'bear-head'],
+  [/minotaur skeleton|minotaure squelette/, 'horned-skull'], [/warhorse skeleton|destrier squelette/, 'horse-head'],
+  [/ogre zombie|ogre zombi/, 'shambling-zombie'], [/troll limb|abattis de troll/, 'troll'],
+  [/swarm of ravens|nuée de corbeaux/, 'crow-dive'], [/crawling claws?|sénestres?/, 'severed-hand'], [/swarm of insects|nuée d'insectes/, 'bee'],
+  [/dragon turtle|dragon-tortue/, 'turtle-shell'], [/owlbear|hibours|ours-hibou/, 'bear-head'],
+  // dragons
+  [/wyvern|vouivre/, 'wyvern'], [/dragon|wyrmling|\bdrake/, 'dragon-head'],
+  // gobelinoïdes, kobolds, gnolls, petits peuples
+  [/kobold/, 'evil-minion'], [/hobgoblin|hobgobelin/, 'goblin-head'], [/bugbear|gobelours/, 'bully-minion'], [/\bgoblin|gobelin/, 'goblin-head'],
+  [/\borcs?\b/, 'orc-head'], [/gnoll/, 'hyena-head'], [/lizardfolk|homme-lézard|hommes-lézards/, 'lizardman'], [/\bgnomes?\b/, 'bad-gnome'],
+  // géants
+  [/\btrolls?\b/, 'troll'], [/\boni\b/, 'oni'], [/ettin|merrow|\bogres?\b/, 'ogre'],
+  [/\bgiant\b(?! (ape|badger|bat|boar|centipede|constrictor|crab|crocodile|eagle|elk|fire|fly|frog|goat|hyena|lizard|octopus|owl|poisonous|rat|scorpion|sea|shark|spider|toad|venomous|vulture|wasp|weasel|wolf))|(^|\| )géant\b|colossus/, 'giant'],
+  // insectes, arachnides
+  [/drider|ettercap/, 'spider-face'], [/spider|araignée/, 'spider-alt'], [/scorpion/, 'scorpion'], [/centipede|mille-pattes/, 'centipede'],
+  [/beetle|scarabée/, 'beetle-shell'], [/ankheg/, 'insect-jaws'], [/\bfly\b|mouche/, 'fly'], [/wasp|guêpe/, 'wasp-sting'], [/\bbees?\b|abeille|insect/, 'bee'],
+  // serpents
+  [/naga|couatl/, 'snake'], [/venomous|venimeu|cobra|viper|vipère/, 'cobra'], [/snake|serpent/, 'snake'],
+  // canidés
+  [/dire wolf|loup sanguinaire/, 'direwolf'], [/\bwolf|\bloups?\b|worg/, 'wolf-head'], [/hyena|hyène/, 'hyena-head'],
+  [/jackal|chacal|mastiff|molosse|\bdogs?\b|hound|\bchiens?\b/, 'hound'],
+  // ours, sangliers, rats, félins, chauves-souris
+  [/polar bear|ours polaire/, 'polar-bear'], [/\bbears?\b|\bours\b/, 'bear-head'], [/\bboars?\b|sanglier/, 'boar'], [/\brats?\b/, 'rat'],
+  [/saber-tooth|dents de sabre/, 'saber-toothed-cat-head'], [/tiger|tigre/, 'tiger-head'], [/panther|panthère|leopard|léopard/, 'feline'],
+  [/\blions?\b/, 'lion'], [/\bcats?\b|\bchats?\b/, 'cat'], [/\bbats?\b|chauves?-souris/, 'bat'],
+  // oiseaux, montures volantes
+  [/\bowls?\b|chouette|hibou/, 'owl'], [/raven|corbeau|\bcrows?\b|corneille/, 'raven'], [/vulture|vautour/, 'vulture'], [/hawk|faucon/, 'falcon-moon'],
+  [/eagle|aigle|\broc\b|rukh/, 'eagle-head'], [/axe beak|autrache/, 'ostrich'], [/griff/, 'griffin-symbol'], [/pegasus|pégase/, 'pegasus'],
+  [/unicorn|licorne/, 'unicorn'],
+  // équidés et animaux de bât
+  [/seahorse|hippocampe/, 'seahorse'], [/\bmules?\b|donkey|\bânes?\b/, 'donkey'], [/camel|chameau|dromadaire/, 'camel'],
+  [/horse|\bpony|nightmare|horriflamme|\bcheval\b|chevaux|poney|destrier/, 'horse-head'],
+  // vie aquatique
+  [/piranha|quipper/, 'piranha'], [/shark|requin/, 'shark-jaws'], [/kraken|squid|calmar/, 'giant-squid'], [/octopus|pieuvre/, 'octopus'],
+  [/\bcrabs?\b|crabe/, 'crab'], [/toad|crapaud/, 'toad-teeth'], [/frog|grenouille/, 'frog'], [/crocodile|alligator/, 'croc-jaws'],
+  [/killer whale|épaulard|orca/, 'dolphin'], [/archelon|archélon|sea turtle|tortue/, 'sea-turtle'], [/plesiosaur|plésiosaure/, 'plesiosaurus'], [/whale|baleine/, 'whale-tail'],
+  // grands animaux, dinosaures
+  [/mammoth|mammouth/, 'mammoth'], [/elephant|éléphant/, 'elephant'], [/rhinoceros|rhinocéros/, 'rhinoceros-horn'], [/tyrannosaur/, 'dinosaur-rex'],
+  [/allosaur|velociraptor|vélociraptor/, 'velociraptor'], [/triceratops|tricératops/, 'triceratops-head'], [/pteranodon|ptéranodon|pterodactyl/, 'pterodactylus'],
+  [/ankylosaur|dinosaur|dinosaure/, 'dinosaur-bones'],
+  [/\bdeer\b|petit cervidé|biche/, 'deer'], [/\belk\b|cervidé|\bstag\b|\bcerfs?\b/, 'stag-head'], [/\bgoats?\b|chèvre|\bbouc/, 'goat'],
+  [/gorilla|\bapes?\b|singe/, 'gorilla'], [/baboon|babouin/, 'mandrill-head'], [/badger|blaireau|weasel|belette/, 'badger'], [/lizard|lézard/, 'gecko'],
+  // monstruosités
+  [/hydra|hydre/, 'hydra'], [/sphinx/, 'egyptian-sphinx'], [/harpy|harpie/, 'harpy'], [/medusa|méduse/, 'medusa-head'], [/centaur/, 'centaur'],
+  [/minotaur/, 'minotaur'], [/sahuagin/, 'fish-monster'], [/merfolk|thalasséen|mermaid|sirène|triton/, 'mermaid'], [/gorgon/, 'charging-bull'],
+  [/cockatrice/, 'rooster'], [/basilisk|basilic/, 'horned-reptile'], [/doppelganger/, 'duality-mask'], [/mimic|mimique/, 'mimic-chest'],
+  [/purple worm|ver pourpre|\bworms?\b/, 'worm-mouth'],
+  [/chimera|chimère|manticore|behir|béhir|lamia|lamie|bulette|remorhaz|rust monster|oxydeur|tarrasque|tarasque/, 'monster-grasp'],
+  // morts-vivants
+  [/vampire/, 'vampire-dracula'], [/\blich|liche/, 'crowned-skull'], [/skeleton|squelette/, 'skeleton'], [/zombie|zombi/, 'shambling-zombie'],
+  [/mummy|momie/, 'mummy-head'], [/ghoul|goule|ghast|blême/, 'raise-zombie'], [/wight|nécronte|nécrophage/, 'spectre'], [/ghost|fantôme/, 'ghost'],
+  [/wraith|âme-en-peine/, 'haunting'], [/shadow|\bombres?\b/, 'shadow-follower'], [/will-o|feu follet/, 'ball-glow'], [/specter|spectre|banshee/, 'spectre'],
+  [/death knight|chevalier de la mort/, 'black-knight-helm'],
+  // créatures artificielles
+  [/flesh golem|golem de chair/, 'frankenstein-creature'], [/iron golem|golem de fer/, 'metal-golem-head'], [/golem/, 'golem-head'],
+  [/animated armor|armure animée/, 'spiked-armor'], [/flying sword|épée volante/, 'flying-dagger'], [/rug of smothering|tapis étrangleur/, 'rolled-cloth'],
+  [/shield guardian|garde animé|homunculus|homoncule|robot|mechanist/, 'robot-golem'], [/gargoyle|gargouille/, 'gargoyle'],
+  // vases et plantes
+  [/jelly|pudding|\booze|\bcube|\bvase|gelée|pouding/, 'slime'], [/fung|shrieker|mycolid|criard|thallophyte|champignon/, 'mushroom-gills'],
+  [/shambling mound|tertre errant/, 'shambling-mound'], [/treant|sylvanien|\btree\b|\barbres?\b|shrub|arbuste|blight/, 'tree-face'],
+  // fées
+  [/\bhags?\b|guenaude/, 'witch-face'], [/dryad|dryade|sprite|pixie|satyr|satyre|fairy|\bfée|follet/, 'fairy'],
+  // élémentaires
+  [/djinn/, 'djinn'], [/efreeti|éfrit|ifrit/, 'ifrit'], [/salamander|salamandre/, 'salamander'], [/magmin|magmatique/, 'spark-spirit'],
+  [/mephit|méphite/, 'spark-spirit'], [/azer/, 'fire-silhouette'], [/invisible stalker|traqueur invisible/, 'invisible'],
+  [/air elemental|élémentaire de l'air/, 'tornado'], [/water elemental|élémentaire de l'eau/, 'water-splash'],
+  [/earth elemental|élémentaire de la terre|xorn/, 'rock-golem'], [/fire elemental|élémentaire du feu/, 'fire-silhouette'],
+  // fiélons
+  [/succub|incub/, 'imp-laugh'], [/\bimps?\b|diablotin/, 'imp'],
+  [/devil|diable|lemure|lémure|erinyes|érinye|pit fiend|diantrefosse|rakshasa/, 'devil-mask'],
+  [/demon|démon|balor|vrock|hezrou|glabrezu|marilith|nalfeshn|quasit|dretch/, 'daemon-skull'],
+  // célestes, aberrations
+  [/\bdeva|déva|planetar|planétar|\bsolar\b|angel|\bange\b/, 'angel-wings'],
+  [/chuul|chtuul/, 'crab-claw'], [/cloaker|manteleur/, 'manta-ray'], [/darkmantle|mante obscure/, 'squid'], [/grimlock|torve/, 'blindfold'],
+  [/gibbering mouther|babélien/, 'fleshy-mass'], [/aboleth|otyugh|roper|enlaceur|grick|tentacle/, 'tentacle-strike'],
+  // humanoïdes (PNJ)
+  [/archmage|archimage|\bmages?\b|wizard|magicien|apprentice|alchemist/, 'wizard-face'], [/cultist|sectateur|fanatic|fanatique/, 'cultist'],
+  [/priest|prêtre|acolyte|druid/, 'cowled'], [/assassin/, 'hooded-assassin'], [/\bspy\b|espion/, 'spy'], [/pirate captain|capitaine pirate/, 'pirate-captain'],
+  [/pirate/, 'pirate-hat'], [/bandit|chef de bande|brigand/, 'bandit'], [/scout|éclaireur/, 'hood'], [/\bthug|tough|gros-bras|brute/, 'brass-knuckles'],
+  [/gladiator|gladiateur/, 'spartan'], [/berserker/, 'viking-head'],
+  [/knight|chevalier|guard|garde|veteran|vétéran|warrior|infantry|fantassin|soldier|soldat|captain|capitaine|champion/, 'visored-helm'],
+  [/noble/, 'crown'], [/commoner|roturier|villager|villageois/, 'person'], [/drow|\belf|elfe|duergar/, 'elf-ear'],
 ];
-/** Monstres d'après leur type (`ty` des données). */
+/** Monstres d'après leur type (`ty` des données) : icône de la famille, jamais celle d'une créature nommée. */
 const TYPES_MONSTRES = { aberration: 'tentacle-strike', beast: 'paw', celestial: 'angel-wings', construct: 'robot-golem', dragon: 'dragon-head', elemental: 'fire-silhouette',
-  fey: 'fairy', fiend: 'devil-mask', giant: 'giant', humanoid: 'person', monstrosity: 'hydra', ooze: 'slime', plant: 'carnivorous-plant', undead: 'skull-crossed-bones', swarm: 'bee' };
+  fey: 'fairy', fiend: 'devil-mask', giant: 'giant', humanoid: 'person', monstrosity: 'monster-grasp', ooze: 'slime', plant: 'carnivorous-plant', undead: 'skull-crossed-bones', swarm: 'bee' };
 
 /** Objets magiques d'après leur nom. */
 const OBJETS = [
-  [/potion|elixir|philter|oil of|oil\b/, 'potion-ball'], [/ring\b|ring of/, 'ring'], [/wand/, 'fairy-wand'], [/staff/, 'wizard-staff'], [/rod\b|rod of|scepter/, 'orb-wand'],
-  [/cloak|cape|mantle|robe/, 'cloak'], [/boots|slippers|horseshoe/, 'boots'], [/gloves|gauntlets/, 'gauntlet'], [/bracers/, 'bracers'], [/belt|girdle/, 'belt'],
-  [/helm|hat|circlet|headband|cap\b|crown|diadem/, 'visored-helm'], [/amulet|necklace|periapt|medallion|brooch|scarab|talisman|pendant/, 'gem-pendant'],
-  [/bag|sack|pouch|haversack|portable hole/, 'swap-bag'], [/carpet|rug/, 'red-carpet'], [/broom/, 'broom'], [/rope/, 'rope-coil'], [/deck/, 'card-random'],
-  [/figurine|statuette/, 'stone-bust'], [/horn\b|horn of|pipes|drum|lyre|harp|instrument|chime/, 'lyre'], [/orb|crystal ball|sphere|ioun|stone\b|gem\b|jewel/, 'crystal-ball'],
-  [/mirror/, 'mirror-mirror'], [/lantern|candle|lamp/, 'lantern-flame'], [/book|tome|manual|libram|scroll|spell scroll/, 'spell-book'], [/eyes? of|goggles|lenses/, 'crystal-eye'],
-  [/shield/, 'shield'], [/armor|plate|mail|breastplate/, 'breastplate'], [/arrow|bolt|ammunition/, 'arrowhead'], [/bow\b|bow of|longbow|shortbow/, 'bow-arrow'],
-  [/axe/, 'battle-axe'], [/hammer|maul/, 'warhammer'], [/dagger/, 'stiletto'], [/trident/, 'harpoon-trident'], [/mace|morningstar/, 'mace-head'], [/spear|javelin/, 'spears'],
-  [/sword|blade|brand|scimitar|rapier|holy avenger|vorpal|vicious|sun blade|nine lives/, 'broadsword'], [/weapon/, 'crossed-swords'],
-  [/cube|box|chest|coffer/, 'locked-chest'], [/key/, 'key'], [/dust|powder|beads|marbles/, 'powder-bag'], [/feather|token/, 'feather'], [/apparatus|machine/, 'gears'],
+  [/\bhorn\b/, 'hunting-horn'], [/potions? of healing|elixir of health|potion de soins/, 'health-potion'], [/philter of love|philtre/, 'heart-bottle'],
+  [/potion of poison/, 'poison-bottle'], [/potion|elixir|\boils? of|\boil\b/, 'potion-ball'], [/\brings?\b/, 'ring'], [/\bwands?\b|baguette/, 'fairy-wand'],
+  [/quarterstaff/, 'bo'], [/staff of withering/, 'skull-staff'], [/\bstaff|bâton/, 'wizard-staff'], [/\brods?\b|scepter|sceptre/, 'orb-wand'], [/wings of flying/, 'wing-cloak'],
+  [/\brobes?\b/, 'robe'], [/\bcapes?\b/, 'cape'], [/cloak|mantle|manteau/, 'cloak'], [/winged boots|bottes ailées/, 'wingfoot'], [/winterlands/, 'fur-boot'],
+  [/slippers/, 'slippers'], [/horseshoe/, 'horseshoe'], [/boots|bottes/, 'boots'], [/gauntlets/, 'gauntlet'], [/gloves|gants/, 'gloves'], [/bracers|brassards/, 'bracers'],
+  [/\bbelt|girdle|ceinturon/, 'belt'], [/headband/, 'headband-knot'], [/circlet|diadem|tiara/, 'tiara'], [/many spells/, 'pointy-hat'], [/\bhats?\b|chapeau/, 'robin-hood-hat'],
+  [/\bhelm|heaume|\bcrown|\bcap\b/, 'visored-helm'], [/prayer beads/, 'prayer-beads'], [/scarab/, 'gold-scarab'],
+  [/amulet|amulette|necklace|collier|periapt|medallion|brooch|broche|talisman|pendant/, 'gem-pendant'], [/haversack/, 'knapsack'], [/portable hole/, 'hole'],
+  [/\bbags?\b|\bsacks?\b|pouch|\bsac\b/, 'swap-bag'], [/carpet|\brug\b|tapis/, 'red-carpet'], [/broom|balai/, 'broom'], [/\bropes?\b|corde/, 'rope-coil'],
+  [/\bdeck\b/, 'card-random'], [/figurine|statuette/, 'stone-bust'], [/pipes of/, 'pan-flute'], [/chime/, 'windchimes'], [/\bdrum|\blyre|\bharp\b|instrument/, 'lyre'],
+  [/dragon orb/, 'dragon-orb'], [/ioun stone/, 'floating-crystal'], [/\bpearl/, 'oyster-pearl'], [/\bbeads? of/, 'glass-ball'], [/iron bands/, 'caged-ball'],
+  [/sphere of annihilation/, 'blackball'], [/crystal ball|\borbs?\b/, 'crystal-ball'], [/gem of seeing/, 'crystal-eye'], [/\bgems?\b|jewel/, 'cut-diamond'],
+  [/controlling earth/, 'rock'], [/sending stones/, 'rune-stone'], [/luckstone|good luck|\bstones?\b/, 'stone-sphere'], [/mirror|miroir/, 'mirror-mirror'],
+  [/lantern|\blamp/, 'lantern-flame'], [/candle|bougie/, 'candle-light'], [/\bscrolls?\b|parchemin/, 'scroll-unfurled'], [/\bbook|\btome|manual|libram|grimoire/, 'spell-book'],
+  [/goggles/, 'steampunk-goggles'], [/eyes? of|lenses/, 'spectacle-lenses'], [/arrow-catching/, 'arrows-shield'], [/spellguard/, 'magic-shield'],
+  [/shield|bouclier/, 'shield'], [/dragon scale/, 'scale-mail'], [/elven chain|mithral/, 'mail-shirt'], [/leather|cuir/, 'leather-armor'],
+  [/armor|armure|\bplate|\bmail\b|breastplate/, 'breastplate'], [/thunderbolts/, 'thor-hammer'], [/dwarven thrower/, 'warhammer'],
+  [/ammunition|munition|\barrows?\b|\bbolts?\b|flèche/, 'arrowhead'], [/energy bow/, 'lightning-bow'], [/\bbows?\b|oathbow|\barc\b/, 'bow-arrow'],
+  [/greatclub|\bclub|massue|gourdin/, 'wood-club'], [/\baxe|hache/, 'battle-axe'], [/hammer|\bmaul|marteau|maillet/, 'warhammer'],
+  [/dagger of venom/, 'dripping-knife'], [/dagger|dague/, 'stiletto'], [/trident/, 'harpoon-trident'], [/\bmace|morningstar|masse/, 'mace-head'],
+  [/javelin|spear|javeline|lance/, 'spears'], [/scimitar|cimeterre/, 'crossed-sabres'], [/sun blade/, 'energy-sword'], [/dancing sword/, 'spinning-sword'],
+  [/holy avenger|vengeresse/, 'winged-sword'], [/luck blade/, 'relic-blade'], [/life stealing/, 'bloody-sword'], [/nine lives/, 'dripping-sword'],
+  [/sword of wounding/, 'sword-wound'], [/vorpal/, 'sword-slice'], [/sword of sharpness/, 'pointy-sword'], [/\bdefender\b/, 'shining-sword'],
+  [/sword|blade|brand|rapier|holy avenger|vorpal|nine lives|defender|slayer|tongue|épée|lame/, 'broadsword'], [/weapon|arme/, 'crossed-swords'],
+  [/cube of force/, 'cubeforce'], [/cubic gate/, 'cube'], [/\bchest|coffer|\bbox\b|coffre/, 'locked-chest'], [/\bkey\b|clé/, 'key'],
+  [/\bdust\b|powder|marbles|poussière/, 'powder-bag'], [/feather|token|plume/, 'feather'], [/apparatus of the crab/, 'crab'], [/apparatus|machine/, 'gears'],
+  [/bowl of commanding/, 'bubbling-bowl'], [/brazier/, 'brasero'], [/censer/, 'incense'], [/decanter|\bjug\b|pitcher|carafe/, 'pouring-pot'],
+  [/shackles|manacles|menottes/, 'manacles'], [/quiver|carquois/, 'quiver'], [/eversmoking/, 'bottle-vapors'], [/efreeti bottle|bottle|bouteille/, 'spiral-bottle'],
+  [/folding boat|\bboat\b|bateau/, 'sailboat'], [/fortress|forteresse|\btower/, 'stone-tower'], [/iron flask|\bflask|flasque/, 'flask'],
+  [/pigments|\bpaint/, 'palette'], [/\bglue|colle/, 'corked-tube'], [/solvent/, 'bubbling-flask'], [/well of many worlds/, 'magic-portal'], [/\bfan\b|éventail/, 'handheld-fan'],
 ];
 /** Objets magiques d'après leur catégorie (`cat`). */
 const CATS_OBJETS = { armor: 'breastplate', weapons: 'broadsword', weapon: 'broadsword', potions: 'potion-ball', potion: 'potion-ball', rings: 'ring', ring: 'ring', rods: 'orb-wand', rod: 'orb-wand',
@@ -82,50 +170,119 @@ const CATS_OBJETS = { armor: 'breastplate', weapons: 'broadsword', weapon: 'broa
 
 /** Équipement d'après son nom. */
 const EQUIPEMENT = [
-  [/greatsword|longsword|shortsword|sword/, 'broadsword'], [/scimitar/, 'crossed-sabres'], [/rapier/, 'sparkling-sabre'], [/greataxe|battleaxe|handaxe|axe/, 'battle-axe'], [/dagger/, 'stiletto'],
-  [/warhammer|light hammer|maul/, 'warhammer'], [/mace|morningstar/, 'mace-head'], [/flail/, 'flail'], [/glaive|halberd|pike|lance/, 'halberd'], [/spear|javelin/, 'spears'],
-  [/trident/, 'harpoon-trident'], [/whip/, 'whip'], [/sickle/, 'sickle'], [/club|greatclub/, 'wood-club'], [/quarterstaff|staff/, 'wizard-staff'], [/war pick/, 'war-pick'],
-  [/crossbow/, 'crossbow'], [/longbow|shortbow|\bbow\b/, 'bow-arrow'], [/sling/, 'sling'], [/dart/, 'dart'], [/net\b/, 'fishing-net'], [/musket|pistol/, 'musket'],
-  [/arrows?\b|bolts?\b|needles|bullets?|ammunition/, 'arrowhead'], [/shield/, 'shield'], [/chain mail|chain shirt|ring mail/, 'chain-mail'], [/scale mail/, 'scale-mail'],
-  [/leather|padded|studded|hide/, 'leather-armor'], [/plate|breastplate|half plate|splint/, 'breastplate'], [/torch/, 'torch'], [/lantern|lamp/, 'lantern'], [/candle/, 'candle-light'],
-  [/backpack/, 'backpack'], [/rope|chain\b/, 'rope-coil'], [/ration|food/, 'meal'], [/bedroll|blanket/, 'blanket'], [/tent/, 'camping-tent'], [/book|journal/, 'book-cover'],
-  [/scroll|paper|parchment|map/, 'scroll-unfurled'], [/ink|quill|calligrapher/, 'quill-ink'], [/potion|antitoxin|acid|alchemist'?s fire|oil|perfume|holy water|vial|flask|bottle|jug/, 'flask'],
-  [/spyglass|magnifying/, 'spyglass'], [/mirror/, 'mirror-mirror'], [/bell/, 'ringing-bell'], [/whistle|horn\b|bagpipes|flute|pan flute|shawm|drum|dulcimer|lute|lyre|viol|harp/, 'lyre'],
-  [/caltrops/, 'caltrops'], [/ball bearings/, 'stone-sphere'], [/hunting trap|trap/, 'wolf-trap'], [/crowbar/, 'crowbar'], [/grappling/, 'grapple'], [/ladder|pole/, 'ladder'],
-  [/lock|thieves'? tools|manacles/, 'lockpicks'], [/chest|case|box|barrel|basket|bucket|pot\b|pouch|sack|quiver|bag/, 'swap-bag'], [/holy symbol|amulet|emblem|reliquary/, 'holy-symbol'],
-  [/arcane focus|crystal|orb|rod|wand/, 'crystal-ball'], [/druidic|sprig|mistletoe|totem|yew/, 'oak-leaf'], [/component pouch/, 'powder-bag'], [/clothes|costume|robe|cloak/, 'robe'],
-  [/dice|playing card|dragonchess|three-dragon|gaming/, 'dice-six-faces-five'], [/smith|tinker|mason|carpenter|woodcarver|cobbler|leatherworker|potter|weaver|glassblower|jeweler|cartographer|painter|brewer|cook|herbalism|poisoner|navigator|disguise|forgery|tools|kit/, 'hammer-nails'],
-  [/abacus/, 'abacus'], [/shovel|pick\b|miner/, 'spade'], [/tinderbox/, 'fire-bowl'], [/chalk/, 'chalk-outline-murder'], [/soap/, 'soap'], [/signet ring|ring/, 'ring'], [/string|net/, 'fishing-net'],
-  [/pack\b/, 'backpack'], [/sling bullets/, 'stone-sphere'], [/mount|horse|saddle|cart|wagon|ship|boat/, 'horse-head'],
+  [/^case, crossbow/, 'quiver'], [/^case, map/, 'tied-scroll'],
+  [/greatsword/, 'two-handed-sword'], [/shortsword/, 'gladius'], [/longsword|\bsword/, 'broadsword'], [/scimitar/, 'crossed-sabres'], [/rapier/, 'sparkling-sabre'],
+  [/greataxe/, 'sharp-axe'], [/handaxe/, 'hatchet'], [/battleaxe|\baxe/, 'battle-axe'], [/dagger/, 'stiletto'], [/light hammer/, 'claw-hammer'],
+  [/warhammer/, 'warhammer'], [/\bmaul\b/, 'flat-hammer'], [/morningstar/, 'spiked-mace'], [/\bmace\b/, 'flanged-mace'], [/flail/, 'flail'], [/glaive/, 'glaive'],
+  [/halberd/, 'halberd'], [/\bpike\b/, 'pikeman'], [/^lance\b/, 'mounted-knight'], [/javelin/, 'thrown-spear'], [/\bspear/, 'spears'], [/trident/, 'harpoon-trident'],
+  [/\bwhip\b/, 'whip'], [/sickle/, 'sickle'], [/greatclub|\bclub\b/, 'wood-club'], [/quarterstaff/, 'bo'], [/\bstaff\b/, 'wizard-staff'], [/war pick/, 'war-pick'],
+  [/crossbow/, 'crossbow'], [/longbow|shortbow|\bbow\b/, 'bow-arrow'], [/blowgun/, 'straight-pipe'], [/bullets, sling|sling bullets/, 'stone-pile'],
+  [/\bsling\b/, 'sling'], [/\bdarts?\b/, 'dart'], [/\bnet\b/, 'fishing-net'], [/musket/, 'musket'], [/pistol/, 'blunderbuss'], [/firearm/, 'bullets'],
+  [/needles/, 'triple-needle'], [/\barrows?\b|\bbolts?\b|ammunition/, 'arrowhead'],
+  [/shield/, 'shield'], [/chain shirt/, 'mail-shirt'], [/chain mail|ring mail/, 'chain-mail'], [/scale mail/, 'scale-mail'], [/hide armor/, 'fur-shirt'],
+  [/splint/, 'lamellar'], [/half plate/, 'chest-armor'], [/padded|leather armor|studded/, 'leather-armor'], [/plate|breastplate/, 'breastplate'],
+  [/alchemist's supplies/, 'erlenmeyer'], [/brewer's/, 'beer-stein'], [/calligrapher's|\bink\b/, 'quill-ink'], [/carpenter's/, 'hand-saw'],
+  [/cartographer/, 'compass'], [/cobbler's/, 'leather-boot'], [/cook's/, 'cooking-pot'], [/glassblower's/, 'round-bottom-flask'], [/jeweler's/, 'cut-diamond'],
+  [/leatherworker's/, 'animal-hide'], [/mason's/, 'trowel'], [/painter's/, 'palette'], [/potter's/, 'painted-pottery'], [/smith's/, 'anvil'], [/tinker's/, 'tinker'],
+  [/weaver's/, 'spinning-wheel'], [/woodcarver's/, 'chisel'], [/disguise kit/, 'carnival-mask'], [/forgery kit/, 'wax-seal'], [/herbalism kit/, 'herbs-bundle'],
+  [/navigator's/, 'sextant'], [/poison/, 'poison-bottle'], [/thieves'? tools|lockpick/, 'lockpicks'], [/healer's kit/, 'bandage-roll'], [/climber's kit/, 'carabiner'],
+  [/bagpipes/, 'bagpipes'], [/\bdrum/, 'drum'], [/pan flute/, 'pan-flute'], [/flute/, 'flute'], [/\bhorn\b/, 'hunting-horn'], [/\blute\b/, 'guitar'],
+  [/\bviol\b|violin/, 'viola'], [/shawm/, 'clarinet'], [/lyre|dulcimer|harp/, 'lyre'], [/whistle/, 'whistle'],
+  [/dragonchess|chess/, 'chess-knight'], [/playing cards|three-dragon ante|\bcards\b/, 'card-play'], [/\bdice\b/, 'dice-six-faces-five'],
+  [/\bacid\b/, 'acid'], [/alchemist's fire/, 'fire-bottle'], [/holy water/, 'holy-water'], [/perfume/, 'perfume-bottle'], [/potion of healing/, 'health-potion'],
+  [/antitoxin|\bvial\b/, 'vial'], [/\bjug\b/, 'jug'], [/\boil\b|bottle|\bflask/, 'flask'],
+  [/torch/, 'torch'], [/lantern|\blamp\b/, 'lantern'], [/candle/, 'candle-light'], [/backpack|\bpack\b/, 'backpack'], [/\bropes?\b/, 'rope-coil'],
+  [/\bchain\b/, 'crossed-chains'], [/rations|\bfood\b/, 'meal'], [/bedroll/, 'sleeping-bag'], [/blanket/, 'blanket'], [/\btent\b/, 'camping-tent'],
+  [/spellbook|\bbook\b|journal/, 'book-cover'], [/\bmap\b/, 'treasure-map'], [/scroll|paper|parchment/, 'scroll-unfurled'],
+  [/spyglass/, 'spyglass'], [/magnifying/, 'magnifying-glass'], [/mirror/, 'mirror-mirror'], [/\bbell\b/, 'ringing-bell'], [/caltrops/, 'caltrops'],
+  [/ball bearings/, 'marbles'], [/trap/, 'wolf-trap'], [/crowbar/, 'crowbar'], [/grappling/, 'grapple'], [/ladder/, 'ladder'], [/\bpole\b/, 'wood-stick'],
+  [/spikes/, 'nails'], [/manacles/, 'manacles'], [/block and tackle/, 'pulley-hook'], [/\block\b/, 'padlock'], [/barrel/, 'barrel'], [/basket/, 'basket'],
+  [/bucket/, 'empty-wood-bucket'], [/\bchest\b/, 'chest'], [/\bpot\b/, 'cauldron'], [/quiver/, 'quiver'], [/waterskin/, 'waterskin'], [/tinderbox/, 'flint-spark'],
+  [/\bram\b/, 'siege-ram'], [/pouch|\bsack\b|\bcase\b|\bbox\b/, 'swap-bag'], [/holy symbol|amulet|emblem|reliquary/, 'holy-symbol'],
+  [/mistletoe|druidic|totem|\byew\b/, 'oak-leaf'], [/\bwand\b/, 'crystal-wand'], [/\brod\b/, 'orb-wand'], [/\borb\b/, 'crystal-ball'], [/crystal/, 'crystal-shine'],
+  [/clothes, fine|fine clothes/, 'shirt'], [/costume/, 'carnival-mask'], [/\brobes?\b/, 'robe'], [/clothes|cloak/, 'cloak'], [/string/, 'sewing-string'],
+  [/shovel|spade|\bpick\b/, 'spade'], [/soap/, 'soap'], [/abacus/, 'abacus'], [/\bring\b/, 'ring'], [/mount|horse|saddle|cart|wagon|ship|boat/, 'horse-head'],
 ];
 /** Équipement d'après sa catégorie (`cat`, liste). */
 const CATS_EQUIPEMENT = [['Weapons', 'crossed-swords'], ['Armor', 'breastplate'], ['Ammunition', 'arrowhead'], ['Musical Instruments', 'lyre'], ['Gaming Sets', 'dice-six-faces-five'],
   ['Tools', 'hammer-nails'], ['Holy Symbols', 'holy-symbol'], ['Arcane Foci', 'crystal-ball'], ['Druidic Foci', 'oak-leaf'], ['Equipment Packs', 'backpack'], ['Adventuring Gear', 'knapsack']];
 
-/** Sorts d'après leur nom. */
+/** Sorts d'après leur nom (avant le type de dégâts et l'école). */
 const SORTS = [
-  [/fireball|fire|flame|burning|scorching|immolation|incendiary|meteor|sunburst|sunbeam/, 'fireball'], [/lightning|thunder|shocking|storm|call lightning|witch bolt/, 'lightning-arc'],
-  [/cold|ice|frost|freezing|snow|sleet|chill/, 'ice-bolt'], [/acid/, 'acid-blob'], [/poison|cloudkill|stinking/, 'poison-bottle'], [/heal|cure|healing|regenerate|revivify|raise dead|resurrection|life/, 'healing'],
-  [/shield|protection|ward|sanctuary|armor/, 'shield-reflect'], [/teleport|dimension door|misty step|gate|plane shift|portal|blink/, 'portal'], [/invisib/, 'invisible'],
-  [/light\b|daylight|dancing lights|continual flame/, 'sun'], [/charm|suggestion|command|dominate|geas|friends/, 'charm'], [/fear|cause fear|phantasmal/, 'terror'],
-  [/sleep/, 'sleepy'], [/summon|conjure|find familiar|find steed|animate/, 'magic-swirl'], [/wall of/, 'stone-wall'], [/detect|identify|scry|clairvoyance|see|true seeing|locate/, 'crystal-eye'],
-  [/speak|tongues|message|sending|comprehend/, 'talk'], [/dead|death|necro|blight|finger of death|harm|inflict|chill touch|vampiric/, 'death-skull'], [/disguise|illusion|mirror image|image/, 'duality-mask'],
-  [/missile|ray|bolt|blast|beam/, 'bolt-spell-cast'], [/fly|levitate|feather fall|jump|spider climb/, 'feathered-wing'], [/plant|entangle|thorn|vine|tree|barkskin|goodberry/, 'vine-flower'],
-  [/water|tidal|tsunami|wave/, 'water-splash'], [/earth|stone|earthquake|mold earth/, 'stone-block'], [/wind|gust|whirlwind/, 'tornado'], [/bless|aid|heroism|holy|divine|spirit guardians/, 'holy-symbol'],
+  [/hellish rebuke/, 'flaming-claw'], [/sacred flame/, 'fire-shrine'], [/flaming sphere/, 'flame-spin'], [/fire storm/, 'wildfires'], [/\bmending\b/, 'sewing-needle'],
+  [/thaumaturgy/, 'shouting'], [/\bbane\b/, 'cursed-star'], [/arcane sword/, 'shining-sword'], [/banishment/, 'magic-portal'], [/telekinesis/, 'magic-palm'],
+  [/\bfire bolt|scorching ray/, 'fire-ray'], [/burning hands|produce flame/, 'fire-spell-cast'], [/fire shield/, 'fire-shield'], [/wall of fire/, 'firewall'],
+  [/wall of thorns|ensnaring strike/, 'thorny-vine'], [/wall of ice/, 'icicles-fence'], [/wall of force/, 'energy-shield'], [/forcecage/, 'circle-cage'],
+  [/\bwall of\b/, 'stone-wall'], [/wind wall/, 'tornado'], [/heat metal/, 'melting-metal'], [/sunbeam/, 'sunbeams'],
+  [/sunburst|daylight|\blight\b|dancing lights/, 'sun'], [/continual flame/, 'candle-flame'], [/moonbeam/, 'moon'], [/faerie fire|\bwish\b/, 'sparkles'],
+  [/dragon's breath/, 'dragon-breath'], [/fireball|\bfire\b|flame|burning|immolation|incendiary|meteor/, 'fireball'],
+  [/sleet storm|ice storm/, 'snowing'], [/thunderwave|thunderclap/, 'sonic-boom'], [/lightning|thunder|shocking|\bstorm|witch bolt/, 'lightning-arc'],
+  [/chill touch/, 'shadow-grasp'], [/\bcold\b|\bice\b|frost|freezing|\bsnow|chill/, 'ice-bolt'], [/\bacid/, 'acid-blob'],
+  [/heroes' feast|create food|purify food/, 'meal'], [/\bpoison|cloudkill|stinking/, 'poison-bottle'],
+  [/raise dead|resurrection|revivify/, 'ankh'], [/spare the dying/, 'heart-beats'],
+  [/\bheal|\bcure\b|regenerate|aura of life|false life|restoration/, 'healing'], [/antilife shell/, 'shield-reflect'],
+  [/\bshield|protection|\bward|sanctuary|mage armor/, 'shield-reflect'],
+  [/teleport|dimension door|misty step|\bgate\b|plane shift|portal|\bblink\b|word of recall/, 'portal'],
+  [/invisib|unseen servant/, 'invisible'], [/charm|suggestion|command|dominate|geas|friends/, 'charm'], [/\bfear\b|phantasmal/, 'terror'], [/\bsleep\b/, 'sleepy'],
+  [/animate dead/, 'raise-skeleton'], [/create undead/, 'raise-zombie'], [/summon|conjure|find familiar|find steed|animate objects/, 'magic-swirl'],
+  [/nondetection/, 'sight-disabled'], [/darkvision/, 'night-vision'], [/detect|identify|scry|clairvoyance|\bsee\b|true seeing|locate/, 'crystal-eye'],
+  [/magic mouth/, 'lips'], [/\bspeak|tongues|message|sending|comprehend/, 'talk'], [/telepath/, 'telepathy'],
+  [/magic jar/, 'skull-in-jar'], [/vampiric touch/, 'life-tap'], [/contagion/, 'biohazard'], [/eyebite/, 'evil-eyes'], [/bestow curse|\bhex\b/, 'cursed-star'],
+  [/forbiddance/, 'interdiction'], [/gentle repose/, 'coffin'], [/blight/, 'dead-wood'],
+  [/\bdead\b|death|necro|\bharm\b|inflict|power word kill/, 'death-skull'],
+  [/disguise|illusion|mirror image|\bimage\b|seeming/, 'duality-mask'], [/prismatic|color spray/, 'rainbow-star'], [/disintegrate/, 'disintegrate'],
+  [/hunter's mark|true strike/, 'on-target'], [/shillelagh/, 'wood-club'], [/spiritual weapon/, 'winged-sword'], [/magic weapon/, 'rune-sword'],
+  [/arcane hand|mage hand/, 'magic-palm'], [/blade barrier/, 'spinning-blades'], [/chromatic orb/, 'unstable-orb'], [/starry wisp/, 'star-swirl'],
+  [/missile|\bray\b|\bbolt\b|blast|beam/, 'bolt-spell-cast'],
+  [/feather fall/, 'feather'], [/\bjump\b/, 'jump-across'], [/spider climb|\bweb\b/, 'spider-web'], [/\bfly\b|levitate/, 'feathered-wing'],
+  [/spike growth/, 'spiky-field'], [/plant|entangle|thorn|\bvines?\b|\btree|barkskin|goodberry/, 'vine-flower'],
+  [/earthquake/, 'earth-crack'], [/flesh to stone/, 'stone-bust'], [/\bwater\b|tidal|tsunami|\bwave/, 'water-splash'], [/\bearth\b|\bstone|mold earth/, 'stone-block'],
+  [/\bwind\b|gust|whirlwind/, 'tornado'], [/bless|\baid\b|heroism|\bholy\b|divine|spirit guardians/, 'holy-symbol'],
+  [/darkness/, 'eclipse'], [/tiny hut/, 'camping-tent'], [/silence/, 'silence'], [/etherealness|gaseous form|fog cloud/, 'fog'], [/faithful hound/, 'hound'],
+  [/astral projection/, 'inner-self'], [/reincarnate/, 'cycle'], [/\bclone\b/, 'body-swapping'], [/\bsymbol\b/, 'rune-stone'], [/hideous laughter/, 'delighted'],
+  [/irresistible dance/, 'ballerina-shoes'], [/hold (person|monster)/, 'manacles'], [/\bdream\b/, 'night-sleep'], [/black tentacles/, 'tentacle-strike'],
+  [/grease/, 'grease-trap'], [/insect plague|giant insect/, 'bee'], [/\bmaze\b/, 'maze'], [/secret chest/, 'locked-chest'], [/floating disk/, 'floating-platforms'],
+  [/demiplane|passwall|magnificent mansion/, 'doorway'], [/\bknock\b/, 'unlocking'], [/rope trick/, 'rope-coil'], [/haste|expeditious retreat/, 'run'],
+  [/\bslow\b/, 'snail'], [/longstrider/, 'walking-boot'], [/enlarge/, 'resize'], [/time stop/, 'empty-hourglass'], [/control weather/, 'raining'],
+  [/prestidigitation/, 'magick-trick'], [/druidcraft/, 'oak-leaf'], [/\bawaken\b/, 'tree-face'], [/blindness/, 'blindfold'], [/\balarm\b/, 'ringing-bell'],
+  [/arcane lock/, 'padlock'], [/imprisonment/, 'imprisoned'], [/pass without trace/, 'boot-prints'], [/resilient sphere|globe of invulnerability/, 'bubble-field'],
+  [/freedom of movement/, 'breaking-chain'], [/power word stun/, 'stars-stack'], [/vicious mockery/, 'jester-hat'],
 ];
 /** Sorts d'après le type de dégâts lu dans leur texte (« … Fire damage »). */
 const DEGATS = { acid: 'acid-blob', cold: 'ice-bolt', fire: 'fireball', force: 'bolt-spell-cast', lightning: 'lightning-arc', necrotic: 'death-skull', poison: 'poison-bottle',
   psychic: 'brain', radiant: 'sun', thunder: 'sonic-boom' };
-/** Sorts d'après leur école (`sch`). */
-const ECOLES = { abjuration: 'shield-reflect', conjuration: 'magic-swirl', divination: 'crystal-eye', enchantment: 'charm', evocation: 'fireball', illusion: 'duality-mask',
+/** Sorts d'après leur école (`sch`) : une évocation sans dégâts n'est pas une boule de feu. */
+const ECOLES = { abjuration: 'shield-reflect', conjuration: 'magic-swirl', divination: 'crystal-eye', enchantment: 'charm', evocation: 'bolt-spell-cast', illusion: 'duality-mask',
   necromancy: 'death-skull', transmutation: 'transform' };
 
-/** Espèces d'après leur nom. */
-const ESPECES = [[/dragonborn/, 'dragon-head'], [/dwarf/, 'dwarf-face'], [/elf|eladrin/, 'woman-elf-face'], [/gnome/, 'bad-gnome'], [/goliath|giant/, 'giant'], [/halfling/, 'hobbit-dwelling'],
-  [/half-orc|orc/, 'orc-head'], [/tiefling/, 'horned-helm'], [/human/, 'person'], [/aasimar/, 'angel-wings'], [/half-elf/, 'woman-elf-face']];
-/** Classes (et leurs sous-classes et aptitudes) d'après le nom anglais de la classe. */
-const CLASSES = [[/barbarian|berserker/, 'barbarian'], [/bard/, 'lyre'], [/cleric/, 'holy-symbol'], [/druid/, 'oak-leaf'], [/fighter|champion|marshal/, 'crossed-swords'], [/monk/, 'fist'],
-  [/paladin/, 'templar-shield'], [/ranger|hunter/, 'bow-arrow'], [/rogue|thief/, 'cloak-dagger'], [/sorcer/, 'fire-ray'], [/warlock|fiend/, 'pentacle'], [/wizard|mage|evoker/, 'wizard-face']];
+/** Espèces d'après leur nom (anglais ou français). */
+const ESPECES = [[/dragonborn|drakéide/, 'dragon-head'], [/dwarf|\bnain/, 'dwarf-face'], [/half-elf|demi-elfe/, 'woman-elf-face'], [/\belf|elfe|eladrin/, 'woman-elf-face'],
+  [/gnome/, 'bad-gnome'], [/goliath|giant|géant/, 'giant'], [/halfling|halfelin/, 'hobbit-dwelling'], [/half-orc|demi-orc|\borcs?\b/, 'orc-head'],
+  [/tiefling|tieffelin/, 'horned-helm'], [/human|humain/, 'person'], [/aasimar/, 'angel-wings']];
+/** Classes (et leurs aptitudes) d'après le nom de la classe : anglais, français ou identifiant. */
+const CLASSES = [[/barbarian|barbare|berserker/, 'barbarian'], [/\bbard|barde/, 'lyre'], [/cleric|clerc/, 'holy-symbol'], [/druid/, 'oak-leaf'],
+  [/fighter|guerrier|champion|marshal|battle master|maître de guerre/, 'crossed-swords'], [/\bmonk|moine/, 'fist'], [/paladin/, 'templar-shield'],
+  [/ranger|rôdeur|\bhunter|chasseur/, 'bow-arrow'], [/rogue|roublard|\bthief|voleur/, 'cloak-dagger'], [/sorcer|ensorceleu/, 'fire-ray'],
+  [/warlock|occultiste|\bfiend/, 'pentacle'], [/wizard|magicien|\bmage\b|evoker|évocateur/, 'wizard-face']];
+/** Sous-classes d'après leur propre nom : une icône par sous-classe (sinon celle de la classe parente). */
+const SOUSCLASSES = [[/berserker/, 'enrage'], [/college of lore|collège du savoir/, 'book-aura'], [/life domain|domaine de la vie/, 'healing'],
+  [/circle of the land|cercle de la terre/, 'valley'], [/\bchampion/, 'champions'], [/open hand|paume/, 'palm'], [/oath of devotion|serment de dévotion|dévotion/, 'holy-grail'],
+  [/\bhunter|chasseur/, 'crosshair-arrow'], [/\bthief|voleur/, 'snatch'], [/draconic|draconique/, 'dragon-spiral'], [/fiend patron|fiélon/, 'evil-fork'],
+  [/evoker|évocat/, 'bolt-spell-cast'], [/battle master|maître de guerre/, 'master-of-arms']];
+/** Dons d'après leur nom, puis leur type (`ty`). */
+const DONS = [[/\balert|vigilant/, 'awareness'], [/magic initiate|initié à la magie/, 'magic-swirl'], [/savage attacker|attaquant sauvage/, 'saber-slash'],
+  [/\bskilled|\bdoué/, 'skills'], [/ability score|amélioration de caractéristique/, 'upgrade'], [/grappler|lutteur/, 'grab'], [/archery|archerie/, 'archery-target'],
+  [/\bdefen[cs]e|défense/, 'checked-shield'], [/great weapon|arme lourde|armes à deux mains/, 'two-handed-sword'], [/two-weapon|deux armes/, 'dervish-swords'],
+  [/combat prowess/, 'mailed-fist'], [/dimensional travel/, 'portal'], [/boon of fate|\bfate\b/, 'rolling-dices'], [/irresistible offense/, 'piercing-sword'],
+  [/spell recall/, 'book-storm'], [/night spirit/, 'shadow-follower'], [/truesight|vision véritable/, 'third-eye'], [/\btough|robuste|costaud/, 'muscle-up'],
+  [/mage slayer|tueur de mages/, 'sword-wound'], [/sentinel|sentinelle/, 'watchtower'], [/heavy armor master|maître des armures lourdes/, 'closed-barbute'],
+  [/war caster|mage de guerre/, 'magic-shield'], [/\blucky|chanceux/, 'clover'], [/\bhealer|guérisseur/, 'bandage-roll'], [/sharpshooter|tireur d'élite/, 'crosshair-arrow']];
+const TYPES_DONS = [[/fighting[- ]style|style de combat/, 'crossed-swords'], [/epic[- ]boon|faveur épique/, 'laurel-crown']];
+/** Historiques d'après leur nom (anglais ou français). */
+const HISTORIQUES = [[/acolyte/, 'prayer'], [/criminal|criminel/, 'robber-mask'], [/\bsage\b/, 'philosopher-bust'], [/soldier|soldat/, 'spartan-helmet'],
+  [/farmer|fermier|paysan/, 'farmer'], [/\bguide\b/, 'compass'], [/noble/, 'crown'], [/sailor|\bmarin\b/, 'anchor'], [/artisan/, 'anvil'], [/charlatan/, 'card-joker'],
+  [/entertainer|\bartiste/, 'jester-hat'], [/hermit|ermite/, 'hood'], [/merchant|marchand/, 'shop'], [/scribe/, 'quill-ink'], [/wayfarer|vagabond|voyageur/, 'walking-boot'],
+  [/\bguard|garde/, 'visored-helm']];
 /** États (conditions) d'après leur nom. */
 const ETATS = [[/blind/, 'blindfold'], [/charm/, 'charm'], [/deaf/, 'hearing-disabled'], [/exhaust/, 'tired-eye'], [/frighten/, 'terror'], [/grappl/, 'grab'], [/incapacit/, 'knockout'],
   [/invisib/, 'invisible'], [/paralyz/, 'invisible-face'], [/petrif/, 'stone-bust'], [/poison/, 'poison-bottle'], [/prone/, 'falling'], [/restrain/, 'manacles'], [/stun/, 'stars-stack'],
@@ -135,9 +292,11 @@ export const ICONES_GENRES = Object.freeze({ sort: 'spell-book', monstre: 'paw',
   regle: 'scroll-unfurled', outil: 'toolbox', aptitude: 'upgrade', sousclasse: 'upgrade', don: 'laurel-crown', espece: 'person', historique: 'scroll-quill', maitrise: 'sword-clash',
   propriete: 'sword-spin', poison: 'poison-bottle', classe: 'upgrade' });
 
-const nomDe = (rec) => String(rec?.n || rec?.name || '').toLowerCase().replace(/[’']/g, "'");
+const bas = (s) => String(s || '').toLowerCase().replace(/[’']/g, "'");
+/** Nom cherché : anglais puis français (« owlbear | hibours ») ; le nom seul si la fiche n'a pas de nom français. */
+const nomDe = (rec) => { const n = bas(rec?.n || rec?.name); const fr = bas(rec?.fr); return fr && fr !== n ? `${n} | ${fr}` : n; };
 const premier = (regles, s) => { for (const [re, ic] of regles) if (re.test(s)) return ic; return null; };
-const classeDe = (rec) => String(rec?.cls || '').toLowerCase();
+const classeDe = (rec) => bas(rec?.cls);
 
 /** Type de dégâts le plus cité par le texte d'une fiche (« 8d6 Fire damage »), ou null. */
 export function degatsDe(texte) {
@@ -172,7 +331,11 @@ export function iconeDe(kind, rec) {
     ic = premier(SORTS, nom) || DEGATS[degatsDe(rec?.d)] || ECOLES[String(rec?.sch || '').toLowerCase()] || null;
   } else if (kind === 'espece') ic = premier(ESPECES, nom);
   else if (kind === 'classe') ic = premier(CLASSES, nom);
-  else if (kind === 'sousclasse' || kind === 'aptitude') ic = premier(CLASSES, classeDe(rec)) || premier(CLASSES, nom);
+  // une sous-classe a son icône propre, sinon celle de sa classe parente (contenu maison : « Guerrier », « fighter »…)
+  else if (kind === 'sousclasse') ic = premier(SOUSCLASSES, nom) || premier(CLASSES, classeDe(rec)) || premier(CLASSES, nom);
+  else if (kind === 'aptitude') ic = premier(CLASSES, classeDe(rec)) || premier(CLASSES, nom);
+  else if (kind === 'don') ic = premier(DONS, nom) || premier(TYPES_DONS, bas(rec?.ty));
+  else if (kind === 'historique') ic = premier(HISTORIQUES, nom);
   else if (kind === 'etat') ic = premier(ETATS, nom);
   else if (kind === 'poison') ic = 'poison-bottle';
   return ic || ICONES_GENRES[kind] || 'scroll-unfurled';
@@ -182,7 +345,7 @@ export function iconeDe(kind, rec) {
 export function iconesCitees() {
   /** @type {Set<string>} */
   const s = new Set(Object.values(ICONES_GENRES));
-  for (const l of [MONSTRES, OBJETS, EQUIPEMENT, SORTS, ESPECES, CLASSES, ETATS]) for (const [, ic] of l) s.add(String(ic));
+  for (const l of [MONSTRES, OBJETS, EQUIPEMENT, SORTS, ESPECES, CLASSES, SOUSCLASSES, DONS, TYPES_DONS, HISTORIQUES, ETATS]) for (const [, ic] of l) s.add(String(ic));
   for (const o of [TYPES_MONSTRES, CATS_OBJETS, DEGATS, ECOLES]) for (const ic of Object.values(o)) s.add(ic);
   for (const [, ic] of CATS_EQUIPEMENT) s.add(ic);
   s.add('poison-bottle');
