@@ -10,7 +10,7 @@ import { notFound, forbidden, bad, AppError } from '../lib/errors.js';
 import { assertReadEntry, canReadEntry } from '../lib/perms.js';
 import { parseJson, toJson, prep } from '../db/index.js';
 import { now } from '../lib/ids.js';
-import { projectBoard, applyBoardOp, BoardError } from '../../shared/board.js';
+import { projectBoard, applyBoardOp, BoardError, ftDefautCarte } from '../../shared/board.js';
 import { gridInfo, gridExtent } from '../../shared/mapdata.js';
 import { moveBlocking } from '../../shared/plan.js';
 import { fullMapView } from './cartes.js';
@@ -92,6 +92,7 @@ export function op(ctx, actor, mapId, body = {}) {
   if (body?.op === 'vision' && body.on && !gridOf(data)) throw bad('Cette carte n’a pas de grille : dessine-la ou cale une grille sur l’image d’abord.');
   const who = { full: fullMapView(actor, row), userId: actor.userId, canWrite: true };
   const ext = extentOf(data);
+  ext.ftDefaut = ftDefautCarte(data); // 4.0.2 : un plateau neuf sur un plan de ville compte 10 pieds par case
   // finitions-c : le jeton d'un joueur ne franchit ni mur fin, ni fenêtre, ni porte fermée du plan (état en jeu des portes
   // compris, plan complet : une porte secrète reste un mur) ; le MJ et l'auteur passent outre (shared/board.js, move)
   if (body?.op === 'move' && !who.full && data.plan) {

@@ -102,7 +102,10 @@ export function tokenFromCombatant(c, { id, x, y, size = 'M' }) {
 /** Distance (unités de carte) entre deux centres de cases voisines. */
 export const stepOf = (g) => (g.kind === 'square' ? g.cell : g.cell * Math.sqrt(3));
 /** Pieds par case de la carte (5 par défaut). */
-export const ftOf = (board) => { const v = num(board?.ft); return v > 0 && v <= BOARD_LIMITS.ft ? v : 5; };
+/** Pieds par case du plateau ; def : valeur d'un plateau qui n'en a pas (4.0.2 : 10 sur un plan de ville, shared/echelle.js). */
+/** Pieds par case d'un plateau neuf sur cette carte (données enregistrées) : 10 sur un plan de ville (4.0, lieux-ville), 5 ailleurs. */
+export const ftDefautCarte = (data) => (data && data.ville && typeof data.ville === 'object' && !Array.isArray(data.ville) && data.grid?.kind === 'square' ? 10 : 5);
+export const ftOf = (board, def = 5) => { const v = num(board?.ft); return v > 0 && v <= BOARD_LIMITS.ft ? v : def; };
 
 /**
  * Centre d'un jeton posé au point (x, y) : sur le centre d'une case (taille impaire, hexagones), ou sur le coin commun
@@ -233,7 +236,7 @@ export function normalizeBoard(b, ext = {}) {
   const templates = Array.isArray(src.templates) ? src.templates : [];
   if (tokens.length > BOARD_LIMITS.tokens) throw new Error('trop de jetons');
   if (templates.length > BOARD_LIMITS.templates) throw new Error('trop de gabarits');
-  const out = { tokens: tokens.map((t) => normalizeToken(t, ext)), templates: templates.map((t) => normalizeTemplate(t, ext)), playersMove: !!src.playersMove, ft: ftOf(src) };
+  const out = { tokens: tokens.map((t) => normalizeToken(t, ext)), templates: templates.map((t) => normalizeTemplate(t, ext)), playersMove: !!src.playersMove, ft: ftOf(src, ext.ftDefaut > 0 ? ext.ftDefaut : 5) };
   if (src.tv) { out.tv = true; if (typeof src.tvAt === 'string') out.tvAt = src.tvAt.slice(0, 40); }
   if (BOARD_SOLS.includes(src.sol)) out.sol = src.sol;
   if (src.meteo === false) out.meteo = false;
@@ -255,7 +258,8 @@ export function normalizeBoard(b, ext = {}) {
  */
 export function projectBoard(board, { full = false, mapData = null, hiddenCombatants = null, sight = null } = {}) {
   let b;
-  try { b = normalizeBoard(board); } catch { b = normalizeBoard(null); }
+  const ftDefaut = ftDefautCarte(mapData); // 4.0.2 : un plan de ville compte 10 pieds par case, comme son échelle
+  try { b = normalizeBoard(board, { ftDefaut }); } catch { b = normalizeBoard(null, { ftDefaut }); }
   // vision (2.5) : sight = vue du groupe calculée avec toute la carte (services/vision.js) ; { level, lit, eyes, ambient, clock }
   if (full) return b.vision && sight?.level ? { ...b, sight: sightRle(sight.level), lit: litRle(sight.lit), eyes: sight.eyes, amb: sight.ambient } : b;
   /** @type {(t: any) => boolean} */

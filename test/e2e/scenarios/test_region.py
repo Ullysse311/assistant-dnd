@@ -50,6 +50,19 @@ def tap_cell(p, i, w, h):
     raise AssertionError(f'case {i} : panneau introuvable')
 
 
+def measure(p, w, h, a, z):
+    """Règle du plateau de la case a à la case z (glisser sur le calque, zoom compris) : texte du panneau."""
+    p.click('[data-a="bt-tool"][data-t="ruler"]'); settle(p, 300)
+    p.locator('.ct-pz').scroll_into_view_if_needed(); settle(p, 150)
+    box = p.locator('.mj-pz-layer').bounding_box()
+    (x0, y0), (x1, y1) = center(a), center(z)
+    p.mouse.move(box['x'] + x0 / w * box['width'], box['y'] + y0 / h * box['height'])
+    p.mouse.down()
+    p.mouse.move(box['x'] + x1 / w * box['width'], box['y'] + y1 / h * box['height'], steps=10)
+    p.mouse.up(); settle(p, 500)
+    return p.inner_text('.ct-rulerout').strip()
+
+
 def dismiss_encounter(p, note=None):
     """Après un pas : « Encounter roll? » → Roll ; une rencontre se note sur la case."""
     p.wait_for_selector(f'{TOP} [data-pick="roll"]', timeout=6000)
@@ -161,6 +174,19 @@ def t_region(b):
         go(pj, f'#/c/{cid}/expeditions')
         pj.wait_for_selector(f'[data-key="xr-{ex["id"]}"]', timeout=10000)
         assert 'Route en cours : 2 case(s), 8 h de marche' in pj.inner_text(f'[data-key="xr-{ex["id"]}"]')
+        # 4.0.2 : la règle suit l'échelle de la région (6 milles par case) : deux hexagones = 12 milles (18 km), une
+        # demi-journée de marche, comme l'échelle dessinée (et non plus « 2 hex · 10 ft »)
+        go(pn, f'#/c/{cid}/carte/{mid}')
+        pn.wait_for_selector('[data-a="bt-tool"][data-t="ruler"]', timeout=10000); settle(pn, 400)
+        ech = pn.text_content('.c4-echelle')
+        assert 'miles)' in ech and 'of travel' in ech, ech
+        assert measure(pn, W, H, 22, 24) == '2 hexes · 12 miles (18 km) · 0.5 days of travel', pn.inner_text('.ct-rulerout')
+        assert '12 mi' in (pn.text_content('.ct-ruler') or '') or pn.locator('.ct-ruler text:has-text("12 mi")').count() >= 1, 'étiquette courte sur la carte'
+        go(pj, f'#/c/{cid}/carte/{mid}')
+        pj.wait_for_selector('[data-a="bt-tool"][data-t="ruler"]', timeout=10000); settle(pj, 400)
+        assert measure(pj, W, H, 22, 24) == '2 hexagones · 18 km · 0,5 jour de marche', pj.inner_text('.ct-rulerout')
+        assert '(45 km)' in pj.text_content('.c4-echelle') or 'km)' in pj.text_content('.c4-echelle'), pj.text_content('.c4-echelle')
+        pn.click('[data-a="bt-tool"][data-t=""]'); pj.click('[data-a="bt-tool"][data-t=""]'); settle(pn, 300)
         clean(pn); clean(pj)
         assert_clean(pn, 'noah'); assert_clean(pj, 'julien')
     finally:

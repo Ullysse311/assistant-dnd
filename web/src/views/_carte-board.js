@@ -38,7 +38,9 @@ import { useRefData } from './_outils.js';
 import { refKey } from '../core/ruleset.js';
 import { SOLS } from './_carte-modele.js';
 import { vieCartes } from './_carte-vie-pont.js'; // 4.0 (immersion-cartes)
-import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
+import { regleClavier, gabaritClavier } from './_carte-clavier-logic.js';
+import { echelleCase, distanceCases, joursAuSingulier } from '../../../shared/echelle.js'; // 4.0.2 : la règle suit l'échelle de la carte
+import { regionKey } from './_carte-region.js'; // 3.2 (lot 10, UX9) : règle et gabarit au clavier
 
 // icônes du plateau (24 × 24, trait, dessins originaux)
 Object.assign(P, {
@@ -123,12 +125,22 @@ function tokenLabel(ctx, t, combat) {
   return bits.filter(Boolean).join(' · ');
 }
 
-/** Distance (texte court sur la carte, texte complet pour le panneau) de la case a à la case b. */
-export function rulerText(ctx, m, b, a, z, long = false) {
+/**
+ * Distance (texte court sur la carte, texte complet pour le panneau) de la case a à la case b, à l'échelle de la carte
+ * (4.0.2, shared/echelle.js) : en kilomètres ou milles et jours de marche sur une région (réglages de sa carte de
+ * région), en mètres et pieds ailleurs (pieds par case du plateau).
+ */
+export function rulerText(ctx, map, m, b, a, z, long = false) {
   const r = measure(m, a, z, b);
   if (!r) return '';
   const unit = m.kind === 'hex' ? 'hex' : 'sq';
-  return ctx.t(`plateau.rule.${long ? 'long' : 'short'}.${unit}`, { n: r.cells, ft: num(ctx, r.ft), m: num(ctx, r.m) });
+  const d = distanceCases(r.cells, echelleCase(m, { region: map ? ctx.store.get(regionKey(ctx, map.id))?.region || null : null, board: b }));
+  if (d.mi !== undefined) {
+    const v = { n: r.cells, km: num(ctx, d.km), mi: num(ctx, d.mi), j: num(ctx, d.jours) };
+    const txt = ctx.t(`plateau.rule.${long ? 'long' : 'short'}.rg.${unit}`, v);
+    return long ? `${txt} · ${ctx.t(joursAuSingulier(d.jours, getLang()) ? 'pe.ech.jour' : 'pe.ech.jours', v)}` : txt;
+  }
+  return ctx.t(`plateau.rule.${long ? 'long' : 'short'}.${unit}`, { n: r.cells, ft: num(ctx, d.ft), m: num(ctx, d.m) });
 }
 const tplLabel = (ctx, tpl) => ctx.t('plateau.tpl.label', { shape: shapeName(ctx, tpl.shape), ft: num(ctx, tpl.size), m: num(ctx, Math.round(tpl.size * 0.3 * 10) / 10) });
 /** Étiquette sur la carte (place comptée) : la forme dans la langue de l'interface seule ; le panneau garde le terme de jeu. */
@@ -176,10 +188,10 @@ export function layerHtml(ctx, map, m, bd) {
   const draft = ctx.ui.tplDraft && ctx.ui.tplDraft.map === map.id ? ctx.ui.tplDraft : null;
   const ruler = TD.t === 'ruler' && TD.map === map.id ? TD : ctx.ui.ruler && ctx.ui.ruler.map === map.id ? ctx.ui.ruler : null;
   let rulerPart = '';
-  if (ruler && ruler.a >= 0 && ruler.z >= 0) rulerPart = rulerSvg(m, ruler.a, ruler.z, rulerText(ctx, m, b, ruler.a, ruler.z));
+  if (ruler && ruler.a >= 0 && ruler.z >= 0) rulerPart = rulerSvg(m, ruler.a, ruler.z, rulerText(ctx, map, m, b, ruler.a, ruler.z));
   else if (drag && drag.moved) {
     const z = cellAt(m, drag.x, drag.y);
-    if (drag.cell0 >= 0 && z >= 0 && z !== drag.cell0) rulerPart = rulerSvg(m, drag.cell0, z, rulerText(ctx, m, b, drag.cell0, z));
+    if (drag.cell0 >= 0 && z >= 0 && z !== drag.cell0) rulerPart = rulerSvg(m, drag.cell0, z, rulerText(ctx, map, m, b, drag.cell0, z));
   }
   // 3.1 : joueurs (et MJ qui voit comme eux), gabarits découpés aux cases vues ; jamais dessinés sur le brouillard
   const seesAll = !!sb.canEdit && !sb.preview;
@@ -372,7 +384,7 @@ export function panel(ctx, map, m, bd) {
   if (ctx.ui.tok && !sel) ctx.ui.tok = null;
   const tool = ctx.ui.bt || '';
   const ruler = ctx.ui.ruler && ctx.ui.ruler.map === map.id ? ctx.ui.ruler : null;
-  const rulerBox = tool === 'ruler' ? `<p class="ct-rulerout" aria-live="polite" data-key="rule">${ruler && ruler.a >= 0 && ruler.z >= 0 ? `${icon('ctRuler')} <b>${esc(rulerText(ctx, m, b, ruler.a, ruler.z, true))}</b>` : `${th('plateau.rule.hint')} ${th('a11y.map.ruleKeys')}`}</p>` : ''; // 3.2 (UX9) : touches
+  const rulerBox = tool === 'ruler' ? `<p class="ct-rulerout" aria-live="polite" data-key="rule">${ruler && ruler.a >= 0 && ruler.z >= 0 ? `${icon('ctRuler')} <b>${esc(rulerText(ctx, map, m, b, ruler.a, ruler.z, true))}</b>` : `${th('plateau.rule.hint')} ${th('a11y.map.ruleKeys')}`}</p>` : ''; // 3.2 (UX9) : touches
   const list = b.tokens.length ? `<details class="ct-toklist" data-key="toklist"><summary>${th('plateau.list', { n: b.tokens.length })}</summary><ul class="list">${b.tokens.map((t) => `<li data-key="tl-${esc(t.id)}"${t.id === ctx.ui.tok ? ' class="on"' : ''}><button type="button" class="mj-linkbtn" data-a="tok-focus" data-id="${esc(t.id)}">${icon(KIND_ICON[t.k] || 'pin')} ${esc(t.name || th('plateau.k.' + t.k))}${t.hidden ? ` <span class="small muted">(${th('plateau.hiddenShort')})</span>` : ''}</button></li>`).join('')}</ul></details>`
     : `<p class="muted small">${th(bd.canEdit ? 'plateau.emptyGm' : 'plateau.empty')}</p>`;
   return `<section class="card inner ct-board" data-key="board" aria-labelledby="ct-board-h"><h2 id="ct-board-h" class="mj-h3">${icon('ctToken')} ${th('plateau.title')}</h2>
@@ -540,7 +552,7 @@ export function end(ctx, map, m, bd) {
   if (TD.t === 'ruler') {
     const { a, z } = TD; TD.t = null;
     ctx.set({ ruler: { map: map.id, a, z } });
-    if (a >= 0 && z >= 0) ctx.announce?.(rulerText(ctx, m, bd.b, a, z, true));
+    if (a >= 0 && z >= 0) ctx.announce?.(rulerText(ctx, map, m, bd.b, a, z, true));
     return;
   }
   if (TD.t === 'tpl') { TD.t = null; app.render(); }
@@ -569,7 +581,7 @@ function moveToken(ctx, map, m, t, at, { from, path } = {}) {
   ctx.pushUndo?.(ctx.t('plateau.undo.move', { name: t.name || ctx.t('plateau.k.' + t.k) }), () => place(back), { redo: () => place(at) });
   if (a >= 0 && z >= 0 && a !== z) {
     const bd = ctx.store.get(boardKey(ctx, map.id))?.board;
-    ctx.announce?.(ctx.t('plateau.moved', { name: t.name || ctx.t('plateau.k.' + t.k), d: rulerText(ctx, m, bd, a, z, true) }));
+    ctx.announce?.(ctx.t('plateau.moved', { name: t.name || ctx.t('plateau.k.' + t.k), d: rulerText(ctx, map, m, bd, a, z, true) }));
   }
 }
 
@@ -611,7 +623,7 @@ function outilClavier(ctx, map, m, bd, ev) {
     if (!r) return false;
     ctx.set({ ruler: { map: map.id, a: r.a, z: r.z } });
     garder(...cellCenter(m, r.z));
-    ctx.announce?.(r.a === r.z ? ctx.t('a11y.map.ruleFrom', { cell: cellName(m, r.a) }) : rulerText(ctx, m, bd.b, r.a, r.z, true));
+    ctx.announce?.(r.a === r.z ? ctx.t('a11y.map.ruleFrom', { cell: cellName(m, r.a) }) : rulerText(ctx, map, m, bd.b, r.a, r.z, true));
     return true;
   }
   const shape = SHAPES.includes(ctx.ui.tplShape) ? ctx.ui.tplShape : 'sphere';

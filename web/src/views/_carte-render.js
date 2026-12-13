@@ -610,7 +610,7 @@ export function mapSvg(m, o = {}) {
     (surBrouillard && nomRevele(l) ? apresBrouillard : parts).push(`<text class="ct-label${l.gm ? ' gm' : ''}" x="${f(l.x)}" y="${f(l.y)}" font-size="${f(fs)}" stroke-width="${f(fs * 0.22)}">${escX(l.text)}</text>`);
   }
   // 4.0 (cartes-v4) : échelle graphique dans la carte (juste à tout zoom), sauf aperçu réduit ou image dessous
-  if (!o.overlay && o.echelle !== false) parts.push(echelleSvg(m, e, { t: o.t, lang: o.lang, milles: o.milles }));
+  if (!o.overlay && o.echelle !== false) parts.push(echelleSvg(m, e, { t: o.t, lang: o.lang, milles: o.milles, region: o.region, board: o.board }));
   // brouillard
   if (m.fogOn) {
     if (o.view === 'player') {

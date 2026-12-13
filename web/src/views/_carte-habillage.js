@@ -11,7 +11,7 @@ import partsVille from '../i18n/parts/lieux-ville.js';
 import partsPe from '../i18n/parts/premium-ecrans.js'; // 4.0 premium : échelle sur deux lignes, singulier
 import { SYM4 } from './_carte-dessin.js';
 import { pastilleRelief } from './_carte-relief.js'; // 4.0 (cartes-montagnes) : relief en légende
-import { REGION_DEFAULTS } from '../../../shared/region.js';
+import { echelleCase, distanceCases, joursAuSingulier } from '../../../shared/echelle.js'; // 4.0.2 : même échelle que la règle du plateau
 
 const f = (v) => String(Math.round(v * 10) / 10);
 /** Traducteur : celui de la page (ctx.t) ou, hors de l'appli (export, planches), le dictionnaire de cette partie. */
@@ -39,21 +39,21 @@ export function echelleSvg(m, e, o = {}) {
   const t = tr(o), lang = o.lang || 'fr';
   const sq = m.kind === 'square';
   const pas = sq ? m.cell : m.cell * Math.sqrt(3); // distance entre deux centres voisins
-  const region = genreCarte(m) === 'region';
+  // 4.0.2 : échelle d'une case partagée avec la règle (shared/echelle.js) : o.region (réglages de la carte de région),
+  // o.board (pieds par case du plateau) ; o.milles reste accepté (planches, export)
+  const ec = o.milles > 0 && genreCarte(m) === 'region' ? { milles: o.milles } : echelleCase(m, { region: o.region || null, board: o.board || null });
+  const region = !!ec.milles;
   const W = m.width;
   let n = Math.max(1, Math.min(10, Math.round((W * 0.22) / pas)));
   n = n >= 8 ? 10 : n >= 4 ? 5 : n;
   const L = n * pas, h = Math.max(m.cell * 0.22, W * 0.006), x0 = m.cell * 0.9, y0 = m.height - m.cell * 0.9;
   let lignes;
+  const d = distanceCases(n, ec);
   if (region) {
     // monde : dix fois l'échelle d'une région par défaut (une case, une journée de navire ou trois de marche)
-    const milles = o.milles || REGION_DEFAULTS.miles * (m.gen?.type === 'world' ? 10 : 1);
-    const jours = (n * milles) / 24;
-    const v = { n, km: nombre(n * milles * 1.5, lang), mi: n * milles, j: nombre(jours, lang) };
-    // singulier : jusqu’à 1 en français (« 0,5 jour »), seulement 1 en anglais (« 0.5 days », « 1 day »)
-    lignes = [t(n === 1 ? 'pe.ech.dist1' : 'pe.ech.dist', v), t((lang === 'en' ? jours === 1 : jours <= 1) ? 'pe.ech.jour' : 'pe.ech.jours', v)];
-  } else if (genreCarte(m) === 'ville') lignes = [t(n === 1 ? 'pe.ech.case1' : 'c4.ech.cases', { n, m: nombre(n * 3, lang), ft: n * 10 })]; // une case de ville : 3 m, 10 pieds
-  else lignes = [t(n === 1 ? 'pe.ech.case1' : 'c4.ech.cases', { n, m: nombre(n * 1.5, lang), ft: n * 5 })];
+    const v = { n, km: nombre(d.km, lang), mi: nombre(d.mi, lang), j: nombre(d.jours, lang) };
+    lignes = [t(n === 1 ? 'pe.ech.dist1' : 'pe.ech.dist', v), t(joursAuSingulier(d.jours, lang) ? 'pe.ech.jour' : 'pe.ech.jours', v)];
+  } else lignes = [t(n === 1 ? 'pe.ech.case1' : 'c4.ech.cases', { n, m: nombre(d.m, lang), ft: nombre(d.ft, lang) })]; // ville : 10 pieds (3 m) par case sans plateau
   // chasse d'un chiffre ou d'une lettre de la serif de l'apparence en graisse 600 : 0,6 em (voir EM_TITRE)
   const long = Math.max(...lignes.map((l) => l.length));
   const fsMax = (W * 0.4 - x0) / (0.6 * long + 0.7);

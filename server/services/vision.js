@@ -8,7 +8,7 @@
 import { parseJson } from '../db/index.js';
 import { gridInfo, rleDecode, rleEncode, alphabetOf, UNKNOWN, REV_CODES, isFogged } from '../../shared/mapdata.js';
 import { computeSight, clockInfo, darkvisionFromText, isEye } from '../../shared/vision.js';
-import { normalizeBoard } from '../../shared/board.js';
+import { normalizeBoard, ftDefautCarte } from '../../shared/board.js';
 import { decodePlan } from '../../shared/plan.js';
 import { speciesDarkvision } from '../../shared/rules/species.js';
 import * as srd from './srd.js';
@@ -83,7 +83,7 @@ const CACHE_MAX = 40, CACHE_MS = 60000;
  */
 export function sightOf(ctx, row, data = parseJson(row.data), o = {}) {
   let board = o.board || null;
-  if (!board) { if (!data?.board?.vision?.on) return null; try { board = normalizeBoard(data.board); } catch { return { level: null }; } }
+  if (!board) { if (!data?.board?.vision?.on) return null; try { board = normalizeBoard(data.board, { ftDefaut: ftDefautCarte(data) }); } catch { return { level: null }; } }
   if (!board.vision?.on) return null;
   const grid = gridOf(data);
   if (!grid) return { level: null };

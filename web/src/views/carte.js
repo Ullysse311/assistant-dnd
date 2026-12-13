@@ -222,7 +222,7 @@ function stage(ctx, map, pins, s, bd = null, rg = null, dj = null) {
       relief: relief && !imgSrc && !map.data?.image, sol: bd?.b?.sol || '', doors: ctx.ui.ct ? null : bd?.b?.doors || null,
       sel: ctx.ui.cell ?? null, cursor: tool && tool.kind !== 'select' && ctx.ui.kc ? cellAt(m, ctx.ui.kc[0] * m.width, ctx.ui.kc[1] * m.height) : null,
       preview: ctx.ui.preview || null, recent: s.view === 'player' ? RECENT.get(map.id) : null, pick,
-      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), milles: (m.gen?.type !== 'world' || rg?.r?.on ? rg?.r?.miles : 0) || undefined, // monde : échelle du monde tant que la carte de région n'est pas activée
+      attrs: 'data-a="map-tap" aria-hidden="true" focusable="false"', t: ctx.t, lang: getLang(), region: rg?.r || null, board: bd?.b || null, // 4.0.2 : échelle commune avec la règle (shared/echelle.js ; monde : échelle du monde tant que la carte de région n'est pas activée)
     });
   } else if (!m && !imgSrc) {
     grid = `<svg class="mj-map-img mj-map-blank" viewBox="0 0 100 ${Math.round(100 * ratio)}" preserveAspectRatio="none" data-a="map-tap" aria-hidden="true"><defs><pattern id="mj-grid" width="10" height="10" patternUnits="userSpaceOnUse"><path d="M10 0H0V10" fill="none" stroke="currentColor" stroke-width=".25" opacity=".35"/></pattern></defs><rect width="100%" height="100%" fill="url(#mj-grid)"/></svg>`;
