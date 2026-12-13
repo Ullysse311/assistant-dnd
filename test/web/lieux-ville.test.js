@@ -8,7 +8,7 @@ import { decodeMap, projectMapData } from '../../shared/mapdata.js';
 import { encreDe, toutesEncres } from '../../shared/encres.js';
 import { TAILLES_VILLE } from '../../shared/ville.js';
 import { mapSvg, cellsPath, cellsContour } from '../../web/src/views/_carte-render.js';
-import { villeSvg } from '../../web/src/views/_carte-ville-dessin.js';
+import { villeSvg, champEau } from '../../web/src/views/_carte-ville-dessin.js';
 import { legende, echelleSvg, habillageHtml } from '../../web/src/views/_carte-habillage.js';
 
 const modele = (taille, seed = 'dessin', o = {}) => { const m = decodeMap(modelToData(generate({ type: 'town', taille, seed, density: 0.5, ...o }))); m.fogOn = false; return m; };
@@ -148,4 +148,32 @@ test('ville : repères de lieux (icône par type, « Entrer » pour le MJ seulem
   assert.equal(peutEntrer(joueur, pin), false);
   assert.match(boutonEntrer(mj, pin), /data-a="lv-entrer"/);
   assert.equal(boutonEntrer(joueur, pin), '');
+});
+
+test('eau : pas de flaque au pied des jetées ni des ponts ; la rivière passe sous chaque pont', () => {
+  // 4.0 (finitions-3) : le dessin noyait toute case de terre du rectangle (élargi de deux cases) d'un pont ou d'une jetée
+  // dont deux voisins opposés étaient de l'eau ou « sous le pont » : des flaques bordées d'un rivage derrière le quai du
+  // port et au bout des ponts. Une case de terre n'est de l'eau dessinée que sous le tablier, à une case près.
+  const pts = (fl) => { const o = []; for (let k = 0; k + 1 < fl.length; k += 2) o.push([fl[k], fl[k + 1]]); return o; };
+  const d2 = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1; const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)); return (x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2; };
+  let ponts = 0, jetees = 0;
+  for (const [eau, seed] of [['cote', 'quai1'], ['cote', 'port'], ['riviere', 'pont2'], ['riviere', 'gue']]) {
+    const m = modele('ville', seed, { eau });
+    const S = m.cell, V = m.ville;
+    const champ = champEau(m, V);
+    const tabliers = [...(V.ponts || []).map((b) => ({ p: pts(b.p), w: b.w })), ...(V.jetees || []).map((j) => ({ p: pts(j.p), w: S * 1.3 }))];
+    ponts += (V.ponts || []).length; jetees += (V.jetees || []).length;
+    for (let i = 0; i < m.n; i++) {
+      if (!champ[i] || m.cells[i] === '~') continue;
+      const x = (i % m.cols + 0.5) * S, y = (Math.floor(i / m.cols) + 0.5) * S;
+      const pres = tabliers.some((t) => t.p.some((q, k) => k > 0 && d2(x, y, t.p[k - 1], q) <= (t.w / 2 + S) ** 2));
+      assert.ok(pres, `${eau}/${seed} : case de terre ${i % m.cols},${Math.floor(i / m.cols)} dessinée en eau loin de tout pont ou jetée`);
+    }
+    // sous chaque pont, la rivière continue : le milieu du tablier est de l'eau dessinée
+    for (const b of V.ponts || []) {
+      const [a, c] = pts(b.p), mx = (a[0] + c[0]) / 2, my = (a[1] + c[1]) / 2;
+      assert.equal(champ[Math.floor(my / S) * m.cols + Math.floor(mx / S)], 1, `${eau}/${seed} : de l'eau sous le pont`);
+    }
+  }
+  assert.ok(ponts > 0 && jetees > 0, `des ponts (${ponts}) et des jetées (${jetees}) vérifiés`);
 });

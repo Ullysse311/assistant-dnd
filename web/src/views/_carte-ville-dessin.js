@@ -104,6 +104,55 @@ function arbre(st, x, y, r, k) {
   return { c: c + 'Z', o: `M${f(x + r * 0.1)} ${f(y + r * 0.2)}l${f(r * 0.35)} ${f(r * 0.3)}` };
 }
 
+// ------------------------------------------------------------ eau
+const d2Seg = (x, y, a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2));
+  return (x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2;
+};
+const dansPoly = (x, y, P) => {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > y) !== (P[j][1] > y) && x < ((P[j][0] - P[i][0]) * (y - P[i][1])) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+};
+/**
+ * Champ de l'eau, case par case (1 : de l'eau à dessiner) : les cases « ~ », et sous un pont ou une jetée les cases dont
+ * deux voisins opposés sont de l'eau (le pont enjambe la rivière, il ne la coupe pas). 4.0 (finitions-3) : « sous » =
+ * sous le tablier (segment du pont élargi de sa demi-largeur, polygone de la jetée) à une demi-case près, et plus tout le
+ * rectangle englobant élargi de deux cases, qui noyait les cases de terre au pied des jetées (une flaque derrière le quai).
+ */
+export function champEau(m, V) {
+  const S = m.cell;
+  const sousPont = new Uint8Array(m.n);
+  const tabliers = [...(V.ponts || []).map((b) => ({ p: pts(b.p), w: Number(b.w) || S })), ...(V.jetees || []).map((j) => ({ p: pts(j.p), w: 0 }))];
+  for (const b of tabliers) {
+    const p = b.p;
+    if (p.length < 2) continue;
+    const ferme = p.length > 2, marge = b.w / 2 + S * 0.5, m2 = marge * marge;
+    const x0 = Math.min(...p.map((q) => q[0])) - marge, x1 = Math.max(...p.map((q) => q[0])) + marge;
+    const y0 = Math.min(...p.map((q) => q[1])) - marge, y1 = Math.max(...p.map((q) => q[1])) + marge;
+    for (let r = Math.max(0, Math.floor(y0 / S)); r <= Math.min(m.rows - 1, Math.floor(y1 / S)); r++) {
+      for (let c = Math.max(0, Math.floor(x0 / S)); c <= Math.min(m.cols - 1, Math.floor(x1 / S)); c++) {
+        const i = r * m.cols + c, x = (c + 0.5) * S, y = (r + 0.5) * S;
+        if (m.cells[i] === '#') continue;
+        let pres = ferme && dansPoly(x, y, p);
+        for (let k = 0; !pres && k < p.length - (ferme ? 0 : 1); k++) pres = d2Seg(x, y, p[k], p[(k + 1) % p.length]) <= m2;
+        if (pres) sousPont[i] = 1;
+      }
+    }
+  }
+  const champ = new Float32Array(m.n);
+  for (let i = 0; i < m.n; i++) {
+    if (m.cells[i] === '~') champ[i] = 1;
+    else if (sousPont[i]) {
+      const c = i % m.cols, r = (i - c) / m.cols;
+      const w = (dc, dr) => { const cc = c + dc, rr = r + dr; return cc >= 0 && rr >= 0 && cc < m.cols && rr < m.rows && (m.cells[rr * m.cols + cc] === '~' || sousPont[rr * m.cols + cc]); };
+      if ((w(-1, 0) && w(1, 0)) || (w(0, -1) && w(0, 1))) champ[i] = 1;
+    }
+  }
+  return champ;
+}
+
 // ------------------------------------------------------------ assemblage
 const CACHE = new Map();
 /**
@@ -158,24 +207,7 @@ export function villeSvg(m, e, o = {}) {
   if (haies) fond.push(`<path class="vl-haie" stroke-width="${f(S * (man === 'hachure' ? 0.05 : 0.08))}" d="${haies}"/>`);
 
   // ---------------------------------------------------- eau (cases « ~ », ponts et jetées compris) : rivage lissé
-  const sousPont = new Uint8Array(m.n);
-  for (const b of [...(V.ponts || []), ...(V.jetees || []).map((j) => ({ p: j.p, w: S * 1.2 }))]) {
-    const p = pts(b.p);
-    const x0 = Math.min(...p.map((q) => q[0])) - S * 2, x1 = Math.max(...p.map((q) => q[0])) + S * 2;
-    const y0 = Math.min(...p.map((q) => q[1])) - S * 2, y1 = Math.max(...p.map((q) => q[1])) + S * 2;
-    for (let y = y0; y <= y1; y += S) for (let x = x0; x <= x1; x += S) { const i = cellAt(m, x, y); if (i >= 0 && m.cells[i] !== '#') sousPont[i] = 1; }
-  }
-  const champ = new Float32Array(m.n);
-  for (let i = 0; i < m.n; i++) {
-    const ch = m.cells[i];
-    if (ch === '~') champ[i] = 1;
-    else if (sousPont[i]) {
-      // sous un pont : de l'eau si deux voisins opposés en sont (le pont enjambe, il ne coupe pas la rivière)
-      const c = i % m.cols, r = (i - c) / m.cols;
-      const w = (dc, dr) => { const cc = c + dc, rr = r + dr; return cc >= 0 && rr >= 0 && cc < m.cols && rr < m.rows && (m.cells[rr * m.cols + cc] === '~' || sousPont[rr * m.cols + cc]); };
-      if ((w(-1, 0) && w(1, 0)) || (w(0, -1) && w(0, 1))) champ[i] = 1;
-    }
-  }
+  const champ = champEau(m, V);
   const lignesEau = isolignes(champ, m.cols, m.rows, 0.5, { pas: S, ox: S / 2, oy: S / 2, bord: -1 })
     .filter((c) => c.pts.length > 3)
     .map((c) => chaikin(c.pts, 3, c.ferme));
