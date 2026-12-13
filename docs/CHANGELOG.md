@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 4.1.0 (13 décembre 2026) — « Il me manque une option » : le joueur ajoute ce qui manque à son personnage
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. La fonction est allumée dans chaque campagne ; le MJ (ou les organisateurs d'une campagne entre joueurs) peut la couper.
+
+En bref :
+
+- **Il me manque une option** [joueurs] : à la création du personnage (espèce, historique, sorts) et à la montée de niveau (sous-classe, don), un encart ouvre un assistant pas à pas quand l'option vient d'un livre que la campagne n'a pas. Deux chemins : **Je le saisis moi-même** (formulaire simple, avec une aide par type de fiche) ou **Mon Claude prépare le fichier** (un texte à copier pour ton Claude, qui ne recopie que ce que tu lui donnes ; tu colles ou déposes sa réponse, le Grimoire la lit, montre un aperçu et signale ce qui manque). L'option ajoutée est choisie aussitôt.
+- **Le MJ est prévenu** [MJ] : chaque ajout d'un joueur lui arrive en notification ; le contenu maison montre qui l'a ajouté. La fiche d'un joueur sert tout de suite, sans attendre d'accord. Réglage **Les joueurs peuvent ajouter ce qui manque à leur personnage** dans le contenu maison.
+
+En détail :
+
+- **Droits** : un joueur (pas un invité ni un écran de table) crée et importe des sorts, sous-classes, dons, espèces et historiques, publiés d'office, 40 au plus par fichier, en ajout seulement ; il ne modifie ni ne retire que les siens. Monstres, objets, remplacement, export et fiches des autres restent au MJ. Réglage de campagne `settings.maisonJoueurs` (allumé par défaut). Notification `homebrew_player` (rubrique « compagnie ») au MJ, ou aux organisateurs d'une campagne entre joueurs, aussi quand un administrateur qui n'est pas MJ de la campagne ajoute une fiche.
+- **Fichier de Claude** : format `grimoire-homebrew` de l'atelier d'import ; le Grimoire lit un bloc de code, une liste ou un objet, refuse les genres réservés au MJ et les fiches sans nom ou encore remplies d'exemples.
+- **Pour les développeurs** : `web/src/views/_manque.js` et `_manque-logic.js`, textes `mq.*` (`web/src/i18n/parts/manque.js`) ; `editForm` du contenu maison accepte `player` et `guide` ; `createdBy` et `byName` dans les fiches maison ; `_maison.js` chargé au geste depuis l'assistant (l'écran des sorts ne grossit que de 37 Ko). Forge : déclaration d'accès du contenu maison mise à jour (QA4), cas `regles.contenu-manquant`.
+- **Tests** : nouveaux tests `maison-joueurs` (serveur) et `manque` (client) ; scénario de bout en bout `test_manque.py` (espèce par le fichier de Claude, historique à la main, création menée au bout, sous-classe ajoutée pendant la montée de niveau, notification et réglage du MJ en anglais).
+
 ## 4.0.2 (13 décembre 2026) — écran des campagnes, niveau 5, visuels fidèles, règle des cartes de région
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les fiches existantes ne changent pas d'elles-mêmes : un bonus saisi en nombre fixe le reste tant que son joueur ne choisit pas un autre calcul.

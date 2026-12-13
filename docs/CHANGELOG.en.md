@@ -2,6 +2,15 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.1.0 (13 December 2026) — "An option is missing": players add what their character needs
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. The feature is on in every campaign; the GM (or the organisers of a players' campaign) can turn it off.
+
+In short:
+
+- **An option is missing** [players]: during character creation (species, background, spells) and when levelling up (subclass, feat), a box opens a step-by-step helper when the option comes from a book the campaign does not have. Two paths: **I'll type it in myself** (a simple form with help for each kind of entry) or **My Claude prepares the file** (a text to copy for your Claude, which only copies what you give it; you paste or drop its answer, the Grimoire reads it, shows a preview and points out what is missing). The added option is selected straight away.
+- **The GM is told** [GM]: each addition by a player arrives as a notification; homebrew content shows who added it. A player's entry is usable at once, with no approval step. Setting **Players can add what their character is missing** in homebrew content.
+
 ## 4.0.2 (13 December 2026) — campaigns screen, level 5, faithful pictures, region map ruler
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. Existing sheets do not change by themselves: a bonus entered as a fixed number stays fixed until its player picks another scaling.
