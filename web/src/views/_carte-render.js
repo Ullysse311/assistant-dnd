@@ -616,8 +616,9 @@ export function mapSvg(m, o = {}) {
     if (o.view === 'player') {
       // tout est brouillard (bords compris), sauf les cases révélées (trous, règle evenodd)
       const shown = (i) => m.cells[i] !== UNKNOWN && m.rev[i] === 'r';
-      // 4.0 (lieux-ville) : la ville révélée se découpe d'un seul contour (aucune couture entre les rangées)
-      const d = `M0 0H${f(W)}V${f(H)}H0Z${VL ? cellsContour(m, shown) : cellsPath(m, shown)}`;
+      // 4.0 (lieux-ville) : la ville révélée se découpe d'un seul contour (aucune couture entre les rangées) ; 4.0
+      // (finitions-3) : toutes les cartes, les bandes de cases laissaient un fil clair entre deux rangées révélées
+      const d = `M0 0H${f(W)}V${f(H)}H0Z${cellsContour(m, shown)}`;
       // remplissage sans trait (sinon un trait par bande de cases recouvre les murs), puis bord adouci sur la seule frontière
       const edge = cellsBorder(m, shown);
       // 3.1 (VP8) : volutes le long du bord (du brouillard en plus, jamais en moins : rien ne se voit dessous)
@@ -628,8 +629,8 @@ export function mapSvg(m, o = {}) {
       // 4.0 (lieux-batiments) : murs et portes d'un bâtiment au bord du brouillard, redessinés par-dessus son bord doux
       if (BT?.brume) parts.push(BT.brume);
     } else {
-      const d = cellsPath(m, (i) => m.rev[i] !== 'r');
-      if (d) parts.push(`<path class="ct-fog-gm" d="${d}"/><path fill="url(#${pat})" d="${d}"/>`);
+      const d = cellsContour(m, (i) => m.rev[i] !== 'r');
+      if (d) parts.push(`<path class="ct-fog-gm" fill-rule="evenodd" d="${d}"/><path fill="url(#${pat})" fill-rule="evenodd" d="${d}"/>`);
     }
     if (o.recent?.cells?.length) {
       const set = new Set(o.recent.cells);

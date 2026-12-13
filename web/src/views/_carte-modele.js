@@ -68,7 +68,7 @@ export const SOLS = ['pierre', 'bois', 'sable', 'herbe', 'terre'];
  * tournent à l'envers). Grille d'hexagones : cellsPath.
  */
 export function cellsContour(m, test) {
-  if (m.kind !== 'square') return cellsPath(m, test);
+  if (m.kind !== 'square') return contourPolygones(m, test);
   const C = m.cols, R = m.rows, V = C + 1;
   const dans = (c, r) => c >= 0 && r >= 0 && c < C && r < R && test(r * C + c);
   // arêtes orientées (la case de l'ensemble à droite, sens des aiguilles d'une montre à l'écran) : sommet → suivants
@@ -102,6 +102,41 @@ export function cellsContour(m, test) {
         if (b - a !== c - b) coins.push(b);
       }
       if (coins.length > 2) out.push(`M${coins.map(xy).join('L')}Z`);
+    }
+  }
+  return out.join('');
+}
+
+/**
+ * 4.0 (finitions-3) : contour d'un ensemble de cases quelconques (hexagones) : les arêtes communes à deux cases de
+ * l'ensemble s'annulent, les autres s'enchaînent en boucles fermées (même surface que cellsPath, sans couture).
+ */
+function contourPolygones(m, test) {
+  const cle = (p) => `${Math.round(p[0] * 64)},${Math.round(p[1] * 64)}`;
+  const aretes = new Map(); // « a|b » → [a, b, pa, pb] (orientées comme le polygone de la case)
+  for (let i = 0; i < m.n; i++) {
+    if (!test(i)) continue;
+    const pts = cellCorners(m, i);
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = pts[(k + 1) % pts.length], ka = cle(a), kb = cle(b);
+      if (aretes.has(`${kb}|${ka}`)) aretes.delete(`${kb}|${ka}`); else aretes.set(`${ka}|${kb}`, [ka, kb, a, b]);
+    }
+  }
+  const suite = new Map();
+  for (const [ka, kb, a, b] of aretes.values()) { const l = suite.get(ka); const e = { kb, a, b }; if (l) l.push(e); else suite.set(ka, [e]); }
+  const out = [];
+  for (const depart of suite.keys()) {
+    while (suite.get(depart)?.length) {
+      const pts = [];
+      let k = depart;
+      for (let garde = 0; garde <= aretes.size; garde++) {
+        const e = suite.get(k)?.shift();
+        if (!e) break;
+        pts.push(e.a);
+        k = e.kb;
+        if (k === depart) break;
+      }
+      if (pts.length > 2) out.push(`M${pts.map((q) => `${f(q[0])} ${f(q[1])}`).join('L')}Z`); // absolu : aucun écart cumulé
     }
   }
   return out.join('');

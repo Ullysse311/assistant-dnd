@@ -61,3 +61,43 @@ test('cartes : brouillard « non levé » sans les mots quand on le demande (car
   assert.doesNotMatch(sans, /c42-fogtx/);
   assert.match(sans, /<pattern id="a-c42-fog"[^>]*><path class="c42-fogpt"/, 'les points de nivellement restent');
 });
+
+test('brouillard : la zone levée se découpe d’un seul contour sur toutes les cartes (pas de fil clair entre deux rangées)', () => {
+  // 4.0 (finitions-3) : le trou du brouillard était fait de bandes de cases (une par rangée) ; deux bandes voisines
+  // laissaient voir un fil de brouillard à leur jointure (lissage du navigateur), sur un donjon, une grotte, une région…
+  for (const type of ['dungeon', 'cave', 'wilderness']) {
+    const m = decodeMap(modelToData(generate({ type, cols: 40, rows: 30, seed: 'couture' })));
+    m.fogOn = true;
+    m.rev = Array.from({ length: m.n }, (_, i) => ((i % m.cols) < 24 && Math.floor(i / m.cols) < 22 ? 'r' : '.')).join('');
+    for (const view of ['player', 'full']) {
+      const svg = mapSvg(m, { key: `couture-${type}-${view}`, view, encre: encreDe('topo', 'jour') });
+      const d = view === 'player' ? /<path class="ct-fog" fill-rule="evenodd" stroke="none" d="([^"]+)"/.exec(svg)?.[1] : /<path class="ct-fog-gm" fill-rule="evenodd" d="([^"]+)"/.exec(svg)?.[1];
+      assert.ok(d, `${type} ${view} : brouillard dessiné`);
+      // bandes : « M x y h… v… h… z » ; contour : « M x yL…Z »
+      assert.ok(!/h[\d.-]+v[\d.-]+h[\d.-]+z/.test(d), `${type} ${view} : pas de bandes de cases`);
+      const boucles = d.split('M').length - 1;
+      assert.ok(boucles <= (view === 'player' ? 2 : 1) + 2, `${type} ${view} : ${boucles} boucles (un rectangle levé : un contour)`);
+    }
+  }
+});
+
+test('brouillard : sur une carte d’hexagones aussi, un contour et la même surface', async () => {
+  const { cellsContour, cellsPath } = await import('../../web/src/views/_carte-modele.js');
+  const m = decodeMap(modelToData(generate({ type: 'hex', cols: 24, rows: 18, seed: 'couture' })));
+  assert.equal(m.kind, 'hex');
+  const dans = (i) => (i % m.cols) < 14 && Math.floor(i / m.cols) < 10 && (i % 7) !== 3;
+  const d = cellsContour(m, dans);
+  const boucles = d.split('M').length - 1, cases = cellsPath(m, dans).split('M').length - 1;
+  assert.ok(boucles >= 1 && boucles < cases / 4, `${boucles} boucles pour ${cases} hexagones`);
+  // même surface : aire des boucles (règle evenodd, les trous tournent à l'envers) = somme des aires des hexagones
+  const aire = (dd) => dd.split('M').filter(Boolean).reduce((s, b) => {
+    const nums = b.replace(/[zZ]/g, '').split(/[L ]|(?=l)/).filter(Boolean);
+    let pts = [];
+    if (b.includes('l')) { const [x0, y0, ...r] = b.replace(/z/, '').split(/[ l]/).filter(Boolean).map(Number); pts = [[x0, y0]]; for (let k = 0; k + 1 < r.length; k += 2) pts.push([pts.at(-1)[0] + r[k], pts.at(-1)[1] + r[k + 1]]); }
+    else { const v = nums.map(Number); for (let k = 0; k + 1 < v.length; k += 2) pts.push([v[k], v[k + 1]]); }
+    let a = 0; for (let k = 0; k < pts.length; k++) { const p = pts[k], q = pts[(k + 1) % pts.length]; a += p[0] * q[1] - q[0] * p[1]; }
+    return s + a / 2;
+  }, 0);
+  const a1 = Math.abs(aire(d)), a2 = Math.abs(aire(cellsPath(m, dans)));
+  assert.ok(Math.abs(a1 - a2) / a2 < 0.002, `aire du contour ${a1.toFixed(0)} ≈ somme des hexagones ${a2.toFixed(0)}`);
+});
