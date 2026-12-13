@@ -99,7 +99,7 @@ The server offers **81 tools**, grouped below by use; `list_campaigns` is one of
 | `ask_gm` | send the GMs a question, a secret or an item, like "To the GM" in the app: seen by the GMs and you only; Claude shows you the text before sending; not for a guest | yes |
 | `delete_entry` | move an entry to the trash (its author can restore it) | yes |
 | `recent_activity` | the recent campaign activity you are allowed to see | no |
-| `srd_lookup` / `srd_get` | search and read an entry from the campaign's rules (spells, monsters, items, rules…): its rules version (SRD 5.2.1 by default, SRD 5.1, Level Up A5E or Black Flag) and published homebrew; **monster statistics** follow the GM's setting (see below); `srd_get` also gives the address of the entry's **picture** chosen by the GM (with its credit and license) when you can see it, otherwise of its icon (game-icons.net, CC BY 3.0) | no |
+| `srd_lookup` / `srd_get` | search and read an entry from the campaign's rules (spells, monsters, items, rules…): its rules version (SRD 5.2.1 by default, SRD 5.1, Level Up A5E or Black Flag) and published homebrew; **monster statistics** follow the GM's setting (see below); `srd_get` also gives the address of the entry's **picture** chosen by the GM (with its credit and license) when you can see it, otherwise of its icon (game-icons.net, CC BY 3.0, or an original sketch by the Grimoire) | no |
 
 ### Your character
 

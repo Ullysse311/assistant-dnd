@@ -101,7 +101,7 @@ Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `ask_gm` | envoyer aux MJ une question, un secret ou un objet, comme « Au MJ » dans l'appli : visible des MJ et de toi seulement ; Claude te montre le texte avant d'envoyer ; pas pour un invité | oui |
 | `delete_entry` | mettre une entrée à la corbeille (restaurable par son auteur) | oui |
 | `recent_activity` | l'activité récente de la campagne que tu peux voir | non |
-| `srd_lookup` / `srd_get` | chercher et lire une fiche des règles de la campagne (sorts, monstres, objets, règles…) : sa version de règles (SRD 5.2.1 par défaut, SRD 5.1, Level Up A5E ou Black Flag) et le contenu maison publié ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) ; `srd_get` donne aussi l'adresse du **visuel** de la fiche choisi par le MJ (avec son crédit et sa licence), s'il t'est visible, sinon celle de son icône (game-icons.net, CC BY 3.0) | non |
+| `srd_lookup` / `srd_get` | chercher et lire une fiche des règles de la campagne (sorts, monstres, objets, règles…) : sa version de règles (SRD 5.2.1 par défaut, SRD 5.1, Level Up A5E ou Black Flag) et le contenu maison publié ; les **statistiques des monstres** suivent le réglage du MJ (voir plus bas) ; `srd_get` donne aussi l'adresse du **visuel** de la fiche choisi par le MJ (avec son crédit et sa licence), s'il t'est visible, sinon celle de son icône (game-icons.net, CC BY 3.0, ou croquis original du Grimoire) | non |
 
 ### Ton personnage
 

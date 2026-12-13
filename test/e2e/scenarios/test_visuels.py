@@ -58,9 +58,10 @@ def t_visuels(b):
         # l'icône par défaut du Hibours, teintée par le thème, son auteur dans la légende
         go(pn, f'#/c/{cid}/regles/monstre/owlbear')
         fig = '[data-key="vis-fig-monstre-owlbear"]'
-        pn.wait_for_selector(f'{fig} use[href="/icones/bear-head.svg#i"]', state='attached', timeout=10000); settle(pn, 500)
+        # 4.0.2 (visuels-fideles) : le Hibours a son croquis original (plus la tête d'ours de Delapouite)
+        pn.wait_for_selector(f'{fig} use[href="/icones/croquis/hibours.svg#i"]', state='attached', timeout=10000); settle(pn, 500)
         cap = pn.inner_text(f'{fig} .vis-cap')
-        assert 'Icon: Delapouite' in cap and 'CC BY 3.0' in cap, cap
+        assert 'Original sketch by the Grimoire' in cap and 'CC BY 3.0' not in cap, cap
         assert pn.evaluate('() => getComputedStyle(document.querySelector(\'[data-key="vis-fig-monstre-owlbear"] .vis-ico\')).fill') not in ('', 'none')
         shot(pn, 'visuels_icone_mj_en_1366')
         # Noah ajoute un visuel (feuille d'envoi : recadrage, crédit, licence)
