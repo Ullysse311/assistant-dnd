@@ -28,6 +28,17 @@ export function commeMj(ctx, geste) {
   const settings = tn.joueurs ? { tenue: 'joueurs', organisateurs: tn.organise ? [ctx.me?.id] : [] } : {};
   return gestePermis({ role: ctx.role, isGm: ctx.role === 'gm' }, settings, ctx.me?.id, geste);
 }
+/**
+ * revue-ecrans : en campagne entre joueurs, ce qui est « réservé au MJ » n'est lu par personne (le MJ joue hors du
+ * Grimoire) : les choix de visibilité d'un nouvel élément perdent « MJ ». Les options sont des valeurs ('gm') ou des
+ * paires ([valeur, libellé]) ; `garder` laisse la valeur déjà choisie d'un élément existant.
+ */
+export function sansMj(ctx, options, garder = null) {
+  if (!modeJoueurs(ctx)) return options;
+  return options.filter((o) => { const v = Array.isArray(o) ? o[0] : o; return v !== 'gm' || garder === 'gm'; });
+}
+/** Visibilité par défaut d'un nouvel élément : « MJ » devient « Privé » en campagne entre joueurs. */
+export const visPermise = (ctx, v) => (v === 'gm' && modeJoueurs(ctx) ? 'private' : v);
 /** Réglages → Campagne et Modules : le MJ, ou l'organisateur d'une campagne entre joueurs. */
 export const peutOrganiser = (ctx) => !!ctx.cid && (ctx.role === 'gm' || (ctx.role === 'player' && organise(ctx)));
 

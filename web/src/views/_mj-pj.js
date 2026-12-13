@@ -138,7 +138,7 @@ export async function openXpAward(ctx, o = {}) {
     ${rest.length ? `<details class="mh-xmore"><summary>${ctx.th('marches.party.others', { n: rest.length })}</summary><ul class="list mh-xlist">${rest.map(row).join('')}</ul></details>` : ''}
     <div class="form"><div class="field full"><label for="mh-xp-reason">${ctx.th('marches.xp.reason')}</label><input id="mh-xp-reason" name="reason" maxlength="200" value="${esc(o.reason || '')}" placeholder="${ctx.th('marches.xp.reasonPh')}" autocomplete="off"></div>
       <div class="field full"><label for="mh-xp-sess">${ctx.th('marches.xp.session')}</label><select id="mh-xp-sess" name="session"><option value="">${ctx.th('marches.xp.noSession')}</option>${sessions.map((x) => `<option value="${esc(x.id)}"${x.id === sessionId ? ' selected' : ''}>${esc(x.title)}${x.data?.status === 'live' ? ` · ${esc(t('marches.xp.live'))}` : ''}</option>`).join('')}</select></div></div>
-    <p class="xsmall muted">${ctx.th('marches.xp.srdNote')}</p><div class="form-err" role="alert"></div></form>`;
+    <p class="xsmall muted">${ctx.th(ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.xp.srdNote' : 'marches.xp.srdNote')}</p><div class="form-err" role="alert"></div></form>`;
   return new Promise((res) => {
     let result = null;
     const s = sheet({

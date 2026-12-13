@@ -33,7 +33,7 @@ import './_sondage.js'; // sondage éclair (2.8, J8) ; 4.0 : pastille de l'en-t�
 import { presenceBarHtml } from './_presence-barre.js'; // portraits de la table en direct (3.0, VP43)
 import { notifKey, noteVisit, groupsHtml, centerTopHtml, centerKeys, centerWatches } from './_notifs.js'; // centre repensé (3.2, UX8)
 import { loadMergedMonsters, monstersKey } from './_mj.js';
-import { commeMj } from './_table-joueurs.js'; // 4.0 (table-joueurs) : un joueur reprend la session
+import { commeMj, sansMj } from './_table-joueurs.js'; // 4.0 (table-joueurs) : un joueur reprend la session
 
 // ------------------------------------------------------------ icônes de l'équipe (dessins originaux 24×24)
 Object.assign(P, {
@@ -260,6 +260,7 @@ export async function startEncounter(ctx, entry, { navigate = true } = {}) {
 // ------------------------------------------------------------ puces et petits morceaux
 /** Puce de visibilité (radios) : Privé / MJ / Groupe. */
 export function visSeg(ctx, { name, value, action, options = VIS, label = t('soiree.vis.label') }) {
+  options = sansMj(ctx, options, value); // revue-ecrans : pas de « MJ » entre joueurs
   return `<span class="seg sm so-vis" role="radiogroup" aria-label="${esc(label)}">${options.map((v) => `<label><input type="radio" name="${esc(name)}" value="${v}" data-a="${esc(action)}"${v === value ? ' checked' : ''}><span>${icon(v === 'private' ? 'lock' : v === 'gm' ? 'eye' : 'users')}${th('vis.' + v)}</span></label>`).join('')}</span>`;
 }
 /** Icône + texte court de visibilité d'un élément partagé. */

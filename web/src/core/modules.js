@@ -54,7 +54,12 @@ export function setCampaignModules(settings, cid = null) {
     return false;
   }
   const off = offModules(settings);
-  state = { settings, off, views: offViews(settings), widgets: offWidgets(settings), panels: offPanels(settings) };
+  // revue-ecrans : campagne entre joueurs, le MJ joue hors du Grimoire ; la boîte « Au MJ » (écran et module du tableau de
+  // bord) n'aurait aucun lecteur : elle quitte la navigation (une ancienne adresse dit pourquoi, views/_modules.js)
+  const sansMj = settings.tenue === 'joueurs';
+  const views = offViews(settings), widgets = offWidgets(settings);
+  if (sansMj) { views.add('boite'); widgets.add('boite'); }
+  state = { settings, off, views, widgets, panels: offPanels(settings) };
   setVocab(vocabHooks(settings, off));
   // 3.0 (UX13, textes par zone) : les contenus partagés (résumé, modèles) s'écrivent dans la langue de la campagne ;
   // ses textes arrivent avec ceux de l'interface (les zones suivantes aussi, une fois cette langue ouverte)

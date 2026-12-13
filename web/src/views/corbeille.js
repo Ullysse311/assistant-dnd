@@ -38,7 +38,7 @@ export default {
   onEnter(ctx) { ctx.store.invalidate(trashKey(ctx), { exact: true }); },
   render(ctx) {
     const { th, icon } = ctx;
-    const head = `<header class="view-h" data-key="head"><div><h1>${th('trash.title')}</h1><p>${th(W.isGm(ctx) ? 'trash.introGm' : 'trash.intro')}</p></div></header>`;
+    const head = `<header class="view-h" data-key="head"><div><h1>${th('trash.title')}</h1><p>${th(W.isGm(ctx) ? 'trash.introGm' : ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.trash.intro' : 'trash.intro')}</p></div></header>`;
     if (!W.canCreate(ctx) && !ctx.campaign?.archivedAt) return head + videHtml({ texte: ctx.t('wiki.trash.empty'), sujet: 'notes' });
     const q = ctx.use(trashKey(ctx));
     if (q.loading) return head + W.skelCards(2);

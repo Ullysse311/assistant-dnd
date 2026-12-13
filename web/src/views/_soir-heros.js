@@ -64,6 +64,13 @@ function dessin(cle, faire) {
   return null;
 }
 
+/** revue-ecrans : la liste des cartes est-elle encore en route, sans carte déjà connue (l'accueil attend d'un bloc) ? */
+export function cartesEnRoute(ctx, b) {
+  if (b?.fond?.assetId) return false;
+  const q = ctx.use(listeKey(ctx), { ttl: 60000 });
+  return !!q.loading && !choisirCarte(q.data?.items);
+}
+
 /**
  * Carte héroïque : { html (fond), style (variables de cadrage), compagnie (repère à poser), titre, id, image } ou null.
  * b : réponse de GET …/couverture.
@@ -76,7 +83,9 @@ export function carteHeros(ctx, b) {
   // 2. une carte de région (ou du monde) publiée, dessinée par le moteur
   const q = ctx.use(listeKey(ctx), { ttl: 60000 });
   const carte = choisirCarte(q.data?.items);
-  if (!carte) return q.loading ? { html: '', style: '', compagnie: false, titre: '', id: '', image: false, attente: true } : null;
+  // revue-ecrans : liste des cartes encore en route : rien n'est réservé (liste: true) ; l'accueil garde son squelette au
+  // lieu d'ouvrir une place de carte qui se refermerait aussitôt s'il n'y a pas de carte (saut au premier affichage)
+  if (!carte) return q.loading ? { html: '', style: '', compagnie: false, titre: '', id: '', image: false, attente: true, liste: true } : null;
   const m = modeleJoueurs(carte);
   if (!m || !m.cells || ![...m.cells].some((ch, i) => ch !== UNKNOWN && (!m.fogOn || m.rev[i] === 'r'))) return null;
   const rq = ctx.use(ctx.path(`/entries/${carte.id}/region`), { ttl: 30000 });

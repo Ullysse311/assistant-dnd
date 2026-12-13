@@ -143,6 +143,14 @@ export const modulesForms = {
 /** Écran d'un module éteint (lien gardé, ancienne adresse) : ce qui se passe, et pour le MJ de quoi le rallumer. */
 hooks.moduleOff = (ctx, view) => {
   const { th, esc, icon } = ctx;
+  // revue-ecrans : « Au MJ » d'une campagne entre joueurs (core/modules.js) : pas un module éteint, une boîte sans lecteur
+  if (view.id === 'boite' && ctx.campaign?.settings?.tenue === 'joueurs') {
+    return `<header class="view-h" data-key="head"><div><h1>${th('nav.boite')}</h1></div></header>
+    <section class="card mod-offpage" data-key="rv-boite" aria-labelledby="rv-boite-h">
+      <h2 id="rv-boite-h">${icon('eyeoff')} ${th('rv.boite.title')}</h2>
+      <p>${th('rv.boite.text')}</p>
+      <div class="row"><a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'session' }))}">${icon('flame')}<span>${th('rv.boite.go')}</span></a></div></section>`;
+  }
   const mod = moduleOfView(view.id);
   const cause = mod ? offCause(ctx.campaign?.settings, mod) || mod : null;
   const name = cause ? modName(ctx, cause) : '';

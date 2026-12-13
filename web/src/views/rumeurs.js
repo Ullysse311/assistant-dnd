@@ -38,7 +38,7 @@ export default {
   render(ctx) {
     const { th, esc, icon, t } = ctx;
     const q = ctx.use(rumorKey(ctx));
-    const head = `<header class="view-h" data-key="head"><div><h1>${th('nav.rumeurs')}</h1><p>${th('wiki.rumor.intro')}</p></div></header>`;
+    const head = `<header class="view-h" data-key="head"><div><h1>${th('nav.rumeurs')}</h1><p>${th(ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.rumor.intro' : 'wiki.rumor.intro')}</p></div></header>`;
     const can = W.canCreate(ctx);
     const kind = ctx.ui.kind || 'rumor';
     const form = can ? `<form class="card wk-qadd" data-form="wk-r-add" data-key="add" aria-labelledby="wk-radd-h"><h2 class="wk-h2" id="wk-radd-h">${icon('plus')}${th('wiki.rumor.new')}</h2>

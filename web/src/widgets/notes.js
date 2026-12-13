@@ -3,6 +3,7 @@
    modifiable d'un geste ; les notes privées ont la bordure « privé » du thème. */
 import { has } from '../core/i18n.js';
 import { visChip, remember, refreshEntries } from '../views/_espace.js';
+import { sansMj, visPermise } from '../views/_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
 import { noteTitle, extractTags } from '../views/_espace-logic.js';
 
 const VIS = ['private', 'gm', 'group'];
@@ -17,12 +18,12 @@ export default {
     const flavor = `theme.${ctx.theme}.notes`;
     const title = has(flavor) ? ctx.t(flavor) : ctx.t('w.notes.title');
     const q = ctx.use(listKey(ctx));
-    const vis = ctx.ui[`notevis:${ctx.wid}`] || ctx.prefs.defaultVisibility || 'private';
+    const vis = visPermise(ctx, ctx.ui[`notevis:${ctx.wid}`] || ctx.prefs.defaultVisibility || 'private');
     const guest = ctx.role === 'guest';
     const form = guest ? '' : `<form class="stack tight" data-form="note-add" data-key="form">
         <label class="sr" for="note-${esc(ctx.wid)}">${th('w.notes.new')}</label>
         <textarea id="note-${esc(ctx.wid)}" name="body" rows="2" maxlength="4000" placeholder="${th('w.notes.placeholder')}" data-keep="1" data-keys="note-enter" required></textarea>
-        <div class="row between"><span class="seg sm" role="radiogroup" aria-label="${th('w.notes.visibility')}">${VIS.map((v) => `<label><input type="radio" name="visibility" value="${v}" data-a="note-vis"${v === vis ? ' checked' : ''}><span>${icon(v === 'private' ? 'lock' : v === 'gm' ? 'eye' : 'users')}${th(v === 'gm' ? 'espace.vis.gm' : 'vis.' + v)}</span></label>`).join('')}</span>
+        <div class="row between"><span class="seg sm" role="radiogroup" aria-label="${th('w.notes.visibility')}">${sansMj(ctx, VIS).map((v) => `<label><input type="radio" name="visibility" value="${v}" data-a="note-vis"${v === vis ? ' checked' : ''}><span>${icon(v === 'private' ? 'lock' : v === 'gm' ? 'eye' : 'users')}${th(v === 'gm' ? 'espace.vis.gm' : 'vis.' + v)}</span></label>`).join('')}</span>
         <button type="submit" class="btn primary sm">${icon('plus')}<span>${th('w.notes.add')}</span></button></div>
       </form>`;
     let list;

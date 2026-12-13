@@ -161,7 +161,7 @@
   #top[data-bandeau="dessous"] .top-row > .top-hud .hud-states { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: 0; }
   #top[data-bandeau="dessous"] .top-row > .top-hud ~ .top-r { margin-left: auto; }
   /* fil effacé à l'œil seulement : toujours lu, et sa largeur reste mesurable (placerEntete) */
-  #top[data-fil="dessous"]:not([data-onglets]) #subnav:not(.crumbs-only) .crumbs { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #top[data-fil="dessous"] #subnav:not(.crumbs-only) .crumbs { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #top .btn-claude { display: inline-flex; align-items: center; gap: var(--s-2); height: 34px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-2); background: none; color: var(--text-2);
     font: 500 var(--t-14)/1 var(--sans); cursor: pointer; }
   #top .btn-claude .ic { width: 16px; height: 16px; }
@@ -172,6 +172,14 @@
   #subnav .subnav-in { flex-direction: row; align-items: center; gap: var(--s-3); }
   /* le fil d'Ariane cède sa place avant les onglets, qui restent entiers (premium-finitions : 900 à 999 px) */
   #subnav .crumbs { flex: 0 1000 auto; min-width: 0; margin: 0; font-size: var(--t-14); color: var(--text-3); }
+  /* revue-ecrans : borné par placerEntete (le reste de la première ligne) : il se tronque au lieu d'envoyer les actions à la ligne */
+  #top #subnav .crumbs { max-width: var(--fil-max, none); }
+  /* onglets dessous et trop larges avec les vues groupées (Panthéon, Succès, Armoiries) : celles-ci passent à la ligne, entières */
+  #top[data-onglets="dessous"] #subnav .subnav-in { flex-wrap: wrap; row-gap: var(--s-2); }
+  /* les premiers maillons restent entiers, le dernier se tronque (« Compagnie › Base commune › Ilsa la meu… ») */
+  #subnav .crumbs li:not(:last-child) { flex-shrink: 0; }
+  /* les vues groupées tiennent entières au PC (placerEntete) : pas de fondu sur la dernière (« Armoiries ») */
+  #subnav .subnav-seg { mask-image: none; -webkit-mask-image: none; }
   #subnav .subnav-tabs { flex: 0 1 auto; min-width: 0; gap: 0; padding: 3px; border-radius: var(--r-3); background: var(--surface-3); -webkit-mask-image: none; mask-image: none; }
   #subnav .stab, #subnav .stab-tout { height: 30px; min-height: 30px; margin: 0; padding: 0 var(--s-3); border-radius: 9px; background: none; }
   #subnav .stab > span:first-child { height: auto; padding: 0; background: none; }

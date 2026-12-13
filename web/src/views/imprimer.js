@@ -308,7 +308,7 @@ const DOCS = {
     const data = q.data || {};
     const c = data.character || {};
     const items = Array.isArray(data.items) ? data.items : [];
-    const sub = [classLineOf(ctx, c), c.level ? ctx.t('mj.level', { n: c.level }) : '', c.ownerName].filter(Boolean).join(' · ');
+    const sub = [classLineOf(ctx, c), c.level && (c.classes?.length || 0) > 1 ? ctx.t('mj.level', { n: c.level }) : '' /* revue-ecrans : une seule classe, son niveau est déjà dit */, c.ownerName].filter(Boolean).join(' · ');
     const html = items.length ? `<section class="pr-sheet pr-flow pr-chron" data-key="chron">
       <header class="pr-aide-h"><div><h2>${ctx.th('chr.titleOf', { name: c.name || '' })}</h2>${sub ? `<p>${ctx.esc(sub)}</p>` : ''}${c.epitaph ? `<p class="pr-chron-ep">« ${ctx.esc(c.epitaph)} »</p>` : ''}</div>
         <p class="pr-aide-src">${ctx.esc(ctx.fmtDate(Date.now(), 'medium'))}</p></header>

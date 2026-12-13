@@ -84,7 +84,7 @@ export function calendarHtml(ctx, { compact = false } = {}) {
   const date = gameDate(st);
   const gm = peutDater(ctx);
   if (!date) {
-    return `<div class="so-cal empty" data-key="cal-none"><p>${th('soiree.cal.none')}</p>${gm ? `<button type="button" class="btn primary" data-a="cal-set">${icon('calendar')}<span>${th('soiree.cal.set')}</span></button>` : `<p class="hint">${th('soiree.cal.noneHint')}</p>`}</div>`;
+    return `<div class="so-cal empty" data-key="cal-none"><p>${th('soiree.cal.none')}</p>${gm ? `<button type="button" class="btn primary" data-a="cal-set">${icon('calendar')}<span>${th('soiree.cal.set')}</span></button>` : `<p class="hint">${th(ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.cal.noneHint' : 'soiree.cal.noneHint')}</p>`}</div>`;
   }
   const x = describeDate(date, st, ctx.t);
   const fests = upcomingFestivals(date, st, compact ? 1 : 3);
@@ -152,7 +152,7 @@ export default {
     return `<header class="view-h" data-key="head"><div><h1>${th('soiree.travel.viewTitle')}</h1><p>${th('soiree.travel.sub')}</p></div>${S.headTools(ctx)}</header>
       <div class="so-grid2">
         <section class="card" data-key="calcard" aria-labelledby="so-cal-h"><div class="card-h"><h2 id="so-cal-h">${icon('calendar')}<span>${th('soiree.cal.title')}</span></h2>${custom && cal.name ? `<span class="pill line">${ctx.esc(cal.name)}</span>` : ''}</div>
-          ${calendarHtml(ctx)}${peutDater(ctx) ? '' : `<p class="hint">${th('soiree.cal.gmOnly')}</p>`}</section>
+          ${calendarHtml(ctx)}${peutDater(ctx) ? '' : `<p class="hint">${th(ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.cal.gmOnly' : 'soiree.cal.gmOnly')}</p>`}</section>
         <section class="card" data-key="tmcard" aria-labelledby="tm-h"><div class="card-h"><h2 id="tm-h">${icon('clock')}<span>${th('tm.title')}</span></h2></div>${tempsCard(ctx, { eat: true })}</section>
         ${plannerHtml(ctx)}
       </div>`;

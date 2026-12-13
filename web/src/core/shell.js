@@ -360,16 +360,32 @@ function subnavHtml(ctx, here, mem, live) {
  * - data-bandeau="dessous" : le bandeau ne tient pas dans la première ligne, ou il a des états à montrer : il passe dessous ;
  * - data-fil="dessous" : les onglets tiennent, mais pas avec le fil d'Ariane, qui s'efface à l'œil (il redirait l'onglet
  *   courant ; toujours lu par un lecteur d'écran).
+ * revue-ecrans (4.0.2) : les vues groupées d'un onglet (.subnav-seg) comptent avec les onglets ; le fil, s'il tient en
+ * partie (FIL_MIN), est borné au reste de la ligne (--fil-max) et se tronque, sans quoi la ligne passait à la ligne et
+ * renvoyait les actions dessous ; onglets dessous, il s'efface aussi quand leur ligne ne lui laisse pas FIL_MIN.
  * Seules des largeurs naturelles (indépendantes de la disposition retenue) sont mesurées : aucune oscillation.
  */
-let filMesure = { texte: '', l: 0 };
+let filMesure = { texte: '', l: 0, tete: 0 };
+const FIL_MIN = 120; // en dessous, un fil tronqué ne se lit plus (« C › S › P… ») : il s'efface
+/**
+ * Largeurs du fil d'Ariane, maillons entiers (un maillon tronqué compte sa largeur pleine) : l, le fil entier ; tete, ce
+ * qu'il lui faut au moins pour se lire (les premiers maillons entiers, le dernier tronqué à FIL_FIN px).
+ */
+const FIL_FIN = 56;
+function largeurFil(fil) {
+  let l = 0, n = 0, fin = 0;
+  const kids = fil.querySelectorAll('li > *');
+  kids.forEach((x, i) => { const w = x instanceof HTMLElement ? x.scrollWidth : 0; l += w; n++; if (i === kids.length - 1) fin = w; });
+  const tout = Math.ceil(l + 2 * Math.max(0, n - 1) + 4);
+  return { l: tout, tete: Math.min(tout, tout - fin + FIL_FIN) };
+}
 function placerEntete() {
   const top = document.getElementById('top');
   const row = top?.querySelector(':scope > .top-row');
   if (!top || !(row instanceof HTMLElement)) return;
   if (enteteObs && !enteteObs.vu) { enteteObs.vu = true; enteteObs.obs.observe(top); }
   const pose = (k, v) => { if (v) { if (top.dataset[k] !== 'dessous') top.dataset[k] = 'dessous'; } else if (k in top.dataset) delete top.dataset[k]; };
-  if (!MQ_PC?.matches) { pose('onglets', false); pose('bandeau', false); pose('fil', false); return; }
+  if (!MQ_PC?.matches) { pose('onglets', false); pose('bandeau', false); pose('fil', false); top.style.removeProperty('--fil-max'); return; }
   const GAP = 8;
   const el = (sel) => { const e = row.querySelector(sel); return e instanceof HTMLElement && e.getClientRects().length ? e : null; };
   const larg = (sel) => { const e = el(sel); return e ? e.offsetWidth + GAP : 0; };
@@ -377,22 +393,35 @@ function placerEntete() {
   const actions = larg(':scope > .top-help') + larg(':scope > .top-pills') + larg(':scope > .top-r');
   const tabs = el(':scope > #subnav .subnav-tabs');
   const fil = el(':scope > #subnav .crumbs');
-  // le fil d'Ariane cède d'abord (caché : les onglets, « Tout » et la barre latérale mènent aux mêmes écrans), puis les
-  // onglets passent dessous, avec lui
-  const seuls = tabs ? tabs.scrollWidth + GAP : 0;
-  // largeur du fil : mesurée quand il est visible ; effacé, celle de son dernier texte (sinon 160 px, le plafond compté)
+  // revue-ecrans : les vues groupées d'un onglet (Panthéon, Succès, Armoiries) restent entières avec les onglets : comptées
+  const seg = tabs ? el(':scope > #subnav .subnav-seg') : null;
+  const IN = 12; // écart entre fil, onglets et vues groupées (#subnav .subnav-in, var(--s-3))
+  // le fil d'Ariane cède d'abord (tronqué, puis caché : les onglets, « Tout » et la barre latérale mènent aux mêmes
+  // écrans), puis les onglets passent dessous, avec lui
+  const seuls = tabs ? tabs.scrollWidth + GAP + (seg ? seg.scrollWidth + IN : 0) : 0;
+  // largeur naturelle du fil (maillons entiers, même s'il est tronqué) : mesurée quand il est visible ; effacé, celle de
+  // son dernier texte (sinon 160 px)
   const filTexte = fil?.textContent || '';
-  if (fil && top.dataset.fil !== 'dessous') filMesure = { texte: filTexte, l: fil.scrollWidth };
-  const filL = !fil ? 0 : Math.min(filMesure.texte === filTexte ? filMesure.l : 160, 160);
-  const avecFil = seuls + (tabs && fil ? filL + GAP : 0);
+  if (fil && top.dataset.fil !== 'dessous') filMesure = { texte: filTexte, ...largeurFil(fil) };
+  const connu = filMesure.texte === filTexte;
+  const filL = !fil ? 0 : connu ? filMesure.l : 160;
+  const filTete = !fil ? 0 : connu ? Math.max(filMesure.tete, Math.min(filL, FIL_MIN)) : Math.min(filL, FIL_MIN); // place minimale lisible
+  const filCompte = Math.min(filL, 160); // ce que le fil coûte au moins sur la ligne (il se tronque au-delà)
   const ongletsDessous = !!tabs && seuls + actions > dispo;
-  const filCache = !!tabs && !ongletsDessous && avecFil + actions > dispo;
-  const onglets = filCache ? seuls : avecFil;
   const hud = el(':scope > .top-hud .hud-main');
   const titre = el(':scope > .top-t');
   const nom = titre ? Math.min(titre.scrollWidth, 240) + GAP : 0;
-  const tete = ongletsDessous ? nom : tabs ? onglets : nom + (fil ? filL + GAP : 0);
+  const tete = ongletsDessous ? nom : tabs ? seuls + (fil ? filCompte + IN : 0) : nom + (fil ? filCompte + GAP : 0);
   const bandeauDessous = !!hud && (!!el(':scope > .top-hud .hud-states') || tete + actions + hud.offsetWidth + GAP > dispo);
+  // place du fil sur la première ligne : le reste, une fois onglets, bandeau et actions posés ; trop peu, il s'efface. La
+  // ligne passe à la ligne avant de rétrécir (flex-wrap) : sa largeur est bornée ici (--fil-max) pour qu'il se tronque
+  const reste = Math.floor(dispo - seuls - actions - IN - (hud && !bandeauDessous ? hud.offsetWidth + GAP : 0));
+  // onglets dessous : le fil partage leur ligne ; trop étroit là aussi, il s'efface (le nom de l'écran est revenu en tête)
+  const resteDessous = Math.floor(dispo - seuls + GAP - IN);
+  const filCache = !!tabs && !!fil && (ongletsDessous ? resteDessous : reste) < filTete;
+  const place = ongletsDessous ? resteDessous : reste;
+  if (tabs && fil && !filCache && place < filL) top.style.setProperty('--fil-max', `${Math.max(place, 0)}px`);
+  else top.style.removeProperty('--fil-max');
   pose('onglets', ongletsDessous);
   pose('bandeau', bandeauDessous);
   pose('fil', filCache);

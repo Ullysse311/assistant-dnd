@@ -1153,11 +1153,11 @@ function renderView(ctx) {
     const copy = loadOffline(ctx);
     if (copy?.maps?.length) { maps = copy.maps; offline = copy; }
   }
-  if (!maps && q.loading) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${skel(2)}`;
-  if (!maps && q.error) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${errBox(ctx, q.error)}`;
+  if (!maps && q.loading) return `${head(ctx, 'nav.carte', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.map.intro' : 'mj.map.intro', tools)}${skel(2)}`;
+  if (!maps && q.error) return `${head(ctx, 'nav.carte', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.map.intro' : 'mj.map.intro', tools)}${errBox(ctx, q.error)}`;
   maps = maps || [];
   const map = currentMap(ctx, maps);
-  if (!map) return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${emptyBox(ctx, 'mj.map.empty', tools)}`;
+  if (!map) return `${head(ctx, 'nav.carte', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.map.intro' : 'mj.map.intro', tools)}${emptyBox(ctx, 'mj.map.empty', tools)}`;
   const pq = offline ? { data: { items: offline.pins?.[map.id] || [] } } : ctx.use(pinsKey(ctx, map.id));
   const places = offline ? [] : ctx.use(placesKey(ctx)).data?.items || [];
   const pins = pq.data?.items || [];
@@ -1166,7 +1166,7 @@ function renderView(ctx) {
   // 4.0 (poids-2) : état d'édition sans l'éditeur (chargé au geste) : l'écran l'attend, comme un écran à la demande
   if (ctx.ui.ct && !editeurPret()) {
     attendreEditeur(() => { ctx.ui.ct = ''; ctx.ui.calib = null; });
-    return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${skel(2)}`;
+    return `${head(ctx, 'nav.carte', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.map.intro' : 'mj.map.intro', tools)}${skel(2)}`;
   }
   if (ctx.ui.ct && !ED.peekEditor(map.id) && hasGrid(map.data)) ED.editorOf(map);
   else if (ED.peekEditor(map.id)) ED.syncEditor(ED.peekEditor(map.id), map);
@@ -1194,7 +1194,7 @@ function renderView(ctx) {
   const bar = editing ? editorBar(ctx, map, s) : legacyBar(ctx, map, !!offline, !ctx.ui.ct && bd ? BD.toolsRow(ctx, map, bd) : '');
   // éditeur (Dessin, Brouillard) : les outils vont dans la colonne de droite, la carte reste en haut, visible sans
   // défiler sur un PC 1280×800 (QA MJ-19) ; au téléphone, la colonne passe sous la carte (outils sous le pouce)
-  return `${head(ctx, 'nav.carte', 'mj.map.intro', tools)}${offBanner}
+  return `${head(ctx, 'nav.carte', ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.map.intro' : 'mj.map.intro', tools)}${offBanner}
     <div class="row between" data-key="mhead"><div class="row">${picker}<h2 class="mj-h2">${esc(map.title)}</h2>${visPill(ctx, map)}</div>
       <div class="row">${exportBtn}${map.mine && map.visibility !== 'group' && !offline ? `<button type="button" class="btn sm" data-a="map-publish" data-id="${esc(map.id)}">${icon('users')}<span>${th('mj.publish.ok')}</span></button>` : ''}</div></div>
     ${offline || editing || plein ? '' : AT.barHtml(ctx, map, { canEdit: canDraw(ctx, map) })}${offline ? '' : PLX.floorBar(ctx, map, maps)}

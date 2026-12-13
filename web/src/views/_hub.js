@@ -43,6 +43,8 @@ export function hubRender(ctx, spaceId) {
   const head = `<header class="view-h hub-h" data-key="head"><div><h1>${esc(title)}</h1><p>${th('hub.intro.' + spaceId)}</p></div></header>`;
   if (!ctx.campaign) return `${head}<div class="card"><span class="skel" style="width:40%"></span><span class="skel"></span></div>`;
   const s = hubSpace(ctx, spaceId);
+  // revue-ecrans : l'espace du MJ ouvert par un joueur (ancienne adresse, lien collé) dit « Réservé au MJ », comme ses écrans
+  if (!s && spaceId === 'mj' && ctx.role !== 'gm') return `<header class="view-h hub-h" data-key="head"><div><h1>${esc(title)}</h1></div></header><div class="card empty" data-key="gm-only"><p>${icon('lock')}</p><p><b>${th('mj.gmOnly')}</b></p><p class="muted">${th('mj.gmOnly.hint')}</p><a class="btn primary" href="${esc(ctx.href({ cid: ctx.cid }))}">${icon('home')}<span>${th('nav.dashboard')}</span></a></div>`;
   if (!s) return `${head}<div class="card empty"><p>${th('app.notFound')}</p></div>`;
   const q = ctx.use(hubKey(ctx, spaceId));
   const items = q.data?.items || {};

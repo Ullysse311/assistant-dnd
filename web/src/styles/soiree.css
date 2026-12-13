@@ -227,6 +227,9 @@
 /* trois boutons côte à côte ; avec le texte agrandi, deux puis un par ligne (largeur minimale en rem) au lieu de couper les mots */
 .tb-hpbtns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: 8px; }
 .tb-hpbtns .btn { padding-inline: 8px; }
+/* revue-ecrans : le dessin des boutons (:root .btn.lg, apparences/composants.css) remettait 20 px de marge et coupait
+   « Dégâts » et « Soins » au milieu du mot à 390 px ; la marge serrée du combat l'emporte */
+:root .tb-hpbtns .btn.lg { padding-inline: var(--s-2); }
 .tb-dmg { background: var(--chip); color: var(--chip-ink); border-color: transparent; }
 .tb-sec { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
 .tb-sec .so-h3 { margin: 0; }
