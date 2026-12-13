@@ -409,7 +409,9 @@ export function advanceArgs(st, { light = false, die = 8 } = {}) {
   const kind = !rk.length || rk.includes(st.replaceKind) ? st.replaceKind : rk[0];
   if (st.replaceFrom && st.replaceTo) add.push({ id: st.replaceTo, prepared: kind !== 'cantrip' });
   // 4.0.2 : sorts déjà dans le grimoire à préparer à ce niveau (magicien) : dans la même action (une seule révision)
-  const prepare = (st.prepare || []).filter((id) => !(st.spellbook || []).includes(id));
+  // (comme avant : pas ceux que la montée ajoute elle-même)
+  const adding = new Set(add.map((x) => x.id));
+  const prepare = (st.prepare || []).filter((id) => !adding.has(id));
   if (add.length || remove.length || prepare.length) a.spells = { add, remove, ...(prepare.length ? { prepare: [...prepare] } : {}) };
   if (String(st.note || '').trim()) a.note = String(st.note).trim().slice(0, 300);
   return { args: a };

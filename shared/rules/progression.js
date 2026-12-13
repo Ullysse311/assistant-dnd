@@ -812,8 +812,15 @@ function runAdvance(s, a, ctx, api) {
   }
   // 4.0.2 : sorts du grimoire déjà écrits, préparés à ce niveau (magicien) : dans la même révision que la montée
   const prep = SPELL_ACTIONS.find((x) => x.name === 'spellPrepare');
+  // (un sort inconnu de la fiche refuse la montée ; un sort déjà préparé, toujours préparé ou au-delà du nombre permis est
+  // laissé de côté avec un message, comme le faisait l'assistant, sans bloquer la montée)
   for (const id of Array.isArray(a.spells?.prepare) ? a.spells.prepare : []) {
-    prep.run(s, { id: str(id), classId: opts?.classId, on: true }, ctx, api);
+    if (normSpells(s.spells).some((x) => x.id === str(id) && x.prepared && (x.classId || null) === (opts?.classId || null))) continue;
+    try { prep.run(s, { id: str(id), classId: opts?.classId, on: true }, ctx, api); } catch (e) {
+      if (!['prepared-full', 'always-prepared', 'cantrip-always', 'spell-level-too-high'].includes(e?.code)) throw e;
+      msgs.push(M('warn', e.message, 'prepare-skipped', { id: str(id) }));
+      continue;
+    }
     (done.spellsPrepared = done.spellsPrepared || []).push(str(id));
   }
   // 6. sorts d'espèce gagnés à ce niveau de personnage (lignage elfique, héritage fiélon) : rappel
