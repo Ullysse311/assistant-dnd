@@ -39,7 +39,7 @@
 .chipcheck { border: 1px solid var(--line); border-radius: var(--pill); padding: 0 var(--esp-3); background: var(--surface); }
 .chipcheck:has(input:checked) { border-color: var(--brand); }
 .g1-brow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--esp-3); border-top: 1px dashed var(--line); padding-top: var(--esp-2); margin-top: var(--esp-2); }
-@media (min-width: 720px) { .g1-brow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr); align-items: end; } .g1-brow > .btn { grid-column: 1 / -1; justify-self: end; } }
+@media (min-width: 720px) { .g1-brow { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 2fr) minmax(0, 2fr); align-items: end; } .g1-brow > .btn { grid-column: 1 / -1; justify-self: end; } }
 .g1-brow > .btn { justify-self: start; min-height: 44px; }
 .g1-srd-note:empty { display: none; }
 .g1-srd-note { color: var(--ok); font-weight: 600; margin: -4px 0 var(--esp-1); }

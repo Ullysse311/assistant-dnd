@@ -62,9 +62,10 @@ const WHEN = ['equipped', 'attuned', 'both', 'always'];
 function bonusRowHtml(b, i) {
   const id = `g1b-${i}`;
   const res = String(b.target || '').startsWith('resist.');
-  return `<div class="g1-brow" data-id="${esc(b.id || '')}" data-key="br-${i}"${b.scale ? ` data-scale="${esc(b.scale)}"` : ''}${b.source === 'feat' ? ' data-source="feat"' : ''}>
+  return `<div class="g1-brow" data-id="${esc(b.id || '')}" data-key="br-${i}"${b.source === 'feat' ? ' data-source="feat"' : ''}>
     ${field(`${id}-t`, t('g1.b.target'), targetSelect(`${id}-t`, 'bTarget', b.target || 'ac'))}
-    <div class="field g1-bval"${res ? ' hidden' : ''}><label for="${id}-v">${th('g1.b.value')}</label>${inp(`${id}-v`, 'bValue', b.value ?? '', ` inputmode="text" maxlength="12" placeholder="+1" aria-describedby="${id}-vh"`)}<p class="hint" id="${id}-vh">${b.scale ? `${esc(bonusScaleText({ value: 1, perLevel: b.scale === 'level', perPb: b.scale === 'pb' }, t))} · ` : ''}${th('g1.b.valueHint')}</p></div>
+    <div class="field g1-bval"${res ? ' hidden' : ''}><label for="${id}-v">${th('g1.b.value')}</label>${inp(`${id}-v`, 'bValue', b.value ?? '', ` inputmode="text" maxlength="12" placeholder="+1" aria-describedby="${id}-vh"`)}<p class="hint" id="${id}-vh">${th('g1.b.valueHint')}</p></div>
+    <div class="field g1-bsc"${res ? ' hidden' : ''}><label for="${id}-s">${th('n5.b.scale')}</label><select id="${id}-s" name="bScale">${['fixed', 'level', 'pb'].map((x) => opt(x, t('n5.b.scale.' + x), b.scale || 'fixed')).join('')}</select></div>
     ${field(`${id}-l`, t('g1.b.label'), inp(`${id}-l`, 'bLabel', b.label || '', ' maxlength="80"'))}
     ${field(`${id}-w`, t('g1.b.when'), `<select id="${id}-w" name="bWhen">${WHEN.map((w) => opt(w, t('g1.when.' + w), b.when || 'equipped')).join('')}</select>`)}
     <button type="button" class="btn ghost danger sm" data-g1="rmb">${icon('trash')}<span>${th('g1.b.remove')}</span></button></div>`;
@@ -151,7 +152,7 @@ function readItemForm(root) {
     'wDie', 'wVersatile', 'wType', 'wCategory', 'wKind', 'wRange', 'wMastery', 'wMagic', 'wAbility', 'wSrd', 'aType', 'aBase', 'aMaxDex', 'aStr', 'aMagic', 'aSrd']) v[n] = val(n);
   for (const n of ['tracked', 'attunement', 'attuned', 'equipped', 'chargesOn', 'isWeapon', 'isArmor', 'aStealth']) v[n] = chk(n);
   v.wProps = Array.from(root.querySelectorAll('input[name="wProps"]:checked')).map((x) => x.value);
-  v.bonuses = Array.from(root.querySelectorAll('.g1-brow')).map((r) => ({ id: r.dataset.id || '', target: r.querySelector('[name="bTarget"]').value, value: r.querySelector('[name="bValue"]').value, label: r.querySelector('[name="bLabel"]').value, when: r.querySelector('[name="bWhen"]').value, ...(r.dataset.scale ? { scale: r.dataset.scale } : {}), ...(r.dataset.source ? { source: r.dataset.source } : {}) }));
+  v.bonuses = Array.from(root.querySelectorAll('.g1-brow')).map((r) => ({ id: r.dataset.id || '', target: r.querySelector('[name="bTarget"]').value, value: r.querySelector('[name="bValue"]').value, label: r.querySelector('[name="bLabel"]').value, when: r.querySelector('[name="bWhen"]').value, scale: r.querySelector('[name="bScale"]')?.value || 'fixed', ...(r.dataset.source ? { source: r.dataset.source } : {}) }));
   return v;
 }
 /** Remplit le formulaire (SRD choisi à la frappe, modèle d'arme ou d'armure). */
@@ -167,7 +168,7 @@ function fillItemForm(root, v) {
 }
 function syncToggles(root) {
   root.querySelectorAll('[data-g1-toggle]').forEach((c) => { const b = root.querySelector('#' + c.dataset.g1Toggle); if (b) b.hidden = !c.checked; });
-  root.querySelectorAll('.g1-brow').forEach((r) => { const res = String(r.querySelector('[name="bTarget"]')?.value || '').startsWith('resist.'); const vb = r.querySelector('.g1-bval'); if (vb) vb.hidden = res; });
+  root.querySelectorAll('.g1-brow').forEach((r) => { const res = String(r.querySelector('[name="bTarget"]')?.value || '').startsWith('resist.'); const vb = r.querySelector('.g1-bval'); if (vb) vb.hidden = res; const sc = r.querySelector('.g1-bsc'); if (sc) sc.hidden = res; });
 }
 const ERR_FIELD = { name: 'name', qty: 'qty', value: 'value', weight: 'weight', charges: 'chargesMax', die: 'wDie', versatile: 'wVersatile', magic: 'wMagic', base: 'aBase', bonus: 'bValue' };
 

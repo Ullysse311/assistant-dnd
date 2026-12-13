@@ -5,6 +5,9 @@
 .hr-lv { position: fixed; inset: 0; z-index: 1200; display: grid; place-items: center; padding: 6vh 5vw; color: #f6f1e6; cursor: pointer; overflow: auto;
   background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--brand) 26%, #0c0a08) 0%, #070605 78%); animation: hr-lv-in .35s ease-out both; }
 .hr-lv-out { animation: hr-lv-outk .38s ease-in both; }
+/* 4.0.2 (niveau-5) : le message de la montée (« Niveau 4 → 5 · … », bouton « Annuler ») reste au-dessus du moment, sinon
+   il s'éteint caché derrière lui */
+body:has(> .hr-lv) #toasts { z-index: 1210; }
 @keyframes hr-lv-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes hr-lv-outk { from { opacity: 1; } to { opacity: 0; } }
 .hr-lv-in { width: min(44rem, 100%); display: grid; gap: var(--esp-3); justify-items: center; text-align: center; }
