@@ -32,12 +32,16 @@ test('QA10 : réglages par niveau (la nuit joue long ; GRIMOIRE_ENDURANCE_MIN, G
   assert.equal(reglages('chantier', { GRIMOIRE_ENDURANCE_MIN: '20' }).endurance.duree, 1200);
 });
 
-test('QA10 : étiquettes v2.* dans l’ordre des versions (2.10 après 2.9)', () => {
+test('QA10 : étiquettes depuis la 2.0 dans l’ordre des versions (2.10 après 2.9, 3.0 après 2.13)', () => {
   const l = etiquettes(ROOT);
   if (!l.length) return; // clone sans étiquettes
   assert.equal(l[0], 'v2.0.0');
   const i9 = l.indexOf('v2.9.0'), i10 = l.indexOf('v2.10.0');
   if (i9 >= 0 && i10 >= 0) assert.ok(i9 < i10);
+  // 4.0 : les versions 3.x suivent les 2.x, et la dernière publiée est celle vers laquelle une mise à jour revient
+  const i213 = l.indexOf('v2.13.0'), i300 = l.indexOf('v3.0.0');
+  if (i213 >= 0 && i300 >= 0) assert.ok(i213 < i300);
+  assert.ok(l.every((t) => /^v\d+\.\d+\.\d+$/.test(t) && Number(t.slice(1).split('.')[0]) >= 2), 'seulement des versions publiées depuis la 2.0');
 });
 
 test('QA10 : empreinte d’une base table par table (une ligne changée se voit, une copie est identique)', () => {
