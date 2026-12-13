@@ -141,6 +141,12 @@ export function firstStepsMini(ctx) {
     <div class="row wrap">${showBtn(ctx, p.next)}<a class="btn sm ghost" href="${esc(helpHash(ctx.cid))}">${icon('question')}<span>${th('aide.steps.all')}</span></a></div></section>`;
 }
 
+/** Premiers pas encore en route (sans réponse) : le centre d'aide attend pour tout montrer d'un bloc. */
+export function stepsEnAttente(ctx) {
+  const q = useFirstSteps(ctx);
+  return !!q && !!q.loading && !q.data && !q.error;
+}
+
 /** Liste complète des premiers pas (centre d'aide). */
 export function firstStepsCard(ctx) {
   if (!hasSteps(ctx)) return '';

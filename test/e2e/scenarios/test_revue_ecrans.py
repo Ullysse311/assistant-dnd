@@ -83,6 +83,16 @@ def t_revue_joueurs(b):
     assert cit == '« Never trust a dry ferryman. »', cit
     no_overflow(pr, 'accueil entre joueurs (390)')
     shot(pr, 'revue_accueil_joueurs_390')
+    # l'aide au premier passage (index des guides pas encore chargé : appli rouverte sur une autre page) : rien ne
+    # descend quand il arrive
+    go(pr, f'#/c/{cid}/quetes'); settle(pr, 300)
+    pr.reload(); pr.wait_for_selector('body.ready', timeout=15000); settle(pr, 1200)
+    t0 = pr.evaluate('performance.now()')
+    go(pr, f'#/c/{cid}/aide')
+    pr.wait_for_selector('.aide-guides', timeout=10000); settle(pr, 1200)
+    shifts = pr.evaluate(f"window.__shifts.filter((x) => x[0] > {t0} && /aide|card/.test(x[2]))")
+    cls = sum(x[1] for x in shifts)
+    assert cls < 0.05, f'aide : saut de mise en page {cls:.3f} {shifts}'
 
     # ---- 2. personne ne lit « réservé au MJ »
     go(pr, f'#/c/{cid}/wiki'); settle(pr, 900)
