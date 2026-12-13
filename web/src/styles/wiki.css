@@ -498,7 +498,12 @@ a.wk-act:hover { background: var(--surface2); }
 :root .wk-page .wk-aside .card.wk-links .small.muted { font-size: var(--t-14); color: var(--text-3); }
 
 @media (max-width: 719.98px) {
-  :root .wk-page .wk-head-row { gap: var(--s-4); }
+  /* 4.0 (finitions-3) : sur téléphone, le portrait (et « Ajouter une image ») en tête, le nom sur toute la largeur dessous,
+     comme l'icône d'une page au-dessus de son titre ; à côté du portrait, le nom en 32 px tenait sur trois lignes étroites */
+  :root .wk-page .wk-head-row { gap: var(--s-4); flex-wrap: wrap; align-items: flex-start; }
+  :root .wk-page .wk-fig { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-3); max-width: 100%; }
+  :root .wk-page .wk-head-t { flex: 1 1 100%; }
+  :root .wk-page .wk-ptools .wk-file span { max-width: none; white-space: nowrap; }
   :root .wk-page .wk-fig .wk-portrait.lg { width: 72px; height: 72px; border-radius: var(--r-4); }
   :root .wk-page .wk-head h1 { font-size: var(--t-32); }
   :root #view .wk-page .kv.wk-kv > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
