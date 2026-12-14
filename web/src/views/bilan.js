@@ -2,13 +2,15 @@
    Adresses : #/c/<cid>/bilan (le plus récent), #/c/<cid>/bilan/<session> (une soirée), #/c/<cid>/bilan/stats.
    MJ : le brouillon calculé à l'instant (ce que le groupe verrait), des lignes à retirer d'un toucher, l'écran de table
    et la publication d'un geste dans le journal (une note modifiable ensuite). Joueur : seulement les bilans publiés.
+   4.2 (bilan-fiche) : dans une campagne tenue par les joueurs, chaque joueur tient le bilan comme le MJ (tientBilan) ;
+   les scènes jouées restent au vrai MJ.
    Les permissions sont vérifiées par le serveur (services/recap.js) ; cette vue ne fait que les montrer. */
-import { recapsKey, statsKey, useRecap, recapKey, recapBody, recapHead, recapGmBar, statsHtml } from './_bilan.js';
+import { recapsKey, statsKey, useRecap, recapKey, recapBody, recapHead, recapGmBar, statsHtml, tientBilan, bilanEntreJoueurs } from './_bilan.js';
 import { pickSession, toggleHidden } from './_bilan-logic.js';
 import { scenesPlayedHtml } from './_scenes-ui.js'; // 2.9 (M10) : scènes jouées de la soirée (MJ)
 import { hasView } from './_mj.js';
 
-const isGm = (ctx) => ctx.role === 'gm';
+const isGm = (ctx) => ctx.role === 'gm'; // le vrai MJ (scènes jouées)
 const skel = (n = 3) => `<div class="card" aria-busy="true">${Array.from({ length: n }, (_, i) => `<span class="skel" style="width:${[80, 60, 90][i % 3]}%"></span>`).join('')}</div>`;
 const errHtml = (ctx, e) => `<div class="banner bad" role="alert">${ctx.icon('x')}<div class="grow"><p>${ctx.esc(e?.message || ctx.t('api.err.error'))}</p><button type="button" class="btn sm" data-a="rc-refresh">${ctx.icon('refresh')}<span>${ctx.th('ui.retry')}</span></button></div></div>`;
 
@@ -20,22 +22,23 @@ function tabs(ctx, on) {
 
 function recapPage(ctx) {
   const { th, esc } = ctx;
-  const gm = isGm(ctx);
+  const gm = tientBilan(ctx);
+  const tj = bilanEntreJoueurs(ctx);
   const lq = ctx.use(recapsKey(ctx));
   if (lq.loading && !lq.data) return skel(4);
   if (lq.error) return errHtml(ctx, lq.error);
   const items = lq.data?.items || [];
   const cur = pickSession(items, ctx.route.id);
-  if (!cur) return `<div class="card empty" data-key="rc-none"><p>${th(gm ? 'recap.none.gm' : ctx.campaign?.settings?.tenue === 'joueurs' ? 'rv.recap.none' : 'recap.none.player')}</p></div>`;
+  if (!cur) return `<div class="card empty" data-key="rc-none"><p>${th(gm ? 'recap.none.gm' : tj ? 'bf.recap.none' : 'recap.none.player')}</p></div>`;
   const label = (x) => `${x.title}${x.startedAt ? ` · ${ctx.fmtDate(x.startedAt, 'medium')}` : ''}${gm && !x.published ? ` · ${ctx.t('recap.state.draft')}` : ''}`;
   const picker = items.length > 1 ? `<label class="rc-pick" data-key="rc-pick"><span>${th('recap.pick')}</span><select data-a="rc-pick">${items.map((x) => `<option value="${esc(x.sessionId)}"${x.sessionId === cur.sessionId ? ' selected' : ''}>${esc(label(x))}</option>`).join('')}</select></label>` : '';
   const q = useRecap(ctx, cur.sessionId);
   if (q.loading && !q.data) return picker + skel(5);
-  if (q.error) return picker + (q.error.status === 404 ? `<div class="card empty" data-key="rc-unpub"><p>${th('recap.unpublished')}</p></div>` : errHtml(ctx, q.error));
+  if (q.error) return picker + (q.error.status === 404 ? `<div class="card empty" data-key="rc-unpub"><p>${th(tj ? 'bf.recap.unpublished' : 'recap.unpublished')}</p></div>` : errHtml(ctx, q.error));
   const r = q.data;
   const canEdit = gm && r.canEdit;
   // 2.9 (M10) : MJ seulement, les scènes du plan de séance de cette soirée (jouées, passées, reportées)
-  const scenes = gm && hasView('scenes') ? scenesPlayedHtml(ctx, cur.sessionId) : '';
+  const scenes = isGm(ctx) && hasView('scenes') ? scenesPlayedHtml(ctx, cur.sessionId) : '';
   return `${picker}<article class="rc-recap${canEdit ? ' rc-gmview' : ''}" data-key="rc-${esc(cur.sessionId)}" aria-labelledby="rc-title">${recapHead(ctx, r, { gm: canEdit })}${canEdit ? recapGmBar(ctx, r) : ''}${recapBody(ctx, r, { gm: canEdit })}</article>${scenes}`;
 }
 
@@ -109,7 +112,7 @@ export default {
         ctx.store.invalidate(recapsKey(ctx), { exact: true });
         ctx.store.invalidate(ctx.path('/entries'));
         const href = ctx.href({ cid: ctx.cid, view: 'wiki', id: out.entry.id });
-        ctx.toast(ctx.t(out.bodyKept ? 'recap.gm.kept' : was ? 'recap.gm.updated' : 'recap.gm.published'), { type: 'ok', ms: 9000, action: { label: ctx.t('recap.gm.openEntry'), run: () => ctx.go(href) } });
+        ctx.toast(ctx.t(out.bodyKept ? 'recap.gm.kept' : was ? 'recap.gm.updated' : bilanEntreJoueurs(ctx) ? 'bf.recap.published' : 'recap.gm.published'), { type: 'ok', ms: 9000, action: { label: ctx.t('recap.gm.openEntry'), run: () => ctx.go(href) } });
         ctx.play('ok');
       } catch (e) { ctx.toast(e.message, { type: 'bad' }); } finally { ctx.set({ rcBusy: false }); }
     },

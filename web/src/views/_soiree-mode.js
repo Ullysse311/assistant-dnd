@@ -11,7 +11,7 @@ import { chuchoCardHtml } from './_soiree-chuchotements.js'; // 3.0 (JO4) : chuc
 import { myTurnHtml, effectsHtml, bilanPromptHtml } from './_soiree-tour.js';
 import { momentOf, pauseOf, FEED_KINDS, FEED_ICONS, myCombatant, currentTurn } from './_soiree-logic.js';
 import { lastEndedSession } from './_shared.js';
-import { recapsKey } from './_bilan.js';
+import { recapsKey, tientBilan, bilanEntreJoueurs } from './_bilan.js';
 import { gmRequestsHtml } from './_jets.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7)
 import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « pendant ce temps… » publié avant la session
@@ -117,10 +117,12 @@ export function momentHtml(ctx, m, { heros = false } = {}) {
   const loots = (ctx.use(ctx.path('/entries?type=loot&limit=30&full=1')).data?.items || []).filter((l) => !l.data?.settled && (l.data?.participants || []).includes(ctx.me?.id));
   if (m.moment === 'after' && m.last) {
     items.push(`<li data-key="mo-last"><a class="li-link" href="${e(ctx.href({ cid: ctx.cid, view: 'session', id: 'brief' }))}"><span class="t">${icon('scroll')} ${th('soir.mo.lastSession', { title: m.last.title })}</span><span class="s">${th(m.last.body || m.last.data?.recap ? 'soir.mo.recapRead' : 'soir.mo.recapWrite')}</span></a></li>`);
-    // bilan de la soirée : le MJ le prépare (retirer, écran de table, journal) ; les joueurs le lisent une fois publié
+    // bilan de la soirée : le MJ le prépare (retirer, écran de table, journal) ; les joueurs le lisent une fois publié ;
+    // 4.2 (bilan-fiche) : dans une campagne entre joueurs, chaque joueur le prépare
     const recapHref = e(ctx.href({ cid: ctx.cid, view: 'bilan', id: m.last.id }));
-    if (S.isGm(ctx)) items.push(`<li data-key="mo-recap"><a class="li-link" href="${recapHref}"><span class="t">${icon('rcLaurel')} ${th('recap.mo.gm')}</span><span class="s">${th('recap.mo.gmHint')}</span></a></li>`);
-    else if ((ctx.use(recapsKey(ctx)).data?.items || []).some((x) => x.sessionId === m.last.id && x.published)) items.push(`<li data-key="mo-recap"><a class="li-link" href="${recapHref}"><span class="t">${icon('rcLaurel')} ${th('recap.mo.read')}</span><span class="s">${th('recap.mo.readHint')}</span></a></li>`);
+    const recapPub = (ctx.use(recapsKey(ctx)).data?.items || []).some((x) => x.sessionId === m.last.id && x.published);
+    if (S.isGm(ctx) || (tientBilan(ctx) && !recapPub)) items.push(`<li data-key="mo-recap"><a class="li-link" href="${recapHref}"><span class="t">${icon('rcLaurel')} ${th('recap.mo.gm')}</span><span class="s">${th(bilanEntreJoueurs(ctx) ? 'bf.recap.moHint' : 'recap.mo.gmHint')}</span></a></li>`);
+    else if (recapPub) items.push(`<li data-key="mo-recap"><a class="li-link" href="${recapHref}"><span class="t">${icon('rcLaurel')} ${th('recap.mo.read')}</span><span class="s">${th('recap.mo.readHint')}</span></a></li>`);
     const c = ctx.character;
     if (c?.sheet) {
       const since = m.last.data?.startedAt || m.last.createdAt || '';
