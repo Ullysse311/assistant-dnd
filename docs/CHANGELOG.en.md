@@ -2,6 +2,31 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.2.0 (14 December 2026) — recap in player-run campaigns, Weapon Mastery, content in both languages
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. Existing pages and homebrew do not change: a translation is added whenever someone wants one.
+
+In short:
+
+- **Session recap in player-run campaigns** [players]: every player can open the session recap (worked out as the group sees it, never a private roll or one sent to the GM), remove lines and publish it to the journal; another player can fix it afterwards.
+- **Weapon Mastery on the sheet** [players]: under your attacks, **Change** opens the weapons your classes allow ("3 of 4 chosen") with the Long Rest rule; the Long Rest message offers it too.
+- **To check** [players]: a box only you can see points out a base Speed that differs from your species, a missing Weapon Mastery choice or fewer than three languages; **Fix** opens the right section.
+- **Translatable pages** [players, GM]: a wiki page can carry its translation (English to French and back); everyone reads it in the language of their interface, with "Translated from French · Show the original". Claude can add it through the connector without touching the original.
+- **Translatable homebrew** [GM]: a spell, feat, subclass, species or background is translated in its form or through the import file, and read in each person's language, like the translated SRD.
+- **Language in one gesture** [all]: a language switch in the header's "..." menu; the interface, the rules and translated pages change at once, without reloading.
+- **SRD rules fully translated for French readers** [players, GM]: equipment category, damage, properties, mastery, cost and weight, species size, subclass mottos, rule chapters; the tiefling's fiendish legacies and the other official species and subclass tables show in full.
+
+In detail:
+
+- **Recap in player-run campaigns**: a new gesture open to players; draft, removed lines, table screen and publishing for every player of a player-run campaign, never for a guest, a table screen or a guest expedition GM. There the published note is a shared page: another player updates it, visibility and deletion stay with its author. Campaigns with a GM are unchanged.
+- **Weapon Mastery**: weapons allowed by every class with the feature, limit = the sum of their counts, a homebrew weapon already noted is kept; one revision, undoable. The number of changes is shown ("usually only one after a Long Rest" for Barbarians and Fighters), never enforced.
+- **To check**: Speed compared with the SRD species (an elf with no lineage noted may have 30 or 35), Weapon Mastery flagged when the sheet tracks at least one, languages flagged below three (SRD 5.2.1 p. 20; Druidic and Thieves' Cant aside). Not shown to readers, characters kept outside the app, or 2014 rules sheets.
+- **Translatable pages**: `data.lang` (language of the original) and `data.trad` (title, text, author, date and a fingerprint of the original: the translation is marked "to review" when the original changes); the page's **Translation** button adds, fixes or removes it (undoable); the same right as writing the page; the editor always edits the original; cards, list, links, breadcrumb, search (exact phrase) and Timeline show the translation. Connector: `get_entry` shows the language and the translation, `update_entry` sets it (`patch.trad`, `null` removes it).
+- **Translatable homebrew**: `vf` (French) or `ven` (English) in the homebrew entry (name, text, features, traits, monster sections), read wherever the translated SRD is (previews, spell cards, sheet, creation, level-up, compendium, printing); editor, import workshop, import and export; players translate the entries they added.
+- **App translations**: a full audit (12,648 keys in each language; all 68 template server messages translated; French SRD 5.2.1: spells 339/339, magic items 277/277, rules 238/238, monsters 331/349, equipment 181/182, 232 class features, subclasses, species, backgrounds, feats); an automatic walk of every screen by an English and a French account found 42 rules texts left in English for the French account: now 0. Still in English: 18 legacy monster profiles and the spellbook (no counterpart in the French SRD), and the texts of the other rules versions (SRD 5.1, A5E, BFRD).
+- **For developers**: `shared/rules/a-verifier.js`, `web/src/views/_bottes-logic.js`, `_trad.js`, `_traductions-logic.js`; French SRD tables read from word positions (`scripts/rulesets/srd-fr-texte.mjs`); four translation patterns in `server/lib/i18n.js`. Forge: use cases for Weapon Mastery and the box, the recap in player-run campaigns, translated pages and homebrew, and translation through the connector. Weight: first-load code unchanged (599 KB of 600).
+- **Tests**: new tests `bilan-joueurs`, `a-verifier`, `bottes-logic`, `contenu-bilingue`, `maison-traduction`, `mcp-contenu-bilingue`, `trad`, `traductions`; end-to-end scenarios `test_bilan_joueurs.py`, `test_bilan_fiche.py`, `test_contenu_bilingue.py`, `test_traductions.py` (English and French walks).
+
 ## 4.1.0 (13 December 2026) — "An option is missing": players add what their character needs
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. The feature is on in every campaign; the GM (or the organisers of a players' campaign) can turn it off.

@@ -1,5 +1,30 @@
 # Journal des versions
 
+## 4.2.0 (14 décembre 2026) — bilan entre joueurs, bottes d'arme, contenu dans les deux langues
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les pages et le contenu maison existants ne changent pas : leur traduction s'ajoute quand on veut.
+
+En bref :
+
+- **Bilan de session entre joueurs** [joueurs] : dans une campagne tenue par les joueurs, chacun ouvre le bilan de la soirée (calculé comme le groupe le voit, jamais un jet privé ou « au MJ »), retire des lignes et le publie dans le journal ; un autre joueur peut le corriger ensuite.
+- **Bottes d'arme sur la fiche** [joueurs] : sous les attaques, **Changer** ouvre les armes que tes classes permettent (« 3 sur 4 choisies ») avec la règle du repos long ; le message du repos long le propose aussi.
+- **À vérifier** [joueurs] : un encart que toi seul vois signale une vitesse de base différente de celle de ton espèce, une botte d'arme en moins ou moins de trois langues ; **Corriger** ouvre la bonne section.
+- **Pages traduisibles** [joueurs, MJ] : une page du wiki peut porter sa traduction (français ↔ anglais) ; chacun la lit dans la langue de son interface, avec « Traduit de l'anglais · Voir l'original ». Claude la pose aussi par le connecteur, sans toucher l'original.
+- **Contenu maison traduisible** [MJ] : un sort, un don, une sous-classe, une espèce, un historique se traduit dans son formulaire ou par le fichier d'import, et se lit dans la langue de chacun, comme le SRD français.
+- **Langue en un geste** [tous] : **Français / English** dans le menu « … » de l'en-tête ; l'interface, les règles et les pages traduites changent tout de suite, sans recharger.
+- **Les règles du SRD entièrement en français** [joueurs, MJ] : catégorie, dégâts, propriétés, botte, prix et poids de l'équipement, taille des espèces, devise des sous-classes, chapitres des règles ; les héritages fiélons du tieffelin et les autres tables officielles des espèces et sous-classes s'affichent en entier.
+
+En détail :
+
+- **Bilan entre joueurs** : nouveau geste `bilan` ouvert aux joueurs (`shared/tenue.js`) ; brouillon, lignes retirées, écran de table et publication pour tout joueur d'une campagne tenue par les joueurs, jamais pour un invité, un écran de table ou un MJ d'expédition invité. La note publiée y est une page commune : un autre joueur la met à jour, visibilité et suppression restent à son auteur. Campagnes avec un MJ : rien ne change.
+- **Bottes d'arme** : armes permises par toutes les classes qui ont l'aptitude, plafond = somme de leurs bottes, arme maison déjà notée gardée ; une seule révision, annulable. Le nombre de changements est indiqué (« d'ordinaire, un seul après un repos long » pour le Barbare et le Guerrier), jamais imposé.
+- **À vérifier** : vitesse comparée à celle de l'espèce du SRD (elfe sans lignée notée : 30 ou 35), bottes signalées quand la fiche en suit au moins une, langues signalées sous trois (SRD 5.2.1 p. 20 ; druidique et argot des voleurs à part). Ni pour un lecteur, ni pour un personnage hors Grimoire, ni pour une version de règles classique.
+- **Pages traduisibles** : `data.lang` (langue de l'original) et `data.trad` (titre, texte, auteur, date, empreinte de l'original : la traduction est marquée « à revoir » quand l'original change) ; bouton **Traduction** de la page (poser, corriger, retirer, annulable) ; même droit que pour écrire la page ; l'éditeur modifie toujours l'original ; cartes, liste, liens, fil d'Ariane, recherche (expression exacte) et Chronologie montrent la traduction. Connecteur : `get_entry` montre la langue et la traduction, `update_entry` la pose (`patch.trad`, `null` la retire).
+- **Contenu maison traduisible** : `vf` (français) ou `ven` (anglais) dans la fiche maison (nom, texte, aptitudes, traits, sections d'un monstre), lu partout où le SRD français l'est (aperçus, cartes de sorts, fiche, création, montée de niveau, compendium, impression) ; éditeur, atelier d'import, import et export ; un joueur traduit les fiches qu'il a ajoutées.
+- **Traductions de l'appli** : audit complet (12 648 clés dans chaque langue ; 68 messages du serveur en gabarit tous traduits ; SRD 5.2.1 français : sorts 339/339, objets magiques 277/277, règles 238/238, monstres 331/349, équipement 181/182, 232 aptitudes de classe, sous-classes, espèces, historiques, dons) ; un parcours automatique d'un compte anglais et d'un compte français sur chaque écran trouvait 42 textes de règles restés en anglais pour le compte français : 0 désormais. Restent en anglais : 18 profils de monstres « legacy » et le grimoire (sans pendant dans le SRD français), les textes des autres versions de règles (SRD 5.1, A5E, BFRD).
+- **Pour les développeurs** : `shared/rules/a-verifier.js`, `web/src/views/_bottes-logic.js`, `_trad.js`, `_traductions-logic.js` ; extraction des tables du SRD français par position des mots (`scripts/rulesets/srd-fr-texte.mjs`) ; quatre motifs de traduction dans `server/lib/i18n.js` ; textes `bf.*`, `trad.*`, `tr.*` dans leurs parts. Forge : cas d'usage des bottes et de l'encart, du bilan entre joueurs, des pages et du contenu maison traduits, de la traduction par le connecteur. Poids : code de départ inchangé (599 Ko sur 600).
+- **Tests** : nouveaux tests `bilan-joueurs`, `a-verifier`, `bottes-logic`, `contenu-bilingue`, `maison-traduction`, `mcp-contenu-bilingue`, `trad`, `traductions` ; scénarios de bout en bout `test_bilan_joueurs.py`, `test_bilan_fiche.py`, `test_contenu_bilingue.py`, `test_traductions.py` (parcours anglais et français).
+
 ## 4.1.0 (13 décembre 2026) — « Il me manque une option » : le joueur ajoute ce qui manque à son personnage
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. La fonction est allumée dans chaque campagne ; le MJ (ou les organisateurs d'une campagne entre joueurs) peut la couper.
