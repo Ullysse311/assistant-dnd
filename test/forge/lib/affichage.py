@@ -349,6 +349,19 @@ def ouvrir(b, visite, user, w, lang, theme):
     return ctx, p, cid
 
 
+AU_REPOS = """() => new Promise((ok) => { let y = -1, n = 0, k = 0;
+  const t = () => { const v = window.scrollY; if (v === y) n++; else { n = 0; y = v; } if (n >= 3 || ++k > 240) ok(); else requestAnimationFrame(t); };
+  requestAnimationFrame(t); })"""
+
+
+def au_repos(p):
+    """Attend que la page ne défile plus (trois images de suite au même endroit, 4 s au plus) : un lien vers une section
+    des réglages la fait venir en défilement doux, et l'en-tête replié comme l'onglet actif suivent le défilement à
+    l'image suivante. Sans cela, la capture dépendait de l'instant (références du 14 décembre 2026 : 16 écrans sur 816
+    changés d'un passage à l'autre sur le même code)."""
+    p.evaluate(AU_REPOS)
+
+
 def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, faire_style=False, faire_axe=False):
     cfg = json.load(open(MASQUES, encoding='utf-8'))
     ref_dir = dossier_references()
@@ -380,7 +393,9 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, f
                     visite.wait_ready(p)
                     if p.locator(visite.TOP).count() and key != 'dashboard':
                         p.keyboard.press('Escape'); lib.settle(p, 200)
+                    au_repos(p)  # 4.1 : un défilement doux (section des réglages) fini avant de remonter
                     p.evaluate('window.scrollTo(0, 0)')
+                    au_repos(p)  # en-tête déplié et onglet actif suivis (écoutes sur requestAnimationFrame)
                     combo = f'{role}-{lang}-{w}-{theme}'
                     cle = f'{combo}/{key}'
                     rel = f'captures/{cle}.png'
