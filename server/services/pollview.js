@@ -6,6 +6,7 @@
 import { parseJson } from '../db/index.js';
 import { pollStatus, tally } from '../../shared/polls.js';
 import { isArchived } from '../lib/archived.js';
+import { clock } from '../lib/ids.js';
 
 /** Votes d'un sondage : [{ user_id, value, name }]. */
 export function votesOf(ctx, id) {
@@ -16,7 +17,7 @@ export function votesOf(ctx, id) {
  * Vue d'un sondage (ligne d'entrée de type `poll`) pour un acteur. L'écran de table (actor.display) ne reçoit ni
  * identifiant de compte, ni `mine`, ni droits.
  */
-export function pollView(ctx, actor, row, nowMs = Date.now()) {
+export function pollView(ctx, actor, row, nowMs = clock()) {
   const d = parseJson(row.data);
   const options = Array.isArray(d.options) ? d.options.map((o) => String(o)) : [];
   const secret = d.secret !== false;

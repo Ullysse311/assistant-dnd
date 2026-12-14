@@ -15,7 +15,7 @@
 // (ouverture, puis résultat à la fermeture), montré sur l'accueil ; fermé par la même tâche durable « sondage.fermer ».
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { int } from '../lib/validate.js';
-import { now, addSeconds } from '../lib/ids.js';
+import { now, clock, addSeconds } from '../lib/ids.js';
 import { parseJson, toJson } from '../db/index.js';
 import { canReadEntry } from '../lib/perms.js';
 import * as entries from './entries.js';
@@ -76,7 +76,7 @@ function writeData(ctx, row, data) {
  */
 function settle(ctx, row) {
   const d = parseJson(row.data);
-  const st = pollStatus(d, Date.now());
+  const st = pollStatus(d, clock());
   if (st.open || d.closedAt) return row;
   const after = writeData(ctx, row, { ...d, closedAt: st.closedAt });
   announceClosed(ctx, after);
@@ -107,9 +107,9 @@ const betweenRows = (ctx, campaignId, limit = 40) => ctx.db.prepare("SELECT * FR
 function createBetween(ctx, actor, body) {
   const p = cleanPoll({ ...body, duration: 0 });
   if (p.error) throw bad(MSG[p.error], p.error);
-  const end = cleanEndsAt(body.endsAt);
+  const end = cleanEndsAt(body.endsAt, clock());
   if (end.error) throw bad(MSG.poll_ends, 'poll_ends');
-  const open = betweenRows(ctx, actor.campaignId, 60).filter((r) => pollStatus(parseJson(settle(ctx, r).data)).open);
+  const open = betweenRows(ctx, actor.campaignId, 60).filter((r) => pollStatus(parseJson(settle(ctx, r).data), clock()).open);
   if (open.length >= BETWEEN.maxOpen) throw new AppError(409, 'poll_limit', `Déjà ${BETWEEN.maxOpen} sondages ouverts entre deux sessions : attends la fin de l’un d’eux ou ferme-le.`, { max: BETWEEN.maxOpen });
   const data = { options: p.options, secret: p.secret, duration: null, between: true, openedAt: now(), endsAt: end.endsAt, closedAt: null };
   const e = entries.create(ctx, actor, { type: 'poll', title: p.question, visibility: 'group', data }, { trusted: true });
@@ -151,7 +151,7 @@ export function create(ctx, actor, body = {}) {
   const s = liveSession(ctx, actor, body.sessionId);
   if (!s) throw new AppError(409, 'no_live_session', 'Aucune session en cours : un sondage se pose pendant la session.');
   for (const r of pollsOfSession(ctx, s.id, 10)) {
-    if (pollStatus(parseJson(settle(ctx, r).data)).open) throw new AppError(409, 'poll_open', 'Un sondage est déjà ouvert : attends sa fin ou ferme-le.', { pollId: r.id });
+    if (pollStatus(parseJson(settle(ctx, r).data), clock()).open) throw new AppError(409, 'poll_open', 'Un sondage est déjà ouvert : attends sa fin ou ferme-le.', { pollId: r.id });
   }
   const t = now();
   const data = { options: p.options, secret: p.secret, duration: p.duration, openedAt: t, endsAt: p.duration ? addSeconds(t, p.duration) : null, closedAt: null };
@@ -165,7 +165,7 @@ export function vote(ctx, actor, id, choice) {
   if (actor.role === 'guest') throw forbidden('Un invité ne vote pas.');
   const row = settle(ctx, pollRow(ctx, actor, id));
   const d = parseJson(row.data);
-  if (!pollStatus(d).open) throw new AppError(409, 'poll_closed', 'Ce sondage est fermé.');
+  if (!pollStatus(d, clock()).open) throw new AppError(409, 'poll_closed', 'Ce sondage est fermé.');
   const n = int(choice, { name: 'réponse', min: 1, max: Math.max(1, (d.options || []).length) });
   ctx.db.prepare('INSERT INTO votes (entry_id, user_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(entry_id, user_id) DO UPDATE SET value = excluded.value').run(row.id, actor.userId, n, now());
   entries.notify(ctx, row, 'updated');
@@ -177,7 +177,7 @@ export function close(ctx, actor, id) {
   let row = settle(ctx, pollRow(ctx, actor, id));
   if (row.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seuls l’auteur du sondage et le MJ le ferment.');
   const d = parseJson(row.data);
-  if (pollStatus(d).open) { row = writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId }); unschedule(ctx, row.id); announceClosed(ctx, row); }
+  if (pollStatus(d, clock()).open) { row = writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId }); unschedule(ctx, row.id); announceClosed(ctx, row); }
   return pollView(ctx, actor, row);
 }
 
@@ -186,7 +186,7 @@ export function remove(ctx, actor, id) {
   const row = pollRow(ctx, actor, id);
   if (row.owner_id !== actor.userId && !actor.isGm) throw forbidden('Seuls l’auteur du sondage et le MJ le retirent.');
   const d = parseJson(row.data);
-  if (pollStatus(d).open) writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId, withdrawn: true });
+  if (pollStatus(d, clock()).open) writeData(ctx, row, { ...d, closedAt: now(), closedBy: actor.userId, withdrawn: true });
   unschedule(ctx, row.id);
   return entries.remove(ctx, actor, row.id);
 }
@@ -206,7 +206,7 @@ export function get(ctx, actor, id) {
 export function current(ctx, actor, { sessionId } = {}) {
   const s = liveSession(ctx, actor, sessionId);
   if (!s) return { poll: null, sessionId: null, now: now() };
-  const t = Date.now();
+  const t = clock();
   const row = momentPoll(ctx, s.id, t);
   return { poll: row && canReadEntry(ctx, actor, row) ? pollView(ctx, actor, row, t) : null, sessionId: s.id, now: new Date(t).toISOString() };
 }
@@ -234,7 +234,7 @@ export function list(ctx, actor, { sessionId, scope } = {}) {
  * @param {import('../lib/types.js').Actor} actor
  */
 export function listBetween(ctx, actor) {
-  const t = Date.now();
+  const t = clock();
   const rows = betweenRows(ctx, actor.campaignId).filter((r) => canReadEntry(ctx, actor, r)).map((r) => settle(ctx, r)).filter((r) => betweenRecent(parseJson(r.data), t));
   const views = rows.map((r) => pollView(ctx, actor, r, t));
   return [...views.filter((p) => p.open), ...views.filter((p) => !p.open)];
@@ -244,7 +244,7 @@ export function listBetween(ctx, actor) {
 export function closeForSession(ctx, sessionId) {
   for (const r of pollsOfSession(ctx, sessionId, 50)) {
     const d = parseJson(r.data);
-    if (!pollStatus(d).open) { if (!d.closedAt) settle(ctx, r); continue; }
+    if (!pollStatus(d, clock()).open) { if (!d.closedAt) settle(ctx, r); continue; }
     writeData(ctx, r, { ...d, closedAt: now() });
     unschedule(ctx, r.id);
   }
@@ -256,7 +256,7 @@ export function closeForSession(ctx, sessionId) {
  */
 export function forDisplay(ctx, actor, sessionId) {
   if (!sessionId) return null;
-  const t = Date.now();
+  const t = clock();
   const row = momentPoll(ctx, sessionId, t);
   return row ? pollView(ctx, actor, row, t) : null;
 }

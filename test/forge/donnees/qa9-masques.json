@@ -1,5 +1,5 @@
 {
-  "_": "Forge QA9 : zones vivantes masquées avant la comparaison au pixel (heures, durées relatives, animations, toasts, flux en direct) ; tolérance par canal (0-255) et part de pixels différents au-delà de laquelle une capture a changé. Calibrage (3.0) : deux passages sur les mêmes données figées donnent 0 pixel différent ; un titre h1 espacé de 3 px change 0,1 à 0,25 % des pixels à 1366 px. 4.1 (références du 14 décembre 2026) : le temps de jeu d'une séance en cours suit l'horloge du serveur, qui part de l'heure figée puis avance : tuile, graphique et tableau des minutes (bilan) et ligne « de jeu ensemble » (saison) masqués.",
+  "_": "Forge QA9 : zones vivantes masquées avant la comparaison au pixel (heures, durées relatives, animations, toasts, flux en direct) ; tolérance par canal (0-255) et part de pixels différents au-delà de laquelle une capture a changé. Calibrage (3.0) : deux passages sur les mêmes données figées donnent 0 pixel différent ; un titre h1 espacé de 3 px change 0,1 à 0,25 % des pixels à 1366 px. 4.1 (références du 14 décembre 2026) : le temps de jeu d'une séance en cours suit l'horloge du serveur, qui part de l'heure figée puis avance : tuile, graphique et tableau des minutes (bilan) et ligne « de jeu ensemble » (saison) masqués. 4.2 : ligne « N min de jeu » de la section Temps du bilan (`[data-key=\"l-time\"] .rc-lt`), qui suit la même horloge ; l'état d'un sondage se juge désormais à l'horloge du serveur (services/polls.js), il ne se ferme plus d'office pendant une comparaison faite plus de deux heures après la prise des références.",
   "selecteurs": [
     "time",
     "[datetime]",
@@ -19,7 +19,8 @@
     "[data-key=\"t-played\"] .rc-tval",
     "[data-key=\"f-minutes\"] svg",
     "[data-key=\"f-minutes\"] table",
-    "[data-key=\"ss-sessions\"] .ss-lines li:first-child"
+    "[data-key=\"ss-sessions\"] .ss-lines li:first-child",
+    "[data-key=\"l-time\"] .rc-lt"
   ],
   "tolerance": 16,
   "seuil": 0.0005
