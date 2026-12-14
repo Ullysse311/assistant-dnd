@@ -833,7 +833,8 @@ export default {
     if (ctx.me?.isAdmin) { ctx.store.invalidate('/api/admin/users', { exact: true }); ctx.store.invalidate('/api/admin/invites', { exact: true }); }
     if (!ctx.route.id) return;
     const id = ctx.route.id;
-    ctx.ui.goto = id; ctx.ui.gotoUntil = Date.now() + 1500; ctx.ui.sec = id;
+    // 4.2 : fenêtre mesurée à l'horloge monotone (performance.now) : l'heure du système peut sauter (ou être figée)
+    ctx.ui.goto = id; ctx.ui.gotoUntil = performance.now() + 1500; ctx.ui.sec = id;
     setTimeout(() => scrollToSection(id), 60);
     // « Créer une campagne » (écran des campagnes) : droit au champ du nom
     if (id === 'admin' && ctx.route.params?.get('new') === 'campaign') {
@@ -848,8 +849,8 @@ export default {
     const { th } = ctx;
     const secs = visibleSections(ctx);
     // lien direct #/…/settings/<section> : on y va (plusieurs fois pendant le chargement, la page grandit)
-    if (ctx.route.id && ctx.ui.gotoHash !== ctx.route.hash) { ctx.ui.gotoHash = ctx.route.hash; ctx.ui.goto = ctx.route.id; ctx.ui.gotoUntil = Date.now() + 1500; }
-    if (ctx.ui.goto && Date.now() < (ctx.ui.gotoUntil || 0)) { const id = ctx.ui.goto; setTimeout(() => scrollToSection(id), 40); } else ctx.ui.goto = null;
+    if (ctx.route.id && ctx.ui.gotoHash !== ctx.route.hash) { ctx.ui.gotoHash = ctx.route.hash; ctx.ui.goto = ctx.route.id; ctx.ui.gotoUntil = performance.now() + 1500; }
+    if (ctx.ui.goto && performance.now() < (ctx.ui.gotoUntil || 0)) { const id = ctx.ui.goto; setTimeout(() => scrollToSection(id), 40); } else ctx.ui.goto = null;
     const cur = ctx.ui.sec || ctx.route.id || secs[0].id;
     const nav = `<nav class="ou-subnav" aria-label="${th('outils.set.nav')}" data-key="subnav"><ul>${secs.map((s) => `<li data-key="n-${s.id}"><button type="button" class="ou-navi" data-a="ou-sec" data-id="${s.id}"${s.id === cur ? ' aria-current="true"' : ''}>${ctx.icon(s.icon)}<span>${th('outils.s.' + s.id)}</span></button></li>`).join('')}</ul></nav>`;
     return `<header class="view-h" data-key="head"><div><h1>${th('nav.settings')}</h1><p>${th('settings.intro')}</p></div></header>

@@ -536,7 +536,8 @@ def t_english(b):
     p.click('[data-a="ou-guide"]'); settle(p, 1200)
     p.wait_for_selector('.ou-guide')
     g = p.inner_text('.ou-guide')
-    assert 'Adding the connector' in g and '|' not in g, g[:200]
+    # tableaux du guide mis en forme (pas de ligne « | … | » brute) ; un « | » dans du code (lien [[entry:<id>|Nom]]) est permis
+    assert 'Adding the connector' in g and not re.search(r'^\s*\|', g, re.M), g[:200]
     assert not re.search(r'[éèàù]', g.split('Version française')[0][:3000]), 'guide anglais'
     go(p, f'#/c/{cid_of(p)}/claude'); settle(p, 900)
     p.wait_for_selector('.ou-unavail')

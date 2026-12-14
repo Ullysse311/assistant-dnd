@@ -117,7 +117,8 @@ def dossier_references():
 
 # --------------------------------------------------------------------------------------------- figer et masquer
 FIGER = """*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
-html { scroll-behavior: auto !important; }"""
+html { scroll-behavior: auto !important; }
+::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }"""
 
 # 4.2 : heure figée du navigateur. Seule la date est figée (Date, Date.now, Intl.DateTimeFormat sans date) ; les
 # minuteries et les images d'animation restent celles du navigateur. L'horloge factice de Playwright
@@ -369,6 +370,23 @@ AU_REPOS = """() => new Promise((ok) => { let y = -1, n = 0, k = 0;
   requestAnimationFrame(t); })"""
 
 
+# 4.2 : changement d'écran fini : transition de vue terminée (core/app.js pose data-vt le temps de la transition) et
+# écran à la demande arrivé (#view porte aria-busy pendant la patience). Une capture prise au milieu d'une transition
+# montrait une page vide (14 décembre 2026).
+ECRAN_POSE = "() => !document.documentElement.dataset.vt && !document.getElementById('view')?.hasAttribute('aria-busy')"
+# 4.2 : un lien direct vers une section des réglages y ramène à chaque rendu pendant 1,5 s (views/settings.js,
+# gotoUntil) ; après, la page ne bouge plus d'elle-même. Les captures des réglages attendent la fin de cette fenêtre
+# avant de remonter en haut : sinon un rendu tardif redescendait vers la section, selon l'instant.
+FENETRE_REGLAGES = 1.6
+
+
+def ecran_pose(p):
+    try:
+        p.wait_for_function(ECRAN_POSE, timeout=8000)
+    except Exception:  # noqa: BLE001  (le constat viendra de la capture elle-même)
+        pass
+
+
 def au_repos(p):
     """Attend que la page ne défile plus (trois images de suite au même endroit, 4 s au plus) : un lien vers une section
     des réglages la fait venir en défilement doux, et l'en-tête replié comme l'onglet actif suivent le défilement à
@@ -404,8 +422,14 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, f
                         continue
                     p.errors.clear()
                     p.evaluate(f'location.hash = {json.dumps(h)}')
+                    arrivee = time.monotonic()
                     lib.settle(p, 250)
                     visite.wait_ready(p)
+                    ecran_pose(p)
+                    if re.search(r'/settings/[\w-]+$', h):
+                        reste = FENETRE_REGLAGES - (time.monotonic() - arrivee)
+                        if reste > 0:
+                            p.wait_for_timeout(int(reste * 1000))
                     if p.locator(visite.TOP).count() and key != 'dashboard':
                         p.keyboard.press('Escape'); lib.settle(p, 200)
                     au_repos(p)  # 4.1 : un défilement doux (section des réglages) fini avant de remonter

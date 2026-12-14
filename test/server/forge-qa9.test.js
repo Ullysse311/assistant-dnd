@@ -153,3 +153,19 @@ test('heure figée du navigateur : la date seulement, jamais l’horloge factice
     new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', year: 'numeric' }).format(new Date(0))]`, ctx);
   assert.deepEqual(JSON.parse(JSON.stringify(r)), [Date.parse('2026-12-14T11:47:00.000Z'), '2026-12-14T11:47:00.000Z', 'string', 2020, true, '11:47', '11', '1970']);
 });
+
+test('captures posées : transitions de vue neutralisées et attendues, fenêtre des liens vers une section des réglages attendue', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'test/forge/lib/affichage.py'), 'utf8');
+  const figer = src.match(/FIGER = """([\s\S]*?)"""/)[1];
+  assert.match(figer, /::view-transition-old\(\*\)[^{]*\{ animation: none !important; \}/, 'une transition de vue se termine aussitôt');
+  assert.match(src, /ECRAN_POSE = "\(\) => !document\.documentElement\.dataset\.vt && !document\.getElementById\('view'\)\?\.hasAttribute\('aria-busy'\)"/);
+  // la fenêtre de la Forge couvre celle de l'appli, et l'appli la mesure à l'horloge monotone (l'heure des captures est figée)
+  const reglages = fs.readFileSync(path.join(ROOT, 'web/src/views/settings.js'), 'utf8');
+  const fenetre = [...reglages.matchAll(/gotoUntil = (\w+(?:\.\w+)?)\(\) \+ (\d+)/g)];
+  assert.equal(fenetre.length, 2, 'deux entrées dans la fenêtre (arrivée, rendu)');
+  for (const [, horloge, ms] of fenetre) {
+    assert.equal(horloge, 'performance.now');
+    assert.ok(Number(src.match(/FENETRE_REGLAGES = ([\d.]+)/)[1]) * 1000 > Number(ms));
+  }
+  assert.match(reglages, /performance\.now\(\) < \(ctx\.ui\.gotoUntil \|\| 0\)/);
+});
