@@ -36,10 +36,12 @@ export function lirePdf(pdf = frPdfPath()) {
   const fonts = {};
   for (const m of xml.matchAll(/<fontspec id="(\d+)" size="(\d+)" family="([^"]+)" color="([^"]+)"\/>/g)) fonts[m[1]] = { size: Number(m[2]), fam: m[3].replace(/^[A-Z]+\+/, ''), color: m[4] };
   const els = [];
+  /** @type {Record<number, number>} largeur de chaque page (unités de pdftohtml) */
+  const largeurs = {};
   let page = 0;
   for (const raw of xml.split('\n')) {
     const p = /<page number="(\d+)"/.exec(raw);
-    if (p) { page = Number(p[1]); continue; }
+    if (p) { page = Number(p[1]); const w = /width="(\d+)"/.exec(raw); if (w) largeurs[page] = Number(w[1]); continue; }
     const m = /<text top="(\d+)" left="(\d+)" width="(\d+)" height="(\d+)" font="(\d+)">(.*)<\/text>/.exec(raw);
     if (!m) continue;
     const f = fonts[m[5]] || { size: 0, fam: '', color: '' };
@@ -50,8 +52,131 @@ export function lirePdf(pdf = frPdfPath()) {
   // vocabulaire des mots composés avec tiret écrits sur une seule ligne (pour recoller les césures)
   const hyph = new Set();
   for (const l of lignes) for (const m of l.text.toLowerCase().matchAll(/([a-zà-ÿœæ’']+)-([a-zà-ÿœæ]+)/g)) if (!l.text.endsWith(`${m[0]}`) || !/-$/.test(l.text)) hyph.add(`${m[1]}-${m[2]}`);
-  cache = { pdf, els, lignes, hyph };
+  cache = { pdf, els, lignes, hyph, largeurs };
   return cache;
+}
+
+let mots = null;
+/** Mots du PDF avec leur boîte (pdftotext -bbox, en points) : [{ w: largeur de page, mots: [{ x, y, x2, y2, t }] }] par page. */
+export function motsPdf(pdf = frPdfPath()) {
+  if (mots && mots.pdf === pdf) return mots;
+  const out = execFileSync('pdftotext', ['-bbox', pdf, '-'], { maxBuffer: 512 * 1024 * 1024 }).toString('utf8');
+  const pages = [];
+  let cur = null;
+  for (const raw of out.split('\n')) {
+    const p = /<page width="([\d.]+)"/.exec(raw);
+    if (p) { cur = { w: Number(p[1]), mots: [] }; pages.push(cur); continue; }
+    const m = /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">(.*)<\/word>/.exec(raw);
+    if (m && cur) cur.mots.push({ x: Number(m[1]), y: Number(m[2]), x2: Number(m[3]), y2: Number(m[4]), t: decode(m[5]) });
+  }
+  mots = { pdf, pages };
+  return mots;
+}
+
+const estEntete = (e) => /GillSans-SemiBold/.test(e.fam) && e.size >= 13 && e.size < 16;
+const estCellule = (e) => /^GillSans$/.test(e.fam) && e.size >= 13 && e.size < 16;
+const nombre = (s) => /^[+-]?\d/.test(String(s || '').trim());
+/**
+ * Table à titre du PDF (« Héritages fiélons », « Sorts du Domaine de la Vie ») lue d'après la position des mots (4.2,
+ * chantier traductions) : en-tête (une à trois lignes en GillSans-SemiBold), colonnes d'après les cellules de l'en-tête,
+ * rangées d'après la première colonne (une ligne qui commence en minuscule ou sans première cellule continue la rangée
+ * précédente), tables larges qui débordent sur la colonne de droite comprises. Rendue comme le fait le texte anglais :
+ * une puce par rangée, ou un bloc par rangée quand la première colonne nomme une option suivie de plusieurs colonnes.
+ * Rend { titre, entetes, rangees, md } ou null si la table est illisible.
+ * @param {{ page: number, top: number, left: number, text: string }} t ligne du titre de la table
+ * @param {string} [pdf]
+ */
+export function lireTable(t, pdf = cache?.pdf || frPdfPath()) {
+  const { els, largeurs } = lirePdf(pdf);
+  const pg = motsPdf(pdf).pages[t.page - 1];
+  if (!pg) return null;
+  const k = (largeurs[t.page] || pg.w * 1.5) / pg.w;
+  const gauche = t.left < 440;
+  const apres = els.filter((e) => e.page === t.page && e.top > t.top + 4).sort((a, b) => a.top - b.top || a.left - b.left);
+  const dansCol = (e) => (gauche ? e.left < 440 : e.left >= 440);
+  const h0 = apres.find((e) => dansCol(e) && estEntete(e));
+  if (!h0 || h0.top - t.top > 60) return null;
+  // table large : l'en-tête continue sur la colonne de droite à la même hauteur
+  const large = gauche && apres.some((e) => estEntete(e) && e.left >= 440 && Math.abs(e.top - h0.top) <= 20);
+  const span = (e) => large || dansCol(e);
+  const zone = apres.filter((e) => span(e) && e.top >= h0.top - 20);
+  const corps0 = zone.find((e) => estCellule(e) && e.top > h0.top);
+  if (!corps0) return null;
+  const entete = zone.filter((e) => estEntete(e) && e.top < corps0.top - 4);
+  // fin : premier élément qui n'est pas une cellule (texte courant, titre, encadré) ou saut vertical ; sinon juste sous la
+  // dernière cellule (le pied de page n'est pas dans les éléments mais il est dans les mots)
+  let fin = -1, prec = corps0.top;
+  for (const e of zone) {
+    if (e.top < corps0.top) continue;
+    if (!estCellule(e) || e.top - prec > 45) { fin = e.top; break; }
+    prec = Math.max(prec, e.top);
+  }
+  if (fin < 0) fin = prec + 20;
+  // mots aux coordonnées de pdftohtml, rangés en lignes
+  const dansSpan = (m) => large || (gauche ? m.x < 440 : m.x >= 440);
+  const tous = pg.mots.map((m) => ({ x: m.x * k, x2: m.x2 * k, y: m.y * k, t: m.t })).filter(dansSpan).sort((a, b) => a.y - b.y || a.x - b.x);
+  /** @param {{ x: number, x2: number, y: number, t: string }[]} ws */
+  const enLignesMots = (ws) => {
+    /** @type {{ y: number, mots: { x: number, x2: number, y: number, t: string }[] }[]} */
+    const out = [];
+    for (const m of ws) { const l = out[out.length - 1]; if (l && Math.abs(m.y - l.y) <= 4) l.mots.push(m); else out.push({ y: m.y, mots: [m] }); }
+    for (const l of out) l.mots.sort((a, b) => a.x - b.x);
+    return out;
+  };
+  // colonnes : cellules de l'en-tête (mots séparés par plus qu'une espace), réunies d'une ligne à l'autre quand elles se
+  // chevauchent (« Niveau / d’emplacement / de sort » centrés les uns sous les autres)
+  const hTop = Math.min(...entete.map((e) => e.top));
+  /** @type {{ x1: number, x2: number, parts: { y: number, x: number, t: string }[] }[]} */
+  let cells = [];
+  for (const l of enLignesMots(tous.filter((m) => m.y >= hTop - 4 && m.y < corps0.top - 4))) {
+    let cur = null;
+    for (const m of l.mots) {
+      if (cur && m.x - cur.x2 <= 10) { cur.x2 = m.x2; cur.parts[0].t += ` ${m.t}`; continue; }
+      cur = { x1: m.x, x2: m.x2, parts: [{ y: l.y, x: m.x, t: m.t }] };
+      cells.push(cur);
+    }
+  }
+  for (let fusion = true; fusion;) {
+    fusion = false;
+    for (let i = 0; i < cells.length && !fusion; i++) for (let j = i + 1; j < cells.length && !fusion; j++) {
+      const a = cells[i], b = cells[j];
+      if (a.x1 < b.x2 && b.x1 < a.x2) { a.x1 = Math.min(a.x1, b.x1); a.x2 = Math.max(a.x2, b.x2); a.parts.push(...b.parts); cells.splice(j, 1); fusion = true; }
+    }
+  }
+  cells = cells.sort((a, b) => a.x1 - b.x1);
+  if (cells.length < 2) return null;
+  const entetes = cells.map((c) => c.parts.sort((a, b) => a.y - b.y || a.x - b.x).reduce((s, p) => recoller(s, p.t), '').replace(/\s+/g, ' ').trim());
+  const cols = cells.map((c) => ({ min: c.x1 }));
+  // mots du corps
+  const colDe = (x) => { let i = 0; for (let j = 0; j < cols.length; j++) if (x >= cols[j].min - 8) i = j; return i; };
+  const lignes = enLignesMots(tous.filter((m) => m.y >= corps0.top - 4 && m.y < fin - 4));
+  /** @type {string[][]} */
+  const rangees = [];
+  for (const l of lignes) {
+    const cells = cols.map(() => '');
+    for (const m of l.mots.sort((a, b) => a.x - b.x)) { const i = colDe(m.x); cells[i] = cells[i] ? `${cells[i]} ${m.t}` : m.t; }
+    const r = rangees[rangees.length - 1];
+    if (!r || (cells[0] && /^[\p{Lu}\d+—–-]/u.test(cells[0]))) rangees.push(cells);
+    else cells.forEach((c, i) => { if (c) r[i] = recoller(r[i], c); });
+  }
+  if (!rangees.length) return null;
+  const propre = (s) => s.replace(/\s+([.,])/g, '$1').replace(/\s+/g, ' ').trim();
+  let H = entetes, R = rangees.map((r) => r.map(propre));
+  // en-tête répété (« Dragon | Type de dégâts | Dragon | Type de dégâts ») : deux tables côte à côte, lues l'une après l'autre
+  const n = H.length;
+  if (n >= 4 && n % 2 === 0 && H.slice(0, n / 2).every((h, i) => cle(h) === cle(H[n / 2 + i]))) {
+    R = [...R.map((r) => r.slice(0, n / 2)), ...R.map((r) => r.slice(n / 2))].filter((r) => r.some(Boolean));
+    H = H.slice(0, n / 2);
+  }
+  const titre = t.text.trim();
+  const md = [`**${titre}**`];
+  for (const r of R) {
+    if (!r[0]) continue;
+    if (H.length === 2) md.push(nombre(r[0]) ? `- **${H[0]} ${r[0]}** : ${r[1]}` : `- **${r[0]}** : ${r[1]}`);
+    else if (nombre(r[0])) md.push(`- **${H[0]} ${r[0]}** — ${H.slice(1).map((h, i) => `${h} : ${r[i + 1]}`).join(' ; ')}`);
+    else md.push(`**${r[0].replace(/[.:]$/, '')}.**`, ...H.slice(1).map((h, i) => `- **${h}** : ${r[i + 1]}`));
+  }
+  return { titre, entetes: H, rangees: R, md: md.join('\n') };
 }
 
 /** Style d'une ligne d'après la police de son premier élément. */

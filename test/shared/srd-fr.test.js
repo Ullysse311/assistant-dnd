@@ -212,6 +212,56 @@ test('couverture : classes, aptitudes (232), sous-classes, espèces et historiqu
   assert.equal(vf.aptitudes['barbarian-instinctive-pounce'].n, 'Bond instinctif');
 });
 
+// ------------------------------------------------------------ 4.2 (chantier traductions) : tables des aptitudes et des traits, historiques
+/** Tables citées par un texte français (« la table « X » », « la table X »), hors tables de progression d'une classe. */
+const tablesCitees = (d) => [...String(d).matchAll(/table\s+(?:«\s*([^»]+?)\s*»|([A-ZÉ][\wéèêàç’ -]+?)(?=[,.;)]| les| pour| indique| ci))/g)]
+  .map((m) => (m[1] || m[2]).trim()).filter((x) => !/^Aptitudes d/.test(x));
+
+test('tables : chaque table citée par une aptitude, une aptitude de sous-classe ou un trait d’espèce est jointe, rangée par rangée', () => {
+  const vf = fr('srd-classes.json');
+  const textes = [
+    ...Object.entries(vf.aptitudes).map(([id, a]) => [`aptitude ${id}`, a.d]),
+    ...Object.entries(vf.subclasses).flatMap(([id, s]) => s.f.map((f, i) => [`sous-classe ${id} #${i}`, f.d])),
+    ...Object.entries(vf.species).flatMap(([id, s]) => s.tr.map((t, i) => [`espèce ${id} #${i}`, t.d])),
+  ];
+  let n = 0;
+  for (const [ou, d] of textes) {
+    for (const t of tablesCitees(d)) { n++; assert.ok(d.includes(`\n**${t}**\n`), `${ou} : table « ${t} » citée mais absente`); }
+    // jamais la table de progression d'une classe (le texte anglais ne la reprend pas) ni une rangée brute d'en-tête
+    assert.doesNotMatch(d, /\n\*\*Aptitudes d[eu’']/, `${ou} : table de progression jointe`);
+    assert.doesNotMatch(d, /\n\*\*(Niveau|Environne-|Type de)[^*\n]*\*\*\n/, `${ou} : en-tête de table resté brut`);
+    assert.doesNotMatch(d, /Document de Référence du Système/, `${ou} : pied de page lu dans une table`);
+  }
+  assert.ok(n >= 12, `${n} tables citées`);
+  const trait = (sp, nom) => vf.species[sp].tr.find((t) => t.n === nom).d;
+  // tieffelin : héritages à trois niveaux (table large sur les deux colonnes de la page)
+  const tf = trait('tiefling', 'Héritage fiélon');
+  assert.match(tf, /\n\*\*Héritages fiélons\*\*\n\*\*Abyssal\.\*\*\n- \*\*Niveau 1\*\* : Vous bénéficiez de la Résistance aux dégâts de poison\. Vous connaissez en outre le sort mineur bouffée de poison\.\n- \*\*Niveau 3\*\* : rayon empoisonné\n- \*\*Niveau 5\*\* : immobilisation de personne\n/);
+  assert.match(tf, /\*\*Infernal\.\*\*\n- \*\*Niveau 1\*\* : [^\n]+\n- \*\*Niveau 3\*\* : représailles infernales\n- \*\*Niveau 5\*\* : ténèbres$/);
+  // elfe : niveaux 3 et 5 des lignages, rangée sur deux lignes (« Elfe / sylvestre »)
+  const el = trait('elf', 'Lignage elfique');
+  assert.match(el, /\*\*Elfe sylvestre\.\*\*\n- \*\*Niveau 1\*\* : Votre Vitesse passe à 10,50 m\. Vous connaissez également le sort mineur druidisme\.\n- \*\*Niveau 3\*\* : grande foulée\n- \*\*Niveau 5\*\* : passage sans trace/);
+  assert.match(el, /Chaque fois que vous terminez un Repos long/, 'texte de la cellule entier');
+  // drakéide : deux tables côte à côte lues l'une après l'autre
+  assert.match(trait('dragonborn', 'Ascendance draconique'), /\n- \*\*Airain\*\* : Feu\n- \*\*Argent\*\* : Froid\n[\s\S]*\n- \*\*Vert\*\* : Poison$/);
+  // sorts toujours préparés d'une sous-classe : niveau de classe et sorts
+  assert.match(vf.aptitudes['life-domain-spells'].d, /\n- \*\*Niveau de Clerc 3\*\* : aide, bénédiction, restauration partielle, soins\n/);
+  assert.match(vf.aptitudes['draconic-sorcery-draconic-spells'].d, /\n- \*\*Niveau d’Ensorceleur 9\*\* : convocation de dragon, mythes et légendes$/);
+  assert.match(vf.aptitudes['sorcerer-font-of-magic'].d, /\n- \*\*Niveau d’emplacement de sort 4\*\* — Coût en points de Sorcellerie : 6 ; Niveau d’Ensorceleur minimum : 7\n/);
+  assert.doesNotMatch(vf.aptitudes['wizard-spellcasting'].d, /Aptitudes du Magicien\*\*/);
+});
+
+test('historiques : une rubrique par ligne, sans coupure de ligne ni césure du PDF', () => {
+  const vf = fr('srd-classes.json');
+  for (const id of Object.keys(BACKGROUNDS)) {
+    const lignes = vf.backgrounds[id].d.split('\n');
+    assert.deepEqual(lignes.map((l) => l.match(/^\*\*([^*]+?) :\*\*/)?.[1]), ['Valeurs de caractéristique', 'Don', 'Maîtrises de compétence', 'Maîtrise d’outils', 'Équipement'], `${id} : rubriques`);
+    assert.doesNotMatch(vf.backgrounds[id].d, /[a-zé]-\s|,\n/, `${id} : césure ou ligne coupée`);
+  }
+  assert.match(vf.backgrounds.acolyte.d, /\(A\) Matériel de calligraphe, livre \(de prières\), symbole sacré, parchemin \(10 feuilles\), robe, 8 po ; ou \(B\) 50 po$/);
+  assert.match(vf.backgrounds.criminal.d, /^\*\*Valeurs de caractéristique :\*\* Dextérité, Constitution, Intelligence\n/);
+});
+
 test('moteur : les noms français des aptitudes (FEATURE_FR) sont les noms officiels du SRD français', () => {
   const en = data('srd-classes.json');
   for (const c of en.classes) for (const f of c.f) if (FEATURE_FR[f.n] && !f.sub) assert.equal(FEATURE_FR[f.n], f.fr, `${f.n}`);
