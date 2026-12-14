@@ -50,6 +50,7 @@ const f = (n) => FIELDS[n] || n;
 const EXACT = {
   // 4.2 (contenu-bilingue) : pages traduisibles
   'La traduction doit être dans l’autre langue que l’original.': 'The translation must be in the other language than the original.',
+  'Une seule traduction par fiche maison : vf (français, pour une fiche écrite en anglais) ou ven (anglais, pour une fiche écrite en français).': 'One translation per homebrew sheet: vf (French, for a sheet written in English) or ven (English, for a sheet written in French).',
   // 3.2 (lot 10, UX7) : campagne d'essai (bac à sable)
   'La campagne d’essai reste privée : ni invitation, ni transmission, ni copie.': 'The practice campaign stays private: no invitations, no handover, no copy.',
   'Tu as déjà une campagne d’essai.': 'You already have a practice campaign.',
@@ -665,6 +666,8 @@ const PATTERNS = [
   [/^Champ « (.+) » : nombre entre (-?[\d.e+]+) et (-?[\d.e+]+) attendu\.$/, (m) => `The ${f(m[1])} must be a number between ${m[2]} and ${m[3]}.`],
   [/^Champ « (.+) » : (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} has at most ${m[2]} items.`],
   [/^Champ « (.+) » : liste de (\d+) éléments au plus\.$/, (m) => `The ${f(m[1])} must be a list of at most ${m[2]} items.`],
+  // 4.2 (contenu-bilingue) : traduction d'une fiche maison
+  [/^Champ « (.+) » : une traduction par élément de la fiche \((\d+) au plus\)\.$/, (m) => `Field “${m[1]}”: one translation per item of the sheet (at most ${m[2]}).`],
   [/^Réglage « fiches masquées » : (\d+) fiches au plus\.$/, (m) => `The “hidden entries” setting holds at most ${m[1]} entries.`],
   [/^Contenu maison : (\d+) fiches au plus par campagne\.$/, (m) => `Homebrew: at most ${m[1]} entries per campaign.`],
   [/^Import : (\d+) fiches au plus à la fois\.$/, (m) => `Import: at most ${m[1]} entries at a time.`],
