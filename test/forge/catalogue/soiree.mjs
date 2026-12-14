@@ -85,7 +85,9 @@ export const cas = [
       'QA6',
       'unit:test/server/mcp.test.js',
       'unit:test/server/recap.test.js',
+      'unit:test/server/bilan-joueurs.test.js', // 4.2 : campagne tenue par les joueurs
       'e2e:test_scenes.py',
+      'e2e:test_bilan_joueurs.py',
     ],
   },
   {

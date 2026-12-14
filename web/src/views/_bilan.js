@@ -9,6 +9,7 @@ import { store } from '../core/store.js';
 import { P } from '../core/icons.js';
 import { distinctionText, fmtSpan, listOf, applyHidden } from '../../../shared/recap.js';
 import { tilesOf, tileValue, recapIsEmpty, barChart, lineChart, hbarChart, statsSeries, sessionName } from './_bilan-logic.js';
+import { commeMj, modeJoueurs } from './_table-joueurs.js'; // 4.2 (bilan-fiche) : le bilan tenu par les joueurs
 
 // ------------------------------------------------------------ icônes (dessins originaux 24×24)
 Object.assign(P, {
@@ -16,6 +17,15 @@ Object.assign(P, {
   rcChart: 'M4 20h16M7 16.5V12M12 16.5V6M17 16.5V9',
   rcMend: 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
 });
+
+// ------------------------------------------------------------ qui tient le bilan
+/**
+ * 4.2 (bilan-fiche) : le MJ, ou, dans une campagne tenue par les joueurs, tout joueur (geste `bilan`, reflet de
+ * services/recap.js tientBilan) : brouillon, lignes retirées, écran de table, publication.
+ */
+export const tientBilan = (ctx) => ctx.role === 'gm' || commeMj(ctx, 'bilan');
+/** Le bilan est-il tenu par la table (campagne entre joueurs) ? Les textes disent alors « un joueur », pas « le MJ ». */
+export const bilanEntreJoueurs = (ctx) => ctx.role !== 'gm' && modeJoueurs(ctx);
 
 // ------------------------------------------------------------ données
 export const recapsKey = (ctx) => ctx.path('/recaps?limit=60');
@@ -40,14 +50,16 @@ api.events.on((evt) => {
 
 /**
  * Lien vers le bilan d'une soirée, depuis la séance (« Précédemment… ») : le MJ l'a toujours (il le prépare), un joueur
- * seulement une fois le bilan publié (la liste des bilans du serveur ne lui donne que ceux-là).
+ * seulement une fois le bilan publié (la liste des bilans du serveur ne lui donne que ceux-là) ; 4.2, dans une campagne
+ * tenue par les joueurs, chaque joueur l'a toujours (il le prépare aussi).
  */
 export function recapLink(ctx, sid) {
   if (!sid) return '';
   const items = ctx.use(recapsKey(ctx)).data?.items || [];
   const it = items.find((x) => x.sessionId === sid);
-  if (!it || (ctx.role !== 'gm' && !it.published)) return '';
-  return `<p class="rc-link" data-key="rc-link"><a class="btn" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: sid }))}">${ctx.icon('rcLaurel')}<span>${ctx.th(ctx.role === 'gm' && !it.published ? 'recap.mo.gm' : 'recap.link.read')}</span></a></p>`;
+  const tient = tientBilan(ctx);
+  if (!it || (!tient && !it.published)) return '';
+  return `<p class="rc-link" data-key="rc-link"><a class="btn" href="${ctx.esc(ctx.href({ cid: ctx.cid, view: 'bilan', id: sid }))}">${ctx.icon('rcLaurel')}<span>${ctx.th(tient && !it.published ? 'recap.mo.gm' : 'recap.link.read')}</span></a></p>`;
 }
 
 // ------------------------------------------------------------ petits morceaux
@@ -200,22 +212,28 @@ export function recapHead(ctx, r, { gm = false } = {}) {
   return `<header class="rc-head" data-key="rc-head"><span class="rc-headic" aria-hidden="true">${icon('rcLaurel')}</span><div class="rc-headt"><p class="rc-kicker">${kicker}</p><h2 class="rc-title" id="rc-title">${esc(s.title || '')}</h2>${date ? `<p class="small muted">${esc(date)}</p>` : ''}<div class="rc-pills">${pills}</div></div></header>`;
 }
 
-/** Gestes du MJ : écran de table, publication, journal, recalcul ; lignes retirées. */
+/**
+ * Gestes du MJ : écran de table, publication, journal, recalcul ; lignes retirées. 4.2 : les mêmes pour chaque joueur
+ * d'une campagne tenue par les joueurs, avec leurs textes ; l'écran de table n'y est proposé que s'il en existe un (seul
+ * un MJ en crée : pas de lien vers l'écran du MJ).
+ */
 export function recapGmBar(ctx, r) {
   const { th, esc, icon } = ctx;
   const pub = r.published;
   const busy = !!ctx.ui.rcBusy;
   const nHidden = (r.hidden || []).length;
+  const tj = bilanEntreJoueurs(ctx);
+  const tvBtn = tj && !r.displays && !r.tv ? '' : `<button type="button" class="btn${r.tv ? ' on' : ''}" data-a="rc-tv" data-on="${r.tv ? '0' : '1'}"${busy ? ' disabled' : ''}>${icon('layout')}<span>${th(r.tv ? 'recap.gm.tvOff' : 'recap.gm.tvOn')}</span></button>`;
   return `<div class="rc-gm" data-key="rc-gm">
-    <p class="hint">${th(pub ? 'recap.gm.hintPub' : 'recap.gm.hint')}</p>
+    <p class="hint">${th(tj ? (pub ? 'bf.recap.hintPub' : 'bf.recap.hint') : pub ? 'recap.gm.hintPub' : 'recap.gm.hint')}</p>
     ${r.session?.status === 'live' ? `<p class="banner ok rc-live">${icon('campfire')}<span>${th('recap.live')}</span></p>` : ''}
     <div class="row rc-acts">
       <button type="button" class="btn primary" data-a="rc-publish"${busy ? ' disabled' : ''}>${icon('scroll')}<span>${th(pub ? 'recap.gm.republish' : 'recap.gm.publish')}</span></button>
-      <button type="button" class="btn${r.tv ? ' on' : ''}" data-a="rc-tv" data-on="${r.tv ? '0' : '1'}"${busy ? ' disabled' : ''}>${icon('layout')}<span>${th(r.tv ? 'recap.gm.tvOff' : 'recap.gm.tvOn')}</span></button>
+      ${tvBtn}
       ${pub ? `<a class="btn ghost" href="${esc(ctx.href({ cid: ctx.cid, view: 'wiki', id: pub.entryId }))}">${icon('book')}<span>${th('recap.gm.openEntry')}</span></a>` : ''}
       <button type="button" class="btn ghost" data-a="rc-refresh">${icon('refresh')}<span>${th('recap.gm.refresh')}</span></button>
     </div>
-    ${!r.displays ? `<p class="hint rc-noscreen">${icon('layout')} ${th('recap.gm.tvNoScreen')} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'ecran-mj' }))}">${th('nav.ecran-mj')}</a></p>` : ''}
+    ${!r.displays && !tj ? `<p class="hint rc-noscreen">${icon('layout')} ${th('recap.gm.tvNoScreen')} <a href="${esc(ctx.href({ cid: ctx.cid, view: 'ecran-mj' }))}">${th('nav.ecran-mj')}</a></p>` : ''}
     ${pub?.edited ? `<p class="hint">${th('recap.gm.kept')}</p>` : ''}
     ${nHidden ? `<p class="rc-hiddenbar" role="status">${icon('eyeoff')}<span>${th('recap.gm.hiddenN', { n: nHidden })}</span><button type="button" class="btn ghost sm" data-a="rc-showall">${th('recap.gm.showAll')}</button></p>` : ''}
   </div>`;

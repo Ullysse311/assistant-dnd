@@ -20,6 +20,8 @@ import { isClassic, rulesetName } from '../../../shared/rulesets.js';
 import { itemEditor } from './_g1-flows.js';
 import { prettySlug, classLine } from './_fiche-rendus.js'; // 4.0 (poids-2) : dans le noyau, sans les parcours
 import { peekCond } from './_peek.js';
+import { knownTerm } from '../../../shared/i18n-terms.js';
+import { bottesEtat, bottesBascule, bottesBloquee, bottesChangements, bottesTropDeChangements, bottesSuivantes, BOTTES_GROUPES } from './_bottes-logic.js'; // 4.2 (bilan-fiche)
 
 const LANG = () => (document.documentElement.lang === 'en' ? 'en' : 'fr');
 const sign = (n) => (n >= 0 ? '+' : '−') + Math.abs(n);
@@ -212,7 +214,14 @@ export async function longRestFlow(ctx, c) {
     s.el.querySelector('[data-ok]').onclick = () => s.close({ ration: !!s.el.querySelector('input[name="ration"]')?.checked });
   });
   if (!v) return null;
-  return act(ctx, c, 'longRest', { ration: v.ration }, { sound: 'ok' });
+  const res = await act(ctx, c, 'longRest', { ration: v.ration }, { sound: 'ok' });
+  // 4.2 (bilan-fiche) : le moteur rappelle qu'on peut changer ses bottes d'arme : un bouton ouvre leur section d'édition
+  // (après le message du repos, qui garde « Annuler »)
+  if (res?.character && (res.msgs || []).some((m) => m?.code === 'weapon-mastery-swap') && bottesEtat(res.character.sheet || c.sheet).rows.length) {
+    const fresh = { ...c, ...res.character };
+    setTimeout(() => toast(t('bf.wm.restToast'), { action: { label: t('bf.wm.change'), run: () => masteriesFlow(ctx, fresh) } }), 160);
+  }
+  return res;
 }
 
 // ------------------------------------------------------------ montée de niveau
@@ -415,7 +424,7 @@ export async function portraitFlow(ctx, c) {
 
 // ------------------------------------------------------------ édition libre de la fiche (PUT …/sheet)
 const ARMOR_LIST = () => Object.entries(ARMORS).map(([id, a]) => [id, termText(a.en, a.fr)]);
-/** Formulaires d'édition par section : identity | abilities | skills | combat | weapons | profs | notes. */
+/** Formulaires d'édition par section : identity | abilities | skills | combat | weapons | masteries (4.2) | profs | notes. */
 export async function editSheetFlow(ctx, c, section) {
   const s0 = c.sheet || {};
   const d = derive(s0);
@@ -457,6 +466,7 @@ export async function editSheetFlow(ctx, c, section) {
   }
   if (section === 'skills') return skillsFlow(ctx, c);
   if (section === 'weapons') return weaponsFlow(ctx, c);
+  if (section === 'masteries') return masteriesFlow(ctx, c);
   const v = await ctx.form({ title, fields, ok: t('ui.save'), wide: section === 'combat' });
   if (!v) return null;
   const next = { ...s0 };
@@ -524,6 +534,59 @@ function weaponsFlow(ctx, c) {
     if (rm) { const cur = collect(true); list.length = 0; list.push(...cur.filter((_, i) => i !== Number(rm.dataset.rmw))); redraw(); }
   });
   s.el.querySelector('[data-ok]').onclick = async () => { const weapons = collect(); s.close(true); await saveSheet(ctx, c, { ...s0, weapons }, t('espace.atk.edit')); };
+}
+
+/** Groupes de la liste des bottes d'arme (table « Weapons », SRD 5.2.1 p. 91). */
+const BOTTES_TITRES = { 'simple-melee': ['Simple Melee Weapons', 'Armes courantes de corps à corps'], 'simple-ranged': ['Simple Ranged Weapons', 'Armes courantes à distance'],
+  'martial-melee': ['Martial Melee Weapons', 'Armes de guerre de corps à corps'], 'martial-ranged': ['Martial Ranged Weapons', 'Armes de guerre à distance'] };
+/**
+ * 4.2 (bilan-fiche) : bottes d'arme (Weapon Mastery) de la fiche : armes permises par ses classes (cases à cocher), « N sur
+ * M choisies », plafond = somme des weaponMasteryCount ; une clé inconnue des données (arme maison) reste listée et peut
+ * être décochée. Le texte rappelle ce que chaque classe change après un repos long (SRD 5.2.1 : un choix pour le barbare
+ * et le guerrier, p. 29 et 48 ; leurs choix pour le paladin, le rôdeur et le roublard, p. 54, 58 et 62) ; l'écran n'impose
+ * pas le nombre de changements, il l'indique. Enregistré par saveSheet (une révision, « Annuler »).
+ */
+function masteriesFlow(ctx, c) {
+  const s0 = c.sheet || {};
+  const etat = bottesEtat(s0);
+  let chosen = [...etat.initial];
+  const masteryName = (m) => { const k = m ? knownTerm(m) : null; return k ? termText(k.en, k.fr) : String(m || ''); };
+  const names = (swap) => etat.classes.filter((x) => x.swap === swap).map((x) => termText(x.en, x.fr)).join(', ');
+  const rules = [names('one') ? th('bf.wm.ruleOne', { classes: names('one') }) : '', names('all') ? th('bf.wm.ruleAll', { classes: names('all') }) : ''].filter(Boolean);
+  const box = (r) => {
+    const on = chosen.includes(r.key);
+    const off = bottesBloquee(etat, chosen, r.key);
+    return `<label class="g2-pick${on ? ' on' : ''}${off ? ' off' : ''}" data-key="wm-${esc(r.key)}"><input type="checkbox" name="wm" value="${esc(r.key)}"${on ? ' checked' : ''}${off ? ' disabled' : ''}><span>${esc(termText(r.en, r.fr))}${r.mastery ? ` <small class="muted">${esc(masteryName(r.mastery))}</small>` : ''}${r.extra ? ` <small class="muted">${th('bf.wm.extra')}</small>` : ''}</span></label>`;
+  };
+  const groups = BOTTES_GROUPES.map((g) => [g, etat.rows.filter((r) => r.group === g)]).filter(([, rows]) => rows.length);
+  const status = () => {
+    const n = chosen.length;
+    const ch = bottesChangements(etat, chosen);
+    return `<b>${th('bf.wm.count', { n, m: etat.max })}</b>${n > etat.max ? ` · ${th('bf.wm.over', { n: n - etat.max })}` : ''}${ch ? ` · ${th('bf.wm.changes', { n: ch })}` : ''}${bottesTropDeChangements(etat, chosen) ? ` · ${th('bf.wm.tooMany')}` : ''}`;
+  };
+  const body = !etat.rows.length ? `<p class="muted">${th('bf.wm.none')}</p>`
+    : `<p class="hint">${th('bf.wm.intro')}</p>${rules.length ? `<ul class="prose small" data-key="wm-rules">${rules.map((x) => `<li>${x}</li>`).join('')}<li class="muted">${th('bf.wm.ruleTable')}</li></ul>` : ''}
+      <p class="small" data-key="wm-count" data-wm-count role="status">${status()}</p>
+      ${groups.map(([g, rows]) => `<fieldset class="field" data-key="wm-g-${g}"><legend>${g === 'other' ? th('bf.wm.extraTitle') : esc(termText(...BOTTES_TITRES[g]))}</legend><div class="g2-picks" role="group">${rows.map(box).join('')}</div></fieldset>`).join('')}`;
+  const s = openSheet({
+    title: `${icon('sword')} ${esc(termText('Weapon Mastery', 'Bottes d’arme'))}`, wide: true, body,
+    foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button>${etat.rows.length ? `<button type="button" class="btn primary" data-ok>${th('ui.save')}</button>` : ''}`,
+  });
+  // mise à jour sur place (le focus reste sur la case touchée) : cases cochées, cases hors d'atteinte, compte
+  s.el.addEventListener('change', (ev) => {
+    const inp = ev.target.closest('input[name="wm"]');
+    if (!inp) return;
+    chosen = bottesBascule(etat, chosen, inp.value, inp.checked);
+    for (const x of s.el.querySelectorAll('input[name="wm"]')) {
+      const on = chosen.includes(x.value), off = bottesBloquee(etat, chosen, x.value);
+      x.checked = on; x.disabled = off;
+      x.closest('.g2-pick')?.classList.toggle('on', on); x.closest('.g2-pick')?.classList.toggle('off', off);
+    }
+    const st = s.el.querySelector('[data-wm-count]');
+    if (st) st.innerHTML = status();
+  });
+  const ok = s.el.querySelector('[data-ok]');
+  if (ok) ok.onclick = async () => { const masteries = bottesSuivantes(etat, chosen, s0); s.close(true); await saveSheet(ctx, c, { ...s0, masteries }, termText('Weapon Mastery', 'Bottes d’arme')); };
 }
 
 // ------------------------------------------------------------ états (tous les états du SRD, épuisement)
