@@ -506,7 +506,7 @@ export function buildServer(ctx, user, conn = {}) {
     const data = { ...(a.data || {}) };
     if (a.tags) data.tags = [...new Set(a.tags.map((x) => x.trim()).filter(Boolean))];
     const e = entries.create(ctx, actor, { type: a.type, title: a.title, body: a.body ?? '', visibility: a.visibility, acl: a.visibility === 'custom' ? memberIds(actor, a.acl) : undefined,
-      data, parentId: a.parent_id, sessionId: a.session_id, characterId: a.character_id});
+      data, parentId: a.parent_id, sessionId: a.session_id, characterId: a.character_id });
     return ok(t.created({ ...e, title: F.title(e.title), type: F.typeL(e.type), vis: F.visL(e.visibility) }), { entry: e });
   });
 
