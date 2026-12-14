@@ -28,10 +28,9 @@ const COMMUN = {
   portrait: id(),
   summary: texte(),
   portraitAlt: texte(), portraitCredit: texte(), portraitSource: https(), portraitLicense: parmi(IMAGE_LICENSES),
-  // 4.2 (contenu-bilingue) : langue de l'original et traduction dans l'autre langue (tenue par services/entries.js :
-  // titre, texte, date, auteur, empreinte de l'original traduit ; écrite seulement par le champ `trad` d'une écriture)
+  // 4.2 (contenu-bilingue) : langue de l'original. La traduction (data.trad) n'est pas décrite ici : tenue par
+  // services/entries.js (écrite seulement par le champ `trad` d'une écriture, montrée à part, jamais dans `data`).
   lang: parmi(['fr', 'en']),
-  trad: objet({ lang: parmi(['fr', 'en']), title: texte(), body: texte(), at: instant(), by: id(), src: texte() }),
 };
 /** Schéma d'un type : champs communs + champs du type, champs inconnus gardés ; une source d'image demande un crédit. */
 const type = (champs = {}) => z.looseObject({ ...COMMUN, ...champs }, { error: 'objet attendu' }).superRefine((d, ctx) => {

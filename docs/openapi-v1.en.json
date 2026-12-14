@@ -12955,6 +12955,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "kind": {
             "type": [
               "string",
@@ -13150,6 +13158,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "role": {
             "type": [
               "string",
@@ -13278,6 +13294,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -13415,6 +13439,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "reputation": {
             "anyOf": [
               {
@@ -13530,6 +13562,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -13716,6 +13756,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "status": {
             "enum": [
               "open",
@@ -13882,6 +13930,14 @@
               "",
               null
             ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
           }
         },
         "additionalProperties": {}
@@ -13969,6 +14025,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -14127,6 +14191,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -14342,6 +14414,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "kind": {
             "enum": [
               "note",
@@ -14456,6 +14536,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "status": {
             "enum": [
               "open",
@@ -14561,6 +14649,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "author": {
             "type": [
               "string",
@@ -14661,6 +14757,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -14801,6 +14905,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -15112,6 +15224,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "fields": {
             "anyOf": [
               {
@@ -15301,6 +15421,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "n": {
             "type": [
               "number",
@@ -15395,6 +15523,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -15596,6 +15732,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -15805,6 +15949,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -16046,6 +16198,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "resolved": {
             "anyOf": [
               {
@@ -16154,6 +16314,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -16276,6 +16444,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -16439,6 +16615,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "status": {
             "enum": [
               "open",
@@ -16540,6 +16724,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -16706,6 +16898,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "from": {
             "type": [
               "string",
@@ -16838,6 +17038,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -16984,6 +17192,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -17141,6 +17357,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "due": {
             "type": [
               "string",
@@ -17269,6 +17493,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "value": {
             "type": [
               "number",
@@ -17379,6 +17611,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -17523,6 +17763,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "items": {
             "anyOf": [
               {
@@ -17662,6 +17910,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -17851,6 +18107,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "segments": {
             "type": [
               "integer",
@@ -18022,6 +18286,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "characterId": {
             "type": [
               "string",
@@ -18149,6 +18421,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "fx": {
             "type": [
               "object",
@@ -18259,6 +18539,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]
@@ -18431,6 +18719,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "v": {
             "type": [
               "number",
@@ -18580,6 +18876,14 @@
               null
             ]
           },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
+              "",
+              null
+            ]
+          },
           "tracks": {
             "type": [
               "array",
@@ -18680,6 +18984,14 @@
               "own",
               "permission",
               "other",
+              "",
+              null
+            ]
+          },
+          "lang": {
+            "enum": [
+              "fr",
+              "en",
               "",
               null
             ]

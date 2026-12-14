@@ -59,6 +59,28 @@ export const cas = [
       'unit:test/server/mcp-v3.test.js',
     ],
   },
+  // 4.2 (contenu-bilingue) : une fiche maison porte sa traduction (vf ou ven), lue comme le SRD français
+  {
+    id: 'regles.maison-traduite',
+    titre: { fr: 'Contenu maison traduit : nom, texte et aptitudes dans l’autre langue (vf ou ven)' },
+    acteur: 'mj',
+    etapes: [
+      'Ouvrir une fiche maison, remplir « Traduction » (langue, nom, texte, aptitudes une par bloc)',
+      'Lecteur dans l’autre langue : aperçu, fiche de personnage, montée de niveau et création dans sa langue',
+      'Exporter puis importer : la traduction suit',
+    ],
+    attendu: 'Une seule traduction par fiche ; listes alignées sur l’original ; le nom de l’original (et donc sa référence) ne change jamais',
+    elements: [
+      'route:GET /campaigns/:cid/homebrew/:id',
+      'route:PATCH /campaigns/:cid/homebrew/:id',
+      'route:POST /campaigns/:cid/homebrew/import',
+    ],
+    verifie_par: [
+      'unit:test/server/maison-traduction.test.js',
+      'unit:test/web/maison-traduction.test.js',
+      'e2e:test_contenu_bilingue.py',
+    ],
+  },
   {
     // 4.0 (chantier atelier-import)
     id: 'regles.atelier-import',
