@@ -339,6 +339,16 @@ export function ftsQuery(q, { any = false } = {}) {
 }
 const STOP = new Set(['les', 'des', 'une', 'est', 'que', 'qui', 'quoi', 'dans', 'pour', 'avec', 'sur', 'par', 'pas', 'plus', 'nous', 'vous', 'ils', 'elle', 'elles', 'son', 'sa', 'ses', 'leur', 'aux', 'du', 'the', 'and', 'what', 'who', 'where', 'when', 'how', 'with', 'from', 'this', 'that', 'est-ce', 'comment', 'quel', 'quelle', 'quels', 'quelles', 'avait', 'ont', 'été', 'nous', 'notre', 'parlé']);
 
+// 4.2 (contenu-bilingue) : une ligne de lien porte la langue de l'original et le titre traduit (lecture dans la langue du lecteur)
+const LIEN_TRAD = "CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.lang') END AS ol, CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.trad.lang') END AS tl, CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.trad.title') END AS tt";
+function ligneLien({ ol, tl, tt, ...r }) {
+  const tlv = LANGUES_CONTENU.includes(tl) ? tl : null;
+  if (LANGUES_CONTENU.includes(ol)) r.lang = ol;
+  else if (tlv) r.lang = autreLangue(tlv);
+  if (tlv && typeof tt === 'string' && tt) r.trad = { lang: tlv, title: tt };
+  return r;
+}
+
 /** Une entrée avec son contexte : liens, rétroliens, annotations privées, commentaires, révisions. */
 export function get(ctx, actor, id, { withContext = true } = {}) {
   const row = rowById(ctx, id);
@@ -346,8 +356,8 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   const out = present(ctx, actor, row);
   if (!withContext) return out;
   const p = { ...sqlParams(actor), cid: actor.campaignId, id };
-  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
-  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind, ${LIEN_TRAD} FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p).map(ligneLien);
+  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind, ${LIEN_TRAD} FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p).map(ligneLien);
   out.children = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.parent_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')} ORDER BY e.created_at`).all(p).map((r) => present(ctx, actor, r));
   out.comments = listComments(ctx, actor, id);
   out.commentCount = out.comments.length;
@@ -448,6 +458,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   if (v.body) v.body = autoLink(ctx, actor, v.body, { groupOnly: visibility === 'group' });
   // 4.2 (contenu-bilingue) : la traduction ne vient que du champ `trad` (sauf import d'une archive)
   if (!importe && v.data && typeof v.data === 'object') delete v.data.trad;
+  if (input.lang != null) v.data = { ...(v.data && typeof v.data === 'object' ? v.data : {}), lang: oneOf(input.lang, LANGUES_CONTENU, { name: 'langue' }) };
   if (input.trad !== undefined && input.trad !== null) v.data = poserTrad(ctx, actor, v.data, tradRecue(input.trad), v.title || '', v.body || '', { selfId: id, groupOnly: visibility === 'group' });
   if (visibility === 'gm' && actor.isGm && input.type !== 'question') { /* un MJ peut garder une note « MJ » partagée avec les autres MJ */ }
   const collab = v.collab ?? (visibility === 'group' && WIKI_TYPES.has(v.type) ? 1 : 0);
@@ -562,9 +573,12 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   }
   // 4.2 (contenu-bilingue) : traduction posée ou retirée (champ `trad`) ; l'original n'en est jamais touché.
   // Une traduction dans la langue de l'original (data.lang changée ici) est refusée.
+  // champ `lang` : langue de l'original déclarée (posée avant la traduction qui l'accompagne)
+  const langChange = input.lang != null;
+  if (langChange) next.data = toJson({ ...(parseJson(next.data) || {}), lang: oneOf(input.lang, LANGUES_CONTENU, { name: 'langue' }) });
   const tradChange = input.trad !== undefined;
   if (tradChange) next.data = toJson(poserTrad(ctx, actor, parseJson(next.data), tradRecue(input.trad), next.title, next.body, { selfId: id, groupOnly: next.visibility === 'group' }));
-  else if (v.data !== undefined) {
+  else if (v.data !== undefined || langChange) {
     const d = parseJson(next.data) || {};
     if (tradDe(d) && d.lang === d.trad.lang) throw bad('La traduction doit être dans l’autre langue que l’original.', 'trad_same_lang', { field: 'lang' });
   }

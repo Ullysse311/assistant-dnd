@@ -29,6 +29,7 @@ import { coediter } from './_coedition.js'; // 3.1 (BK8) : édition à plusieurs
 import { fusionner } from '../../../shared/coedition.js';
 import { voiceEntryHtml } from './_notes-vocales.js'; // 3.2 (JO9) : une note vocale s'écoute depuis sa page
 import { discordButton } from './_discord.js'; // 3.2 (BK9) : annonce d'une soirée sur Discord, confirmée
+import { litTrad, titreLu, texteLu, extraitLu, attrLangue, mentionHtml, basculer } from './_trad.js'; // 4.2 (contenu-bilingue) : pages traduites
 
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const QUEST_STATUS = ['open', 'active', 'done', 'abandoned'];
@@ -87,7 +88,7 @@ function baseKey(ctx) {
 function cardHtml(ctx, e, { q, showType }) {
   const { esc } = ctx;
   const d = e.data || {};
-  const sub = d.summary || d.role || plainText(e.excerpt || '');
+  const sub = litTrad(ctx, e) ? plainText(extraitLu(ctx, e)) : d.summary || d.role || plainText(e.excerpt || '');
   const meta = [];
   if (showType) meta.push(W.typePill(ctx, e.type));
   if (e.visibility && e.visibility !== 'group') meta.push(W.visChip(ctx, { ...e, mine: false }));
@@ -97,7 +98,7 @@ function cardHtml(ctx, e, { q, showType }) {
   else if (e.type === 'npc' && d.attitude) meta.push(`<span class="pill line wk-att-${esc(npcAttitude(d.attitude) || 'other')}">${esc(attitudeLabel(ctx, d.attitude))}</span>`);
   if (e.type === 'place' && d.region) meta.push(`<span class="pill line">${esc(d.region)}</span>`);
   return `<li data-key="e-${esc(e.id)}"><a class="wk-card" data-vt="e-${esc(e.id)}" href="${esc(W.entryHref(ctx, e.id))}">${W.portraitHtml(ctx, e)}
-    <span class="wk-card-b"><span class="wk-card-t">${markHtml(esc(e.title), q)}</span>${sub ? `<span class="wk-card-s">${markHtml(esc(sub), q)}</span>` : ''}
+    <span class="wk-card-b"><span class="wk-card-t"${attrLangue(ctx, e)}>${markHtml(esc(titreLu(ctx, e)), q)}</span>${sub ? `<span class="wk-card-s">${markHtml(esc(sub), q)}</span>` : ''}
     <span class="wk-card-m">${meta.join('')}${W.tagsHtml(ctx, d.tags, { link: false })}<span class="small muted">${ctx.th('wiki.by', { name: e.ownerName || '?' })} · ${esc(ctx.fmtRel(e.updatedAt))}</span></span></span></a></li>`;
 }
 
@@ -250,6 +251,7 @@ function editHtml(ctx, e, ed) {
     <h2 id="wk-edit-h" class="wk-h2">${icon('edit')}${th('wiki.edit.title')}</h2>
     ${moved ? `<div class="banner warn" role="status" data-key="moved">${icon('wkMerge')}<span>${th('wiki.edit.moved')}</span></div>` : ''}
     ${e.collab && !e.mine ? `<p class="hint">${icon('users')} ${th('wiki.edit.collabHint', { name: e.ownerName || '?' })}</p>` : ''}
+    ${e.trad ? `<p class="hint" data-key="cb-orig">${icon('globe')} ${th('cb.editOrig', { lang: ctx.t('lang.' + (e.lang === 'en' ? 'en' : 'fr')) })}</p>` : ''}
     <div class="form">
       ${fieldHtml({ id: 'title', label: ctx.t('wiki.f.title'), value: ed.base.title, required: true, maxlength: 300, full: true })}
       ${fieldsForm(ctx, ed)}
@@ -299,7 +301,7 @@ function linksHtml(ctx, e) {
   const { th, esc, icon } = ctx;
   const inBody = mentionedIds(e.body);
   const can = e.canWrite && W.canCreate(ctx);
-  const li = (x, removable) => `<li data-key="l-${esc(x.id)}"><a class="li-link" href="${esc(W.entryHref(ctx, x.id))}"><span class="t">${icon(W.typeIcon(x.type))} ${esc(x.title || ctx.t('wiki.untitled'))}</span><span class="s">${esc(W.typeLabel(x.type))}</span></a>
+  const li = (x, removable) => `<li data-key="l-${esc(x.id)}"><a class="li-link" href="${esc(W.entryHref(ctx, x.id))}"><span class="t">${icon(W.typeIcon(x.type))} <span${attrLangue(ctx, x)}>${esc(titreLu(ctx, x) || ctx.t('wiki.untitled'))}</span></span><span class="s">${esc(W.typeLabel(x.type))}</span></a>
     ${removable ? `<button type="button" class="iconbtn sm" data-a="wk-link-del" data-id="${esc(x.id)}" aria-label="${th('wiki.links.remove', { title: x.title })}">${icon('x')}</button>` : ''}</li>`;
   const links = (e.links || []);
   const back = (e.backlinks || []);
@@ -401,6 +403,39 @@ async function creditSheet(ctx, e) {
   return res;
 }
 
+// 4.2 (contenu-bilingue) : titres des fiches liées lus dans la langue du lecteur (liens [[…]] du texte affiché)
+const liensLus = (ctx, e) => {
+  const lu = (l) => ({ ...l, title: titreLu(ctx, l) });
+  return { ...e, links: (e.links || []).map(lu), backlinks: (e.backlinks || []).map(lu), children: (e.children || []).map(lu) };
+};
+
+/** 4.2 (contenu-bilingue) : feuille « Traduction » : pose, corrige ou retire la traduction ; l'original n'est jamais envoyé. */
+async function tradSheet(ctx, e) {
+  const { t, th, icon } = ctx;
+  const tr = e.trad || null;
+  const autre = (l) => (l === 'en' ? 'fr' : 'en');
+  const v = await ctx.form({
+    title: t('cb.title'), wide: true, ok: t('cb.save'),
+    intro: `<p class="hint">${th('cb.intro')}</p>${tr?.stale ? `<p class="hint cb-stale" data-key="cb-stale">${icon('question')} ${th('cb.staleHint')}</p>` : ''}${tr ? `<p><button type="button" class="btn ghost sm" data-cb-del>${icon('trash')}<span>${th('cb.del')}</span></button></p>` : ''}`,
+    fields: [
+      { id: 'lang', type: 'seg', label: t('cb.f.lang'), value: tr ? tr.lang : autre(e.lang), options: [['fr', t('lang.fr')], ['en', t('lang.en')]], hint: t('cb.f.langHint') },
+      { id: 'title', label: t('cb.f.title'), value: tr?.title || '', maxlength: 200, full: true },
+      { id: 'body', type: 'textarea', rows: 12, label: t('cb.f.body'), value: tr?.body || '', maxlength: 200000, full: true },
+    ],
+    validate: (x) => (!x.title && !x.body ? t('cb.err.empty') : ''),
+    onMount: (s) => s.el.querySelector('[data-cb-del]')?.addEventListener('click', () => s.close({ del: true })),
+  });
+  if (!v) return null;
+  if (v.del && !(await ctx.confirm(t('cb.delQ', { title: e.title }), { danger: true, ok: t('cb.del') }))) return null;
+  const envoyer = (corps) => ctx.api.patch(ctx.path(`/entries/${e.id}`), corps, { queue: false }).then((r) => { W.afterWrite(ctx); return r; });
+  // la langue de l'original est déclarée avec la traduction (l'autre langue)
+  const res = await envoyer(v.del ? { trad: null } : { lang: autre(v.lang), trad: { lang: v.lang, title: v.title, body: v.body } });
+  const avant = tr ? { lang: autre(tr.lang), trad: { lang: tr.lang, title: tr.title, body: tr.body || '' } } : { trad: null };
+  ctx.pushUndo(t('cb.undo', { title: e.title }), () => envoyer(avant));
+  ctx.toast(t(v.del ? 'cb.deleted' : 'cb.saved'), { type: 'ok' });
+  return res;
+}
+
 function pageView(ctx, id) {
   const { th, esc, icon, t } = ctx;
   const key = entryKey(ctx, id);
@@ -427,6 +462,7 @@ function pageView(ctx, id) {
     ${d.portrait ? `<button type="button" class="btn ghost sm" data-a="wk-credit">${icon('feather')}<span>${th('reg.img.credit')}</span></button><button type="button" class="iconbtn sm" data-a="wk-portrait-del" aria-label="${th('wiki.portrait.remove')}">${icon('x')}</button>` : ''}</span>` : '';
   const toolbar = `<div class="wk-toolbar row" data-key="toolbar">
       ${can && !ed ? `<button type="button" class="btn primary" data-a="wk-edit">${icon('edit')}<span>${th('wiki.edit')}</span></button>` : ''}
+      ${can && !ed ? `<button type="button" class="btn" data-a="wk-trad">${icon('globe')}<span>${th('cb.edit')}</span></button>` : ''}
       <button type="button" class="btn" data-a="wk-history">${icon('wkHistory')}<span>${th('wiki.history')}</span>${e.revisionCount ? ` <span class="pill line">${e.revisionCount}</span>` : ''}</button>
       ${VOTED.has(e.type) && e.visibility === 'group' ? W.voteHtml(ctx, e, e.votes, { down: e.type !== 'quote' }) : ''}
       ${e.type === 'item' && !ed ? itemActionsHtml(ctx, e) : ''}
@@ -437,11 +473,11 @@ function pageView(ctx, id) {
       <a class="btn ghost sm wk-back" href="${esc(W.viewHref(ctx, home === 'wiki' ? 'wiki' : home, home === 'wiki' && W.BASE_TYPES.includes(e.type) ? { type: e.type } : undefined))}">${icon('wkBack')}<span>${esc(home === 'wiki' && W.BASE_TYPES.includes(e.type) ? W.typesLabel(e.type) : W.viewTitle(home))}</span></a>
       <div class="wk-head-row">
         <figure class="wk-fig">${W.portraitHtml(ctx, e, 'lg')}${W.portraitCaption(ctx, e)}${can && d.portrait && !d.portraitAlt ? `<p class="hint small wk-noalt">${icon('feather')} ${th('reg.img.noAlt')}</p>` : ''}${portraitTools}</figure>
-        <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1>${esc(e.title || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
+        <div class="wk-head-t"><div class="chips wk-pills">${pills.join('')}</div><h1${attrLangue(ctx, e)}>${esc(titreLu(ctx, e) || t('wiki.untitled'))}</h1>${d.summary ? `<p class="wk-summary">${esc(d.summary)}</p>` : ''}${W.byline(ctx, e)}${W.tagsHtml(ctx, d.tags)}</div>
       </div>${toolbar}</header>`;
   const content = ed ? editHtml(ctx, e, ed)
     : `<article class="card wk-article" data-key="article">${kvHtml(ctx, e)}${e.type === 'poll' && e.poll ? pollCardHtml(ctx, e.poll, { key: 'wk-poll', card: false }) : ''}${voiceEntryHtml(ctx, e)}
-      <div class="prose wk-body">${e.body ? lettrineHtml(mdEntry(ctx, e), e.id) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
+      ${mentionHtml(ctx, e)}<div class="prose wk-body"${attrLangue(ctx, e)}>${texteLu(ctx, e) ? lettrineHtml(mdEntry(ctx, liensLus(ctx, e), texteLu(ctx, e)), e.id) : e.type === 'list' || (e.type === 'poll' && e.poll) ? '' : OWN_SCREEN.has(e.type) && home !== 'wiki' ? `<p class="muted">${th('wiki.ownScreen', { view: W.viewTitle(home) })}</p>` : `<p class="muted">${th(can ? 'wiki.body.emptyCan' : 'wiki.body.empty')}</p>`}</div>
       ${e.type === 'creature' ? srdHtml(ctx, e, can) : ''}${e.type === 'list' ? listEntryHtml(ctx, e, srdRef) : ''}</article>`;
   // 4.0 premium (premium-ecrans) : la carte situe le lieu, ou le lieu d'un PNJ (nom visible de la table sur une carte publiée)
   const ouEst = e.type === 'place' ? e.title : e.type === 'npc' && typeof d.place === 'string' && !(ID_RE.test(d.place) && d.place.length === 12) ? d.place : '';
@@ -667,6 +703,9 @@ const actions = {
     ta.value = r.value; ta.focus(); ta.setSelectionRange(r.caret, r.caret);
   },
   'wk-history': (el, ctx) => { const e = currentEntry(ctx); if (e) return openHistory(ctx, e); },
+  // 4.2 (contenu-bilingue) : feuille « Traduction », bascule original ↔ traduction
+  'wk-trad': (el, ctx) => { const e = currentEntry(ctx); if (e) return tradSheet(ctx, e); },
+  'wk-trad-voir': (el, ctx) => { const e = currentEntry(ctx); if (e && e.id === el.dataset.id) { basculer(ctx, e); ctx.render(); } },
   'wk-link-add': async (el, ctx) => {
     const e = currentEntry(ctx); if (!e) return;
     const picked = await W.pickEntry(ctx, { title: ctx.t('wiki.links.add'), exclude: [e.id, ...(e.links || []).map((x) => x.id)] });
@@ -909,7 +948,7 @@ function masterHtml(ctx, selId) {
   else {
     list = `<ul class="wk-mlist" data-key="mlist">${items.map((e) => {
       const on = e.id === selId;
-      return `<li data-key="m-${esc(e.id)}"><a class="wk-mitem${on ? ' on' : ''}" href="${esc(W.entryHref(ctx, e.id))}"${on ? ' aria-current="page"' : ''}>${W.portraitHtml(ctx, e)}<span class="wk-mitem-b"><span class="wk-mitem-t">${markHtml(esc(e.title || t('wiki.untitled')), q)}</span><span class="wk-mitem-s">${esc(W.typeLabel(e.type))}</span></span></a></li>`;
+      return `<li data-key="m-${esc(e.id)}"><a class="wk-mitem${on ? ' on' : ''}" href="${esc(W.entryHref(ctx, e.id))}"${on ? ' aria-current="page"' : ''}>${W.portraitHtml(ctx, e)}<span class="wk-mitem-b"><span class="wk-mitem-t"${attrLangue(ctx, e)}>${markHtml(esc(titreLu(ctx, e) || t('wiki.untitled')), q)}</span><span class="wk-mitem-s">${esc(W.typeLabel(e.type))}</span></span></a></li>`;
     }).join('')}</ul>${first.data?.next ? `<p class="small muted wk-mmore">${th('wiki.count', { n: items.length })}+ · <a href="${esc(W.viewHref(ctx, 'wiki'))}">${th('wiki.seeAll')}</a></p>` : ''}`;
   }
   return `<aside class="card wk-master" data-key="master" data-nav-keep aria-labelledby="wk-mh"><div class="wk-master-h"><h2 id="wk-mh">${icon('wkBase')}<span>${esc(title)}</span></h2>${first.data ? `<span class="pill line">${items.length}${first.data?.next ? '+' : ''}</span>` : ''}</div>${tools}<div class="wk-master-l" data-key="mbody">${list}</div></aside>`;
@@ -957,7 +996,7 @@ export const wikiActions = actions;
 export const wikiForms = forms;
 export const wikiKeys = keys;
 /** Fil d'Ariane (3.0, UX2) : le titre de l'entrée ouverte, une fois chargée. */
-export const wikiCrumb = (ctx) => currentEntry(ctx)?.title || null;
+export const wikiCrumb = (ctx) => { const e = currentEntry(ctx); return e ? titreLu(ctx, e) || null : null; };
 
 // 2.7 (T2) : écran chargé à la demande ; ce qui suit suffit à la navigation avant son chargement (scripts/paquets.mjs)
 export const lazy = { id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 };

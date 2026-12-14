@@ -139,6 +139,29 @@ test('création avec traduction ; liens du texte traduit ; titre traduit reconnu
   const full = (await P.julien.get(E(`/${e.id}`))).body;
   assert.ok(full.links.some((l) => l.id === bram.id), 'lien de la traduction dans les liens de la page');
   assert.ok((await P.julien.get(E(`/${bram.id}`))).body.backlinks.some((l) => l.id === e.id), 'et le rétrolien');
+  // lignes de lien : langue de l'original et titre traduit, pour les lire dans la langue du lecteur
+  const lien = full.links.find((l) => l.id === bram.id);
+  assert.deepEqual({ lang: lien.lang, trad: lien.trad }, { lang: 'en', trad: { lang: 'fr', title: 'Le vieux Bram' } });
+  const retro = (await P.julien.get(E(`/${bram.id}`))).body.backlinks.find((l) => l.id === e.id);
+  assert.equal(retro.trad.title, 'Le Corbeau');
+});
+
+test('champ lang : la langue de l’original se déclare (création, modification) et change le sens de la traduction', async () => {
+  const c = (await P.gm.post(E(), { type: 'place', title: 'Le Gué', body: 'Un gué.', visibility: 'group', lang: 'fr' })).body;
+  assert.equal(c.data.lang, 'fr');
+  assert.equal((await P.gm.post(E(), { type: 'place', title: 'X', lang: 'de' })).status, 400);
+  // traduction anglaise, retirée, puis l'original déclaré anglais : la traduction française devient possible
+  assert.equal((await P.gm.patch(E(`/${c.id}`), { trad: { lang: 'en', title: 'The Ford', body: 'A ford.' } })).status, 200);
+  const flip = await P.gm.patch(E(`/${c.id}`), { lang: 'en' });
+  assert.equal(flip.status, 400, 'l’original ne peut pas être dans la langue de sa traduction');
+  assert.equal(flip.body.error.code, 'trad_same_lang');
+  await P.gm.patch(E(`/${c.id}`), { trad: null });
+  assert.equal((await P.gm.patch(E(`/${c.id}`), { trad: { lang: 'fr', title: 'Le Gué', body: 'x' } })).status, 400, 'data.lang = fr gardée');
+  const r = await P.gm.patch(E(`/${c.id}`), { lang: 'en', trad: { lang: 'fr', title: 'Le Gué (fr)', body: 'Un gué.' } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.body.lang, 'en');
+  assert.equal(r.body.title, 'Le Gué', 'original inchangé');
+  assert.equal(r.body.trad.lang, 'fr');
 });
 
 test('recherche : la traduction est trouvée (titre et texte), la liste filtrée aussi ; sans fuite de lecture', async () => {
