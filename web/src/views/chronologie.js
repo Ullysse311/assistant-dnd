@@ -8,6 +8,7 @@ import * as W from './_wiki.js';
 import { sortSessions, sessionDate } from './_wikilib.js';
 import * as NS from './_notes-seance.js';
 import { gameDateText } from './_date-jeu.js';
+import { litTrad, titreLu, attrLangue } from './_trad.js'; // 4.2 (contenu-bilingue) : résumés traduits
 
 export const sessKey = (ctx) => ctx.path('/entries?type=session&limit=300&full=1');
 export const lootKey = (ctx) => ctx.path('/entries?type=loot&limit=300&full=1');
@@ -16,6 +17,9 @@ const FEED_ICON = { note: 'note', loot: 'coin', kill: 'sword', quote: 'wkQuote',
 export { gameDateText }; // 4.0 (poids-3) : views/_date-jeu.js (module « Chronologie » du tableau de bord)
 /** Résumé d'une session : son corps (corrigé, 2.11), sinon le résumé validé en fin de soirée (données d'avant la 2.11). */
 export const recapOf = (s) => String(s?.body || s?.data?.recap || '').trim();
+/** 4.2 (contenu-bilingue) : résumé lu dans la langue du lecteur (traduction de la page si elle existe) ; la correction
+ *  du résumé part toujours de l'original (recapOf). */
+export const recapLu = (ctx, s) => (litTrad(ctx, s) && s.trad.body ? String(s.trad.body).trim() : recapOf(s));
 /** Sessions lisibles, de la plus ancienne à la plus récente. */
 export const sessionsOf = (items) => sortSessions((items || []).filter((s) => !s.deletedAt));
 /** La dernière session terminée qui a un résumé (sinon la dernière session tout court). */
@@ -65,12 +69,12 @@ function sessionCard(ctx, s, loots, { open }) {
   const num = d.number != null && d.number !== '' ? esc(d.number) : '·';
   return `<li class="wk-tl-i" data-key="s-${esc(s.id)}"><span class="wk-tl-dot" aria-hidden="true">${num}</span>
     <article class="card wk-sess" aria-labelledby="sh-${esc(s.id)}">
-      <header class="wk-sess-h"><div class="row between"><h2 id="sh-${esc(s.id)}"><a href="${esc(W.entryHref(ctx, s.id))}">${esc(s.title || t('wiki.chrono.session', { n: d.number ?? '' }))}</a></h2><span class="row nowrap">${statusPill(ctx, s)}${s.visibility !== 'group' ? W.visChip(ctx, s) : ''}</span></div>
+      <header class="wk-sess-h"><div class="row between"><h2 id="sh-${esc(s.id)}"${attrLangue(ctx, s)}><a href="${esc(W.entryHref(ctx, s.id))}">${esc(titreLu(ctx, s) || t('wiki.chrono.session', { n: d.number ?? '' }))}</a></h2><span class="row nowrap">${statusPill(ctx, s)}${s.visibility !== 'group' ? W.visChip(ctx, s) : ''}</span></div>
         <p class="wk-sess-m small">${date ? `<span>${icon('calendar')} ${esc(ctx.fmtDate(date, 'long'))}</span>` : ''}${gd ? `<span>${icon('moon')} ${th('wiki.chrono.inGame', { date: gd })}</span>` : ''}</p>
         ${present.length || chars.length ? `<p class="small wk-sess-p">${icon('users')} ${present.length ? th('wiki.chrono.present', { names: present.join(', ') }) : ''}${chars.length ? `${present.length ? ' · ' : ''}${esc(chars.join(', '))}` : ''}</p>` : ''}
       </header>
       ${NS.editing(ctx, 'sum', s.id) ? NS.summaryEditor(ctx, s, recap, W.entryHref(ctx, s.id))
-    : recap ? `<div class="prose wk-recap">${ctx.md(recap)}</div>${NS.summaryButton(ctx, s)}`
+    : recap ? `<div class="prose wk-recap"${attrLangue(ctx, s)}>${ctx.md(recapLu(ctx, s))}</div>${NS.summaryButton(ctx, s)}`
       : `<p class="small muted">${th('wiki.chrono.noRecap')}</p>${NS.summaryButton(ctx, s, { has: false })}`}
       ${lootHtml}
       <button type="button" class="btn ghost sm wk-feedbtn" data-a="wk-feed" data-id="${esc(s.id)}" aria-expanded="${open}" aria-controls="feed-${esc(s.id)}">${icon(open ? 'chevu' : 'chevd')}<span>${th(open ? 'wiki.chrono.hideFeed' : 'wiki.chrono.showFeed')}</span></button>
@@ -102,8 +106,8 @@ export default {
     const open = ctx.ui.open || {};
     const prev = lastRecap(sessions);
     const live = sessions.filter((s) => s.data?.status === 'live');
-    const previously = prev ? `<section class="card wk-prev" aria-labelledby="wk-prev-h" data-key="prev"><div class="card-h"><h2 id="wk-prev-h">${icon('scroll')}${th('wiki.chrono.previously')}</h2><a class="btn ghost sm" href="${esc(W.entryHref(ctx, prev.id))}">${esc(prev.title)}</a></div>
-        <div class="prose wk-recap">${ctx.md(recapOf(prev))}</div></section>` : '';
+    const previously = prev ? `<section class="card wk-prev" aria-labelledby="wk-prev-h" data-key="prev"><div class="card-h"><h2 id="wk-prev-h">${icon('scroll')}${th('wiki.chrono.previously')}</h2><a class="btn ghost sm" href="${esc(W.entryHref(ctx, prev.id))}"${attrLangue(ctx, prev)}>${esc(titreLu(ctx, prev))}</a></div>
+        <div class="prose wk-recap"${attrLangue(ctx, prev)}>${ctx.md(recapLu(ctx, prev))}</div></section>` : '';
     const liveBanner = live.length ? `<div class="banner ok" data-key="live">${icon('bolt')}<span>${th('wiki.chrono.liveNow', { title: live.map((s) => s.title).join(', ') })}</span></div>` : '';
     const tools = `<div class="row between" data-key="order"><p class="small muted">${th('wiki.chrono.count', { n: sessions.length })}</p>
       <span class="seg sm" role="radiogroup" aria-label="${th('wiki.chrono.order')}"><label><input type="radio" name="wkord" value="desc" data-a="wk-order"${asc ? '' : ' checked'}><span>${th('wiki.chrono.newest')}</span></label><label><input type="radio" name="wkord" value="asc" data-a="wk-order"${asc ? ' checked' : ''}><span>${th('wiki.chrono.oldest')}</span></label></span></div>`;

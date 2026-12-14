@@ -15,6 +15,7 @@ import { markHtml, plainText } from './_wikilib.js';
 import { monsterBody } from './regles.js';
 import { srdApi } from '../core/ruleset.js';
 import { chercheur, surligne, urlRecherche, FILTRES } from './_recherche.js';
+import { litTrad, titreLu, extraitLu, attrLangue } from './_trad.js'; // 4.2 (contenu-bilingue) : pages traduites
 
 const ORDER = ['npc', 'place', 'faction', 'item', 'creature', 'clue', 'quest', 'rumor', 'theory', 'quote', 'session', 'loot', 'stash', 'debt', 'relation', 'note', 'event', 'handout', 'map', 'pin', 'question'];
 const CHAR_VIEWS = ['personnage', 'perso', 'personnages', 'fiche', 'groupe'];
@@ -37,10 +38,11 @@ export function results(ctx, data, q) {
   for (const tp of types) {
     for (const e of entries.filter((x) => x.type === tp)) {
       const ex = extraitHtml(ctx, e.match);
-      const sub = ex ? '' : e.data?.summary || plainText(e.excerpt || '');
+      const lu = litTrad(ctx, e); // traduction dans la langue du lecteur : son titre (surligné par la saisie) et son extrait
+      const sub = ex ? '' : lu ? plainText(extraitLu(ctx, e)) : e.data?.summary || plainText(e.excerpt || '');
       out.push({
         kind: 'entry', group: 'e-' + tp, id: e.id, entryId: e.id, href: W.entryHref(ctx, e.id),
-        html: `${W.portraitHtml(ctx, e, 'sm')}<span class="grow"><span class="t">${titreHtml(ctx, e.title || t('wiki.untitled'), e.match, q)}</span>${ex ? `<span class="s rwd-ex">${ex}</span>` : sub ? `<span class="s">${markHtml(esc(sub.slice(0, 200)), q)}</span>` : ''}<span class="small muted">${th('wiki.by', { name: e.ownerName || '?' })}${e.visibility !== 'group' ? ` · ${icon('lock')} ${esc(W.visLabel(e.visibility))}` : ''}</span></span>`,
+        html: `${W.portraitHtml(ctx, e, 'sm')}<span class="grow"><span class="t"${attrLangue(ctx, e)}>${lu ? markHtml(esc(titreLu(ctx, e)), q) : titreHtml(ctx, e.title || t('wiki.untitled'), e.match, q)}</span>${ex ? `<span class="s rwd-ex">${ex}</span>` : sub ? `<span class="s">${markHtml(esc(sub.slice(0, 200)), q)}</span>` : ''}<span class="small muted">${th('wiki.by', { name: e.ownerName || '?' })}${e.visibility !== 'group' ? ` · ${icon('lock')} ${esc(W.visLabel(e.visibility))}` : ''}</span></span>`,
       });
     }
   }

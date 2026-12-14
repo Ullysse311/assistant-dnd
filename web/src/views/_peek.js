@@ -249,8 +249,9 @@ function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
   else if (res === null) body = `<span class="skel"></span><span class="skel" style="width:70%"></span>`;
   else if (!it) body = `<p class="small muted">${th('outils.srd.notFound')}</p>`;
   else {
-    const vf = res.homebrew ? null : vfOf(L(), it);
-    const lang = res.homebrew ? '' : vf ? ' lang="fr"' : ' lang="en"';
+    // 4.2 (contenu-bilingue) : une fiche maison traduite se lit comme le SRD français (vf, ou ven pour un lecteur anglais)
+    const vf = vfOf(L(), it);
+    const lang = vf ? ` lang="${L() === 'en' ? 'en' : 'fr'}"` : res.homebrew ? '' : ' lang="en"';
     const tags = tagsOf(ref.kind, it);
     if (tags.length) body += `<p class="peek-tags">${tags.map((k) => pill(k === 'conc' ? 'warn' : 'line', esc(termText(...TAG_TERMS[k])))).join(' ')}</p>`;
     if (ref.kind === 'monstre') body += vf?.ty ? `<p class="small" lang="fr">${esc(vf.ty)}</p>` : `<p class="small"${lang}>${esc([it.sz, it.ty, it.al].filter(Boolean).join(' · '))}</p>`;
@@ -266,7 +267,7 @@ function cardHtml(ctx, ref, row, res, { hint = '', pinned = false } = {}) {
       }).join('')}</dl>`;
     }
     if (ref.kind === 'monstre' && !stats) body += `<p class="small muted">${icon('lock')} ${th('peek.hidden')}</p>`;
-    const d = res.homebrew ? it.d : texte(L(), it, 'd');
+    const d = texte(L(), it, 'd');
     const fx = ref.kind === 'etat' ? effectsOf(d || '') : [];
     if (fx.length) body += `<ul class="peek-fx"${lang}>${fx.map((e) => `<li>${e.t ? `<b>${esc(e.t)}.</b> ` : ''}${esc(e.d)}</li>`).join('')}</ul>`;
     else {

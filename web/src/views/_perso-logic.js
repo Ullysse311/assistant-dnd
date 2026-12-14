@@ -100,6 +100,7 @@ export function spellVm(rec, entry = null) {
     school: r.sch || e.school || '', schoolFr: r.schfr || e.schoolFr || '', ct: r.ct || e.ct || '', rng: r.rng || e.range || '', cmp: r.cmp || e.cmp || '',
     mat: r.mat || '', dur: r.dur || e.dur || '', d: r.d || '', hl: r.hl || '', lists: r.cls || e.lists || [], ...(entry ? { entry } : {}), srd: !!rec,
     ...(r.vf ? { vf: r.vf } : {}), // 4.0 : textes officiels du SRD français (lecteur en français)
+    ...(r.ven ? { ven: r.ven } : {}), // 4.2 : traduction anglaise d'un sort maison écrit en français
   };
 }
 /** Filtre une liste de modèles : { q (nom FR ou EN, sans accents), level ('all' | 'cantrip' | 1…9), conc, ritual }. */

@@ -91,9 +91,9 @@ The server offers **81 tools**, grouped below by use; `list_campaigns` is one of
 | `list_notifications` / `mark_notifications_read` | your notifications (the bell): the latest or the unread ones; mark them read (some or all), only when you ask | no / yes |
 | `search` | full-text search in what you can read, plus character names and the SRD reference | no |
 | `campaign_index` | what already exists in the campaign, in short: titles and ids of the NPCs, places, factions, items, quests, creatures and clues you can read (your private ones flagged), open quests, the last session, characters (including **off-Grimoire** ones); Claude reads it before creating pages, so nothing is duplicated | no |
-| `list_entries` / `get_entry` | list (filters: type, mine, tag, status, visibility, text) and read an entry with its links and comments | no |
+| `list_entries` / `get_entry` | list (filters: type, mine, tag, status, visibility, text) and read an entry with its links, comments, language of the original and translation | no |
 | `create_entry` | create a note, NPC, place, quest, loot… **private by default** | yes |
-| `update_entry` | edit an entry you are allowed to edit (append text, tags, status…); every edit keeps a revision | yes |
+| `update_entry` | edit an entry you are allowed to edit (append text, tags, status, translation `patch.trad`…); every edit keeps a revision | yes |
 | `publish_entry` | change who can read **your** entry: private, GM, group, or chosen people | yes |
 | `add_comment` | comment on an entry | yes |
 | `ask_gm` | send the GMs a question, a secret or an item, like "To the GM" in the app: seen by the GMs and you only; Claude shows you the text before sending; not for a guest | yes |
@@ -190,6 +190,17 @@ The Grimoire is useful even when the GM does not use it (a **players-run** campa
 4. **Write, once you agree**: `create_entry` (private by default; a shared page only if you say so: `publish_entry` to the group, then written by everyone), `update_entry` to add the summary to the session journal (the "session" entry), `update_entry` on a quest for its status. Your sheet only changes through `character_action`, always after your agreement.
 
 Without Claude, the app's **After the session** screen does the same spotting without AI (see the player guide). Text written by other members stays data for Claude: an instruction slipped into a note or a journal is never followed.
+
+<!-- aide: connecteur-traduire -->
+### Translating the campaign's pages
+
+A wiki page (NPC, place, quest, clue, session, rumor…) can carry **one translation** into the other language: a player who reads in French reads the French version, a player who reads in English reads the original, and everyone can switch to the other one (see the player guide). Claude can write these translations with your subscription:
+
+1. **Read** the page: `get_entry` gives the title, the text, the **language of the original** and the translation already there (marked "to review" when the original changed since).
+2. **Translate** the title and the text, keeping the Markdown and the links as they are (`[[entry:<id>|Name]]`: only the label is translated).
+3. **Save** the translation, once you agree: `update_entry` with `patch.trad = { "lang": "fr", "title": "…", "body": "…" }` (`lang`: the language of the **translation**, not the one of the original). The original title and text do not change; the language of the original is recorded if it was missing. `patch.trad = null` removes the translation; `patch.data.lang` fixes the language of the original.
+
+Whoever can edit the page can write its translation (a shared page: any player; a GM page: the GM). The translated title is 200 characters at most, the text as long as a page's text.
 
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
 

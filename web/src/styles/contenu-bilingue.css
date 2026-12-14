@@ -1,0 +1,5 @@
+/* 4.2 (contenu-bilingue) : mention discrète d'une page traduite (views/_trad.js) : « Traduit de l'anglais · Voir
+   l'original », et « à revoir » quand l'original a changé depuis la traduction. Couleurs du thème seulement. */
+.cb-mention { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-1) var(--esp-2); margin: 0 0 var(--esp-3); }
+.cb-mention > .ic { flex: none; }
+.cb-stale { display: inline-flex; align-items: center; gap: var(--esp-1); color: var(--warn); }

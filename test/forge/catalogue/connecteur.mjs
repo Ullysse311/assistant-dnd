@@ -199,4 +199,25 @@ export const cas = [
       'unit:test/server/apres-session.test.js',
     ],
   },
+  // 4.2 (contenu-bilingue) : traduire les pages de la campagne par le connecteur
+  {
+    id: 'connecteur.traduire-pages',
+    titre: { fr: 'Claude traduit une page de la campagne (anglais ↔ français) sans toucher l’original' },
+    acteur: 'connecteur',
+    etapes: [
+      'Demander à Claude de traduire une page : get_entry montre la langue de l’original et la traduction existante',
+      'Accepter l’écriture : update_entry avec patch.trad (langue, titre, texte) ; null la retire',
+    ],
+    attendu: 'Original intact ; mêmes droits que l’appli ; traduction dans la langue de l’original refusée ; « à revoir » quand l’original change',
+    elements: [
+      'outil:get_entry',
+      'outil:update_entry',
+      'aide:connecteur-traduire',
+    ],
+    verifie_par: [
+      'QA5',
+      'unit:test/server/mcp-contenu-bilingue.test.js',
+      'unit:test/shared/help.test.js',
+    ],
+  },
 ];

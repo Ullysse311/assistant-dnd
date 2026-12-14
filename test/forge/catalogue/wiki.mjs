@@ -185,6 +185,32 @@ export const cas = [
       'e2e:test_recherche_wiki_direct.py',
     ],
   },
+  // 4.2 (contenu-bilingue) : une page porte une traduction dans l'autre langue ; chacun la lit dans sa langue
+  {
+    id: 'wiki.pages-traduites',
+    titre: { fr: 'Pages traduites : écrire la traduction d’une page, la lire dans sa langue, revenir à l’original' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir une page du wiki qu’on peut modifier, bouton « Traduction » : langue, titre et texte traduits',
+      'Lecteur dans l’autre langue : titre et texte traduits, mention « Traduit de… · Voir l’original »',
+      'Modifier l’original : la traduction est marquée « à revoir » ; la retirer',
+      'Changer de langue en un geste par le menu « … » (Français / English)',
+      'Chercher un mot de la traduction',
+    ],
+    attendu: 'L’original n’est jamais touché par la traduction ; même droit d’écriture que la page ; une data envoyée garde la traduction '
+      + 'enregistrée ; traduction dans la langue de l’original refusée (400 trad_same_lang) ; aucune migration',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id',
+      'route:PATCH /campaigns/:cid/entries/:id',
+      'ecran:wiki',
+      'ecran:e',
+    ],
+    verifie_par: [
+      'unit:test/server/contenu-bilingue.test.js',
+      'unit:test/web/trad.test.js',
+      'e2e:test_contenu_bilingue.py',
+    ],
+  },
   {
     id: 'wiki.liens-relations',
     titre: { fr: 'Liens entre entrées et carte des relations' },

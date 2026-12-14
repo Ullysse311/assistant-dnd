@@ -22,7 +22,9 @@ const tout = z.any().optional();
 /** Ligne de personnage (champs selon ce que le membre a le droit de voir : `access`). */
 const perso = o({ id: S, name: S, campaignId: opt(S), ownerName: opt(S), status: opt(S), access: opt(S), mine: opt(B), level: opt(nN), version: opt(N) });
 /** Entrée du wiki ou des notes (le corps n'y est que pour une lecture complète). */
-const entree = o({ id: S, type: S, title: S, visibility: S, ownerName: opt(S), version: opt(N), mine: opt(B), canWrite: opt(B), body: opt(S), data: opt(o()) });
+// 4.2 (contenu-bilingue) : langue de l'original et traduction dans l'autre langue (titre, texte ou extrait, à revoir)
+const entree = o({ id: S, type: S, title: S, visibility: S, ownerName: opt(S), version: opt(N), mine: opt(B), canWrite: opt(B), body: opt(S), data: opt(o()), lang: opt(S),
+  trad: opt(o({ lang: S, title: S, stale: opt(B) })) });
 /** Résultat d'une action du moteur de règles sur une fiche, avec la fiche allégée d'après. */
 const action = o({ result: o({ msgs: opt(z.array(z.any())), offers: opt(z.array(z.any())) }), character: perso });
 const sondage = o({ id: S, question: S, open: B, secret: B, total: N, mine: opt(nN), options: liste({}) });

@@ -24,6 +24,7 @@ import { store } from './store.js';
 import { viewOn } from './modules.js';
 import { noticeActions } from './notices.js';
 import { ecranNettoye } from '../../../shared/ecran-claude.js'; // 3.1 (IA6) : Claude qui voit l'écran
+import { langSeg } from '../views/_shared.js'; // 4.2 (contenu-bilingue) : langue en un geste depuis le menu
 
 /** Menu « … » de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude,
     barre de commande (4.0 premium : venue de l'en-tête, même action cmd-open et même nom). */
@@ -34,6 +35,7 @@ function menuSheet(ctx) {
   const body = `<div class="menu-sheet">
     ${me ? `<p class="menu-user">${lucide('user-round')}<b>${esc(me.displayName || me.username)}</b>${ctx.campaign ? `<span class="muted"> · ${esc(ctx.campaign.name)}</span>` : ''}</p>` : ''}
     <section class="menu-sec" aria-labelledby="menu-d"><h3 class="nav-more-h" id="menu-d">${esc(t('fd.menu.display'))}</h3>
+      ${row(langSeg())}
       ${row(`<button type="button" class="btn block menu-i${night ? ' on' : ''}" data-a="ambient-toggle" aria-pressed="${night}">${lucide('moon')}<span>${esc(t('fd.top.night'))}<small>${esc(t('fd.menu.nightHint'))}</small></span></button>`)}
       ${row(`<button type="button" class="btn block menu-i" data-a="undo"${canUndo() ? '' : ' disabled'}>${lucide('undo-2')}<span>${esc(canUndo() ? t('undo.label', { label: lastUndoLabel() }) : t('fd.menu.undoNone'))}</span></button>`)}
       ${canRedo() ? row(`<button type="button" class="btn block menu-i" data-a="redo">${lucide('redo-2')}<span>${esc(t('undo.redoLabel', { label: lastRedoLabel() }))}</span></button>`) : ''}

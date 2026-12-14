@@ -5,7 +5,7 @@
    _coller-logic.js) qui remplit le formulaire à vérifier.
    Le serveur valide tout (services/homebrew.js) ; ici, seulement la saisie. */
 import { sendButton } from './_bibliotheque.js'; // 3.2 (MJ6) : monstre et objet maison → bibliothèque du MJ
-import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport } from './_maison-logic.js';
+import { HB_KINDS, SCHOOLS, RARITIES, SIZES, CRS, ITEM_CATS, toForm, fromForm, readImport, tradToForm, tradFromForm, TRAD_FORM_LIST } from './_maison-logic.js';
 import { parseBlock, formKeys, IMPORTANT, MAX_PASTE } from './_coller-logic.js';
 import { hiddenPanel } from './_masquer.js';
 import { CLASS_LIST, ABILITIES } from '../../../shared/rules/index.js';
@@ -110,12 +110,21 @@ function wirePaste(ctx, kind, sh, first) {
 /** Formulaire complet d'une fiche ; résout la fiche au format SRD et la publication, ou null. o.prefill : lecture d'un bloc collé. */
 export async function editForm(ctx, kind, rec = null, { prefill = null, player = false, guide = false } = {}) {
   const { t } = ctx;
-  const v = { ...toForm(kind, prefill ? prefill.data : rec?.data || {}), published: rec ? rec.published : true };
+  const src = prefill ? prefill.data : rec?.data || {};
+  const v = { ...toForm(kind, src), published: rec ? rec.published : true };
+  // 4.2 (contenu-bilingue) : traduction de la fiche dans l'autre langue (vf : français, ven : anglais)
+  const tv = tradToForm(kind, src);
+  const lst = TRAD_FORM_LIST[kind];
   const fields = [
     { id: 'n', label: t('hb.f.n'), value: v.n, required: true, maxlength: 120, autofocus: true },
     { id: 'fr', label: t('hb.f.fr'), value: v.fr, maxlength: 120 },
     ...kindFields(ctx, kind, v),
     { id: 'd', label: t('hb.f.d'), value: v.d, type: 'textarea', rows: 6, full: true, hint: t('hb.mdHint') },
+    { id: 'tl', label: t('cb.hb.lang'), type: 'select', value: tv.tl, options: [['', t('cb.hb.none')], ['fr', t('lang.fr')], ['en', t('lang.en')]], full: true, hint: t('cb.hb.hint') },
+    { id: 'tn', label: t('cb.hb.n'), value: tv.tn, maxlength: 120 },
+    { id: 'td', label: t('cb.hb.d'), value: tv.td, type: 'textarea', rows: 4, full: true },
+    ...(kind === 'sort' ? [{ id: 'thl', label: t('cb.hb.hl'), value: tv.thl, type: 'textarea', rows: 2, full: true }] : []),
+    ...(lst ? [{ id: 'tl2', label: t(lst === 'f' ? 'cb.hb.f' : 'cb.hb.tr'), value: tv.tl2, type: 'textarea', rows: 6, full: true, hint: t('cb.hb.listHint') }] : []),
     // 4.1 : la fiche d'un joueur est toujours publiée (le serveur l'impose), pas de case « publiée »
     ...(player ? [] : [{ id: 'published', label: t('hb.f.published'), value: v.published, type: 'checkbox', full: true, hint: t('hb.publishedHint') }]),
   ];
@@ -124,7 +133,11 @@ export async function editForm(ctx, kind, rec = null, { prefill = null, player =
   const help = guide ? `<p class="banner small mq-guide" data-key="mq-guide">${ctx.icon('spark')}<span>${ctx.th('mq.guide.' + kind)}</span></p>` : '';
   const intro = `${help}${prefill && (prefill.found?.length || prefill.missing?.length) ? reportHtml(ctx, prefill) : ''}${pastable ? pasteBox(ctx) : ''}`;
   const out = await ctx.form({ title: t(rec ? 'hb.editT' : 'hb.newT', { kind: t('outils.srd.k.' + kind) }), fields, ok: t('ui.save'), wide: true, intro, onMount: pastable ? (sh) => wirePaste(ctx, kind, sh, prefill) : undefined });
-  return out ? { data: fromForm(kind, out), published: player ? true : !!out.published } : null;
+  if (!out) return null;
+  const data = fromForm(kind, out);
+  const tr = tradFromForm(kind, out, src);
+  if (tr) data[tr.key] = tr.value;
+  return { data, published: player ? true : !!out.published };
 }
 
 /** Panneau « Contenu maison » (MJ). */

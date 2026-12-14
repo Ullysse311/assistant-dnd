@@ -356,7 +356,7 @@ function maisonFeats(ctx, c, e) {
   const snap = c.sheet?.maison?.sousclasses?.[e.subclass] || null;
   const q = ctx.path ? ctx.use(ctx.path(`/reference/sousclasse/${encodeURIComponent(e.subclass)}`)) : null;
   const item = q?.data?.item;
-  const feats = item ? (item.f || []).filter((f) => Number(f.lv) <= e.level).map((f) => ({ n: f.n, fr: f.fr, lv: Number(f.lv) || 1, d: f.d || '', hb: true }))
+  const feats = item ? sousListe(ctx.lang, item, 'f').filter((f) => Number(f.lv) <= e.level).map((f) => ({ n: f.n, fr: f.fr, lv: Number(f.lv) || 1, d: texte(ctx.lang, f, 'd') || '', hb: true })) // 4.2 : traduction (vf/ven)
     : (snap?.f || []).filter(([lv]) => lv <= e.level).map(([lv, n, fr]) => ({ n, fr, lv, d: '', hb: true }));
   const missing = (snap?.missing || []).filter(([lv]) => lv <= e.level).map(([, n]) => n);
   return { feats, missing };
@@ -404,9 +404,10 @@ function maisonOrigine(ctx, c, d) {
   if (!ctx.path) return '';
   const out = [];
   const item = (kind, id) => ctx.use(ctx.path(`/reference/${kind}/${encodeURIComponent(id)}`))?.data?.item || null;
-  const pairs = (x) => (x?.tr || []).map((p) => (Array.isArray(p) ? { n: p[0], d: p[1] } : p || {}));
+  // 4.2 (contenu-bilingue) : textes de la traduction de la fiche maison dans la langue du lecteur (vf/ven)
+  const pairs = (x) => sousListe(ctx.lang, x || {}, 'tr').map((p) => (Array.isArray(p) ? { n: p[0], d: p[1] } : p ? { ...p, d: texte(ctx.lang, p, 'd') } : {}));
   const block = (key, name, x) => `<details class="esp-feat" data-key="${key}"><summary>${ctx.esc(name)} <span class="pill line ai-hb-pill">${ctx.th('ai.sheet.hb')}</span></summary>${x?.d || x?.tr?.length || x?.pre
-    ? `<div class="prose">${x.pre ? `<p><b>${ctx.th('fb.lvl.hbPre')}</b> ${ctx.esc(x.pre)}</p>` : ''}${ctx.md(x.d || '')}${pairs(x).map((p) => `<p><b>${ctx.esc(ctx.termText(p.n || '', p.fr || p.n || ''))}.</b> ${ctx.esc(p.d || '')}</p>`).join('')}</div>`
+    ? `<div class="prose">${x.pre ? `<p><b>${ctx.th('fb.lvl.hbPre')}</b> ${ctx.esc(x.pre)}</p>` : ''}${ctx.md(texte(ctx.lang, x, 'd') || '')}${pairs(x).map((p) => `<p><b>${ctx.esc(ctx.termText(p.n || '', p.fr || p.n || ''))}.</b> ${ctx.esc(p.d || '')}</p>`).join('')}</div>`
     : `<p class="muted small">${ctx.th('ai.sheet.noText')}</p>`}<p class="hint">${ctx.th('fb.sheet.hbManual')}</p></details>`;
   if (d.species?.hb) {
     out.push(`<h3 class="esp-feat-h">${ctx.esc(ctx.termText(d.species.en, d.species.fr))}</h3>`);

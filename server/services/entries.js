@@ -1,5 +1,5 @@
 // Entrées (notes, PNJ, lieux, quêtes, butin…) : création, lecture filtrée, publication, révisions, liens, commentaires
-import { newId, now } from '../lib/ids.js';
+import { newId, now, sha256 } from '../lib/ids.js';
 import { bad, conflict, notFound, forbidden } from '../lib/errors.js';
 import { parseJson, toJson } from '../db/index.js';
 import { entryReadableSql, sqlParams, canReadEntry, canWriteEntry, assertReadEntry, assertWriteEntry, assertCanCreate, VISIBILITIES, leadsExpedition, inGuestScope, peutCommeMj } from '../lib/perms.js';
@@ -21,6 +21,81 @@ const MAX_BODY = 200000;
 const LINK_RE = /entry:([A-Za-z0-9]{12})/g;
 /** Types vers lesquels « @Nom » et « [[Nom]] » deviennent des liens (fiches de la base commune ou privées). */
 export const AUTOLINK_TYPES = ['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue'];
+
+// ------------------------------------------------------------ 4.2 (contenu-bilingue) : pages traduisibles
+// Une entrée peut porter UNE traduction dans l'autre langue, rangée dans sa data (aucune migration) :
+//   data.lang = 'fr' | 'en'  langue de l'original (absente : déduite, voir langueOriginale) ;
+//   data.trad = { lang, title, body, at, by, src }  traduction (src : empreinte du titre et du texte de l'original traduit).
+// data.trad est tenue par le serveur : elle ne s'écrit que par le champ `trad` d'une création ou d'une modification
+// (REST, connecteur) ; une `data` envoyée garde toujours la traduction enregistrée (une copie client ne l'écrase ni ne
+// l'invente), et present() la montre à part (`trad`), jamais dans `data`. L'original (titre, texte) ne change que par
+// `title` / `body` : afficher la traduction ne touche jamais l'original.
+/** Langues du contenu écrit par les membres. */
+export const LANGUES_CONTENU = Object.freeze(['fr', 'en']);
+/** Titre traduit : 200 caractères au plus. */
+export const MAX_TITRE_TRAD = 200;
+const autreLangue = (l) => (l === 'en' ? 'fr' : 'en');
+/** Empreinte de l'original traduit (titre et texte) : la traduction est « à revoir » quand l'original a changé depuis. */
+export const empreinteOriginal = (title, body) => sha256(`${String(title ?? '')}\n${String(body ?? '')}`).slice(0, 16);
+/** Traduction enregistrée valide d'une data (sinon null). */
+const tradDe = (d) => (d && typeof d === 'object' && d.trad && typeof d.trad === 'object' && LANGUES_CONTENU.includes(d.trad.lang) ? d.trad : null);
+/** Data sans la traduction (montrée à part par present). */
+const sansTrad = (d) => {
+  if (!d || typeof d !== 'object' || !('trad' in d)) return d;
+  const { trad: _t, ...rest } = d;
+  return rest;
+};
+/**
+ * Langue de l'original : data.lang ; sinon l'autre langue que celle de la traduction ; sinon la langue de contenu de la
+ * campagne (settings.lang), sinon celle de l'auteur.
+ */
+export function langueOriginale(ctx, row, d) {
+  if (d && LANGUES_CONTENU.includes(d.lang)) return d.lang;
+  const t = tradDe(d);
+  if (t) return autreLangue(t.lang);
+  const s = parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(row.campaign_id)?.settings)?.lang;
+  if (LANGUES_CONTENU.includes(s)) return s;
+  return ctx.db.prepare('SELECT lang FROM users WHERE id = ?').get(row.owner_id)?.lang === 'en' ? 'en' : 'fr';
+}
+/**
+ * Traduction reçue (champ `trad` d'une écriture) : null, false ou titre et texte vides → retrait ; sinon { lang, title,
+ * body } bornés (titre ≤ 200, texte ≤ la limite du corps).
+ * @returns {{ lang: string, title: string, body: string } | null}
+ */
+export function tradRecue(v) {
+  if (v === null || v === false || v === '') return null;
+  const o = obj(v, { name: 'traduction', optional: false, maxBytes: MAX_BODY * 4 + 4000 });
+  const lang = oneOf(o.lang, LANGUES_CONTENU, { name: 'langue' });
+  const title = str(o.title ?? '', { name: 'titre traduit', max: MAX_TITRE_TRAD });
+  const body = str(o.body ?? '', { name: 'texte traduit', max: MAX_BODY, trim: false });
+  if (!title && !body.trim()) return null;
+  return { lang, title, body };
+}
+/** Traduction telle que la lit `actor` : texte entier (full) ou extrait ; stale : l'original a changé depuis. */
+function tradVue(ctx, actor, row, d, full) {
+  const t = tradDe(d);
+  if (!t) return null;
+  const body = String(t.body ?? '');
+  const out = { lang: t.lang, title: String(t.title ?? ''), at: t.at || null, by: t.by || null, byName: t.by ? userName(ctx, t.by) : null, stale: !!t.src && t.src !== empreinteOriginal(row.title, row.body) };
+  if (full) out.body = body;
+  else out.excerpt = excerptOf(body, 220, { resolve: (id) => linkedTitle(ctx, actor, id) });
+  return out;
+}
+/**
+ * Data avec la traduction reçue posée (ou retirée : tr null) : liens automatiques du texte traduit comme ceux de
+ * l'original, date, auteur, empreinte de l'original (title, body : tels qu'ils seront enregistrés). La langue de
+ * l'original est notée si elle manque (l'autre langue que la traduction) ; une traduction dans la langue de l'original
+ * est refusée (400 trad_same_lang).
+ */
+function poserTrad(ctx, actor, data, tr, title, body, { selfId = null, groupOnly = false } = {}) {
+  const d = { ...(data && typeof data === 'object' ? data : {}) };
+  if (!tr) { delete d.trad; return d; }
+  if (LANGUES_CONTENU.includes(d.lang) && d.lang === tr.lang) throw bad('La traduction doit être dans l’autre langue que l’original.', 'trad_same_lang', { field: 'trad.lang' });
+  if (!LANGUES_CONTENU.includes(d.lang)) d.lang = autreLangue(tr.lang);
+  const tbody = tr.body ? autoLink(ctx, actor, tr.body, { selfId, groupOnly }) : '';
+  d.trad = { lang: tr.lang, title: tr.title, body: tbody, at: now(), by: actor.userId, src: empreinteOriginal(title, body) };
+  return d;
+}
 
 /** Forme normalisée d'un titre : minuscules, sans accents ni ponctuation (même règle que le client). */
 export const normTitle = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -44,13 +119,15 @@ export function autoLink(ctx, actor, body, { selfId = null, groupOnly = false } 
     if (!index) {
       index = new Map();
       const p = { ...sqlParams(actor), cid: actor.campaignId };
-      const rows = ctx.db.prepare(`SELECT e.id, e.title FROM entries e WHERE e.campaign_id = @cid AND e.type IN (${AUTOLINK_TYPES.map((x) => `'${x}'`).join(',')})${groupOnly ? " AND e.visibility = 'group'" : ''} AND ${entryReadableSql('e')}`).all(p);
+      // 4.2 (contenu-bilingue) : le titre traduit d'une fiche la désigne aussi (« [[Le Corbeau]] » dans une traduction)
+      const rows = ctx.db.prepare(`SELECT e.id, e.title, CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.trad.title') END AS tt FROM entries e WHERE e.campaign_id = @cid AND e.type IN (${AUTOLINK_TYPES.map((x) => `'${x}'`).join(',')})${groupOnly ? " AND e.visibility = 'group'" : ''} AND ${entryReadableSql('e')}`).all(p);
       for (const r of rows) {
         if (r.id === selfId) continue;
-        const k = normTitle(r.title);
-        if (!k) continue;
-        if (!index.has(k)) index.set(k, []);
-        index.get(k).push(r.id);
+        for (const k of new Set([normTitle(r.title), typeof r.tt === 'string' ? normTitle(r.tt) : ''])) {
+          if (!k) continue;
+          if (!index.has(k)) index.set(k, []);
+          index.get(k).push(r.id);
+        }
       }
     }
     const ids = index.get(normTitle(label));
@@ -142,9 +219,10 @@ function protectedSplit(text) {
 
 /** Représentation publique d'une ligne d'entrée. */
 export function present(ctx, actor, row, { full = true } = {}) {
+  const brute = sansVersion(monterDonnees(row.type, parseJson(row.data)));
   const out = {
     id: row.id, campaignId: row.campaign_id, ownerId: row.owner_id, ownerName: row.owner_name ?? userName(ctx, row.owner_id),
-    type: row.type, title: row.title, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(row.data))), ctx), visibility: row.visibility, collab: !!row.collab,
+    type: row.type, title: row.title, data: projectEntryData(actor, row, sansTrad(brute), ctx), visibility: row.visibility, collab: !!row.collab,
     parentId: row.parent_id, sessionId: row.session_id, characterId: row.character_id, pinned: !!row.pinned,
     version: row.version, createdAt: row.created_at, updatedAt: row.updated_at, revealedAt: row.revealed_at, deletedAt: row.deleted_at,
     canWrite: canWriteEntry(actor, row), mine: row.owner_id === actor.userId,
@@ -155,6 +233,10 @@ export function present(ctx, actor, row, { full = true } = {}) {
   if (row.type === 'poll') out.poll = pollView(ctx, actor, row);
   if (full) out.body = row.body;
   else out.excerpt = excerptOf(row.body, 220, { resolve: (id) => linkedTitle(ctx, actor, id) });
+  // 4.2 (contenu-bilingue) : langue de l'original et traduction (à part : jamais dans data, jamais à la place de l'original)
+  out.lang = langueOriginale(ctx, row, brute);
+  const trad = tradVue(ctx, actor, row, brute, full);
+  if (trad) out.trad = trad;
   if (row.visibility === 'custom' && row.owner_id === actor.userId) {
     out.acl = ctx.db.prepare('SELECT user_id FROM entry_acl WHERE entry_id = ?').all(row.id).map((r) => r.user_id);
   }
@@ -214,10 +296,11 @@ export function list(ctx, actor, f = {}) {
   if (f.tag) { where.push("EXISTS (SELECT 1 FROM json_each(e.data, '$.tags') j WHERE j.value = @tag)"); p.tag = String(f.tag); }
   if (f.since) { where.push('e.updated_at > @since'); p.since = String(f.since); }
   if (f.trash) { where[1] = '(e.owner_id = @uid AND e.deleted_at IS NOT NULL)'; }
-  let ftsJoin = '';
   if (f.q && String(f.q).trim()) {
-    ftsJoin = 'JOIN entries_fts f ON f.rowid = e.rowid';
-    where.push('entries_fts MATCH @q'); p.q = ftsQuery(f.q);
+    // 4.2 (contenu-bilingue) : ou la traduction de la page (titre ou texte, phrase exacte : l'index plein texte ne couvre
+    // que l'original, sans migration ; pas les cartes)
+    where.push(`(e.rowid IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH @q) OR (e.type <> 'map' AND json_valid(e.data) AND (json_extract(e.data, '$.trad.title') LIKE @qlike OR json_extract(e.data, '$.trad.body') LIKE @qlike)))`);
+    p.q = ftsQuery(f.q); p.qlike = `%${String(f.q).trim().replace(/[%_\\]/g, '')}%`;
   }
   const limit = int(f.limit ?? 50, { min: 1, max: 500, name: 'limite' });
   const order = f.sort === 'title' ? 'e.title COLLATE NOCASE ASC, e.id' : f.sort === 'created' ? 'e.created_at DESC, e.id' : 'e.pinned DESC, e.updated_at DESC, e.id';
@@ -239,7 +322,7 @@ export function list(ctx, actor, f = {}) {
       ${f.withVotes ? `, (SELECT COUNT(*) FROM votes v WHERE v.entry_id = e.id AND v.value > 0) AS votes_up,
       (SELECT COUNT(*) FROM votes v WHERE v.entry_id = e.id AND v.value < 0) AS votes_down,
       (SELECT v.value FROM votes v WHERE v.entry_id = e.id AND v.user_id = @uid) AS votes_mine` : ''}
-    FROM entries e ${ftsJoin} JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
+    FROM entries e JOIN users u ON u.id = e.owner_id WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${limit + 1}`).all(p);
   const more = rows.length > limit; if (more) rows.pop();
   const lastRow = rows.at(-1);
   const next = !more || f.sort === 'title' || !lastRow ? null
@@ -256,6 +339,16 @@ export function ftsQuery(q, { any = false } = {}) {
 }
 const STOP = new Set(['les', 'des', 'une', 'est', 'que', 'qui', 'quoi', 'dans', 'pour', 'avec', 'sur', 'par', 'pas', 'plus', 'nous', 'vous', 'ils', 'elle', 'elles', 'son', 'sa', 'ses', 'leur', 'aux', 'du', 'the', 'and', 'what', 'who', 'where', 'when', 'how', 'with', 'from', 'this', 'that', 'est-ce', 'comment', 'quel', 'quelle', 'quels', 'quelles', 'avait', 'ont', 'été', 'nous', 'notre', 'parlé']);
 
+// 4.2 (contenu-bilingue) : une ligne de lien porte la langue de l'original et le titre traduit (lecture dans la langue du lecteur)
+const LIEN_TRAD = "CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.lang') END AS ol, CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.trad.lang') END AS tl, CASE WHEN json_valid(e.data) THEN json_extract(e.data, '$.trad.title') END AS tt";
+function ligneLien({ ol, tl, tt, ...r }) {
+  const tlv = LANGUES_CONTENU.includes(tl) ? tl : null;
+  if (LANGUES_CONTENU.includes(ol)) r.lang = ol;
+  else if (tlv) r.lang = autreLangue(tlv);
+  if (tlv && typeof tt === 'string' && tt) r.trad = { lang: tlv, title: tt };
+  return r;
+}
+
 /** Une entrée avec son contexte : liens, rétroliens, annotations privées, commentaires, révisions. */
 export function get(ctx, actor, id, { withContext = true } = {}) {
   const row = rowById(ctx, id);
@@ -263,8 +356,8 @@ export function get(ctx, actor, id, { withContext = true } = {}) {
   const out = present(ctx, actor, row);
   if (!withContext) return out;
   const p = { ...sqlParams(actor), cid: actor.campaignId, id };
-  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
-  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p);
+  out.links = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind, ${LIEN_TRAD} FROM entry_links l JOIN entries e ON e.id = l.to_id WHERE l.from_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p).map(ligneLien);
+  out.backlinks = ctx.db.prepare(`SELECT e.id, e.type, e.title, l.kind, ${LIEN_TRAD} FROM entry_links l JOIN entries e ON e.id = l.from_id WHERE l.to_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')}`).all(p).map(ligneLien);
   out.children = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id WHERE e.parent_id = @id AND e.campaign_id = @cid AND ${entryReadableSql('e')} ORDER BY e.created_at`).all(p).map((r) => present(ctx, actor, r));
   out.comments = listComments(ctx, actor, id);
   out.commentCount = out.comments.length;
@@ -363,6 +456,10 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   const id = newId();
   const visibility = v.visibility || 'private';
   if (v.body) v.body = autoLink(ctx, actor, v.body, { groupOnly: visibility === 'group' });
+  // 4.2 (contenu-bilingue) : la traduction ne vient que du champ `trad` (sauf import d'une archive)
+  if (!importe && v.data && typeof v.data === 'object') delete v.data.trad;
+  if (input.lang != null) v.data = { ...(v.data && typeof v.data === 'object' ? v.data : {}), lang: oneOf(input.lang, LANGUES_CONTENU, { name: 'langue' }) };
+  if (input.trad !== undefined && input.trad !== null) v.data = poserTrad(ctx, actor, v.data, tradRecue(input.trad), v.title || '', v.body || '', { selfId: id, groupOnly: visibility === 'group' });
   if (visibility === 'gm' && actor.isGm && input.type !== 'question') { /* un MJ peut garder une note « MJ » partagée avec les autres MJ */ }
   const collab = v.collab ?? (visibility === 'group' && WIKI_TYPES.has(v.type) ? 1 : 0);
   ctx.db.transaction(() => {
@@ -373,7 +470,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
       rev: visibility === 'group' ? t : null,
     });
     if (visibility === 'custom') setAcl(ctx, actor, id, input.acl || []);
-    syncLinks(ctx, id, v.body || '');
+    syncLinks(ctx, id, v.body || '', v.data);
     logActivity(ctx, actor, 'created', { entryId: id });
   })();
   const row = rowById(ctx, id);
@@ -399,6 +496,13 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
   assertWriteEntry(ctx, actor, row);
   if (ifVersion != null && Number(ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: present(ctx, actor, row) });
   const v = normalizeInput(ctx, actor, input, { creating: false, selfId: id });
+  // 4.2 (contenu-bilingue) : une data envoyée garde la traduction enregistrée (seul le champ `trad` la change)
+  if (v.data && typeof v.data === 'object') {
+    v.data = { ...v.data };
+    delete v.data.trad;
+    const garde = tradDe(parseJson(row.data));
+    if (garde) v.data.trad = garde;
+  }
   if (v.type && v.type !== row.type) assertTypeOn(ctx, actor.campaignId, v.type);
   if (v.parent_id !== undefined && v.parent_id !== row.parent_id) guardRegisterParent(ctx, actor, v.type || row.type, v.parent_id);
   if (v.body) v.body = autoLink(ctx, actor, v.body, { selfId: id, groupOnly: (v.visibility || row.visibility) === 'group' });
@@ -467,6 +571,17 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
     const d = parseJson(next.data) || {};
     if (typeof d.recap === 'string' && d.recap !== next.body) next.data = toJson({ ...d, recap: next.body });
   }
+  // 4.2 (contenu-bilingue) : traduction posée ou retirée (champ `trad`) ; l'original n'en est jamais touché.
+  // Une traduction dans la langue de l'original (data.lang changée ici) est refusée.
+  // champ `lang` : langue de l'original déclarée (posée avant la traduction qui l'accompagne)
+  const langChange = input.lang != null;
+  if (langChange) next.data = toJson({ ...(parseJson(next.data) || {}), lang: oneOf(input.lang, LANGUES_CONTENU, { name: 'langue' }) });
+  const tradChange = input.trad !== undefined;
+  if (tradChange) next.data = toJson(poserTrad(ctx, actor, parseJson(next.data), tradRecue(input.trad), next.title, next.body, { selfId: id, groupOnly: next.visibility === 'group' }));
+  else if (v.data !== undefined || langChange) {
+    const d = parseJson(next.data) || {};
+    if (tradDe(d) && d.lang === d.trad.lang) throw bad('La traduction doit être dans l’autre langue que l’original.', 'trad_same_lang', { field: 'lang' });
+  }
   // séance d'écriture à plusieurs déjà commencée et révision de cet auteur notée : pas de nouvelle révision
   const dejaNote = !!seance && !!ctx.db.prepare('SELECT 1 FROM entry_revisions WHERE entry_id = ? AND created_at >= ? AND editor_id = ? LIMIT 1').get(id, String(seance), actor.userId);
   ctx.db.transaction(() => {
@@ -478,7 +593,7 @@ export function update(ctx, actor, id, input, { ifVersion, seance = null } = {})
       character_id=@character_id, pinned=@pinned, version=version+1, updated_at=@t, revealed_at=@revealed WHERE id=@id`).run({ ...next, t, revealed, id });
     if (v.visibility === 'custom' || (next.visibility === 'custom' && input.acl)) setAcl(ctx, actor, id, input.acl || []);
     if (v.visibility && v.visibility !== 'custom') ctx.db.prepare('DELETE FROM entry_acl WHERE entry_id = ?').run(id);
-    if (v.body !== undefined) syncLinks(ctx, id, next.body);
+    if (v.body !== undefined || tradChange) syncLinks(ctx, id, next.body, parseJson(next.data));
     const verb = v.visibility && v.visibility !== row.visibility ? (v.visibility === 'group' ? 'published' : 'visibility') : 'updated';
     if (!dejaNote) logActivity(ctx, actor, verb, { entryId: id });
   })();
@@ -680,9 +795,11 @@ function setAcl(ctx, actor, id, acl) {
   for (const u of list) ins.run(id, u);
 }
 
-function syncLinks(ctx, id, body) {
+function syncLinks(ctx, id, body, data = null) {
   ctx.db.prepare("DELETE FROM entry_links WHERE from_id = ? AND kind = 'mention'").run(id);
-  const ids = new Set([...String(body).matchAll(LINK_RE)].map((m) => m[1]).filter((x) => x !== id));
+  // 4.2 (contenu-bilingue) : les liens du texte traduit comptent comme ceux de l'original
+  const texte = `${String(body)}\n${String(tradDe(data)?.body ?? '')}`;
+  const ids = new Set([...texte.matchAll(LINK_RE)].map((m) => m[1]).filter((x) => x !== id));
   const ins = ctx.db.prepare("INSERT OR IGNORE INTO entry_links (from_id, to_id, kind) SELECT ?, id, 'mention' FROM entries WHERE id = ?");
   for (const t of ids) ins.run(id, t);
 }
@@ -750,7 +867,7 @@ export function revisions(ctx, actor, id) {
   // une ancienne version n'est montrée qu'à qui pouvait la lire à l'époque (visibilité et lecteurs d'alors)
   return ctx.db.prepare('SELECT r.id, r.editor_id AS editorId, u.display_name AS editorName, r.title, r.body, r.data, r.visibility, r.acl, r.created_at AS createdAt FROM entry_revisions r LEFT JOIN users u ON u.id = r.editor_id WHERE r.entry_id = ? ORDER BY r.id DESC LIMIT 50')
     .all(id).filter((r) => couldRead(actor, r.visibility, r.acl, row.owner_id, row))
-    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, sansVersion(monterDonnees(row.type, parseJson(r.data))), ctx) }));
+    .map(({ acl: _acl, ...r }) => ({ ...r, data: projectEntryData(actor, row, sansTrad(sansVersion(monterDonnees(row.type, parseJson(r.data)))), ctx) }));
 }
 
 // ---- commentaires et votes ----

@@ -88,19 +88,28 @@ export function sousListe(lang, parent, liste) {
   const items = Array.isArray(parent?.[liste]) ? parent[liste] : [];
   const v = vfOf(lang, parent)?.[liste];
   if (!Array.isArray(v)) return items;
-  return items.map((x, i) => (v[i] && x && typeof x === 'object' ? { ...x, vf: v[i] } : x));
+  const cle = lang === 'en' ? 'ven' : 'vf';
+  return items.map((x, i) => (v[i] && x && typeof x === 'object' ? { ...x, [cle]: v[i] } : x));
 }
 
-/** Textes français d'une fiche pour cette langue, ou null (anglais, ou fiche sans pendant). */
-export const vfOf = (lang, x) => (lang !== 'en' && x && typeof x === 'object' && x.vf && typeof x.vf === 'object' ? x.vf : null);
+/**
+ * Textes d'une fiche dans la langue du lecteur, ou null : `vf` (français) pour un lecteur en français ; 4.2
+ * (contenu-bilingue) : `ven` (anglais) pour un lecteur en anglais, que porte seulement une fiche maison écrite en
+ * français et traduite (services/homebrew.js). Une fiche anglaise du SRD n'en a jamais.
+ */
+export const vfOf = (lang, x) => {
+  const v = x && typeof x === 'object' ? (lang === 'en' ? x.ven : x.vf) : null;
+  return v && typeof v === 'object' ? v : null;
+};
 const filled = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length);
 /** Champ d'une fiche dans la langue du lecteur : texte français officiel s'il existe, sinon le champ des données. */
 export function texte(lang, x, k) {
   const v = vfOf(lang, x);
   return v && filled(v[k]) ? v[k] : x?.[k];
 }
-/** Langue réelle d'un champ affiché (attribut lang du HTML) : 'fr' quand le texte français officiel est utilisé. */
-export const langue = (lang, x, k) => (vfOf(lang, x) && filled(x.vf[k]) ? 'fr' : 'en');
+/** Langue réelle d'un champ affiché (attribut lang du HTML) : 'fr' quand le texte français officiel est utilisé ; 4.2 :
+ *  'en' quand c'est la traduction anglaise d'une fiche maison, 'fr' pour l'original d'une fiche maison traduite en anglais. */
+export const langue = (lang, x, k) => (vfOf(lang, x) && filled(vfOf(lang, x)[k]) ? (lang === 'en' ? 'en' : 'fr') : x?.ven ? 'fr' : 'en');
 /**
  * Nom français d'une capacité d'un monstre (« Rend » → « Saignée ») pour l'affichage, d'après sa place dans la section
  * anglaise : seulement quand l'extraction a pu ranger la section française dans le même ordre (vf.al), sinon le nom

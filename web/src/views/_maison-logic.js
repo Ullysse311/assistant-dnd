@@ -100,6 +100,47 @@ export function fromForm(kind, v = {}) {
   return d;
 }
 
+// ------------------------------------------------------------ 4.2 (contenu-bilingue) : traduction de la fiche
+/** Listes traduisibles d'un genre dans le formulaire (aptitudes, traits) ; les sections d'un monstre se traduisent par
+ *  l'import (format grimoire-homebrew) et sont gardées telles quelles par le formulaire. */
+export const TRAD_FORM_LIST = { classe: 'f', sousclasse: 'f', espece: 'tr', historique: 'tr' };
+/** Éléments traduits « Nom\nTexte » séparés par une ligne « --- » ; un élément vide n'a pas de traduction. */
+export const formatTradList = (list) => (Array.isArray(list) ? list : []).map((x) => (x ? [x.n || '', x.d || ''].filter(Boolean).join('\n') : '')).join('\n---\n');
+export function parseTradList(text) {
+  const parts = [[]];
+  for (const l of String(text || '').replace(/\r\n/g, '\n').split('\n')) { if (/^\s*-{3,}\s*$/.test(l)) parts.push([]); else parts[parts.length - 1].push(l); }
+  const out = parts.map((ls) => ls.join('\n')).map((p) => {
+    const lines = p.trim().split('\n');
+    const n = (lines[0] || '').replace(/\*+/g, '').replace(/\.$/, '').trim().slice(0, 160);
+    const d = lines.slice(1).join('\n').trim();
+    return n || d ? { n, d } : null;
+  });
+  while (out.length && !out[out.length - 1]) out.pop();
+  return out;
+}
+/** Traduction d'une fiche → valeurs du formulaire : tl ('' | 'fr' | 'en'), tn, td, thl (sort), tl2 (aptitudes ou traits). */
+export function tradToForm(kind, d = {}) {
+  const key = d.vf ? 'vf' : d.ven ? 'ven' : '';
+  const tr = key ? d[key] : {};
+  const list = TRAD_FORM_LIST[kind];
+  return { tl: key === 'vf' ? 'fr' : key === 'ven' ? 'en' : '', tn: tr.n || '', td: tr.d || '', ...(kind === 'sort' ? { thl: tr.hl || '' } : {}), ...(list ? { tl2: formatTradList(tr[list]) } : {}) };
+}
+/**
+ * Valeurs du formulaire → { key: 'vf' | 'ven', value } ou null (pas de traduction). before : la fiche d'avant, dont la
+ * traduction garde ce que le formulaire ne montre pas (sections d'un monstre).
+ */
+export function tradFromForm(kind, v = {}, before = {}) {
+  if (v.tl !== 'fr' && v.tl !== 'en') return null;
+  const key = v.tl === 'fr' ? 'vf' : 'ven';
+  const prev = (before?.vf || before?.ven) && typeof (before.vf || before.ven) === 'object' ? { ...(before.vf || before.ven) } : {};
+  const t = { ...prev, n: String(v.tn || '').trim(), d: String(v.td || '') };
+  if (kind === 'sort') t.hl = String(v.thl || '');
+  const list = TRAD_FORM_LIST[kind];
+  if (list) t[list] = parseTradList(v.tl2);
+  for (const k of Object.keys(t)) if (t[k] === '' || (Array.isArray(t[k]) && !t[k].some(Boolean))) delete t[k];
+  return Object.keys(t).length ? { key, value: t } : null;
+}
+
 /** Lecture d'un fichier d'import : objet { items } ou liste ; renvoie la liste ou lève une erreur lisible (code). */
 export function readImport(text) {
   let j;

@@ -510,7 +510,7 @@ function hbFeatText(ctx, list, id) {
   const x = list.find((y) => y.ref === id);
   if (!x) return '';
   const pre = x.data.pre ? `<p><b>${th('fb.lvl.hbPre')}</b> ${esc(x.data.pre)}</p>` : '';
-  return `<p class="hint" data-key="hb-feat-hint">${th('fb.lvl.hbFeatHint')}</p><details class="g2-det" open><summary>${th('g2.lvl.featText')}</summary><div class="prose small">${pre}${ctx.md(x.data.d || '')}</div></details>`;
+  return `<p class="hint" data-key="hb-feat-hint">${th('fb.lvl.hbFeatHint')}</p><details class="g2-det" open><summary>${th('g2.lvl.featText')}</summary><div class="prose small">${pre}${ctx.md(texte(ctx.lang, x.data, 'd') || '')}</div></details>`;
 }
 
 /** Don du SRD hors montée de niveau (action featTake) : amélioration de caractéristique, don général, style de combat, faveur. */

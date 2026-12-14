@@ -139,19 +139,27 @@ export function search(ctx, actor, q, { limit = 30, types, kinds, author, sessio
     }
   }
   out.fuzzy = [...out.entries, ...out.comments, ...out.regles, ...out.fiche].some((r) => r.match?.approx);
-  // complément : correspondance simple sur le titre (caractères spéciaux, mots que l'index ne découpe pas)
+  // complément : correspondance simple sur le titre (caractères spéciaux, mots que l'index ne découpe pas) ; 4.2
+  // (contenu-bilingue) : et sur la traduction d'une page (titre ou texte, phrase exacte : l'index plein texte ne
+  // couvre que l'original, sans migration), extrait pris dans le texte traduit
   if (groupes.has('e') && out.entries.length < n) {
     const like = `%${text.replace(/[%_\\]/g, '')}%`;
     const rows = ctx.db.prepare(`SELECT e.*, u.display_name AS owner_name FROM entries e JOIN users u ON u.id = e.owner_id
-      WHERE ${f.where}${auteur ? ' AND e.owner_id = @author' : ''} AND e.title LIKE @like LIMIT ${n}`).all({ ...p, like, author: auteur });
+      WHERE ${f.where}${auteur ? ' AND e.owner_id = @author' : ''} AND (e.title LIKE @like OR ${TRAD_LIKE}) LIMIT ${n}`).all({ ...p, like, author: auteur });
+    const termes = termesDe(mots, []);
     for (const r of rows) {
       if (vus.e.has(r.id) || out.entries.length >= n || !canReadEntry(ctx, actor, r)) continue;
       vus.e.add(r.id);
-      out.entries.push({ ...present(ctx, actor, r, { full: false }), match: { title: [], extrait: null } });
+      const vue = present(ctx, actor, r, { full: true });
+      const corps = vue.trad && !String(r.title).toLowerCase().includes(text.toLowerCase()) ? texteSimple(vue.trad.body) : '';
+      out.entries.push({ ...present(ctx, actor, r, { full: false }), match: { title: [], extrait: corps && passages(corps, termes, 1).length ? extrait(corps, termes) : null } });
     }
   }
   return out;
 }
+
+/** 4.2 (contenu-bilingue) : condition SQL « la traduction de l'entrée e contient @like » (titre ou texte ; pas les cartes). */
+export const TRAD_LIKE = "(e.type <> 'map' AND json_valid(e.data) AND (json_extract(e.data, '$.trad.title') LIKE @like OR json_extract(e.data, '$.trad.body') LIKE @like))";
 
 /** Textes visibles d'une entrée (projection de l'acteur) : titre, corps simplifié, données indexées. */
 function visibleEntree(full) {

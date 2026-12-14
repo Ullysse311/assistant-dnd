@@ -135,6 +135,40 @@ function field(spec, v, name) {
   }
 }
 
+// 4.2 (contenu-bilingue) : traduction d'une fiche maison dans l'autre langue, sur le modèle des textes du SRD français
+// (`vf`, lus par shared/srd-fr.js) : `vf` = textes français d'une fiche écrite en anglais, `ven` = textes anglais d'une
+// fiche écrite en français (une seule des deux). Nom, texte, emplacement supérieur d'un sort, et listes rangées comme
+// celles de la fiche (aptitudes `f`, traits `tr`, sections d'un monstre) ; ce que la traduction ne donne pas reste celui
+// de l'original. Le nom traduit complète aussi le nom français manquant (`fr`) d'une fiche écrite en anglais.
+export const TRAD_KEYS = ['vf', 'ven'];
+const TRAD_LISTES = { classe: ['f'], sousclasse: ['f'], espece: ['tr'], historique: ['tr'], monstre: ['tr', 'ac_', 'ba', 're', 'la'] };
+function tradMaison(k, v, out, name) {
+  if (v == null || v === '') return undefined;
+  if (typeof v !== 'object' || Array.isArray(v)) throw bad(`Champ « ${name} » : objet attendu.`, 'bad_value', { field: name });
+  const t = {};
+  const n = str(v.n ?? '', { name: `${name}.n`, max: 120 });
+  if (n) t.n = n;
+  const d = field(TEXT, v.d, `${name}.d`);
+  if (d) t.d = d;
+  if (k === 'sort') { const hl = field(SPEC.sort.hl, v.hl, `${name}.hl`); if (hl) t.hl = hl; }
+  for (const key of TRAD_LISTES[k] || []) {
+    if (v[key] == null) continue;
+    const src = Array.isArray(out[key]) ? out[key] : [];
+    if (!Array.isArray(v[key]) || v[key].length > src.length) throw bad(`Champ « ${name}.${key} » : une traduction par élément de la fiche (${src.length} au plus).`, 'bad_value', { field: `${name}.${key}` });
+    const items = v[key].map((x, i) => {
+      const p = Array.isArray(x) ? { n: x[0], d: x[1] } : x || {};
+      return { n: str(p.n ?? '', { name: `${name}.${key}[${i}].n`, max: 160 }), d: pairText(p.d ?? '', `${name}.${key}[${i}].d`, 8000) };
+    });
+    if (!items.some((x) => x.n || x.d)) continue;
+    // monstre : section entière en paires [nom, texte], l'original là où la traduction manque ; sinon une entrée par
+    // élément (null : pas de traduction pour celui-là)
+    t[key] = k === 'monstre' ? src.map((o, i) => (items[i] && (items[i].n || items[i].d) ? [items[i].n || o[0], items[i].d || o[1]] : o))
+      : items.map((x) => (x.n || x.d ? x : null));
+  }
+  if (k === 'monstre') { const al = (TRAD_LISTES.monstre).filter((key) => t[key]); if (al.length) t.al = al; }
+  return Object.keys(t).length ? t : undefined;
+}
+
 /** Fiche validée et bornée au format des données SRD du genre (champs inconnus retirés). */
 export function normalize(kind, data) {
   const k = oneOf(kind, HB_KINDS, { name: 'genre' });
@@ -153,6 +187,15 @@ export function normalize(kind, data) {
     out.initScore = 10 + out.init;
   }
   if (k === 'equipement' && !out.cat.length) out.cat = ['Adventuring Gear'];
+  const vf = tradMaison(k, d.vf, out, 'vf');
+  const ven = tradMaison(k, d.ven, out, 'ven');
+  if (vf && ven) throw bad('Une seule traduction par fiche maison : vf (français, pour une fiche écrite en anglais) ou ven (anglais, pour une fiche écrite en français).', 'bad_value', { field: 'ven' });
+  if (vf) {
+    out.vf = vf;
+    if (!out.fr && vf.n) out.fr = vf.n;
+    for (const key of ['f', 'tr']) if (Array.isArray(vf[key]) && k !== 'monstre') vf[key].forEach((x, i) => { const o = out[key][i]; if (x?.n && o && typeof o === 'object' && !Array.isArray(o) && !o.fr) o.fr = x.n; });
+  }
+  if (ven) out.ven = ven;
   return out;
 }
 const slugOf = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'fiche';
