@@ -187,3 +187,78 @@ def t_bouton_langue(b):
         for c in (cj, cp):
             if c:
                 c.close()
+
+
+DON_EN = 'You keep a lantern lit through the longest night. Allies within its light gain advantage on saves against fear.'
+DON_FR = 'Vous gardez une lanterne allumée pendant la plus longue nuit. Vos alliés dans sa lumière ont l’avantage aux sauvegardes contre la peur.'
+
+
+@test('contenu bilingue · contenu maison traduit : le MJ traduit un don dans l’éditeur, chacun le lit dans sa langue (Règles), le bouton de langue bascule le texte', real=True)
+def t_maison_traduite(b):
+    cn, pn = entrer(b, 'noah', 'fr')
+    cid = pn.evaluate("location.hash.split('/')[2]")
+    H = f'/api/campaigns/{cid}/homebrew'
+    hid = ref = None
+    cj = cs = None
+    try:
+        # 1. MJ : nouveau don maison, écrit en anglais, traduit en français dans le même formulaire
+        go(pn, f'#/c/{cid}/settings/campagne'); pn.wait_for_selector('[data-key="hb-actions"]', timeout=8000); settle(pn, 500)
+        pn.locator('[data-key="hb-actions"]').scroll_into_view_if_needed()
+        pn.click('[data-a="hb-new"]')
+        d = top(pn)
+        d.locator('#f-kind').select_option('don')
+        d.locator('[data-ok]').click(); settle(pn, 400)
+        d = top(pn)
+        d.locator('#f-n').fill('Lantern Keeper')
+        d.locator('#f-d').fill(DON_EN)
+        d.locator('#f-tl').select_option('fr')
+        d.locator('#f-tn').fill('Gardien des lanternes')
+        d.locator('#f-td').fill(DON_FR)
+        shot(pn, 'contenu_bilingue_maison_editeur_pc')
+        d.locator('[data-ok]').click()
+        toast(pn); settle(pn, 500)
+        it = next(x for x in api(pn, 'GET', H)['body']['items'] if x['data']['n'] == 'Lantern Keeper')
+        hid, ref = it['id'], it['ref']
+        assert it['data']['vf'] == {'n': 'Gardien des lanternes', 'd': DON_FR}, it['data']
+        assert it['data']['fr'] == 'Gardien des lanternes', 'nom français complété'
+        # l'éditeur rouvre la traduction (aller-retour sans perte)
+        pn.click(f'[data-a="hb-edit"][data-id="{hid}"]')
+        d = top(pn)
+        assert d.locator('#f-tl').input_value() == 'fr' and d.locator('#f-td').input_value() == DON_FR
+        d.locator('[data-ok]').click(); toast(pn); settle(pn, 400)
+        it2 = api(pn, 'GET', f'{H}/{hid}')['body']
+        assert it2['data']['vf']['d'] == DON_FR and it2['data']['d'] == DON_EN, 'traduction et original gardés'
+        clean(pn); assert_clean(pn, 'MJ')
+
+        # 2. joueur français (téléphone) : Règles → le don en français ; bouton de langue → anglais, sans rechargement
+        cj, pj = entrer(b, 'julien', 'fr', w=390, h=844)
+        go(pj, f'#/c/{cid}/regles/don/{ref}'); settle(pj, 1200)
+        pj.wait_for_function("(t) => document.getElementById('view')?.innerText.includes(t)", arg=DON_FR[:40], timeout=8000)
+        view = pj.locator('#view').inner_text()
+        assert DON_EN[:40] not in view, 'le texte anglais ne s’affiche pas pour un lecteur français'
+        assert pj.locator('.prose[lang="fr"]').count() >= 1
+        no_overflow(pj, 'don maison traduit (390)')
+        shot(pj, 'contenu_bilingue_maison_fr_390')
+        pj.evaluate('window.__sansRechargement = 1')
+        pj.click('[data-a="menu-open"]')
+        top(pj).locator('[role="radiogroup"] label:has(span[lang="en"])').click()
+        pj.wait_for_function("(t) => document.getElementById('view')?.innerText.includes(t)", arg=DON_EN[:40], timeout=8000)
+        assert pj.evaluate('window.__sansRechargement') == 1
+        pj.click('[data-a="menu-open"]')
+        top(pj).locator('[role="radiogroup"] label:has(span[lang="fr"])').click()
+        pj.wait_for_function("(t) => document.getElementById('view')?.innerText.includes(t)", arg=DON_FR[:40], timeout=8000)
+        clean(pj); assert_clean(pj, 'joueur')
+
+        # 3. joueuse anglaise : l'original anglais
+        cs, ps = entrer(b, 'sarah', 'en')
+        go(ps, f'#/c/{cid}/regles/don/{ref}'); settle(ps, 1200)
+        ps.wait_for_function("(t) => document.getElementById('view')?.innerText.includes(t)", arg=DON_EN[:40], timeout=8000)
+        assert DON_FR[:40] not in ps.locator('#view').inner_text()
+        shot(ps, 'contenu_bilingue_maison_en_pc')
+        clean(ps); assert_clean(ps, 'joueuse anglaise')
+    finally:
+        if hid:
+            api(pn, 'DELETE', f'{H}/{hid}')
+        for c in (cn, cj, cs):
+            if c:
+                c.close()

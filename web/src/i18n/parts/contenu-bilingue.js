@@ -29,16 +29,15 @@ const fr = {
   'cb.undo': 'Traduction de « {title} »',
   'cb.editOrig': 'Tu modifies l’original ({lang}). La traduction se modifie avec le bouton « Traduction » de la page.',
   // contenu maison
-  'cb.hb.title': 'Traduction',
-  'cb.hb.hint': 'Facultatif : le texte de la fiche dans l’autre langue, montré aux joueurs qui lisent l’interface dans cette langue (comme les règles du SRD).',
+  'cb.hb.hint': 'Facultatif : la fiche dans l’autre langue, pour qui lit l’interface dans cette langue.',
   'cb.hb.lang': 'Langue de la traduction',
   'cb.hb.none': 'Aucune',
+  'cb.hb.n': 'Nom traduit',
   'cb.hb.d': 'Texte traduit',
   'cb.hb.hl': 'Aux niveaux supérieurs (traduit)',
   'cb.hb.f': 'Aptitudes traduites',
-  'cb.hb.fHint': 'Dans l’ordre des aptitudes, séparées par une ligne « --- » : « Nom traduit » sur la première ligne, puis le texte.',
   'cb.hb.tr': 'Traits traduits',
-  'cb.hb.trHint': 'Dans l’ordre des traits, séparés par une ligne « --- » : « Nom traduit » sur la première ligne, puis le texte.',
+  'cb.hb.listHint': 'Dans l’ordre de la fiche, séparés par une ligne « --- » : le nom, puis le texte.',
 };
 
 const en = {
@@ -67,16 +66,15 @@ const en = {
   'cb.err.empty': 'Write at least the translated title or text.',
   'cb.undo': 'Translation of “{title}”',
   'cb.editOrig': 'You are editing the original ({lang}). The translation is edited with the page’s “Translation” button.',
-  'cb.hb.title': 'Translation',
-  'cb.hb.hint': 'Optional: the text of the sheet in the other language, shown to players who read the interface in that language (like the SRD rules).',
+  'cb.hb.hint': 'Optional: the sheet in the other language, for whoever reads the interface in that language.',
   'cb.hb.lang': 'Language of the translation',
   'cb.hb.none': 'None',
+  'cb.hb.n': 'Translated name',
   'cb.hb.d': 'Translated text',
   'cb.hb.hl': 'At higher levels (translated)',
   'cb.hb.f': 'Translated features',
-  'cb.hb.fHint': 'In the order of the features, separated by a “---” line: the translated name on the first line, then the text.',
   'cb.hb.tr': 'Translated traits',
-  'cb.hb.trHint': 'In the order of the traits, separated by a “---” line: the translated name on the first line, then the text.',
+  'cb.hb.listHint': 'In the order of the sheet, separated by a “---” line: the name, then the text.',
 };
 
 export default { fr, en };

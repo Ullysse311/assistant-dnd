@@ -6,7 +6,7 @@ import { sheet as openSheet, morph } from '../core/dom.js';
 import { store } from '../core/store.js';
 import { md } from '../core/util.js';
 import { castTimeText, rangeText, durationText, componentsText } from './_perso-logic.js';
-import { loadData, texte } from '../core/srd-vf.js';
+import { loadData, texte, vfOf, langue } from '../core/srd-vf.js';
 
 const LANG = () => (getLang() === 'en' ? 'en' : 'fr');
 
@@ -66,7 +66,7 @@ export const spellBrief = (v) => [castTimeText(v.ct, LANG(), termText), rangeTex
  */
 export function spellCardHtml(v) {
   const L = (en, fr) => esc(termText(en, fr));
-  const vf = LANG() === 'fr' && v.vf ? v.vf : null;
+  const vf = vfOf(LANG(), v); // 4.2 : sort maison traduit (vf, ou ven pour un lecteur anglais)
   const rows = [
     [L('Casting Time', 'Temps d’incantation'), esc(vf?.ct || castTimeText(v.ct, LANG(), termText))],
     [L('Range', 'Portée'), esc(vf?.rng || rangeText(v.rng, LANG(), termText))],
@@ -75,9 +75,9 @@ export function spellCardHtml(v) {
     [L('Concentration', 'Concentration'), esc(t(v.conc ? 'g2.yes' : 'g2.no'))],
     [L('Ritual', 'Rituel'), esc(t(v.ritual ? 'g2.yes' : 'g2.no'))],
   ].filter(([, x]) => x);
-  const d = texte(LANG(), v, 'd'), h = texte(LANG(), v, 'hl'), lg = vf?.d ? 'fr' : 'en';
+  const d = texte(LANG(), v, 'd'), h = texte(LANG(), v, 'hl'), lg = langue(LANG(), v, 'd');
   const body = d ? `<div class="prose g2-sptext" lang="${lg}">${md(d)}</div>` : `<p class="muted small">${th('g2.sp.noText')}</p>`;
-  const hl = h ? `<div class="prose g2-sptext" lang="${vf?.hl ? 'fr' : 'en'}"><p><b>${L('Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(String(h).replace(/\*\*/g, ''))}</p></div>` : '';
+  const hl = h ? `<div class="prose g2-sptext" lang="${langue(LANG(), v, 'hl')}"><p><b>${L('Using a Higher-Level Spell Slot', 'Emplacement de niveau supérieur')}.</b> ${esc(String(h).replace(/\*\*/g, ''))}</p></div>` : '';
   return `<dl class="g2-facts">${rows.map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('')}</dl>${body}${hl}${LANG() === 'fr' && v.d && !vf?.d ? `<p class="xsmall muted">${th('g2.sp.textEn')}</p>` : ''}`;
 }
 export { LANG };

@@ -25,6 +25,8 @@ import {
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
 import { texte, langue, sousListe } from '../core/srd-vf.js';
+/** 4.2 (contenu-bilingue) : traits d'une espèce ou d'un historique maison, textes de sa traduction dans la langue du lecteur. */
+const hbTraits = (ctx, data) => sousListe(ctx.lang, data, 'tr').map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x ? { ...x, d: texte(ctx.lang, x, 'd') } : {}));
 import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
@@ -118,7 +120,7 @@ export async function guidedCreation(ctx, o = {}) {
     const hbCards = hbSpecies.map((x) => optRadio('species', 'species', x.ref, st.species, `${term(x.data.n, x.data.fr || x.data.n)} <span class="pill line">${th('ai.sheet.hb')}</span>`, esc(hbFacts(x.data)))).join('');
     let more = '';
     const hbSp = hbSpecies.find((x) => x.ref === st.species);
-    if (hbSp) more = `<section class="g2-sub" data-key="sp-hb"><h3>${th('g2.cr.speciesChoices', { name: termText(hbSp.data.n, hbSp.data.fr || hbSp.data.n) })}</h3><p class="hint">${th('fb.cr.hbSpecies')}</p><div class="prose small">${ctx.md(hbSp.data.d || '')}${(hbSp.data.tr || []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x || {})).map((x) => `<p><b>${esc(termText(x.n || '', x.fr || x.n || ''))}.</b> ${esc(x.d || '')}</p>`).join('')}</div></section>`;
+    if (hbSp) more = `<section class="g2-sub" data-key="sp-hb"><h3>${th('g2.cr.speciesChoices', { name: termText(hbSp.data.n, hbSp.data.fr || hbSp.data.n) })}</h3><p class="hint">${th('fb.cr.hbSpecies')}</p><div class="prose small">${ctx.md(texte(ctx.lang, hbSp.data, 'd') || '')}${hbTraits(ctx, hbSp.data).map((x) => `<p><b>${esc(termText(x.n || '', x.fr || x.n || ''))}.</b> ${esc(x.d || '')}</p>`).join('')}</div></section>`;
     const sp = speciesOrigin(st.species);
     if (sp) {
       const ch = sp.choices || {};
@@ -178,7 +180,7 @@ export async function guidedCreation(ctx, o = {}) {
     const bg = BACKGROUNDS[st.background];
     let more = '';
     const hbBg = hbBackgrounds.find((x) => x.id === st.hbBackground);
-    if (hbBg) more = `<details class="g2-det" data-key="bg-hb" open><summary>${th('ai.cr.hbBgText', { name: termText(hbBg.data.n, hbBg.data.fr || hbBg.data.n) })}</summary><div class="prose small">${ctx.md(hbBg.data.d || '')}${(hbBg.data.tr || []).map((x) => (Array.isArray(x) ? { n: x[0], d: x[1] } : x || {})).map((x) => `<p><b>${esc(x.fr || x.n || '')}.</b> ${esc(x.d || '')}</p>`).join('')}</div></details>`;
+    if (hbBg) more = `<details class="g2-det" data-key="bg-hb" open><summary>${th('ai.cr.hbBgText', { name: termText(hbBg.data.n, hbBg.data.fr || hbBg.data.n) })}</summary><div class="prose small">${ctx.md(texte(ctx.lang, hbBg.data, 'd') || '')}${hbTraits(ctx, hbBg.data).map((x) => `<p><b>${esc(x.fr || x.n || '')}.</b> ${esc(x.d || '')}</p>`).join('')}</div></details>`;
     if (st.background === '__custom' && !hbBg) more = `<div class="field" data-key="bg-c"><label for="g2-bgc">${th('g2.cr.bgCustomName')}</label><input id="g2-bgc" maxlength="60" value="${esc(st.customBackground)}" data-si="customBackground" data-keep="1" placeholder="${th('g2.cr.bgCustomPh')}"></div>`;
     if (bg?.tool === 'gaming-set') more += `<fieldset class="field" data-key="bg-gs"><legend>${th('g2.cr.gamingSet')}</legend>${seg('gs', Object.entries(TOOLS).filter(([, x]) => x.kind === 'gaming').map(([id, x]) => [id, termText(x.en, x.fr)]), st.backgroundTool, t('g2.cr.gamingSet'), { sc: 'backgroundTool' })}</fieldset>`;
     if (bg) {
