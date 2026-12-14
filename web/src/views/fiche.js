@@ -10,7 +10,8 @@
    d'abord, les autres repliées. Cette vue fournit au bandeau l'écriture de la fiche (setHudHooks).
    2.2 (vues personnalisées) : en fiche complète, les sections sous les PV se réordonnent et se replient (« ⋯ » →
    Réorganiser la fiche, ou le chevron de chaque section) ; mémorisé par campagne (préférence `ficheSections`). */
-import { derive, ABILITIES, SKILLS } from '../../../shared/rules/index.js';
+import { derive, ABILITIES, SKILLS, srdWeapon } from '../../../shared/rules/index.js';
+import { aVerifier, bottesMax, bottesNotees } from '../../../shared/rules/a-verifier.js'; // 4.2 (bilan-fiche)
 import { getClass } from '../../../shared/rules/classes.js';
 import { loadData, sousListe, texte, langue } from '../core/srd-vf.js';
 import {
@@ -249,7 +250,40 @@ function attacksCard(ctx, c, d) {
   return `<section class="card esp-card" data-key="atks" aria-labelledby="atk-h"><div class="card-h"><h2 id="atk-h">${ctx.icon('sword')}${ctx.th('espace.atk.title')}</h2>${own ? `<button type="button" class="iconbtn sm" data-a="f-edit" data-s="weapons" aria-label="${ctx.th('espace.atk.edit')}">${ctx.icon('edit')}</button>` : ''}</div>
     ${sa ? `<div class="esp-sneak tb-sneakrow"><button type="button" class="chip tb-sneak${sneakOn ? ' on' : ''}" aria-pressed="${sneakOn}" data-a="f-sneak" aria-describedby="sa-hint">${ctx.icon('target')}<span>${ctx.term('Sneak Attack', 'Attaque sournoise')} (${ctx.esc(sa)})</span></button><small class="muted" id="sa-hint">${ctx.th('espace.atk.sneakHint')}</small></div>` : ''}
     ${rows ? `<ul class="list">${rows}</ul>` : `<p class="muted">${ctx.th('espace.atk.none')}</p>`}
+    ${masteriesLine(ctx, c, own)}
     ${d.spellAttack != null ? `<p class="small muted">${ctx.term('Spell Attack', 'Attaque de sort')} ${sign(d.spellAttack)} · ${ctx.term('Spell Save DC', 'DD de sauvegarde des sorts')} ${d.spellDc}</p>` : ''}</section>`;
+}
+
+/**
+ * 4.2 (bilan-fiche) : bottes d'arme notées (« Dague, Épée longue · 2 sur 4 ») et, pour le propriétaire, le bouton qui ouvre
+ * leur section d'édition (_espace-flows.js). Rien pour une fiche sans classe à bottes ni botte notée (version classique
+ * comprise : bottesMax y vaut 0).
+ */
+function masteriesLine(ctx, c, own) {
+  const s = c.sheet || {};
+  const max = bottesMax(s), have = bottesNotees(s);
+  if (!max && !have) return '';
+  const names = Object.keys(s.masteries || {}).map((k) => { const w = srdWeapon(k); return w ? ctx.termText(w.en, w.fr) : k; });
+  return `<div class="row esp-wm" data-key="wm"><small class="muted grow">${ctx.term('Weapon Mastery', 'Bottes d’arme')}${ctx.esc(ctx.t('ui.colon'))}${ctx.esc(names.join(', ') || ctx.t('bf.wm.noneChosen'))}${max ? ` · ${ctx.th('bf.wm.count', { n: have, m: max })}` : ''}</small>${own ? `<button type="button" class="btn sm ghost" data-a="f-edit" data-s="masteries">${ctx.icon('edit')}<span>${ctx.th(have ? 'bf.wm.change' : 'bf.wm.choose')}</span><span class="sr"> ${ctx.esc(ctx.termText('Weapon Mastery', 'Bottes d’arme'))}</span></button>` : ''}</div>`;
+}
+
+/**
+ * 4.2 (bilan-fiche) : encart « À vérifier », pour le seul propriétaire de la fiche (ni lecteur, ni personnage hors Grimoire,
+ * ni version classique : aVerifier rend [] pour elles) : incohérences probables (shared/rules/a-verifier.js), chacune avec
+ * « Corriger », qui ouvre la section d'édition voulue. Calculé à chaque rendu : un point corrigé disparaît tout de suite.
+ */
+function aVerifierHtml(ctx, c, own) {
+  if (!own || c.hors) return '';
+  const pts = aVerifier(c.sheet);
+  if (!pts.length) return '';
+  const text = (p) => (p.id === 'speed' ? [ctx.t('bf.av.speed', { saisie: ctx.dist(p.saisie), espece: ctx.dist(p.espece) }), ctx.t('bf.av.speedHint')]
+    : p.id === 'masteries' ? [ctx.t('bf.av.masteries', { n: p.n, have: p.have, total: p.total }), '']
+      : [ctx.t('bf.av.languages', { have: p.have, min: p.min }), ctx.t('bf.av.languagesHint')]);
+  return `<section class="card esp-card fd-averifier" data-key="a-verifier" aria-labelledby="av-h"><div class="card-h"><h2 id="av-h">${ctx.icon('question')}${ctx.th('bf.av.title')}</h2></div>
+    <p class="small muted">${ctx.th('bf.av.intro')}</p><ul class="list">${pts.map((p) => {
+    const [m, h] = text(p);
+    return `<li class="row" data-key="av-${p.id}"><span class="grow">${ctx.esc(m)}${h ? `<br><small class="muted">${ctx.esc(h)}</small>` : ''}</span><button type="button" class="btn sm" data-a="f-edit" data-s="${p.section}" aria-label="${ctx.th('bf.av.fixLong', { what: m })}">${ctx.icon('edit')}<span>${ctx.th('bf.av.fix')}</span></button></li>`;
+  }).join('')}</ul></section>`;
 }
 
 function magicCard(ctx, c, d) {
@@ -700,8 +734,10 @@ function render(ctx) {
     // les états ; mêmes boutons et data-a que le bloc des vitaux de la tablette et du téléphone
     const vitaux = `<section class="card esp-card esp-vitals fd-vitaux" data-key="vitals" aria-labelledby="vt-h"><div class="fd-pv"><div class="card-h"><h2 id="vt-h">${icon('heart')}${th('espace.vitals')}</h2><button type="button" class="pill g1-acpill" data-a="g1-explain" data-k="ac">${th('w.perso.ac')} ${d.ac}<span class="sr"> — ${th('g1.ex.tap', { what: explainLabel('ac'), value: d.ac })}</span></button></div>
       ${hpBlock(ctx, c, d)}</div><div class="fd-tuiles">${statsRow(ctx, d)}${toggles(ctx, c, d)}${conditionsRow(ctx, c, d)}${rollMode}</div></section>${offersHtml(ctx, c, { key: 'g1-offers' })}${wildFormHtml(ctx, c)}`;
-    main = columnsHtml(ctx, c, d, { lead: `${vitals}${deathSaves(ctx, c, d)}${rollMode}`, top: cmd, open, vitaux, apres: deathSaves(ctx, c, d) })
-      || `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${cmd}${rollMode}
+    // 4.2 (bilan-fiche) : « À vérifier » sous les PV (propriétaire, fiche complète)
+    const check = aVerifierHtml(ctx, c, own);
+    main = columnsHtml(ctx, c, d, { lead: `${vitals}${deathSaves(ctx, c, d)}${check}${rollMode}`, top: cmd, open, vitaux, apres: `${deathSaves(ctx, c, d)}${check}` })
+      || `<div class="esp-grid" data-mode="full" data-key="grid-full">${vitals}${deathSaves(ctx, c, d)}${check}${cmd}${rollMode}
       ${sectionsHtml(ctx, c, d, { open })}</div>`;
   }
   const fab = paper ? `<button type="button" class="esp-fab" data-a="f-paper-view" aria-label="${th('espace.paper.open')}" title="${th('espace.paper.open')}" data-key="fab">${icon('paper')}</button>` : '';
