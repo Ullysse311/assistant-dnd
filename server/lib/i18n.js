@@ -43,10 +43,13 @@ const FIELDS = {
   'salaire': 'wage', 'charge': 'carrying capacity', 'part': 'loot share', // suivants (2.9, M12)
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
   'genre': 'kind', 'consigne': 'brief', // bibliothèque, carnet de bord et brouillon du MJ (3.2, lot 10, mj-carnet)
+  'traduction': 'translation', 'titre traduit': 'translated title', 'texte traduit': 'translated text', // pages traduisibles (4.2, contenu-bilingue)
 };
 const f = (n) => FIELDS[n] || n;
 
 const EXACT = {
+  // 4.2 (contenu-bilingue) : pages traduisibles
+  'La traduction doit être dans l’autre langue que l’original.': 'The translation must be in the other language than the original.',
   // 3.2 (lot 10, UX7) : campagne d'essai (bac à sable)
   'La campagne d’essai reste privée : ni invitation, ni transmission, ni copie.': 'The practice campaign stays private: no invitations, no handover, no copy.',
   'Tu as déjà une campagne d’essai.': 'You already have a practice campaign.',
