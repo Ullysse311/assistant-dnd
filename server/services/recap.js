@@ -12,12 +12,16 @@
 // Le MJ ouvre le bilan, retire des lignes (session.data.recapCard.hidden), l'affiche sur l'écran de table (recapCard.tv)
 // et le publie d'un geste : une note du MJ publiée au groupe (data.kind « session-recap », data.snapshot = le bilan sans
 // les lignes retirées), modifiable ensuite comme toute note. Les joueurs ne lisent le bilan qu'une fois publié.
+// 4.2 (bilan-fiche) : dans une campagne tenue par les joueurs (shared/tenue.js, geste `bilan`), tout membre `player` tient
+// le bilan comme le MJ (brouillon, lignes retirées, écran de table, publication) ; jamais un invité, l'écran de table ni
+// un MJ invité d'expédition au rôle `guest` (perms.peutCommeMj). Rien de secret ne s'ouvre : le bilan est déjà calculé
+// pour le groupe. La note publiée y est une page commune (collab) : un autre joueur la met à jour en republiant.
 // Seul ce service écrit recapCard (entries.update le garde intact, services/sessions.js le recopie).
 import { parseJson, toJson } from '../db/index.js';
 import { now, sha256 } from '../lib/ids.js';
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { int } from '../lib/validate.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, canWriteEntry, peutCommeMj } from '../lib/perms.js';
 import { project as projectCombat } from './combat.js';
 import { worldNow } from './sessions.js';
 import { hpState } from './characters.js';
@@ -25,8 +29,15 @@ import * as entries from './entries.js';
 import { notifyMembers } from './notifications.js';
 import { totalCp } from '../../shared/loot.js';
 import { RECAP_V, KEY_RE, MAX_HIDDEN, applyHidden, distinctionsOf, recapMarkdown, tr } from '../../shared/recap.js';
+import { estJoueurs } from '../../shared/tenue.js';
 
-const mustGm = (actor) => { if (!actor.isGm || actor.role !== 'gm') throw forbidden('Réservé au MJ.'); };
+/**
+ * Qui tient le bilan (brouillon, lignes retirées, écran de table, publication) : le MJ de la campagne ; 4.2, dans une
+ * campagne tenue par les joueurs, tout membre `player` (geste `bilan` de shared/tenue.js). Personne d'autre.
+ * @param {any} ctx @param {import('../lib/types.js').Actor} actor
+ */
+export const tientBilan = (ctx, actor) => (actor.isGm && actor.role === 'gm') || peutCommeMj(ctx, actor, 'bilan');
+const mustHold = (ctx, actor) => { if (!tientBilan(ctx, actor)) throw forbidden('Réservé au MJ.'); };
 const minutes = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000)) || 0;
 const contentLang = (settings) => (settings?.lang === 'en' ? 'en' : 'fr');
 const settingsOf = (ctx, cid) => parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(cid)?.settings);
@@ -352,15 +363,15 @@ function assertStarted(row) {
 const displayCount = (ctx, cid) => ctx.db.prepare('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ? AND revoked_at IS NULL').get(cid).n;
 
 /**
- * Bilan d'une soirée pour un membre. MJ : le bilan calculé à l'instant (pour le groupe), avec ses lignes retirées
- * (hidden), l'état de l'écran de table et de la publication. Joueur ou invité : le bilan publié (sans les lignes
- * retirées), sinon 404 recap_unpublished.
+ * Bilan d'une soirée pour un membre. MJ (ou joueur d'une campagne tenue par les joueurs) : le bilan calculé à l'instant
+ * (pour le groupe), avec ses lignes retirées (hidden), l'état de l'écran de table et de la publication. Joueur ou
+ * invité : le bilan publié (sans les lignes retirées), sinon 404 recap_unpublished.
  */
 export function get(ctx, actor, sessionId) {
   const row = sessionRow(ctx, actor, sessionId);
   const card = cardOf(parseJson(row.data));
   const pub = publishedOf(ctx, actor, card);
-  if (actor.isGm && actor.role === 'gm') {
+  if (tientBilan(ctx, actor)) {
     assertStarted(row);
     return { ...build(ctx, actor.campaignId, row), hidden: card.hidden, tv: card.tv, tvAt: card.tvAt, published: pub?.info || null, displays: displayCount(ctx, actor.campaignId), canEdit: true };
   }
@@ -370,7 +381,7 @@ export function get(ctx, actor, sessionId) {
 
 /** MJ : lignes retirées (hidden) et affichage sur l'écran de table (tv). Une seule soirée à la fois sur l'écran. */
 export function setCard(ctx, actor, sessionId, input = {}) {
-  mustGm(actor);
+  mustHold(ctx, actor);
   const row = sessionRow(ctx, actor, sessionId);
   assertStarted(row);
   let hidden;
@@ -397,7 +408,7 @@ export function setCard(ctx, actor, sessionId, input = {}) {
  * première publication.
  */
 export function publish(ctx, actor, sessionId) {
-  mustGm(actor);
+  mustHold(ctx, actor);
   const row = sessionRow(ctx, actor, sessionId);
   assertStarted(row);
   return { ...publishInto(ctx, actor, row.id, { notify: true }), recap: get(ctx, actor, row.id) };
@@ -414,7 +425,11 @@ function publishInto(ctx, actor, sessionId, { notify = true, onlyIfPublished = f
   const body = entries.autoLink(ctx, actor, recapMarkdown(snapshot, lang, { date }), { groupOnly: true });
   const title = tr(lang, 'recap.md.title', { title: row.title }).slice(0, 200);
   const prev = card.entryId ? ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(card.entryId) : null;
-  const alive = prev && !prev.deleted_at && prev.type === 'note' && parseJson(prev.data).kind === 'session-recap';
+  const joueurs = estJoueurs(settingsOf(ctx, actor.campaignId));
+  // 4.2 : entre joueurs, une note qu'il ne peut plus modifier (rendue privée par son auteur, ou publiée par le MJ d'avant
+  // la bascule) n'est pas reprise : une nouvelle note est publiée à sa place (le mode normal ne change pas)
+  const alive = prev && !prev.deleted_at && prev.type === 'note' && parseJson(prev.data).kind === 'session-recap'
+    && (!joueurs || (canReadEntry(ctx, actor, prev) && canWriteEntry(actor, prev)));
   if (onlyIfPublished && !alive) return { entry: null, bodyKept: false };
   let entry, bodyKept = false;
   const data = { kind: 'session-recap', sessionId: row.id, tags: [lang === 'en' ? 'recap' : 'bilan'], snapshot, bodyHash: sha256(body) };
@@ -426,7 +441,8 @@ function publishInto(ctx, actor, sessionId, { notify = true, onlyIfPublished = f
     if (prev.visibility !== 'group' && prev.owner_id === actor.userId && !onlyIfPublished) patch.visibility = 'group';
     entry = entries.update(ctx, actor, prev.id, patch);
   } else {
-    entry = entries.create(ctx, actor, { type: 'note', title, body, visibility: 'group', collab: false, data });
+    // 4.2 : entre joueurs, page commune (tout joueur la met à jour en republiant) ; sinon la note du MJ
+    entry = entries.create(ctx, actor, { type: 'note', title, body, visibility: 'group', collab: joueurs, data });
   }
   const first = !card.publishedAt || !alive;
   writeCard(ctx, row.id, (c) => ({ ...c, entryId: entry.id, publishedAt: first ? now() : c.publishedAt || now(), by: actor.userId }));
@@ -434,12 +450,15 @@ function publishInto(ctx, actor, sessionId, { notify = true, onlyIfPublished = f
   return { entry: { id: entry.id, title: entry.title, visibility: entry.visibility }, bodyKept };
 }
 
-/** Soirées et leurs bilans : MJ, toutes les soirées commencées ; joueur ou invité, seulement les bilans publiés. */
+/**
+ * Soirées et leurs bilans : MJ (ou joueur d'une campagne tenue par les joueurs), toutes les soirées commencées ; joueur
+ * ou invité, seulement les bilans publiés.
+ */
 export function list(ctx, actor, { limit = 40 } = {}) {
   const n = int(limit ?? 40, { name: 'limite', min: 1, max: 200 });
   const rows = ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'session' AND visibility = 'group' AND deleted_at IS NULL
       AND data_status IN ('live', 'ended') ORDER BY COALESCE(json_extract(data, '$.startedAt'), created_at) DESC LIMIT ?`).all(actor.campaignId, n);
-  const gm = actor.isGm && actor.role === 'gm';
+  const gm = tientBilan(ctx, actor);
   const out = [];
   for (const r of rows) {
     const d = parseJson(r.data);

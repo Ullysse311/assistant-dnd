@@ -19,6 +19,7 @@ export const ORGANISATEURS_MAX = 10;
  * - 'joueurs' : à tout membre au rôle `player` (jamais à un invité ni à l'écran de table) ;
  * - 'organisateur' : aux seuls organisateurs.
  * Tout autre geste reste au MJ (plan de session, ambiance, régie, rencontres préparées, demandes de jet, prétirés…).
+ * Un geste n'ouvre jamais une lecture réservée au MJ : le bilan (`bilan`) ne contient que ce que voit le groupe.
  */
 export const GESTES = Object.freeze({
   // voie joueurs : ce qui attend d'habitude le MJ
@@ -30,6 +31,7 @@ export const GESTES = Object.freeze({
   butin: 'joueurs', // rendre un objet du butin pris par un autre
   rumeur: 'joueurs', // trancher une rumeur ou une théorie (vraie, fausse)
   annonce: 'joueurs', // annoncer une page publiée à la table
+  bilan: 'joueurs', // 4.2 : bilan de la soirée (brouillon calculé pour le groupe, lignes retirées, écran de table, publication)
   // organisation de la campagne
   reglages: 'organisateur', // nom, version de règles, réglages de la campagne, MJ hors Grimoire
   modules: 'organisateur',
