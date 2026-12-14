@@ -115,6 +115,10 @@ def t_imprimer(b):
         assert '☐☐☐☐' in pj.inner_text('.pr-slots'), 'emplacements du niveau 1 à cocher'
         no_overflow(pj, 'aide 390')
         shot(pj, 'imprimer_aide_fr_390')
+        # 4.2 : aperçu à l'échelle de la scène elle-même, même quand les données arrivent après la première mesure
+        z = pj.evaluate("""() => { const st = document.querySelector('.view-imprimer .pr-stage'), a4 = 210 * 96 / 25.4;
+          return [document.documentElement.style.getPropertyValue('--pr-zoom'), Math.min(1, Math.max(0.3, (st.clientWidth - 2) / a4)).toFixed(3)]; }""")
+        assert z[0] == z[1], f'zoom de l’aperçu {z[0]} au lieu de {z[1]} (mesuré sur la scène)'
         assert pdf_pages(pj, 'imprimer-aide') in (None, 1), 'l’aide-mémoire tient sur une page'
         # liste du compendium : cartes des sorts ; la corde et le monstre aux statistiques cachées sont signalés
         go(pj, f'#/c/{cid}/imprimer/liste/{lid}')

@@ -550,18 +550,25 @@ function render(ctx) {
 let ro = null;
 const A4_PX = 210 * 96 / 25.4;
 let raf = 0;
+// 4.2 : surScene dit si la dernière mesure a pris la scène elle-même ; sinon (aperçu pas encore arrivé, mesure prise sur
+// #view, plus large de ses marges), l'arrivée de l'aperçu (la hauteur de #view change) relance la mesure. Avant, le zoom
+// restait celui de #view quand les données arrivaient après la première mesure (aperçu 2 à 3 % trop grand).
+let surScene = false;
 function fit() {
-  const st = document.querySelector('.view-imprimer .pr-stage') || document.getElementById('view');
+  const scene = document.querySelector('.view-imprimer .pr-stage');
+  const st = scene || document.getElementById('view');
+  surScene = !!scene;
   if (!st) return;
   const z = Math.min(1, Math.max(0.3, (st.clientWidth - 2) / A4_PX)).toFixed(3);
   const root = document.documentElement.style;
   if (root.getPropertyValue('--pr-zoom') !== z) root.setProperty('--pr-zoom', z);
 }
-// observé sur la largeur seulement, et appliqué à l'image suivante (pas de boucle du ResizeObserver)
+// observé sur la largeur (et sur la hauteur tant que la scène n'a pas été mesurée), appliqué à l'image suivante (pas de
+// boucle du ResizeObserver)
 let lastW = -1;
 const onResize = (entries) => {
   const w = Math.round(entries[0]?.contentRect?.width || 0);
-  if (w === lastW) return;
+  if (w === lastW && surScene) return;
   lastW = w;
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(fit);
@@ -573,6 +580,7 @@ export default {
   ...lazy,
   render,
   onEnter() {
+    surScene = false;
     fit();
     lastW = -1;
     if (typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(onResize); const v = document.getElementById('view'); if (v) ro.observe(v); }
