@@ -196,6 +196,12 @@ function formatters(t, T = (en, fr) => en || fr) {
     if (e.sessionId) out.push(`- ${f.session}${t.colon}\`${e.sessionId}\``);
     if (e.characterId) out.push(`- ${f.character}${t.colon}\`${e.characterId}\``);
     out.push('', `## ${f.content}`, '', e.body ? memberBlock(clip(e.body, maxBody), e.mine ? t.you : e.ownerName) : t.empty);
+    // 4.2 (contenu-bilingue) : langue de l'original et traduction (texte d'un membre, balisé comme le corps)
+    if (e.lang) out.push('', `- ${f.lang}${t.colon}${f.langs[e.lang] || e.lang} (\`${e.lang}\`)`);
+    if (e.trad) {
+      out.push('', `## ${f.translation(f.langs[e.trad.lang] || e.trad.lang)}`, '', `- ${f.tradBy} ${e.trad.byName || '?'} · ${when(e.trad.at)}${e.trad.stale ? ` · **${f.tradStale}**` : ''}`, '',
+        memberBlock(`# ${e.trad.title}\n\n${clip(e.trad.body ?? e.trad.excerpt ?? '', maxBody)}`, e.trad.byName || '?'));
+    } else if (e.lang) out.push(f.noTranslation);
     const refs = (h, list) => { if (list?.length) out.push('', `## ${h}`, ...list.map((x) => `- ${title(x.title)} (${typeL(x.type)}) — id \`${x.id}\``)); };
     refs(f.links, e.links); refs(f.backlinks, e.backlinks); refs(f.children, e.children);
     if (e.comments?.length) out.push('', `## ${f.comments}`, ...e.comments.map((c) => `- ${c.authorName} (${when(c.createdAt)})${t.colon}${memberInline(c.body)}`));
@@ -500,7 +506,7 @@ export function buildServer(ctx, user, conn = {}) {
     const data = { ...(a.data || {}) };
     if (a.tags) data.tags = [...new Set(a.tags.map((x) => x.trim()).filter(Boolean))];
     const e = entries.create(ctx, actor, { type: a.type, title: a.title, body: a.body ?? '', visibility: a.visibility, acl: a.visibility === 'custom' ? memberIds(actor, a.acl) : undefined,
-      data, parentId: a.parent_id, sessionId: a.session_id, characterId: a.character_id });
+      data, parentId: a.parent_id, sessionId: a.session_id, characterId: a.character_id});
     return ok(t.created({ ...e, title: F.title(e.title), type: F.typeL(e.type), vis: F.visL(e.visibility) }), { entry: e });
   });
 
@@ -516,6 +522,8 @@ export function buildServer(ctx, user, conn = {}) {
         tags: z.array(z.string().min(1).max(60)).max(30).optional().describe(D.ue_tags),
         status: z.string().max(40).optional().describe(D.ue_status),
         pinned: z.boolean().optional(),
+        // 4.2 (contenu-bilingue) : traduction de la page (l'original n'est pas touché) ; null la retire
+        trad: z.object({ lang: z.enum(['fr', 'en']), title: z.string().max(200), body: z.string().max(200000).optional() }).nullable().optional().describe(D.ue_trad),
       }),
       if_version: z.number().int().min(1).optional().describe(D.ue_ifv),
       campaign: campaignArg,
@@ -533,6 +541,7 @@ export function buildServer(ctx, user, conn = {}) {
       if (patch.status !== undefined) input.data.status = patch.status;
     }
     if (patch.pinned !== undefined) input.pinned = patch.pinned;
+    if (patch.trad !== undefined) input.trad = patch.trad;
     if (!Object.keys(input).length) throw localError(400, 'bad_request', t.nothingToChange);
     // lecture-modification-écriture : on verrouille sur la version lue si l'appelant n'en donne pas
     const merged = patch.append || input.data;

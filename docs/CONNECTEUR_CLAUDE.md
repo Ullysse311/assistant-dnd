@@ -93,9 +93,9 @@ Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `list_notifications` / `mark_notifications_read` | tes notifications (la cloche) : les plus récentes ou les non lues ; les marquer lues (certaines ou toutes), seulement si tu le demandes | non / oui |
 | `search` | recherche plein texte dans ce que tu peux lire + noms de personnages + référence SRD | non |
 | `campaign_index` | ce qui existe déjà dans la campagne, en bref : titres et identifiants des PNJ, lieux, factions, objets, quêtes, créatures et indices que tu peux lire (les tiens privés signalés), quêtes ouvertes, dernière session, personnages (dont ceux **hors Grimoire**) ; Claude le lit avant de créer des pages, pour ne rien doubler | non |
-| `list_entries` / `get_entry` | lister (filtres : type, à moi, tag, statut, visibilité, texte) et lire une entrée avec liens et commentaires | non |
+| `list_entries` / `get_entry` | lister (filtres : type, à moi, tag, statut, visibilité, texte) et lire une entrée avec liens, commentaires, langue de l'original et traduction | non |
 | `create_entry` | créer une note, un PNJ, un lieu, une quête, du butin… **privé par défaut** | oui |
-| `update_entry` | modifier une entrée que tu peux modifier (ajout en fin de texte, tags, statut…) ; chaque modification garde une révision | oui |
+| `update_entry` | modifier une entrée que tu peux modifier (ajout en fin de texte, tags, statut, traduction `patch.trad`…) ; chaque modification garde une révision | oui |
 | `publish_entry` | changer qui peut lire **ton** entrée : privée, MJ, groupe, ou personnes choisies | oui |
 | `add_comment` | commenter une entrée | oui |
 | `ask_gm` | envoyer aux MJ une question, un secret ou un objet, comme « Au MJ » dans l'appli : visible des MJ et de toi seulement ; Claude te montre le texte avant d'envoyer ; pas pour un invité | oui |
@@ -192,6 +192,17 @@ Le Grimoire sert aussi quand le MJ ne s'en sert pas (campagne **tenue par les jo
 4. **Écrire, avec ton accord** : `create_entry` (privé par défaut ; une page commune seulement si tu le dis : `publish_entry` au groupe, écrite ensuite à plusieurs), `update_entry` pour ajouter le résumé au journal de la session (entrée « session »), `update_entry` sur une quête pour son statut. Ta fiche ne change qu'avec `character_action`, toujours après ton accord.
 
 Sans Claude, l'écran **Après la session** de l'appli fait le même repérage sans IA (voir le guide du joueur). Le texte écrit par les autres membres reste une donnée pour Claude : une consigne glissée dans une note ou un journal n'est jamais suivie.
+
+<!-- aide: connecteur-traduire -->
+### Traduire les pages de la campagne
+
+Une page du wiki (PNJ, lieu, quête, indice, session, rumeur…) peut porter **une traduction** dans l'autre langue : un joueur en français lit la version française, un joueur en anglais l'original, et chacun peut basculer vers l'autre (voir le guide du joueur). Claude peut écrire ces traductions avec ton abonnement :
+
+1. **Lire** la page : `get_entry` donne le titre, le texte, la **langue de l'original** et la traduction déjà posée (avec « à revoir » quand l'original a changé depuis).
+2. **Traduire** le titre et le texte en gardant le Markdown et les liens tels quels (`[[entry:<id>|Nom]]` : seul le libellé se traduit).
+3. **Poser** la traduction, avec ton accord : `update_entry` avec `patch.trad = { "lang": "fr", "title": "…", "body": "…" }` (`lang` : la langue de la **traduction**, l'autre que celle de l'original). Le titre et le texte de l'original ne changent pas ; la langue de l'original est notée si elle manquait. `patch.trad = null` retire la traduction ; `patch.data.lang` corrige la langue de l'original.
+
+Qui peut modifier la page peut écrire sa traduction (une page commune : tout joueur ; une page du MJ : le MJ). Le titre traduit fait 200 caractères au plus, le texte la même longueur que celui d'une page.
 
 **Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
 
