@@ -800,7 +800,10 @@ export function extraire(pdf = frPdfPath()) {
         const ms = apparierAptitudes(c.f.filter((x) => x.sub === sc.n), fs.f);
         for (const [id, x] of ms) { out.aptitudes[id] = { n: x.n, d: x.d }; m.set(`aptitudes:${id}`, x); }
         const mf = apparierAptitudes(sc.f.map((x, i) => ({ ...x, id: String(i) })), fs.f);
-        out.subclasses[sc.id] = { n: fs.n, d: fs.d, f: sc.f.map((_, i) => { const x = mf.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
+        // 4.2 (traductions) : la devise de la sous-classe (première ligne, sans point final) à part, comme `sum` en anglais
+        const [tete, ...suite] = String(fs.d || '').split('\n');
+        const sum = sc.sum && suite.length && tete && !/[.!?:]$/.test(tete) && tete.split(/\s+/).length <= 14 ? tete : '';
+        out.subclasses[sc.id] = { n: fs.n, ...(sum ? { sum } : {}), d: sum ? suite.join('\n') : fs.d, f: sc.f.map((_, i) => { const x = mf.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
         en.push(sc); fr.push(fs); m.set(`subclasses:${sc.id}`, fs);
       }
     }

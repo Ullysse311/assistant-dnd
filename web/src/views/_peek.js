@@ -27,6 +27,8 @@ import { KINDS, nameMap, resolveName, refByNames, parseRef, excerpt, factsOf, ta
 import { castTimeText, rangeText, durationText, componentsText } from './_perso-logic.js';
 import { facetsOf, facetLabel } from './_regles-filtres-logic.js';
 import { CONDITIONS, COINS, knownTerm } from '../../../shared/i18n-terms.js';
+import { equipType, damageText, propsText } from './_traductions-logic.js';
+import { distText } from '../core/units.js';
 import * as W from './_wiki.js';
 import { gpIcon } from '../core/gestes.js';
 import { enPanneau } from '../core/fenetres.js';
@@ -47,15 +49,6 @@ const FACT_TERMS = {
   strength: ['Strength', 'Force'], stealth: ['Stealth', 'Discrétion'], weight: ['Weight', 'Poids'], prereq: ['Prerequisite', 'Prérequis'],
 };
 const TAG_TERMS = { conc: ['Concentration', 'Concentration'], ritual: ['Ritual', 'Rituel'], attune: ['Requires Attunement', 'Harmonisation requise'] };
-/** Catégories d'équipement du SRD (la plus précise d'abord). */
-const EQ_TYPES = [
-  ['Simple Melee Weapons', 'Arme courante de corps à corps'], ['Simple Ranged Weapons', 'Arme courante à distance'],
-  ['Martial Melee Weapons', 'Arme de guerre de corps à corps'], ['Martial Ranged Weapons', 'Arme de guerre à distance'],
-  ['Light Armor', 'Armure légère'], ['Medium Armor', 'Armure intermédiaire'], ['Heavy Armor', 'Armure lourde'], ['Shields', 'Bouclier'],
-  ['Ammunition', 'Munitions'], ['Arcane Focus', 'Focaliseur arcanique'], ['Druidic Focus', 'Focaliseur druidique'], ['Holy Symbol', 'Symbole sacré'],
-  ["Artisan's Tools", 'Outils d’artisan'], ['Gaming Set', 'Jeu'], ['Musical Instrument', 'Instrument de musique'], ['Tools', 'Outils'],
-  ['Mounts and Vehicles', 'Montures et véhicules'], ['Adventuring Gear', 'Équipement d’aventurier'],
-];
 
 // ------------------------------------------------------------ index de la campagne
 /** Lignes d'index de la référence de la campagne : { rows (srd-index.json), hb (contenu maison), only }. */
@@ -215,22 +208,12 @@ function factValue(kind, key, v, it) {
     case 'cost': { const m = /^([\d.,]+)\s*(\w*)$/.exec(v); return m ? tr(`${m[1]} ${coin(m[2] || 'gp')}`) : raw; }
     case 'stealth': return /^disadvantage$/i.test(v) ? tr(termText('Disadvantage', 'Désavantage')) : raw;
     case 'mastery': { const k = kt(v); return k ? tr(k) : raw; }
-    case 'damage': {
-      const m = /^(\S+)\s+(.+)$/.exec(v);
-      const k = m ? kt(m[2]) : null;
-      return k ? tr(`${m[1]} ${k}`) : raw;
-    }
-    case 'properties': {
-      const parts = v.split(/\s*,\s*(?![^()]*\))/).map((p) => { const m = /^([^(]+?)\s*(\(.*\))?$/.exec(p); const k = m ? kt(m[1]) : null; return k ? `${k}${m[2] ? ` ${m[2].replace(/Range\s*/i, '')}` : ''}` : null; });
-      return parts.every(Boolean) ? tr(parts.join(', ')) : raw;
-    }
+    // 4.2 (traductions) : dégâts, propriétés (portée selon les unités du compte, munition) et catégorie : _traductions-logic.js
+    case 'damage': { const k = damageText(v, termText); return k ? tr(k) : raw; }
+    case 'properties': { const k = propsText(v, { lang, termText, dist: distText }); return k ? tr(k) : raw; }
     case 'type': {
       if (kind === 'objet') { const f = facetsOf('objet', it); if (f?.cat) { const [en, fr] = facetLabel('cat', f.cat); return tr(termText(en, fr)); } return raw; }
-      if (kind === 'equipement') {
-        const cats = Array.isArray(it.cat) ? it.cat : [it.cat];
-        const hit = EQ_TYPES.find(([en]) => cats.includes(en));
-        return hit ? tr(termText(hit[0], hit[1])) : raw;
-      }
+      if (kind === 'equipement') { const k = equipType(it.cat, termText); return k ? tr(k) : raw; }
       return raw;
     }
     default: return raw;

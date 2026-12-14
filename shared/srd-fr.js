@@ -32,7 +32,7 @@ export const FR_FIELDS = Object.freeze({
   objet: ['n', 'ty', 'd'],
   regle: ['n', 'd'],
   don: ['n', 'ty', 'd'], maitrise: ['n', 'd'], propriete: ['n', 'd'], poison: ['n', 'ty', 'd'],
-  equipement: ['n', 'd'], classe: ['n', 'f'], aptitude: ['n', 'd'], sousclasse: ['n', 'd', 'f'], espece: ['n', 'tr'],
+  equipement: ['n', 'd'], classe: ['n', 'f'], aptitude: ['n', 'd'], sousclasse: ['n', 'sum', 'd', 'f'], espece: ['n', 'tr'],
 });
 
 /** La version de règles a-t-elle sa version française ? (seul le SRD 5.2.1) */

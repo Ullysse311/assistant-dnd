@@ -36,6 +36,35 @@ test('chaque message d’erreur du serveur a sa traduction anglaise', () => {
   assert.equal(tr('Réservé au MJ.', 'fr'), 'Réservé au MJ.');
 });
 
+// 4.2 (traductions) : les messages écrits en gabarit (`… ${x} …`) aussi ; chaque ${…} reçoit tour à tour des valeurs
+// d'essai (nombre, nombre décimal, mot, liste, nom, formules des messages du quota d'IA) : l'une d'elles doit être traduite
+test('traductions (4.2) : chaque message d’erreur en gabarit a sa traduction anglaise', () => {
+  const files = [];
+  const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.includes(`${path.sep}mcp${path.sep}`)) files.push(p); } };
+  walk(fileURLToPath(new URL('../../server', import.meta.url)));
+  const ESSAIS = ['12', '12,5', 'abc', 'black, timer', 'Zora', 'sheet', 'coût', 'demande au MJ', '12,5 $'];
+  const traduit = (tpl, vals) => { let i = 0; const msg = tpl.replace(/\$\{[^}]*\}/g, () => vals[Math.min(i++, vals.length - 1)]); const en = tr(msg, 'en'); return en !== msg && !/[éèêàùçôîœ«»]/.test(vals.reduce((t, v) => t.replaceAll(v, ''), en)); };
+  // toutes les combinaisons de valeurs d'essai (trois emplacements au plus : au-delà, le dernier essai est répété)
+  const combis = (n) => (n <= 0 ? [[]] : combis(n - 1).flatMap((c) => ESSAIS.map((v) => [...c, v])));
+  const missing = [];
+  let seen = 0;
+  for (const f of files) {
+    const src = fs.readFileSync(f, 'utf8');
+    const re = /\b(?:bad|forbidden|notFound|conflict|unauthorized|tooLarge)\(`([^`]*)`|new AppError\(\d+, '[a-z_]+', `([^`]*)`/g;
+    for (const m of src.matchAll(re)) {
+      const tpl = m[1] ?? m[2];
+      seen++;
+      const n = (tpl.match(/\$\{/g) || []).length;
+      const ok = ESSAIS.some((v) => traduit(tpl, [v])) || combis(Math.min(n, 3)).some((c) => traduit(tpl, c));
+      if (!ok) missing.push(`${path.basename(f)}: ${tpl}`);
+    }
+  }
+  assert.ok(seen > 60, `${seen} gabarits lus`);
+  assert.deepEqual(missing, []);
+  assert.equal(tr('Minuteur : de 0 à 180 minutes.', 'en'), 'Timer: from 0 to 180 minutes.');
+  assert.equal(tr('Déclencheur : opening, combat ou rien.', 'en'), 'Trigger: opening, combat or none.');
+});
+
 test('revue serveur (2.10) : messages des tables (MSG…), des ternaires et des valeurs par défaut traduits aussi', () => {
   const files = [];
   const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.js') && !p.includes(`${path.sep}mcp${path.sep}`)) files.push(p); } };
