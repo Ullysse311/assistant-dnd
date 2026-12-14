@@ -135,3 +135,55 @@ def t_page_traduite(b):
         for c in (cn, cj, cs):
             if c:
                 c.close()
+
+
+@test('contenu bilingue · bouton de langue du menu « … » : interface et contenu changent sans rechargement (téléphone puis PC)', real=True)
+def t_bouton_langue(b):
+    cj, pj = entrer(b, 'julien', 'fr', w=390, h=844)
+    cid = pj.evaluate("location.hash.split('/')[2]")
+    E = f'/api/campaigns/{cid}/entries'
+    eid = None
+    cp = None
+    try:
+        r = api(pj, 'POST', E, {'type': 'place', 'title': EN_T, 'body': EN_B, 'visibility': 'group', 'trad': {'lang': 'fr', 'title': FR_T, 'body': FR_B}})
+        assert r['status'] == 201, r
+        eid = r['body']['id']
+        for (c, p, w) in ((cj, pj, 390), (None, None, 1366)):
+            if p is None:
+                cp, p = entrer(b, 'julien', 'fr', w=1366, h=900)
+            go(p, f'#/c/{cid}/wiki/{eid}'); p.wait_for_selector('.wk-head h1', timeout=8000); settle(p, 500)
+            assert h1(p) == FR_T
+            p.evaluate('window.__sansRechargement = 1')
+            # menu « … » : groupe de boutons radio, chaque libellé dans sa langue
+            p.click('[data-a="menu-open"]')
+            d = top(p)
+            grp = d.locator('[role="radiogroup"]')
+            assert grp.count() == 1 and grp.get_attribute('aria-label') == 'Langue'
+            assert d.locator('[role="radiogroup"] span[lang="en"]').inner_text().strip() == 'English'
+            assert d.locator('[role="radiogroup"] input[value="fr"]').is_checked()
+            no_overflow(p, f'menu ({w})')
+            shot(p, f'contenu_bilingue_menu_{w}')
+            d.locator('[role="radiogroup"] label:has(span[lang="en"])').click()
+            p.wait_for_function("document.documentElement.lang === 'en'", timeout=8000); settle(p, 600)
+            p.wait_for_function(f"document.querySelector('.wk-head h1')?.textContent.trim() === {EN_T!r}", timeout=8000)
+            m = p.locator('[data-key="cb-mention"]').inner_text()
+            assert 'Original in English' in m, m
+            assert 'History' in p.locator('[data-a="wk-history"]').inner_text(), 'interface en anglais'
+            assert p.evaluate('window.__sansRechargement') == 1, 'pas de rechargement'
+            # retour au français, par le même menu
+            p.click('[data-a="menu-open"]')
+            d = top(p)
+            assert d.locator('[role="radiogroup"]').get_attribute('aria-label') == 'Language'
+            d.locator('[role="radiogroup"] label:has(span[lang="fr"])').click()
+            p.wait_for_function("document.documentElement.lang === 'fr'", timeout=8000); settle(p, 600)
+            p.wait_for_function(f"document.querySelector('.wk-head h1')?.textContent.trim() === {FR_T!r}", timeout=8000)
+            assert p.evaluate('window.__sansRechargement') == 1
+            me = api(p, 'GET', '/api/me')['body']
+            assert (me.get('user') or me).get('lang') == 'fr', me
+            clean(p); assert_clean(p, f'bouton de langue ({w})')
+    finally:
+        if eid:
+            api(pj, 'DELETE', f'{E}/{eid}')
+        for c in (cj, cp):
+            if c:
+                c.close()
