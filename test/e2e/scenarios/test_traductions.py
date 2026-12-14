@@ -15,7 +15,7 @@ Sur chaque écran (texte visible, étiquettes, titres et infobulles ; contenu é
   `lang="en"` de plus de trois mots hors des termes de jeu).
 GDG_TRAD_REPORT=<fichier> : écrit tous les constats (audit) au lieu d'échouer."""
 import glob, json, os, re
-from lib import test, new_page, login, settle, go, fiche_menu, PASSWORD, ROOT
+from lib import test, new_page, login, settle, go, fiche_menu, no_overflow, assert_clean, PASSWORD, ROOT
 
 REPORT = os.environ.get('GDG_TRAD_REPORT')
 S = 'dialog.sheet[open]'
@@ -52,8 +52,12 @@ def vocab():
                 for x in v:
                     walk(x, into, skip_fr)
             elif isinstance(v, str):
-                into.update(w.lower() for w in re.findall(r'[A-Za-zÀ-ÿœŒ]{5,}', v))
+                into.update(w.lower() for w in re.findall(r'[A-Za-zÀ-ÿœŒ]{3,}', v))
+        # srd-index.json : rangées [genre, id, anglais, français, …] sans clés : hors du vocabulaire anglais (ses noms
+        # français et anciens noms y entreraient)
         for f in glob.glob(os.path.join(ROOT, 'web', 'data', 'srd-*.json')):
+            if f.endswith('srd-index.json'):
+                continue
             with open(f, encoding='utf-8') as fh:
                 walk(json.load(fh), en, True)
         for f in glob.glob(os.path.join(ROOT, 'web', 'data', 'fr', '*.json')) + [os.path.join(ROOT, 'web', 'data', 'lexique.json')]:
@@ -84,18 +88,19 @@ CHECK = r"""([lang, strip, userWords, voc]) => {
   for (const s of strip) if (s && s.length > 2) txt = txt.split(s).join(' ');
   const user = new Set(userWords);
   if (!window.__only || window.__onlyLang !== lang) {
-    const words = (s) => String(s).replace(/\{\w+\}/g, ' ').match(/[A-Za-zÀ-ÿœŒ]{5,}/g) || [];
+    const words = (s) => String(s).replace(/\{\w+\}/g, ' ').match(/[A-Za-zÀ-ÿœŒ]{3,}/g) || [];
     const flat = (v) => (v && typeof v === 'object' ? Object.values(v).join(' ') : String(v));
     const mine = new Set(Object.values(D[lang]).flatMap((v) => words(flat(v)).map((w) => w.toLowerCase())).concat(voc[lang]));
     const theirs = Object.values(D[other]).flatMap((v) => words(flat(v)).map((w) => w.toLowerCase())).concat(voc[other]);
     window.__only = new Set(theirs.filter((w) => !mine.has(w) && /[a-zà-ÿ]/.test(w)));
+    window.__mine = mine;
     window.__onlyLang = lang;
   }
   const hits = new Set();
   // terme de jeu en texte simple selon termsStyle (« Bludgeoning (Contondant) », « Darkvision (18 m) (Vision dans le
   // noir) ») : le mot anglais suivi, dans le même groupe, d'une parenthèse dans la langue du lecteur est voulu
-  const ownParen = (s) => /[éèêàùçôîœâû]/.test(s) || (s.match(/[A-Za-zÀ-ÿœŒ]{4,}/g) || []).some((x) => !window.__only.has(x.toLowerCase()) && !voc[other].includes(x.toLowerCase()));
-  const pairTerm = (i) => { const m2 = /^[^.()·|:;!?\n]*?(?:\([^()]*\d[^()]*\)\s*)?\(([^()]+)\)/.exec(txt.slice(i, i + 90)); return lang === 'fr' && !!m2 && ownParen(m2[1]); };
+  const ownParen = (s) => /[éèêàùçôîœâû]/.test(s) || (s.match(/[A-Za-zÀ-ÿœŒ]{3,}/g) || []).some((x) => window.__mine.has(x.toLowerCase()) && !window.__only.has(x.toLowerCase()));
+  const pairTerm = (i) => { const m2 = /^[^.()·|;!?\n]*?(?:\([^()]*\d[^()]*\)\s*)?\(([^()]+)\)/.exec(txt.slice(i, i + 90)); return lang === 'fr' && !!m2 && ownParen(m2[1]); };
   for (const m of txt.matchAll(/[A-Za-zÀ-ÿœŒ]{5,}/g)) {
     const w = m[0].toLowerCase();
     if (window.__only.has(w) && !user.has(w) && !pairTerm(m.index)) hits.add(txt.slice(Math.max(0, m.index - 30), m.index + m[0].length + 20).replace(/\s+/g, ' ').trim());
@@ -300,6 +305,13 @@ def creation(p, label, lang, ctxs, found):
         p.click(f'{S} label:has(input[name="cls"][value="{cl}"])'); settle(p, 300)
         open_details(p)
         check(p, f'{label} création classe {cl}', lang, ctxs, found)
+        # bottes d'arme du guerrier : leur nom dans la langue du joueur (« Slow » restait en anglais, mot trop court
+        # pour le détecteur)
+        if cl == 'fighter' and p.locator(f'{S} [data-key="cl-wm"]').count():
+            wm = p.inner_text(f'{S} [data-key="cl-wm"]')
+            want = 'Ralentissement' if lang == 'fr' else 'Slow'
+            if want not in wm:
+                found.append(f'{label} création classe fighter : botte « {want} » absente : {wm[:160]}')
     p.keyboard.press('Escape'); settle(p, 300)
     if p.locator(S).count():
         p.keyboard.press('Escape'); settle(p, 300)
@@ -382,3 +394,69 @@ def t_fr(b):
     found = []
     walk(b, 'remy', 'fr', found, [('demo', s['main']), ('joueurs', s['joueurs'])], s['chars'])
     report(found, 'remy fr')
+
+
+def rules_text(p, cid, kind, rid):
+    go(p, f'#/c/{cid}/regles/{kind}/{rid}')
+    p.wait_for_selector(f'[data-key="det-{kind}-{rid}"]', timeout=10000); settle(p, 500)
+    open_details(p)
+    return p.inner_text('#view')
+
+
+def terms_style(p, style):
+    go(p, '#/settings')
+    p.wait_for_selector('input[name="termsStyle"]', state='attached', timeout=10000)
+    p.click(f'label:has(input[name="termsStyle"][value="{style}"])'); settle(p, 500)
+
+
+@test('traductions : fiches de règles en français jusque dans les valeurs (épée longue, arc long, tieffelin, champion, moine, règle) ; rien de changé en anglais', real=True)
+def t_valeurs(b):
+    s = seed(b)
+    cid = s['main']
+    cr, pr = open_as(b, 'remy', 'fr')
+    cs, ps = open_as(b, 'sarah', 'en')
+    try:
+        # termes bilingues (réglage par défaut) : le terme anglais garde son français entre parenthèses
+        txt = rules_text(pr, cid, 'equipement', 'longsword')
+        for want in ('Arme de guerre de corps à corps', '1d8', 'Tranchant', 'Polyvalente', '(1d10)', 'Sape', '15 po'):
+            assert want in txt, f'{want} : {txt[:700]}'
+        assert '15 gp' not in txt and 'Martial Weapons' not in txt, txt[:700]
+        # termes en français seulement : plus un mot anglais dans les valeurs
+        terms_style(pr, 'french')
+        txt = rules_text(pr, cid, 'equipement', 'longsword')
+        for want in ('Arme de guerre de corps à corps', '1d8 Tranchant', 'Polyvalente (1d10)', 'Sape', '15 po', '3 lb'):
+            assert want in txt, f'{want} : {txt[:700]}'
+        assert not re.search(r'Martial|Slashing|Versatile|\bSap\b|\bgp\b', txt), txt[:700]
+        txt = rules_text(pr, cid, 'equipement', 'longbow')
+        assert re.search(r'Munitions \(portée 45/180\u00a0?m ; flèche\)', txt), txt[:900]
+        txt = rules_text(pr, cid, 'equipement', 'amulet')
+        assert 'Symbole sacré' in txt and 'Holy Symbol' not in txt, txt[:600]
+        # espèce : taille, table officielle des héritages fiélons, trait sans « (60 ft.) »
+        txt = rules_text(pr, cid, 'espece', 'tiefling')
+        assert 'Moyenne ou Petite' in txt and 'Medium' not in txt, txt[:600]
+        assert 'Héritages fiélons' in txt and 'Abyssal' in txt and 'Infernal' in txt, txt[:2500]
+        assert 'ft.' not in txt and 'Vision dans le noir (18\u00a0m)' in txt, txt[:1500]
+        # sous-classe : classe et devise officielle (une seule fois) ; aptitudes de sous-classe d'une classe : nom français
+        txt = rules_text(pr, cid, 'sousclasse', 'champion')
+        assert 'Guerrier' in txt and 'Visez l’excellence physique au combat' in txt and 'Pursue Physical Excellence' not in txt, txt[:600]
+        assert txt.count('Visez l’excellence physique au combat') == 1, 'devise une seule fois (plus dans la description)'
+        txt = rules_text(pr, cid, 'classe', 'monk')
+        assert 'Credo de la Paume' in txt and 'Warrior of the Open Hand' not in txt, txt[:3000]
+        # règle : chapitre du SRD français, une seule fois
+        txt = rules_text(pr, cid, 'outil', 't-travel-pace')
+        assert 'Boîte à outils ludique' in txt and 'Gameplay Toolbox' not in txt, txt[:600]
+        assert txt.count('Boîte à outils ludique') == 1, txt[:600]
+        no_overflow(pr, 'règles FR 1366')
+        terms_style(pr, 'bilingual')
+        # Sarah, en anglais : les valeurs d'origine
+        txt = rules_text(ps, cid, 'equipement', 'longsword')
+        for want in ('Martial Melee Weapons', '1d8 Slashing', 'Versatile (1d10)', 'Sap', '15 gp'):
+            assert want in txt, f'{want} : {txt[:700]}'
+        txt = rules_text(ps, cid, 'sousclasse', 'champion')
+        assert 'Pursue Physical Excellence in Combat' in txt and 'Visez' not in txt, txt[:600]
+        txt = rules_text(ps, cid, 'espece', 'tiefling')
+        assert 'Medium or Small' in txt and 'Darkvision (60\u00a0ft)' in txt, txt[:1500]
+        clean(pr); assert_clean(pr, 'remy')
+        clean(ps); assert_clean(ps, 'sarah')
+    finally:
+        cr.close(); cs.close()

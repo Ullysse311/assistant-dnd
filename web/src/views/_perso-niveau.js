@@ -22,6 +22,7 @@ import { act, charsKey, createEntry } from './_espace.js';
 import { homebrewSubclasses, sheetWithSubclass, advanceArgs, withSpellRecords, progressionMode, xpView, skillTerm, syncMissing, spellVm, fold, choicesErrors, pendingFeats, asiFromChoice, featureSpellPool, attackLabel, replaceKinds } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellLevelText } from './_perso-ui.js';
 import { texte, langue, sousListe } from '../core/srd-vf.js';
+import { knownText } from './_traductions-logic.js'; // 4.2 (traductions) : botte d'arme dans la langue du joueur
 import { isRefHidden } from '../core/ruleset.js';
 import { peekKnown } from './_peek.js';
 import { noterNiveau, levelSeen } from '../core/cinema.js';
@@ -213,7 +214,7 @@ export async function guidedLevelUp(ctx, c0) {
       } else if (ch.kind === 'tool') {
         out.push(`<fieldset class="field" data-key="ch-tool"><legend>${th('g2.lvl.tools', { n: ch.n })}</legend>${ch.multiclass ? `<p class="hint">${th('g2.lvl.mcChoice')}</p>` : ''}<div class="g2-picks">${(ch.options || []).map((x) => { const own = (c.sheet.tools || []).some((y) => y.id === x.id); const on = st.tools.includes(x.id); return pick('tools', x.id, esc(termText(x.en, x.fr)), on, { disabled: (!on && st.tools.length >= ch.n) || own, sc: 'tools', badge: own ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
       } else if (ch.kind === 'weapon-mastery') {
-        out.push(`<fieldset class="field" data-key="ch-wm"><legend>${th('g2.lvl.masteries', { n: ch.n })}</legend>${ch.missing ? `<p class="hint" data-key="wm-missing">${th('n5.lvl.masteriesMissing', { n: ch.missing, have: ch.total - ch.n, total: ch.total })}</p>` : ''}<p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks">${(ch.options || []).map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(cap(x.mastery))}</small>`, on, { disabled: (!on && st.masteries.length >= ch.n) || x.owned, sc: 'masteries', badge: x.owned ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
+        out.push(`<fieldset class="field" data-key="ch-wm"><legend>${th('g2.lvl.masteries', { n: ch.n })}</legend>${ch.missing ? `<p class="hint" data-key="wm-missing">${th('n5.lvl.masteriesMissing', { n: ch.missing, have: ch.total - ch.n, total: ch.total })}</p>` : ''}<p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks">${(ch.options || []).map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(knownText(x.mastery, termText) || cap(x.mastery))}</small>`, on, { disabled: (!on && st.masteries.length >= ch.n) || x.owned, sc: 'masteries', badge: x.owned ? ` <small class="muted">${th('g2.lvl.already')}</small>` : '' }); }).join('')}</div></fieldset>`);
       } else if (NOTE_KINDS.includes(ch.kind)) {
         out.push(`<fieldset class="field" data-key="ch-${ch.kind}"><legend>${th('g2.lvl.k.' + ch.kind, { n: ch.n || 1 })}</legend><p class="hint">${th('g2.lvl.noteHint')}</p></fieldset>`);
       }
