@@ -637,4 +637,25 @@ export const cas = [
       'e2e:test_table_joueurs.py',
     ],
   },
+  // 4.2 (bilan-fiche) : bottes d'arme modifiables, encart « À vérifier »
+  {
+    id: 'personnages.bottes-a-verifier',
+    titre: { fr: 'Choisir ou changer ses bottes d’arme ; corriger ce que l’encart « À vérifier » signale' },
+    acteur: 'joueur',
+    etapes: [
+      'Fiche → Attaques → « Changer » (ou « Choisir ») : cocher les armes permises par ses classes, au plus le nombre permis',
+      'Après un repos long, « Changer » depuis le message du repos',
+      'Fiche complète : l’encart « À vérifier » (vitesse de base, bottes, langues) → « Corriger » ouvre la bonne section',
+    ],
+    attendu: 'Une seule révision (« Annuler ») ; arme maison gardée et décochable ; nombre de changements indiqué, jamais imposé ; encart pour le seul propriétaire, sans faux positif, qui se met à jour dès la correction',
+    elements: [
+      'route:PUT /campaigns/:cid/characters/:id/sheet',
+      'ecran:fiche',
+    ],
+    verifie_par: [
+      'unit:test/shared/a-verifier.test.js',
+      'unit:test/web/bottes-logic.test.js',
+      'e2e:test_bilan_fiche.py',
+    ],
+  },
 ];
