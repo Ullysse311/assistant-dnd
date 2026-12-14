@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { BUDGETS, manifesteDe, poids, horsBudget, tousLesThemes, couche } from '../forge/couches/qa9-affichage.mjs';
@@ -137,4 +138,18 @@ test('manifeste des références dans le dépôt : lisible, vide tant que les r�
   for (const [k, h] of Object.entries(m.captures)) assert.match(h, /^[0-9a-f]{64}$/, k);
   const masques = JSON.parse(fs.readFileSync(path.join(ROOT, 'test/forge/donnees/qa9-masques.json'), 'utf8'));
   assert.ok(masques.tolerance > 0 && masques.seuil > 0 && masques.seuil < 0.05);
+});
+
+test('heure figée du navigateur : la date seulement, jamais l’horloge factice de Playwright (minuteries et images d’animation restent réelles)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'test/forge/lib/affichage.py'), 'utf8');
+  assert.ok(!/\.clock\.(set_fixed_time|install|set_system_time|pause_at)/.test(src.replace(/^\s*#.*$/gm, '')), 'pas de page.clock (elle prend toutes les minuteries de la page)');
+  const gabarit = src.match(/DATE_FIGEE = """([\s\S]*?)"""/)[1];
+  assert.equal(gabarit.split('%s').length, 2, 'un seul emplacement pour l’heure');
+  const ctx = vm.createContext({});
+  vm.runInContext(gabarit.replace('%s', JSON.stringify('2026-12-14T11:47:00.000Z')), ctx);
+  const r = vm.runInContext(`[Date.now(), new Date().toISOString(), typeof Date(), new Date(2020, 0, 1).getFullYear(), new Date() instanceof Date,
+    new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', hour: '2-digit', minute: '2-digit' }).format(),
+    new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', hour: '2-digit' }).formatToParts()[0].value,
+    new Intl.DateTimeFormat('fr-FR', { timeZone: 'UTC', year: 'numeric' }).format(new Date(0))]`, ctx);
+  assert.deepEqual(JSON.parse(JSON.stringify(r)), [Date.parse('2026-12-14T11:47:00.000Z'), '2026-12-14T11:47:00.000Z', 'string', 2020, true, '11:47', '11', '1970']);
 });

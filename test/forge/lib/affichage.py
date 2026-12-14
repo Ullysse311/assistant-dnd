@@ -119,6 +119,21 @@ def dossier_references():
 FIGER = """*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
 html { scroll-behavior: auto !important; }"""
 
+# 4.2 : heure figée du navigateur. Seule la date est figée (Date, Date.now, Intl.DateTimeFormat sans date) ; les
+# minuteries et les images d'animation restent celles du navigateur. L'horloge factice de Playwright
+# (page.clock.set_fixed_time) faisait passer toutes les minuteries et tous les requestAnimationFrame de la page par une
+# seule chaîne de promesses : le 14 décembre 2026, une prise de références s'est arrêtée net sur un écran (plus aucune
+# image d'animation, attente sans fin).
+DATE_FIGEE = """((iso) => {
+  const R = Date, T = R.parse(iso);
+  function D(...a) { if (!new.target) return new R(T).toString(); return a.length ? new R(...a) : new R(T); }
+  D.prototype = R.prototype; D.now = () => T; D.parse = R.parse; D.UTC = R.UTC;
+  globalThis.Date = D;
+  const P = Intl.DateTimeFormat.prototype, format = Object.getOwnPropertyDescriptor(P, 'format').get, parts = P.formatToParts;
+  Object.defineProperty(P, 'format', { configurable: true, get() { const f = format.call(this); return (d) => f(d === undefined ? T : d); } });
+  P.formatToParts = function (d) { return parts.call(this, d === undefined ? T : d); };
+})(%s);"""
+
 
 def masques_de(p, selecteurs):
     """Rectangles (dans la fenêtre) des zones vivantes visibles : [x, y, largeur, hauteur]."""
@@ -331,7 +346,7 @@ def ouvrir(b, visite, user, w, lang, theme):
     assert visite.api(p, 'PATCH', '/api/me', {'lang': lang})['status'] == 200
     p.evaluate(f"location.hash = '#/c/{cid}'")
     if FIGE.get('navigateur'):
-        p.clock.set_fixed_time(FIGE['navigateur'])  # dates relatives (« il y a 2 h ») identiques d'un passage à l'autre
+        ctx.add_init_script(DATE_FIGEE % json.dumps(FIGE['navigateur']))  # dates relatives (« il y a 2 h ») identiques d'un passage à l'autre
     p.reload()
     p.wait_for_selector('body.ready', timeout=20000)
     p.evaluate(f"window.__GDG.i18n.setLang('{lang}')")
