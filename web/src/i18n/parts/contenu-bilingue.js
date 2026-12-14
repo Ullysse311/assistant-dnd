@@ -51,7 +51,7 @@ const en = {
   'cb.seeTrad': 'Read the translation',
   'cb.stale': 'to review: the original changed since',
   'cb.edit': 'Translation',
-  'cb.title': 'Translation (English / français)',
+  'cb.title': 'Translation (English / French)',
   'cb.intro': 'The translation is added to the page: the original is never changed. Each reader reads the page in the language of their interface. Keep the [[…]] links and the formatting.',
   'cb.staleHint': 'The original changed since this translation: read it again, then save it to mark it up to date.',
   'cb.f.lang': 'Language of the translation',
