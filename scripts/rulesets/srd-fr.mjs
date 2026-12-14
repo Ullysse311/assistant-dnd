@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { lirePdf, paragraphes, titreEnLigne, mdOf, cle, frPdfPath, recoller } from './srd-fr-texte.mjs';
+import { lirePdf, lireTable, paragraphes, titreEnLigne, mdOf, cle, frPdfPath, recoller } from './srd-fr-texte.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(HERE, '../../web/data');
@@ -608,7 +608,10 @@ const scoreEquip = (e, f) => {
 /**
  * Sépare les lignes d'une entrée en texte courant (Cambria) et tables à titre (« Lignages elfiques » : titre GillSans-SemiBold
  * puis rangées GillSans) ; les lignes GillSans sans titre (suite d'une table de classe sur la colonne voisine) sont sautées,
- * comme les encadrés. Rend { ls, tables: [{ titre, md }] }.
+ * comme les encadrés. Rend { ls, tables: [{ titre, md }] }. 4.2 (chantier traductions) : la table est lue d'après la
+ * position des mots (lireTable : colonnes, rangées sur plusieurs lignes, tables larges sur les deux colonnes de la page) ;
+ * les tables de progression d'une classe (« Aptitudes du Barde ») ne sont jamais rattachées à une aptitude (le texte
+ * anglais ne les reprend pas, l'appli montre la progression ailleurs).
  */
 function separerTables(lignes) {
   const ls = [], tables = [];
@@ -618,16 +621,21 @@ function separerTables(lignes) {
     if (estBoite(l)) { boite = true; t = null; continue; }
     if (estCambria(l)) { boite = false; t = null; ls.push(l); continue; }
     if (boite) continue;
-    if (/GillSans-SemiBold/.test(l.fam) && l.size >= 16) { t = { titre: l.text.trim(), lignes: [] }; tables.push(t); continue; }
+    if (/GillSans-SemiBold/.test(l.fam) && l.size >= 16) { t = { titre: l.text.trim(), ligne: l, lignes: [] }; tables.push(t); continue; }
     if (t) t.lignes.push(l);
   }
-  return { ls, tables: tables.map((x) => ({ titre: x.titre, md: [`**${x.titre}**`, ...x.lignes.map((l) => mdOf(l.html))].join('\n') })) };
+  return {
+    ls,
+    tables: tables.filter((x) => !/^Aptitudes d/.test(x.titre)).map((x) => ({ titre: x.titre, md: lireTable(x.ligne)?.md || [`**${x.titre}**`, ...x.lignes.map((l) => mdOf(l.html))].join('\n') })),
+  };
 }
+/** La table est-elle citée par le texte (« la table « Formes sauvages » », « la table Héritages fiélons ») ? */
+const citeTable = (d, titre) => d.includes(`« ${titre} »`) || d.includes(`table ${titre}`);
 /** Texte d'une aptitude : paragraphes, puis les tables qu'elle cite (« la table « Formes sauvages » »). */
 function texteAptitude(lignes) {
   const { ls, tables } = separerTables(lignes);
   const d = texte(paragraphes(ls));
-  return [d, ...tables.filter((t) => d.includes(`« ${t.titre} »`)).map((t) => t.md)].join('\n').trim();
+  return [d, ...tables.filter((t) => citeTable(d, t.titre)).map((t) => t.md)].join('\n').trim();
 }
 /**
  * Classes du PDF français : [{ n, f: [{ lv, n, d }], subs: [{ n, d, f: [{ lv, n, d }] }] }] (aptitudes « Niveau N : Nom »
@@ -664,6 +672,17 @@ export function parseClassesFr(lignes) {
   for (const c of out) for (const s of c.subs) { s.d = texte(paragraphes(s.lignes.filter((l) => l.st === 'txt' && estCambria(l)))); delete s.lignes; }
   return out;
 }
+/** Texte d'un historique : une ligne par rubrique (« **Don :** … »), la suite d'une rubrique coupée en fin de ligne
+ *  recollée (césures comprises : « calli- » + « graphe ») (4.2, chantier traductions). */
+function texteHistorique(ls) {
+  const out = [];
+  for (const l of ls) {
+    const md = mdOf(l.html);
+    if (!out.length || /^\*\*/.test(md)) out.push(md);
+    else out[out.length - 1] = recoller(out[out.length - 1], md);
+  }
+  return out.filter(Boolean).join('\n');
+}
 /** Espèces du PDF français : [{ n, tr: [{ n, d }] }] (traits = paragraphes à titre en gras en retrait ; options en
  *  dessous et tables rattachées au trait). Historiques : [{ n, d }]. */
 export function parseOrigines(lignes) {
@@ -677,11 +696,11 @@ export function parseOrigines(lignes) {
       if (t && p.lignes[0].ind >= 7) tr.push({ n: t[0], d: t[1] });
       else if (tr.length) tr[tr.length - 1].d = `${tr[tr.length - 1].d}\n${p.md}`;
     }
-    for (const t of tables) { const x = tr.find((y) => y.d.includes(`« ${t.titre} »`)); if (x) x.d = `${x.d}\n${t.md}`; }
+    for (const t of tables) { const x = tr.find((y) => citeTable(y.d, t.titre)); if (x) x.d = `${x.d}\n${t.md}`; }
     species.push({ n: e.titre, tr, page: e.ligne.page });
   }
   const hist = titre(lignes, 'h3', /^Description des historiques$/), especes = titre(lignes, 'h2', /^Espèces des personnages$/, hist);
-  const backgrounds = entrees(entre(lignes, hist, especes), 'h4').map((e) => ({ n: e.titre, d: texteMixte(e.lignes.filter((l) => l.st === 'txt')) }));
+  const backgrounds = entrees(entre(lignes, hist, especes), 'h4').map((e) => ({ n: e.titre, d: texteHistorique(e.lignes.filter((l) => l.st === 'txt')) }));
   return { species, backgrounds };
 }
 /** Aptitudes françaises appariées aux anglaises (même niveau ; nom le plus proche de l'ancien nom français). */
@@ -781,7 +800,10 @@ export function extraire(pdf = frPdfPath()) {
         const ms = apparierAptitudes(c.f.filter((x) => x.sub === sc.n), fs.f);
         for (const [id, x] of ms) { out.aptitudes[id] = { n: x.n, d: x.d }; m.set(`aptitudes:${id}`, x); }
         const mf = apparierAptitudes(sc.f.map((x, i) => ({ ...x, id: String(i) })), fs.f);
-        out.subclasses[sc.id] = { n: fs.n, d: fs.d, f: sc.f.map((_, i) => { const x = mf.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
+        // 4.2 (traductions) : la devise de la sous-classe (première ligne, sans point final) à part, comme `sum` en anglais
+        const [tete, ...suite] = String(fs.d || '').split('\n');
+        const sum = sc.sum && suite.length && tete && !/[.!?:]$/.test(tete) && tete.split(/\s+/).length <= 14 ? tete : '';
+        out.subclasses[sc.id] = { n: fs.n, ...(sum ? { sum } : {}), d: sum ? suite.join('\n') : fs.d, f: sc.f.map((_, i) => { const x = mf.get(String(i)); return x ? { n: x.n, d: x.d } : null; }) };
         en.push(sc); fr.push(fs); m.set(`subclasses:${sc.id}`, fs);
       }
     }

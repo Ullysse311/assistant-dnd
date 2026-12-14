@@ -25,6 +25,7 @@ import {
 } from './_perso-logic.js';
 import { flowSheet, seg, pick, stepsHtml, srdData, spellTags } from './_perso-ui.js';
 import { texte, langue, sousListe } from '../core/srd-vf.js';
+import { knownText } from './_traductions-logic.js'; // 4.2 (traductions) : botte d'arme dans la langue du joueur
 import { peekKnown } from './_peek.js';
 import { PARTS, MAX_EVENTS, MAX_LINE, MAX_EXTRA, rollPart, rollStory, emptyStory, hasStory, storyMarkdown } from './_passe-logic.js';
 import { isRefHidden } from '../core/ruleset.js';
@@ -223,7 +224,7 @@ export async function guidedCreation(ctx, o = {}) {
         parts.push(`<fieldset class="field" data-key="cl-exp"><legend>${th('g2.cr.expertise', { n: l1.expertise.n })}</legend><p class="hint">${th('g2.cr.expertiseHint')}</p>${profs.length ? `<div class="g2-picks" role="group">${profs.map((k) => { const sk = skillTerm(k); const on = st.expertise.includes(k); return pick('expertise', k, esc(termText(sk.en, sk.fr)), on, { disabled: !on && st.expertise.length >= l1.expertise.n, sc: 'expertise', badge: rec.has(k) ? ` <span class="pill brand">${th('g2.recommendedSrd')}</span>` : '' }); }).join('')}</div>` : `<p class="muted small">${th('g2.cr.expertiseFirst')}</p>`}</fieldset>`);
       }
       if (l1.weaponMastery) {
-        parts.push(`<fieldset class="field" data-key="cl-wm"><legend>${th('g2.lvl.masteries', { n: l1.weaponMastery.n })}</legend><p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks" role="group">${l1.weaponMastery.options.map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(cap(x.mastery))}</small>`, on, { disabled: !on && st.masteries.length >= l1.weaponMastery.n, sc: 'masteries' }); }).join('')}</div></fieldset>`);
+        parts.push(`<fieldset class="field" data-key="cl-wm"><legend>${th('g2.lvl.masteries', { n: l1.weaponMastery.n })}</legend><p class="hint">${th('g2.lvl.masteriesHint')}</p><div class="g2-picks" role="group">${l1.weaponMastery.options.map((x) => { const on = st.masteries.includes(x.id); return pick('masteries', x.id, `${esc(termText(x.en, x.fr))} <small class="muted">${esc(knownText(x.mastery, termText) || cap(x.mastery))}</small>`, on, { disabled: !on && st.masteries.length >= l1.weaponMastery.n, sc: 'masteries' }); }).join('')}</div></fieldset>`);
       }
       if (l1.invocations) parts.push(`<div class="field" data-key="cl-inv"><label for="g2-inv">${th('g2.cr.invocation')}</label><input id="g2-inv" maxlength="120" autocomplete="off" value="${esc(st.invocation)}" data-si="invocation" data-keep="1" placeholder="${th('g2.cr.invocationPh')}"><p class="hint">${th('g2.cr.invocationHint')}</p></div>`);
       const srdC = (srdClasses?.classes || []).find((x) => x.id === c.id);

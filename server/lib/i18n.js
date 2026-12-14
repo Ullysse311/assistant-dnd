@@ -724,6 +724,11 @@ const PATTERNS = [
   // 4.0 (table-joueurs-2) : après la session
   [/^Type inconnu : (.{1,20})\.$/s, (m) => `Unknown kind: ${m[1]}.`],
   [/^Au plus (\d+) pages à la fois\.$/, (m) => `At most ${m[1]} pages at a time.`],
+  // 4.2 (traductions) : messages en gabarit encore rendus en français à un compte anglais (régie, ambiance)
+  [/^Action : ([a-z, ]+)\.$/, (m) => `Action: ${m[1]}.`],
+  [/^Minuteur : de 0 à (\d+) minutes\.$/, (m) => `Timer: from 0 to ${m[1]} minutes.`],
+  [/^Déclencheur : ([a-z, ]+) ou rien\.$/, (m) => `Trigger: ${m[1]} or none.`],
+  [/^Ta bibliothèque garde (\d+) éléments au plus : retires-en d'abord\.$/, (m) => `Your library keeps at most ${m[1]} items: remove some first.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

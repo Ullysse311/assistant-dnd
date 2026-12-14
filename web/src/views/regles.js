@@ -20,6 +20,9 @@ import { crText } from './_mj-scale.js';
 import { listsPanel, addToListBtn, listActions, useLists } from './_listes.js';
 import { toggleHidden } from './_masquer.js';
 import { printBtn } from './_imprimer-logic.js';
+import { equipType, damageText, propsText, knownText, costText, weightText, sizeText, ruleTags } from './_traductions-logic.js';
+import { getClass } from '../../../shared/rules/classes.js';
+import { splitDistName } from '../core/units.js';
 import { figureVisuel, vignette, useIcones, useVisuels, visuelsActions, visuelsBouton, creditsPage } from './_visuels.js';
 
 const normKey = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -78,11 +81,18 @@ function itemBody(ctx, x) {
   const sub = vf?.ty ? `<p class="ou-sub" lang="fr">${esc(vf.ty)}</p>` : `<p class="ou-sub">${esc(x.cat || '')} · ${ctx.term(x.rar, x.rarfr)}${x.att ? ` · ${L(ctx, 'Requires Attunement', 'Harmonisation requise')}` : ''}</p>`;
   return `${sub}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>`;
 }
+// 4.2 (traductions) : catégorie, dégâts, propriétés, botte, prix, poids et portée d'un équipement dans la langue du
+// lecteur (termes de jeu selon son style, distances selon ses unités) ; une valeur inconnue reste en anglais, marquée
 function equipBody(ctx, x) {
   const { esc } = ctx;
-  return `<p class="ou-sub" lang="en">${esc((x.cat || []).slice(0, 2).join(' · '))}</p>
-    ${kv(ctx, [[L(ctx, 'Cost', 'Prix'), x.q != null ? `${esc(x.q)} ${esc(x.u || '')}` : ''], [L(ctx, 'Weight', 'Poids'), x.w != null ? `${esc(x.w)} lb` : ''], [L(ctx, 'Damage', 'Dégâts'), esc(x.dmg || '')],
-      [L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ca || '')], [L(ctx, 'Properties', 'Propriétés'), esc((x.pr || []).join(', '))], [L(ctx, 'Mastery', 'Botte'), esc(x.ma || '')], [L(ctx, 'Range', 'Portée'), esc(x.rg || '')]])}
+  const tm = (en, fr) => ctx.term(en, fr, { bold: false });
+  const en = (v) => (v ? `<span lang="en">${esc(v)}</span>` : '');
+  const cat = equipType(x.cat, tm) || en((x.cat || []).slice(0, 2).join(' · '));
+  const rg = x.rg ? (x.pr || []).some((p) => /^(Ammunition|Thrown)\b/.test(p)) || !/^\d+$/.test(String(x.rg)) ? esc(ctx.distText(x.rg)) : esc(ctx.dist(Number(x.rg))) : '';
+  return `<p class="ou-sub">${cat}</p>
+    ${kv(ctx, [[L(ctx, 'Cost', 'Prix'), esc(costText(x.q, x.u, ctx.lang))], [L(ctx, 'Weight', 'Poids'), esc(weightText(x.w, ctx.lang))], [L(ctx, 'Damage', 'Dégâts'), x.dmg ? damageText(x.dmg, tm, esc) || en(x.dmg) : ''],
+      [L(ctx, 'Armor Class', 'Classe d’armure'), esc(x.ca || '')], [L(ctx, 'Properties', 'Propriétés'), x.pr?.length ? propsText(x.pr, { lang: ctx.lang, termText: tm, dist: ctx.distText, esc }) || en(x.pr.join(', ')) : ''],
+      [L(ctx, 'Mastery', 'Botte'), x.ma ? knownText(x.ma, tm) || en(x.ma) : ''], [L(ctx, 'Range', 'Portée'), rg]])}
     ${T(ctx, x, 'd') ? `<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd'))}</div>` : ''}`;
 }
 /** « Ajouter au sac » : un objet ou un équipement du SRD va dans le sac d'un de mes personnages (moteur : itemAdd, annulable). */
@@ -93,29 +103,39 @@ function toBagHtml(ctx, kind, id, x) {
   const btn = (c) => `<button type="button" class="btn sm" data-a="reg-tobag" data-kind="${esc(kind)}" data-id="${esc(id)}" data-char="${esc(c.id)}">${icon('plus')}<span>${th('reg.srd.toBag', { name: c.name })}</span></button>`;
   return `<div class="row wrap reg-tobag" data-key="tobag" role="group" aria-label="${th('reg.srd.toBagShort')}">${mine.slice(0, 4).map(btn).join('')}</div>`;
 }
+/** Nom français d'une sous-classe du SRD d'après sa classe et son nom anglais (shared/rules/classes.js), ou ''. */
+const subFr = (cls, sub) => Object.values(getClass(cls)?.subclasses || {}).find((v) => v.en === sub)?.fr || '';
 function classBody(ctx, x) {
-  const { esc, th } = ctx;
+  const { th } = ctx;
   // finitions-b : texte officiel français de chaque aptitude (vf, d'après sa place dans la classe)
   const feats = sousListe(ctx.lang, x, 'f').slice().sort((a, b) => (a.lv || 0) - (b.lv || 0));
   return `<p class="ou-sub">${th('outils.srd.hitDie', { d: x.hd })}</p>
-    <div class="stack tight">${feats.map((f, i) => `<details class="ou-details" data-key="cf-${i}"><summary><span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ${ctx.term(f.n, f.fr)}${f.sub ? ` <span class="small muted" lang="en">(${esc(f.sub)})</span>` : ''}</summary><div class="prose" lang="${LG(ctx, f, 'd')}">${ctx.md(T(ctx, f, 'd') || '')}</div></details>`).join('')}</div>`;
+    <div class="stack tight">${feats.map((f, i) => `<details class="ou-details" data-key="cf-${i}"><summary><span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ${ctx.term(f.n, f.fr)}${f.sub ? ` <span class="small muted">(${ctx.term(f.sub, subFr(x.n, f.sub), { bold: false })})</span>` : ''}</summary><div class="prose" lang="${LG(ctx, f, 'd')}">${ctx.md(T(ctx, f, 'd') || '')}</div></details>`).join('')}</div>`;
+}
+/** Nom d'un trait d'espèce : « Darkvision (60 ft.) » → terme sans la distance, puis la distance selon les unités du compte
+ *  (4.2, traductions : plus de « Darkvision (60 ft.) (Vision dans le noir) » pour un joueur en français). */
+function traitName(ctx, t) {
+  const s = splitDistName(t.n, t.fr);
+  return `${ctx.termText(s.en, s.fr)}${s.ft ? ` (${ctx.dist(s.ft)})` : ''}`;
 }
 function genericBody(ctx, kind, x) {
   const { esc, th } = ctx;
   const meta = [];
-  if (kind === 'aptitude') { const fr = Object.keys(CLASS_FR_EN).find((k) => CLASS_FR_EN[k] === x.cls) || ''; meta.push(`${ctx.term(x.cls, fr)} · ${th('outils.srd.level', { n: x.lv })}${x.sub ? ` · <span lang="en">${esc(x.sub)}</span>` : ''}`); }
-  if (kind === 'sousclasse') meta.push(`<span lang="en">${esc(x.cls)}${x.sum ? ` · ${esc(x.sum)}` : ''}</span>`);
+  // 4.2 (traductions) : classe, sous-classe et devise d'une sous-classe en français (nom officiel, devise du SRD français)
+  const clsFr = (c) => Object.keys(CLASS_FR_EN).find((k) => CLASS_FR_EN[k] === c) || '';
+  if (kind === 'aptitude') meta.push(`${ctx.term(x.cls, clsFr(x.cls))} · ${th('outils.srd.level', { n: x.lv })}${x.sub ? ` · ${ctx.term(x.sub, subFr(x.cls, x.sub))}` : ''}`);
+  if (kind === 'sousclasse') meta.push(`${ctx.term(x.cls, clsFr(x.cls))}${T(ctx, x, 'sum') ? ` · <span lang="${LG(ctx, x, 'sum')}">${esc(T(ctx, x, 'sum'))}</span>` : ''}`);
   // 4.0 : catégorie et prérequis d'un don, type d'un poison, tels que le SRD français les écrit (vf.ty)
   const vty = vfOf(ctx.lang, x)?.ty;
   if (kind === 'don' && vty) meta.push(`<span lang="fr">${esc(vty)}</span>`);
   else if (kind === 'don' && x.ty) meta.push(`${L(ctx, 'Feat', 'Don')} · <span lang="en">${esc(x.ty)}</span>`);
-  if (kind === 'espece') meta.push(`<span lang="en">${esc(x.sz || '')}${x.spd ? ` · ${L(ctx, 'Speed', 'Vitesse')} ${esc(ctx.dist(Number(x.spd) || 0))}` : ''}</span>`);
+  if (kind === 'espece') meta.push(`${sizeText(x.sz, { lang: ctx.lang, termText: (en, fr) => ctx.term(en, fr, { bold: false }) }) || `<span lang="en">${esc(x.sz || '')}</span>`}${x.spd ? ` · ${L(ctx, 'Speed', 'Vitesse')} ${esc(ctx.dist(Number(x.spd) || 0))}` : ''}`);
   if (kind === 'poison' && vty) meta.push(`<span lang="fr">${esc(vty)}</span>${x.cost ? ` · ${esc(x.cost)} po` : ''}`);
   else if (kind === 'poison') meta.push(`<span lang="en">${esc(x.ty || '')}${x.cost ? ` · ${esc(x.cost)} gp` : ''}</span>`);
-  if (x.tag || x.src) meta.push(`<span lang="en">${esc([x.tag, x.src].filter(Boolean).join(' · '))}</span>`);
+  if (x.tag || x.src) meta.push(ruleTags(x, ctx.lang).map((v) => `<span lang="${v.lang}">${esc(v.text)}</span>`).join(' · '));
   // traits d'espèce et aptitudes de sous-classe : texte officiel français d'après leur place (finitions-b) ; les traits
   // d'un monstre (vf.tr déjà rangée) restent lus par T()
-  const tr = kind === 'espece' ? sousListe(ctx.lang, x, 'tr').map((t) => (Array.isArray(t) ? { n: t[0], d: t[1] } : t)).map((t) => (t && typeof t === 'object' && (t.n || t.d) ? `<div class="ou-trait"><div class="prose" lang="${LG(ctx, t, 'd')}">${ctx.md(`**${String(ctx.termText(t.n, t.fr)).replace(/\*/g, '')}.** ${T(ctx, t, 'd') || ''}`)}</div></div>` : '')).join('') : blocks(ctx, T(ctx, x, 'tr'));
+  const tr = kind === 'espece' ? sousListe(ctx.lang, x, 'tr').map((t) => (Array.isArray(t) ? { n: t[0], d: t[1] } : t)).map((t) => (t && typeof t === 'object' && (t.n || t.d) ? `<div class="ou-trait"><div class="prose" lang="${LG(ctx, t, 'd')}">${ctx.md(`**${traitName(ctx, t).replace(/\*/g, '')}.** ${T(ctx, t, 'd') || ''}`)}</div></div>` : '')).join('') : blocks(ctx, T(ctx, x, 'tr'));
   return `${meta.length ? `<p class="ou-sub">${meta.join(' · ')}</p>` : ''}<div class="prose" lang="${LG(ctx, x, 'd')}">${ctx.md(T(ctx, x, 'd') || '')}</div>${tr}
     ${Array.isArray(x.f) && x.f.length ? `<div class="stack tight">${sousListe(ctx.lang, x, 'f').map((f, i) => `<details class="ou-details" data-key="sf-${i}"><summary>${f.lv ? `<span class="pill line">${th('outils.srd.level', { n: f.lv })}</span> ` : ''}${ctx.term(f.n, f.fr)}</summary><div class="prose" lang="${LG(ctx, f, 'd')}">${ctx.md(T(ctx, f, 'd') || '')}</div></details>`).join('')}</div>` : ''}`;
 }
