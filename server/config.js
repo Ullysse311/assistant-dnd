@@ -63,6 +63,9 @@ export function loadConfig(env = process.env) {
     // doublure locale de Spotify pour les tests de bout en bout (server/lib/spotify-doublure.js) ; ignorée en production
     testSpotify: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_SPOTIFY === '1',
     testClock: env.NODE_ENV !== 'production' && env.GRIMOIRE_TEST_HORLOGE && !Number.isNaN(Date.parse(env.GRIMOIRE_TEST_HORLOGE)) ? new Date(Date.parse(env.GRIMOIRE_TEST_HORLOGE)).toISOString() : null,
+    // 4.3 (Forge express) : version annoncée par le serveur (journal des versions, nouveautés, « En service ») figée
+    // pendant la visite de QA9 sur celle des captures de référence ; ignorée en production
+    testVersion: env.NODE_ENV !== 'production' && /^\d+\.\d+\.\d+$/.test(String(env.GRIMOIRE_TEST_VERSION || '').trim()) ? String(env.GRIMOIRE_TEST_VERSION).trim() : null,
     secret,
     // 2.7 (A5) : pas de clé du serveur dans un environnement d'essai (ses requêtes seraient payées pour une copie de test)
     anthropicKey: essai ? '' : env.ANTHROPIC_API_KEY || '',

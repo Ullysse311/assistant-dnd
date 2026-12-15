@@ -2,6 +2,7 @@
  "v": 1,
  "_": "Empreintes (SHA-256) des captures de référence de QA9, gardées hors du dépôt (GRIMOIRE_CAPTURES, par défaut ../captures-reference). Réécrit par « python3 test/forge/lib/affichage.py --references », seulement sur accord du propriétaire du dépôt ; vide tant que les références n'ont pas été prises (après la fusion du lot 2).",
  "pris": "2026-12-14",
+ "version": "4.2.0",
  "captures": {
   "noah-en-1366-aldwyn/accueil": "5f20d36cbf7a5640884a47bf8a077ce2cdb818c531ff680bd2aad841bd092d6a",
   "noah-en-1366-aldwyn/activite": "65534b55d627d1d0fe62f25ef44c78d167b1812ad3656a11acd9fdde002a0028",
