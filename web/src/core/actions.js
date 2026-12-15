@@ -159,7 +159,7 @@ const GLOBAL = {
   },
   'menu-open': (el, ctx) => menuSheet(ctx),
   // 4.3 (rail) : « Signaler un souci », chargé au geste (views/_retours.js : rien dans le socle que l'entrée du menu)
-  'souci-open': (el, ctx) => chargerAuGeste('views/_retours.js', () => import('../views/_retours.js')).then((m) => m.ouvrirSignalement(ctx || app.ctx())).catch(report),
+  'souci-open': (el, ctx) => chargerRetours().then((m) => m.ouvrirSignalement(ctx || app.ctx())).catch(report),
   ...noticeActions, // message à tous : fermer chez soi (2.7, A7)
   /** 1.x : « Plus » ouvrait la liste des écrans ; c'est maintenant le menu de l'en-tête. */
   'nav-more': (el, ctx) => menuSheet(ctx),
@@ -195,6 +195,10 @@ const GLOBAL = {
   },
   ...hudActions,
 };
+/** 4.3 (rail) : module des retours de la table (feuille « Signaler un souci », panneau des Réglages), chargé au geste
+ *  depuis le socle seulement : ses textes arrivent avec lui (zone au geste) au lieu de peser sur l'écran des Réglages. */
+export const chargerRetours = () => chargerAuGeste('views/_retours.js', () => import('../views/_retours.js'));
+
 export function registerGlobalActions(obj) { Object.assign(GLOBAL, obj); }
 
 

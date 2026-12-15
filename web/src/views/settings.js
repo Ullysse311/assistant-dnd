@@ -11,7 +11,7 @@ import { ambient } from '../core/theme.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
 import { etatVoix, iconeEtatVoix, installerVoix, surEtatVoix } from '../core/voix.js'; // 3.2 (lot 10, UX14)
 import { signOut, views, app } from '../core/app.js';
-import { chargerAuGeste } from '../core/i18n.js';
+import { chargerRetours } from '../core/actions.js'; // 4.3 (rail) : retours de la table, chargés au geste depuis le socle
 import { play } from '../core/sound.js';
 import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
 import { enableTilt } from '../core/motion-lumiere.js'; // 3.0 (VP17) : lumière qui suit l'inclinaison
@@ -723,7 +723,7 @@ let retoursMod = null;
 let retoursAttente = null;
 function retoursAdmin(ctx) {
   if (retoursMod) return retoursMod.retoursPanel(ctx);
-  retoursAttente ||= chargerAuGeste('views/_retours.js', () => import('./_retours.js')).then((m) => { retoursMod = m; app.render(); }).catch(() => { retoursAttente = null; });
+  retoursAttente ||= chargerRetours().then((m) => { retoursMod = m; app.render(); }).catch(() => { retoursAttente = null; });
   return skel(2);
 }
 
