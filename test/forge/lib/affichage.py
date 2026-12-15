@@ -75,6 +75,12 @@ AP.add_argument('--dist', default='')
 AP.add_argument('--references', action='store_true')
 AP.add_argument('--navigations', type=int, default=200)
 AP.add_argument('--plan', action='store_true', help='montre les combinaisons, rôles et moteur sans rien lancer')
+# 4.3 (Forge express) : captures réparties sur plusieurs processus ouvriers (un navigateur et un serveur chacun)
+AP.add_argument('--ouvriers', type=int, default=int(os.environ.get('QA9_OUVRIERS') or 1), help='processus de captures en parallèle (QA9_OUVRIERS)')
+AP.add_argument('--resultat', default='', help='nom du fichier de résultat dans --sortie (qa9.json par défaut)')
+AP.add_argument('--ouvrier', type=int, default=0, help=argparse.SUPPRESS)
+AP.add_argument('--modele', default='', help=argparse.SUPPRESS)
+AP.add_argument('--reservations', default='', help=argparse.SUPPRESS)
 # 4.0 (banc visuel) : matrice d'apparences (chaque thème × chaque largeur × chaque langue), galerie des cartes
 AP.add_argument('--themes', default='', help='thèmes à capturer (matrice complète thèmes × largeurs × langues)')
 AP.add_argument('--largeurs', default='', help='largeurs de la matrice (défaut 390,1366,1920)')
@@ -395,123 +401,310 @@ def au_repos(p):
     p.evaluate(AU_REPOS)
 
 
-def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, faire_style=False, faire_axe=False):
+# 4.3 (Forge express) : les captures se font par UNITÉ (un rôle et une combinaison langue × largeur × thème), dans
+# l'ordre du plan (pour chaque rôle, chaque combinaison), sur un serveur parti des données figées de la visite. En
+# série, chaque unité hérite de ce que les précédentes ont laissé au serveur, et les références ont été prises ainsi :
+# une session de plus par connexion (liste des appareils, visible dans les réglages en 1920 px), la date de la
+# dernière visite de l'activité (« rien de nouveau depuis ta dernière visite » au lieu de « première visite »). Avec
+# plusieurs ouvriers (--ouvriers=N : un navigateur et un serveur chacun, gardés d'une unité à l'autre), chacun prend la
+# suivante libre dans l'ordre du plan et, avant elle, REJOUE sur son serveur, par l'API, ce que les unités faites par
+# les autres y auraient laissé (rejouer_unite) : chaque unité voit le même état que dans la visite en série. Les autres
+# écritures d'une visite (présence, statistiques d'usage, écrans récents) ne se voient sur aucune capture ; une écriture
+# d'un genre inconnu pendant une unité est signalée (avertissement), car elle pourrait manquer aux unités suivantes.
+# Le processus principal réunit les résultats (chiffres, captures changées, planche, constats d'accessibilité,
+# empreintes des références).
+def rester_en_haut(p, delai=5.0):
+    """4.3 : la page reste en haut. Sous forte charge, la fenêtre pendant laquelle un lien vers une section des réglages
+    y ramène (1,5 s après le rendu de l'écran, views/settings.js) peut finir après la nôtre (FENETRE_REGLAGES, comptée
+    depuis le changement d'adresse) : un rendu tardif redescendait vers la section (vu le 15 décembre 2026, machine
+    chargée à 16)."""
+    fin = time.monotonic() + delai
+    while True:
+        p.wait_for_timeout(200)
+        if p.evaluate('window.scrollY') == 0 or time.monotonic() > fin:
+            return
+        p.evaluate('window.scrollTo(0, 0)')
+        au_repos(p)
+
+
+def polices_chargees(p):
+    """4.3 : polices demandées par l'écran arrivées (une graisse chargée à la demande, en retard sous forte charge,
+    changeait le rendu des mots qui l'attendaient)."""
+    try:
+        p.wait_for_function("() => document.fonts.status === 'loaded'", timeout=10000)
+    except Exception:  # noqa: BLE001  (la capture se prend quand même ; une police manquante se verra à la comparaison)
+        pass
+
+
+def unites_du_plan(combos, roles):
+    """Unités (rôle, combinaison) dans l'ordre du plan : celui de la visite en série et de la prise des références."""
+    return [(role, c) for role in roles for c in combos]
+
+
+# écritures connues d'une visite (méthode, chemin de l'API sans identifiants) : rejouées (connexion, langue, thème,
+# dernière visite de l'activité) ou sans effet sur les captures (présence éphémère, statistiques d'usage, écrans récents
+# et état de navigation des préférences de campagne)
+ECRITURES_CONNUES = {('POST', 'auth/login'), ('PATCH', 'me'), ('PATCH', 'campaigns/:id/prefs'), ('POST', 'campaigns/:id/presence'),
+                     ('POST', 'usage')}
+
+
+def genre_ecriture(methode, url):
+    """(méthode, chemin de l'API sans identifiants de 12 caractères ni paramètres), ou None hors de l'API."""
+    if methode in ('GET', 'HEAD', 'OPTIONS') or '/api/' not in url:
+        return None
+    chemin = url.split('/api/', 1)[1].split('?', 1)[0]
+    return (methode, '/'.join(':id' if re.fullmatch(r'[A-Za-z0-9_-]{12}', x) else x for x in chemin.split('/')))
+
+
+def visite_activite(filtre):
+    """L'unité passe-t-elle par l'écran d'activité (qui note la date de la visite dans les préférences de campagne) ?"""
+    return all(not f or re.search(f, 'activite') for f in (filtre, filtre_ecrans()))
+
+
+def iso_navigateur():
+    """L'instant du navigateur pendant les captures (horloge figée du modèle, sinon l'heure réelle), comme
+    `new Date().toISOString()` dans la page."""
+    import datetime
+    t = datetime.datetime.fromisoformat(FIGE['navigateur'].replace('Z', '+00:00')) if FIGE.get('navigateur') else datetime.datetime.now(datetime.timezone.utc)
+    return t.astimezone(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.') + f'{t.microsecond // 1000:03d}Z', int(t.timestamp() * 1000)
+
+
+def appel_api(base, methode, chemin, corps=None, cookie='', ua=''):
+    """Requête à l'API du serveur des captures (en-tête anti-CSRF, appareil du navigateur) : (cookies posés, réponse)."""
+    import urllib.request
+    entetes = {'content-type': 'application/json', 'x-grimoire': '1', 'user-agent': ua}
+    if cookie:
+        entetes['cookie'] = cookie
+    req = urllib.request.Request(base + chemin, method=methode, headers=entetes, data=None if corps is None else json.dumps(corps).encode())
+    with urllib.request.urlopen(req, timeout=30) as r:
+        poses = [c.split(';', 1)[0] for c in (r.headers.get_all('set-cookie') or [])]
+        brut = r.read()
+        return poses, (json.loads(brut) if brut else None)
+
+
+def rejouer_unite(base, ua, unite, cid):
+    """Ce qu'une unité de captures laisse au serveur et que voient les suivantes, rejoué par l'API (sans navigateur) :
+    sa connexion (une session de plus, au nom du même appareil), sa langue, son thème ou son apparence (préférences du
+    compte, fusionnées comme le fait l'appli), et, si elle passe par l'activité, la date de cette visite (préférences de
+    la campagne)."""
+    role, (lang, _w, theme, filtre) = unite
+    poses, _ = appel_api(base, 'POST', '/api/auth/login', {'username': role, 'password': lib.PASSWORD}, ua=ua)
+    cookie = '; '.join(poses)
+    appel_api(base, 'PATCH', '/api/me', {'lang': lang}, cookie, ua)
+    iso, ms = iso_navigateur()
+    if '@' in theme:
+        app, mode = theme.split('@', 1)
+        prefs = {'look': {'jour': app, 'nuit': app, 'mode': mode}}
+    else:
+        prefs = {'theme': theme}
+    appel_api(base, 'PATCH', '/api/me', {'prefs': {**prefs, '_at': ms}}, cookie, ua)
+    if visite_activite(filtre):
+        appel_api(base, 'PATCH', f'/api/campaigns/{cid}/prefs', {'lastActivityVisit': iso, '_at': ms}, cookie, ua)
+
+
+def nom_unite(unite):
+    role, (lang, w, theme, _f) = unite
+    return f'{role}-{lang}-{w}-{theme}'
+
+
+def prendre_unite(dossier, i):
+    """Réserve l'unité i pour ce processus (fichier créé une seule fois : la première demande l'emporte)."""
+    try:
+        os.close(os.open(os.path.join(dossier, f'{i}'), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
+
+
+def nouvel_accumulateur():
+    return {'n': 0, 'changees': 0, 'acces_n': 0, 'acces_constats': {}, 'petites': {}, 'changes': [], 'vues': set(), 'empreintes': {}, 'unites': [], 'secondes': {},
+            'rejouees': 0, 'inconnues': {}}
+
+
+def references_et_masques(references):
+    """Ce que chaque unité doit connaître pour comparer : masques, dossier et manifeste des références."""
     cfg = json.load(open(MASQUES, encoding='utf-8'))
     ref_dir = dossier_references()
     manifeste = json.load(open(MANIFESTE, encoding='utf-8')) if os.path.exists(MANIFESTE) else {'v': 1, 'captures': {}}
-    if references:
-        manifeste = {'v': 1, '_': manifeste.get('_', ''), 'pris': time.strftime('%Y-%m-%d'), 'captures': {}}
     comparables = bool(manifeste.get('captures')) and os.path.isdir(ref_dir) and not references
+    return cfg, ref_dir, manifeste, comparables
+
+
+def capturer_unite(b, visite, unite, sortie, references, faire_acces, faire_style, faire_axe, acc, refs):
+    """Une unité : connexion, langue et thème, puis chaque écran capturé, comparé à sa référence, audité. Les écritures
+    d'un genre inconnu faites pendant la visite des écrans sont notées (acc['inconnues'])."""
+    import comparer
+    cfg, ref_dir, manifeste, comparables = refs
+    role, (lang, w, theme, filtre) = unite
+    ctx, p, cid = ouvrir(b, visite, role, w, lang, theme)
+
+    def noter(req):
+        g = genre_ecriture(req.method, req.url)
+        if g and g not in ECRITURES_CONNUES:
+            acc['inconnues'].setdefault(f'{g[0]} /api/{g[1]}', set()).add(nom_unite(unite))
+    ctx.on('request', noter)
+    try:
+        vus = set()
+        for key, h, _roles in visite.routes_for(p, 'gm' if role == 'noah' else 'player'):
+            if (filtre_ecrans() and not re.search(filtre_ecrans(), key)) or (filtre and not re.search(filtre, key)):
+                continue
+            # 4.3 : un écran listé deux fois (« livre » : vue enregistrée et écran de détail, même adresse) n'est capturé et
+            # comparé qu'une fois (la seconde capture écrasait la première, au même nom)
+            if (key, h) in vus:
+                continue
+            vus.add((key, h))
+            p.errors.clear()
+            p.evaluate(f'location.hash = {json.dumps(h)}')
+            arrivee = time.monotonic()
+            lib.settle(p, 250)
+            visite.wait_ready(p)
+            ecran_pose(p)
+            if re.search(r'/settings/[\w-]+$', h):
+                reste = FENETRE_REGLAGES - (time.monotonic() - arrivee)
+                if reste > 0:
+                    p.wait_for_timeout(int(reste * 1000))
+            if p.locator(visite.TOP).count() and key != 'dashboard':
+                p.keyboard.press('Escape'); lib.settle(p, 200)
+            au_repos(p)  # 4.1 : un défilement doux (section des réglages) fini avant de remonter
+            p.evaluate('window.scrollTo(0, 0)')
+            au_repos(p)  # en-tête déplié et onglet actif suivis (écoutes sur requestAnimationFrame)
+            if re.search(r'/settings/[\w-]+$', h):
+                rester_en_haut(p)
+            polices_chargees(p)
+            combo = nom_unite(unite)
+            cle = f'{combo}/{key}'
+            rel = f'captures/{cle}.png'
+            chemin = os.path.join(sortie, rel)
+            os.makedirs(os.path.dirname(chemin), exist_ok=True)
+            masques = masques_de(p, cfg['selecteurs'])
+            p.screenshot(path=chemin, animations='disabled', caret='hide')
+            acc['n'] += 1
+            BANC['captures'].append({'cle': cle, 'role': role, 'lang': lang, 'w': w, 'theme': theme, 'key': key, 'rel': rel})
+            v = re.match(r'#/c/[^/]+/([\w-]+)', h)
+            if v:
+                acc['vues'].add(v.group(1))
+            if references:
+                dest = os.path.join(ref_dir, rel)
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(chemin, dest)
+                with open(dest + '.masques.json', 'w', encoding='utf-8') as fh:
+                    json.dump(masques, fh)
+                acc['empreintes'][cle] = comparer.empreinte(dest)
+            elif comparables and cle in manifeste['captures']:
+                ref = os.path.join(ref_dir, rel)
+                if not os.path.exists(ref):
+                    probleme(f'référence manquante : {rel}', ref)
+                elif comparer.empreinte(ref) != manifeste['captures'][cle]:
+                    probleme(f'référence modifiée hors manifeste : {rel}', ref)
+                else:
+                    mref = ref + '.masques.json'
+                    mm = masques + (json.load(open(mref, encoding='utf-8')) if os.path.exists(mref) else [])
+                    r = comparer.comparer(ref, chemin, masques=mm, tolerance=cfg.get('tolerance', 24), seuil=cfg.get('seuil', 0.002),
+                                          diff=os.path.join(sortie, f'differences/{cle}.png'))
+                    if r['change']:
+                        acc['changees'] += 1
+                        avant = os.path.join(sortie, f'avant/{cle}.png')
+                        os.makedirs(os.path.dirname(avant), exist_ok=True)
+                        shutil.copyfile(ref, avant)
+                        acc['changes'].append({'ecran': f'{key} ({lang}, {w} px, {theme}, {role})', 'nom': cle, 'avant': f'avant/{cle}.png', 'apres': rel,
+                                               'diff': f'differences/{cle}.png', 'raison': r['raison']})
+                    else:
+                        try:
+                            os.remove(os.path.join(sortie, f'differences/{cle}.png'))
+                        except OSError:
+                            pass
+            elif comparables:
+                avertir(f'capture sans référence (écran ou combinaison nouveaux) : {cle}')
+            if faire_acces:
+                res = p.evaluate(AUDIT, [lang])
+                lc = lib.low_contrast(p)
+                for i in res['issues'] + [f'contraste : {x}' for x in lc[:3]]:
+                    acc['acces_constats'].setdefault(i, set()).add(f'{key} {lang} {w} {theme}')
+                for t in res['petites']:
+                    acc['petites'].setdefault(t, set()).add(key)
+                acc['acces_n'] += 1
+                BANC['maison'][cle] = res['issues'] + [f'contraste : {x}' for x in lc[:3]] + [f'cible de moins de 44 px : {t}' for t in res['petites']]
+            if faire_style or faire_axe:
+                m = banc_visuel.mesurer(p, style=faire_style, axe=faire_axe)
+                for k in ('style', 'apca', 'axe'):
+                    if m[k] is not None:
+                        BANC[k][cle] = m[k]
+                BANC['erreurs'] += [f'{cle} : {e}' for e in m['erreurs']]
+    finally:
+        ctx.close()
+
+
+def partie_captures(b, visite, real, combos, roles, sortie, references, faire_acces, faire_style=False, faire_axe=False, reservations=None, journal=''):
+    """Les unités du plan, dans son ordre, sur un serveur parti d'une copie neuve des données de la visite : toutes, ou
+    avec `reservations` celles que ce processus réserve, après avoir rejoué celles des autres ; rend l'accumulateur."""
+    refs = references_et_masques(references)
+    acc = nouvel_accumulateur()
+    liste = unites_du_plan(combos, roles)
+    base = lib.CFG['real'] = lib.CFG['base'] = real.fresh()
+    ua = ''
+    fait = -1  # dernière unité dont le serveur porte les traces (faite ici ou rejouée)
+    for i in range(len(liste)):
+        if reservations and not prendre_unite(reservations, i):
+            continue
+        t = time.time()
+        n0 = acc['n']
+        try:
+            if fait < i - 1 and not ua:
+                pg = b.new_page()
+                ua = pg.evaluate('navigator.userAgent')
+                pg.close()
+            for j in range(fait + 1, i):
+                rejouer_unite(base, ua, liste[j], visite.SEED['cid'])
+                acc['rejouees'] += 1
+                fait = j
+            fait = i
+            capturer_unite(b, visite, liste[i], sortie, references, faire_acces, faire_style, faire_axe, acc, refs)
+            acc['unites'].append(i)
+        except Exception as e:  # noqa: BLE001  (l'unité suivante est prise quand même ; l'échec reste un problème)
+            probleme(f'captures ({nom_unite(liste[i])}) : {type(e).__name__} : {str(e).splitlines()[0][:300] if str(e) else ""}')
+            traceback.print_exc()
+        acc['secondes'][nom_unite(liste[i])] = round(time.time() - t, 1)
+        print(f'{journal}unité {nom_unite(liste[i])} : {acc["n"] - n0} capture(s) en {round(time.time() - t)} s', flush=True)
+    return acc
+
+
+def bilan_captures(acc, sortie, references, faire_acces, unites_prevues):
+    """Chiffres, éléments couverts, manifeste des références, planche des captures changées et constats d'accessibilité,
+    une fois toutes les unités faites (par ce processus ou par les ouvriers)."""
+    import comparer
+    cfg, ref_dir, manifeste, comparables = references_et_masques(references)
     if not references and not manifeste.get('captures'):
         avertir("aucune capture de référence (manifeste vide) : captures prises, comparaison sautée. Les références se prennent sur accord, par « python3 test/forge/lib/affichage.py --references ».")
     elif not references and not os.path.isdir(ref_dir):
         avertir(f'dossier des références absent ({ref_dir}, réglable par GRIMOIRE_CAPTURES) : comparaison sautée')
-    import comparer
-    visite.seed(b)
-    n = changees = acces_n = 0
-    acces_constats = {}
-    petites = {}
-    changes = []
-    vues_couvertes = set()
-    for role in roles:
-        for (lang, w, theme, filtre) in combos:
-            ctx, p, cid = ouvrir(b, visite, role, w, lang, theme)
-            try:
-                for key, h, _roles in visite.routes_for(p, 'gm' if role == 'noah' else 'player'):
-                    if (filtre_ecrans() and not re.search(filtre_ecrans(), key)) or (filtre and not re.search(filtre, key)):
-                        continue
-                    p.errors.clear()
-                    p.evaluate(f'location.hash = {json.dumps(h)}')
-                    arrivee = time.monotonic()
-                    lib.settle(p, 250)
-                    visite.wait_ready(p)
-                    ecran_pose(p)
-                    if re.search(r'/settings/[\w-]+$', h):
-                        reste = FENETRE_REGLAGES - (time.monotonic() - arrivee)
-                        if reste > 0:
-                            p.wait_for_timeout(int(reste * 1000))
-                    if p.locator(visite.TOP).count() and key != 'dashboard':
-                        p.keyboard.press('Escape'); lib.settle(p, 200)
-                    au_repos(p)  # 4.1 : un défilement doux (section des réglages) fini avant de remonter
-                    p.evaluate('window.scrollTo(0, 0)')
-                    au_repos(p)  # en-tête déplié et onglet actif suivis (écoutes sur requestAnimationFrame)
-                    combo = f'{role}-{lang}-{w}-{theme}'
-                    cle = f'{combo}/{key}'
-                    rel = f'captures/{cle}.png'
-                    chemin = os.path.join(sortie, rel)
-                    os.makedirs(os.path.dirname(chemin), exist_ok=True)
-                    masques = masques_de(p, cfg['selecteurs'])
-                    p.screenshot(path=chemin, animations='disabled', caret='hide')
-                    n += 1
-                    BANC['captures'].append({'cle': cle, 'role': role, 'lang': lang, 'w': w, 'theme': theme, 'key': key, 'rel': rel})
-                    v = re.match(r'#/c/[^/]+/([\w-]+)', h)
-                    if v:
-                        vues_couvertes.add(v.group(1))
-                    if references:
-                        dest = os.path.join(ref_dir, rel)
-                        os.makedirs(os.path.dirname(dest), exist_ok=True)
-                        shutil.copyfile(chemin, dest)
-                        with open(dest + '.masques.json', 'w', encoding='utf-8') as fh:
-                            json.dump(masques, fh)
-                        manifeste['captures'][cle] = comparer.empreinte(dest)
-                    elif comparables and cle in manifeste['captures']:
-                        ref = os.path.join(ref_dir, rel)
-                        if not os.path.exists(ref):
-                            probleme(f'référence manquante : {rel}', ref)
-                        elif comparer.empreinte(ref) != manifeste['captures'][cle]:
-                            probleme(f'référence modifiée hors manifeste : {rel}', ref)
-                        else:
-                            mref = ref + '.masques.json'
-                            mm = masques + (json.load(open(mref, encoding='utf-8')) if os.path.exists(mref) else [])
-                            r = comparer.comparer(ref, chemin, masques=mm, tolerance=cfg.get('tolerance', 24), seuil=cfg.get('seuil', 0.002),
-                                                  diff=os.path.join(sortie, f'differences/{cle}.png'))
-                            if r['change']:
-                                changees += 1
-                                avant = os.path.join(sortie, f'avant/{cle}.png')
-                                os.makedirs(os.path.dirname(avant), exist_ok=True)
-                                shutil.copyfile(ref, avant)
-                                changes.append({'ecran': f'{key} ({lang}, {w} px, {theme}, {role})', 'nom': cle, 'avant': f'avant/{cle}.png', 'apres': rel,
-                                                'diff': f'differences/{cle}.png', 'raison': r['raison']})
-                            else:
-                                try:
-                                    os.remove(os.path.join(sortie, f'differences/{cle}.png'))
-                                except OSError:
-                                    pass
-                    elif comparables:
-                        avertir(f'capture sans référence (écran ou combinaison nouveaux) : {cle}')
-                    if faire_acces:
-                        res = p.evaluate(AUDIT, [lang])
-                        lc = lib.low_contrast(p)
-                        for i in res['issues'] + [f'contraste : {x}' for x in lc[:3]]:
-                            acces_constats.setdefault(i, set()).add(f'{key} {lang} {w} {theme}')
-                        for t in res['petites']:
-                            petites.setdefault(t, set()).add(key)
-                        acces_n += 1
-                        BANC['maison'][cle] = res['issues'] + [f'contraste : {x}' for x in lc[:3]] + [f'cible de moins de 44 px : {t}' for t in res['petites']]
-                    if faire_style or faire_axe:
-                        m = banc_visuel.mesurer(p, style=faire_style, axe=faire_axe)
-                        for k in ('style', 'apca', 'axe'):
-                            if m[k] is not None:
-                                BANC[k][cle] = m[k]
-                        BANC['erreurs'] += [f'{cle} : {e}' for e in m['erreurs']]
-            finally:
-                ctx.close()
-    chiffre('captures', n)
-    chiffre('captures_changees', changees)
-    chiffre('vues_capturees', len(vues_couvertes))
-    RESULTAT['couvre'] += [f'ecran:{v}' for v in sorted(vues_couvertes)]
+    manquantes = sorted(set(range(unites_prevues)) - set(acc['unites']))
+    if manquantes:
+        probleme(f'{len(manquantes)} unité(s) de captures sur {unites_prevues} non faites (voir les lignes « captures (…) » et le journal)')
+    for genre, unites in sorted(acc['inconnues'].items()):
+        avertir(f'écriture inconnue pendant les captures ({genre} : {", ".join(sorted(unites)[:3])}{"…" if len(unites) > 3 else ""}) : '
+                'non rejouée entre les ouvriers ; si elle change un écran, l’ajouter à rejouer_unite (docs/FORGE.md, QA9)')
+    chiffre('captures', acc['n'])
+    chiffre('captures_changees', acc['changees'])
+    chiffre('vues_capturees', len(acc['vues']))
+    RESULTAT['couvre'] += [f'ecran:{v}' for v in sorted(acc['vues'])]
     if references:
-        manifeste['captures'] = dict(sorted(manifeste['captures'].items()))
-        with open(MANIFESTE, 'w', encoding='utf-8') as fh:
-            json.dump(manifeste, fh, indent=1, ensure_ascii=False)
-            fh.write('\n')
-        print(f'références : {n} captures dans {ref_dir}, manifeste {MANIFESTE}')
+        if not manquantes:
+            nouveau = {'v': 1, '_': manifeste.get('_', ''), 'pris': time.strftime('%Y-%m-%d'), 'version': version_du_code(),
+                       'captures': dict(sorted(acc['empreintes'].items()))}
+            with open(MANIFESTE, 'w', encoding='utf-8') as fh:
+                json.dump(nouveau, fh, indent=1, ensure_ascii=False)
+                fh.write('\n')
+            print(f'références : {acc["n"]} captures dans {ref_dir}, manifeste {MANIFESTE}')
+        else:
+            probleme('références incomplètes : manifeste laissé tel quel')
+    changes = sorted(acc['changes'], key=lambda c: c['nom'])
     if changes:
         RESULTAT['captures'] = changes
         comparer.planche(changes, os.path.join(sortie, 'planche.html'))
-        probleme(f'{changees} capture(s) changée(s) : planche avant/après {os.path.join(sortie, "planche.html")} (les références ne changent qu’avec l’accord du propriétaire)', 'forge-rapport/qa9/planche.html')
+        probleme(f'{acc["changees"]} capture(s) changée(s) : planche avant/après {os.path.join(sortie, "planche.html")} (les références ne changent qu’avec l’accord du propriétaire)', 'forge-rapport/qa9/planche.html')
     if faire_acces:
-        chiffre('ecrans_audites', acces_n)
+        acces_constats, petites = acc['acces_constats'], acc['petites']
+        chiffre('ecrans_audites', acc['acces_n'])
         chiffre('constats_acces', len(acces_constats))
         chiffre('cibles_petites', len(petites))
         with open(os.path.join(sortie, 'acces-constats.txt'), 'w', encoding='utf-8') as fh:
@@ -529,6 +722,33 @@ def partie_captures(b, visite, combos, roles, sortie, references, faire_acces, f
                 probleme(texte, 'forge-rapport/qa9/acces-constats.txt')
         for t, ou in sorted(petites.items()):
             probleme(f'accessibilité : cible de moins de 44 px au doigt : {t} ({", ".join(sorted(ou)[:3])})', 'forge-rapport/qa9/acces-constats.txt')
+
+
+def acc_en_json(acc):
+    """L'accumulateur d'un ouvrier, avec ses problèmes, avertissements et mesures du banc visuel, en JSON."""
+    return {**acc, 'vues': sorted(acc['vues']), 'acces_constats': {k: sorted(v) for k, v in acc['acces_constats'].items()},
+            'petites': {k: sorted(v) for k, v in acc['petites'].items()}, 'inconnues': {k: sorted(v) for k, v in acc['inconnues'].items()},
+            'problemes': RESULTAT['problemes'], 'avertissements': RESULTAT['avertissements'], 'banc': BANC}
+
+
+def reunir(acc, autre):
+    """Ajoute à acc le résultat (JSON) d'un ouvrier."""
+    for k in ('n', 'changees', 'acces_n', 'rejouees'):
+        acc[k] += autre.get(k, 0)
+    acc['changes'] += autre['changes']
+    acc['vues'] |= set(autre['vues'])
+    acc['empreintes'].update(autre['empreintes'])
+    acc['unites'] += autre['unites']
+    acc['secondes'].update(autre['secondes'])
+    for cle in ('acces_constats', 'petites', 'inconnues'):
+        for k, v in autre.get(cle, {}).items():
+            acc[cle].setdefault(k, set()).update(v)
+    RESULTAT['problemes'] += autre['problemes']
+    RESULTAT['avertissements'] += autre['avertissements']
+    BANC['captures'] += autre['banc']['captures']
+    for k in ('style', 'apca', 'axe', 'maison'):
+        BANC[k].update(autre['banc'][k])
+    BANC['erreurs'] += autre['banc']['erreurs']
 
 
 def partie_arbres(b, visite, sortie):
@@ -740,20 +960,49 @@ def horloges(iso):
     return iso, (t + datetime.timedelta(hours=2)).isoformat().replace('+00:00', 'Z')
 
 
+def version_du_code():
+    """Version de package.json (notée dans le manifeste quand on prend les références)."""
+    try:
+        return json.load(open(os.path.join(ROOT, 'package.json'), encoding='utf-8')).get('version') or ''
+    except (OSError, ValueError):
+        return ''
+
+
+def version_des_references():
+    """4.3 : version du code au moment où les références ont été prises (manifeste, clé « version »), ou None.
+
+    Pendant une comparaison, le serveur annonce cette version (GRIMOIRE_TEST_VERSION, variable des tests seulement) :
+    l'aide (« Nouveautés », version en service) et le journal des versions (jusqu'à elle, publiée une fois pour toutes)
+    s'affichent comme sur les références ; une version sans changement d'apparence ne change donc pas ces écrans, qui
+    restent capturés et comparés en entier."""
+    try:
+        v = json.load(open(MANIFESTE, encoding='utf-8')).get('version')
+    except (OSError, ValueError):
+        return None
+    return v if isinstance(v, str) and re.match(r'^\d+\.\d+\.\d+$', v) else None
+
+
 def donnees_figees():
     d = os.path.join(dossier_references(), 'donnees')
     return d if os.path.exists(os.path.join(d, 'visite.json')) else None
 
 
-def figer_donnees(real, visite):
-    """--references : copie des données semées (serveur arrêté le temps de la copie), identifiants et heure."""
-    d = os.path.join(dossier_references(), 'donnees')
+def figer_donnees(real, visite, d):
+    """Copie des données semées (serveur arrêté le temps de la copie), identifiants de la visite et heure : le modèle
+    dont repart chaque unité de captures (--references : à côté des références ; sinon un dossier temporaire)."""
     real.proc.terminate(); real.proc.wait(10); real.proc = None
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(real.data, os.path.join(d, 'data'))
     with open(os.path.join(d, 'visite.json'), 'w', encoding='utf-8') as fh:
-        json.dump({'seed': visite.SEED, 'horloge': FIGE['serveur']}, fh, ensure_ascii=False, indent=1)
-    lib.CFG['real'] = real.start(real.data)
+        json.dump({'seed': visite.SEED, **({'horloge': FIGE['serveur']} if FIGE.get('serveur') else {})}, fh, ensure_ascii=False, indent=1)
+
+
+def lire_modele(visite, d):
+    """Identifiants de la visite et horloges du modèle d."""
+    info = json.load(open(os.path.join(d, 'visite.json'), encoding='utf-8'))
+    visite.SEED.update(info['seed'])
+    if info.get('horloge'):
+        FIGE['serveur'], FIGE['navigateur'] = horloges(info['horloge'])
 
 
 # --------------------------------------------------------------------------------------------- lancement
@@ -769,13 +1018,82 @@ def plan():
         combos = combos_par_defaut(ARGS.niveau, themes, difficiles)
     roles = [r for r in (ARGS.roles or ('remy,noah' if ARGS.niveau in ('version', 'nuit') else 'remy')).split(',') if r]
     return {'niveau': ARGS.niveau, 'themes': themes, 'combos': combos, 'roles': roles, 'navigateur': ARGS.navigateur,
-            'parties': [x for x in ARGS.parties.split(',') if x], 'references': dossier_references()}
+            'parties': [x for x in ARGS.parties.split(',') if x], 'references': dossier_references(),
+            'unites': len(combos) * len(roles), 'ouvriers': max(1, ARGS.ouvriers)}
+
+
+def captures_par_ouvriers(n, sortie, modele):
+    """Les unités de captures réparties sur n processus ouvriers (un navigateur et un serveur chacun), qui prennent la
+    suivante libre ; rend l'accumulateur réuni."""
+    import subprocess
+    import threading
+    dossier = os.path.join(sortie, '.unites')
+    shutil.rmtree(dossier, ignore_errors=True)
+    os.makedirs(dossier)
+    garder = [a for a in sys.argv[1:] if a.split('=', 1)[0] not in ('--ouvriers', '--sortie', '--parties', '--modele', '--ouvrier', '--reservations')]
+    parties = ','.join(x for x in ARGS.parties.split(',') if x in ('captures', 'acces', 'style', 'axe'))
+    verrou, procs = threading.Lock(), []
+
+    def relayer(k, proc):
+        for ligne in proc.stdout:
+            with verrou:
+                print(f'  [{k}] {ligne.rstrip()}', flush=True)
+
+    for k in range(1, n + 1):
+        res = os.path.join(dossier, f'ouvrier-{k}.json')
+        cmd = [sys.executable, os.path.abspath(__file__), *garder, f'--sortie={sortie}', f'--parties={parties or "captures"}', f'--modele={modele}',
+               f'--ouvrier={k}', f'--reservations={dossier}']
+        proc = subprocess.Popen(cmd, cwd=ROOT, env=dict(os.environ), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
+        th = threading.Thread(target=relayer, args=(k, proc), daemon=True)
+        th.start()
+        procs.append((k, proc, th, res))
+    acc = nouvel_accumulateur()
+    for k, proc, th, res in procs:
+        proc.wait(); th.join()
+        try:
+            with open(res, encoding='utf-8') as fh:
+                reunir(acc, json.load(fh))
+        except (OSError, ValueError):
+            probleme(f'ouvrier {k} des captures arrêté sans résultat (code {proc.returncode} ; voir ses lignes [{k}] dans le journal)')
+    shutil.rmtree(dossier, ignore_errors=True)
+    return acc
+
+
+def main_ouvrier():
+    """Un ouvrier des captures (--ouvrier=k, lancé par captures_par_ouvriers) : son navigateur et son serveur (parti
+    d'une copie neuve du modèle), les unités qu'il réserve dans l'ordre du plan, celles des autres rejouées avant
+    (rejouer_unite) ; écrit son accumulateur dans <réservations>/ouvrier-k.json."""
+    from playwright.sync_api import sync_playwright
+    sortie = os.path.abspath(ARGS.sortie)
+    parties = [x for x in ARGS.parties.split(',') if x]
+    run = charger_module('run_e2e', os.path.join(E2E, 'run.py'))
+    visite = charger_module('visite_qa9', os.path.join(E2E, 'scenarios', 'test_visite.py'))
+    lire_modele(visite, ARGS.modele)
+    os.environ['GDG_E2E_SEED'] = os.path.join(ARGS.modele, 'data')  # le serveur repart de copies du modèle, sans semer
+    acc = nouvel_accumulateur()
+    real = run.RealServer()
+    try:
+        combos, roles = plan()['combos'], plan()['roles']
+        with sync_playwright() as pw:
+            b = lancer_navigateur(pw, ARGS.navigateur)
+            try:
+                acc = partie_captures(b, visite, real, combos, roles, sortie, ARGS.references, 'acces' in parties, 'style' in parties, 'axe' in parties,
+                                      reservations=ARGS.reservations)
+            finally:
+                b.close()
+    finally:
+        real.close()
+        with open(os.path.join(ARGS.reservations, f'ouvrier-{ARGS.ouvrier}.json'), 'w', encoding='utf-8') as fh:
+            json.dump(acc_en_json(acc), fh, ensure_ascii=False)
+    return 0
 
 
 def main():
     if ARGS.plan:
         print(json.dumps(plan(), ensure_ascii=False))
         return 0
+    if ARGS.ouvrier:
+        return main_ouvrier()
     from playwright.sync_api import sync_playwright
     sortie = os.path.abspath(ARGS.sortie)
     os.makedirs(sortie, exist_ok=True)
@@ -783,29 +1101,26 @@ def main():
     t0 = time.time()
     run = charger_module('run_e2e', os.path.join(E2E, 'run.py'))
     visite = charger_module('visite_qa9', os.path.join(E2E, 'scenarios', 'test_visite.py'))
-    captures = 'captures' in parties or ARGS.references
     if ('style' in parties or 'axe' in parties) and 'captures' not in parties:
         parties.append('captures')  # les mesures du banc se prennent sur chaque écran capturé
-    fige = donnees_figees() if captures and not ARGS.references else None
+    if ARGS.references and 'captures' not in parties:
+        parties.insert(0, 'captures')
+    # données de la visite : celles figées avec les références (comparaison), sinon semées ici (--references : figées à
+    # côté des nouvelles références ; sans références : dans un dossier temporaire)
+    fige = donnees_figees() if not ARGS.references else None
     if fige:
-        info = json.load(open(os.path.join(fige, 'visite.json'), encoding='utf-8'))
-        FIGE['serveur'], FIGE['navigateur'] = horloges(info['horloge'])
-        visite.SEED.update(info['seed'])
+        lire_modele(visite, fige)
     elif ARGS.references:
         FIGE['serveur'], FIGE['navigateur'] = horloges(time.strftime('%Y-%m-%dT%H:%M:00.000Z', time.gmtime()))
     if FIGE:
         os.environ['GRIMOIRE_TEST_HORLOGE'] = FIGE['serveur']
-    real = run.RealServer()
+    if fige and version_des_references():
+        os.environ['GRIMOIRE_TEST_VERSION'] = version_des_references()
+    p = plan()
+    combos, roles, n = p['combos'], p['roles'], min(p['ouvriers'], p['unites']) or 1
+    chiffre('combinaisons', len(combos))
+    modele, temporaire, real = fige, None, None
     try:
-        if fige:
-            real.data = tempfile.mkdtemp(prefix='gdg-qa9-')
-            shutil.copytree(os.path.join(fige, 'data'), real.data, dirs_exist_ok=True)
-            lib.CFG['real'] = real.start(real.data)
-        else:
-            lib.CFG['real'] = real.fresh()
-        lib.CFG['base'] = lib.CFG['real']
-        combos, roles = plan()['combos'], plan()['roles']
-        chiffre('combinaisons', len(combos))
         with sync_playwright() as pw:
             if 'moteurs' in parties:
                 partie_moteurs(pw)
@@ -816,24 +1131,53 @@ def main():
                 b = None
             if b:
                 chromium = ARGS.navigateur == 'chromium'
-                if ARGS.references:
-                    visite.seed(b)
-                    figer_donnees(real, visite)
+                if not modele:
+                    amorce = run.RealServer()  # données de démonstration semées (dev-seed)
+                    try:
+                        lib.CFG['real'] = lib.CFG['base'] = amorce.fresh()
+                        visite.seed(b)
+                        modele = os.path.join(dossier_references(), 'donnees') if ARGS.references else tempfile.mkdtemp(prefix='gdg-qa9-modele-')
+                        temporaire = None if ARGS.references else modele
+                        figer_donnees(amorce, visite, modele)
+                    finally:
+                        amorce.close()
+                os.environ['GDG_E2E_SEED'] = os.path.join(modele, 'data')  # chaque serveur repart d'une copie du modèle
+                real = run.RealServer()
+
+                def captures():
+                    if n > 1:
+                        acc = captures_par_ouvriers(n, sortie, modele)
+                    else:
+                        acc = partie_captures(b, visite, real, combos, roles, sortie, ARGS.references, 'acces' in parties, 'style' in parties, 'axe' in parties)
+                    bilan_captures(acc, sortie, ARGS.references, 'acces' in parties, p['unites'])
+                    chiffre('ouvriers', n)
+                    chiffre('unites_rejouees', acc['rejouees'])
+                    if acc['secondes']:
+                        long_ = max(acc['secondes'].items(), key=lambda x: x[1])
+                        print(f'QA9 captures : {len(acc["unites"])} unité(s) sur {p["unites"]}, {n} ouvrier(s), {acc["rejouees"]} unité(s) rejouée(s), '
+                              f'la plus longue {long_[0]} en {round(long_[1])} s', flush=True)
+
+                def serveur_neuf():
+                    lib.CFG['real'] = lib.CFG['base'] = real.fresh()  # les autres parties : une copie neuve du modèle, gardée
+
                 etapes = [
-                    ('captures', lambda: partie_captures(b, visite, combos, roles, sortie, ARGS.references, 'acces' in parties,
-                                                         'style' in parties, 'axe' in parties)),
+                    ('captures', captures),
                     ('planches', lambda: partie_planches(sortie, combos)),
-                    ('galerie', lambda: partie_galerie(b, visite, sortie, plan()['themes'])),
+                    ('galerie', lambda: partie_galerie(b, visite, sortie, p['themes'])),
                     ('acces', lambda: partie_arbres(b, visite, sortie)),
                     ('perf', lambda: partie_perf(b, ARGS.navigations) if chromium else avertir('perf : mesures par le protocole de Chromium seulement')),
                     ('impression', lambda: partie_impression(b, sortie, chromium)),
                     ('horsligne', lambda: partie_horsligne(b)),
                 ]
+                serveur_pret = False
                 for nom, fn in etapes:
-                    if nom not in parties and not (nom == 'captures' and ARGS.references):
+                    if nom not in parties:
                         continue
                     t = time.time()
                     try:
+                        if nom not in ('captures', 'planches') and not serveur_pret:
+                            serveur_neuf()
+                            serveur_pret = True
                         fn()
                     except Exception as e:  # noqa: BLE001
                         probleme(f'{nom} : {type(e).__name__} : {str(e).splitlines()[0][:300] if str(e) else ""}')
@@ -842,13 +1186,17 @@ def main():
                     print(f'QA9 {nom} : {round(time.time() - t)} s', flush=True)
                 b.close()
     finally:
-        real.close()
+        if real:
+            real.close()
+        if temporaire:
+            shutil.rmtree(temporaire, ignore_errors=True)
     chiffre('secondes', round(time.time() - t0))
     if BANC['captures'] and ('style' in parties or 'axe' in parties or 'planches' in parties):
+        BANC['captures'].sort(key=lambda c: c['cle'])
         banc_visuel.ecrire_json(os.path.join(sortie, 'banc.json'), BANC)
         if BANC['erreurs']:
             avertir(f"banc visuel : {len(BANC['erreurs'])} mesure(s) en échec, dont {BANC['erreurs'][0][:200]}")
-    with open(os.path.join(sortie, 'qa9.json'), 'w', encoding='utf-8') as fh:
+    with open(os.path.join(sortie, ARGS.resultat or 'qa9.json'), 'w', encoding='utf-8') as fh:
         json.dump(RESULTAT, fh, indent=1, ensure_ascii=False)
     for pb in RESULTAT['problemes'][:60]:
         print(('· ' if pb.get('bloque') is False else '✗ ') + pb['message'])
