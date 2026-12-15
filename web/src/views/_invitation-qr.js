@@ -16,6 +16,7 @@ import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { qrSvg } from '../../../shared/qr.js';
 import { POLL_ICONS } from './_sondage-logic.js';
+import { commeMj } from './_table-joueurs.js'; // 4.3 : un organisateur l'envoie aussi à son écran de table
 
 Object.assign(P, POLL_ICONS);
 
@@ -34,7 +35,7 @@ function toggleFull() {
  */
 export function openInviteQr(ctx, inv) {
   if (!inv?.url) return null;
-  const gm = ctx.role === 'gm';
+  const gm = commeMj(ctx, 'ecran');
   let qr = '';
   try { qr = qrSvg(inv.url, { label: t('iq.qrLabel') }); } catch (e) { qr = ''; }
   const body = `<div class="iq-wrap" data-key="iq">

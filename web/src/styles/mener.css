@@ -1,0 +1,12 @@
+/* 4.3 (table-joueurs-complete) : écran « Mener la table » des organisateurs (views/mener.js). Une colonne au téléphone ;
+   au PC, deux colonnes (jets annoncés et écran de table, puis régie et son). Les panneaux repris de l'écran du MJ
+   (écran de table, régie) gardent leurs propres styles. */
+.tjc-page { display: grid; gap: var(--esp-3, 16px); grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1000px) { .tjc-page { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tjc-bloc { min-width: 0; display: flex; flex-direction: column; gap: var(--esp-2, 8px); }
+.tjc-h { display: flex; align-items: center; gap: .4em; margin: 0; font-size: var(--t-l, 1.2rem); }
+.tjc-h .ic { width: 1.2em; height: 1.2em; flex: none; }
+.tjc-bloc > .hint { margin: 0; }
+/* lien d'écran de table : le champ se resserre, le bouton « Créer » garde son libellé (comme .mj-p-tv de l'écran du MJ) */
+.tjc-b-ecran form.mj-add input { flex: 1 1 auto; min-width: 0; }
+.tjc-b-ecran form.mj-add .btn { flex: none; white-space: nowrap; }

@@ -5,7 +5,10 @@
    Joueur : bandeau « Le MJ demande un jet » partout dans la campagne, un bouton par personnage visé ; le jet part
    avec les dés de l'appli ou les vrais dés (« J'ai lancé : __ »), la fiche ajoute ses bonus.
    Le serveur décide de tout (services/rollrequests.js) : qui peut demander, qui répond, le calcul du jet d'après la
-   fiche, sa visibilité (secrète : au MJ), la réussite ; l'interface ne fait que proposer. */
+   fiche, sa visibilité (secrète : au MJ), la réussite ; l'interface ne fait que proposer.
+   4.3 (table-joueurs-complete) : dans une campagne entre joueurs, un organisateur « annonce un jet » (même feuille,
+   sans « secret » ni « montrer le DD » : le serveur montre toujours le DD d'un jet annoncé et ne le rend jamais secret) ;
+   le bandeau des joueurs dit « Jet annoncé » ; « Lancer pour lui » reste au MJ. */
 import { esc } from '../core/util.js';
 import { t, th, term, termText, getLang } from '../core/i18n.js';
 import { sheet, toast, announce } from '../core/dom.js';
@@ -49,6 +52,7 @@ async function partyChars(ctx) {
 
 /** Feuille « Demander un jet » : o = { check, dc, targets } pour préremplir (« Qui remarque ? », jets d'un geste). */
 export async function openAsk(ctx, o = {}) {
+  const annonce = ctx.role !== 'gm'; // 4.3 : organisateur d'une campagne entre joueurs (le serveur le vérifie)
   const { first, rest } = await partyChars(ctx);
   const opts = checkOptions(getLang());
   const cur = checkValue(o.check || QUICK_CHECKS[0]);
@@ -66,16 +70,16 @@ export async function openAsk(ctx, o = {}) {
       ${first.length ? `<ul class="list rq-targets">${first.map(row).join('')}</ul>` : `<p class="muted small">${th('mj.screen.noChars')}</p>`}
       ${rest.length ? `<details class="rq-more"><summary>${th('marches.party.others', { n: rest.length })}</summary><ul class="list rq-targets">${rest.map(row).join('')}</ul></details>` : ''}</fieldset>
     <div class="form"><div class="field"><label for="rq-dc">${th('rq.dc')}</label><input id="rq-dc" name="dc" type="number" inputmode="numeric" min="${REQ_LIMITS.dcMin}" max="${REQ_LIMITS.dcMax}" step="1" value="${esc(o.dc ?? '')}" autocomplete="off"></div>
-      <label class="check rq-showdc"><input type="checkbox" name="showDc"${o.showDc ? ' checked' : ''}><span>${th('rq.showDc')}</span></label></div>
+      ${annonce ? `<p class="hint rq-showdc">${th('tjc.rq.open')}</p>` : `<label class="check rq-showdc"><input type="checkbox" name="showDc"${o.showDc ? ' checked' : ''}><span>${th('rq.showDc')}</span></label>`}</div>
     <div class="field"><span class="lbl" id="rq-mode-l">${th('rq.modeLabel')}</span><span class="seg sm" role="radiogroup" aria-labelledby="rq-mode-l">${['normal', 'adv', 'dis'].map((m) => `<label><input type="radio" name="mode" value="${m}"${m === (o.mode || 'normal') ? ' checked' : ''}><span>${th('soiree.dice.' + m)}</span></label>`).join('')}</span></div>
-    <label class="check"><input type="checkbox" name="secret"${o.secret ? ' checked' : ''}><span>${th('rq.secret')}</span></label>
+    ${annonce ? '' : `<label class="check"><input type="checkbox" name="secret"${o.secret ? ' checked' : ''}><span>${th('rq.secret')}</span></label>`}
     <div class="field"><label for="rq-note">${th('rq.note')}</label><input id="rq-note" name="note" maxlength="${REQ_LIMITS.note}" value="${esc(o.note || '')}" placeholder="${th('rq.notePh')}" autocomplete="off"></div>
     <div class="form-err" role="alert"></div></form>`;
   return new Promise((res) => {
     let result = null;
     const s = sheet({
-      title: `${icon('d20')} ${th('rq.ask')}`, body, wide: true, cls: 'rq-sheet',
-      foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${icon('check')}<span>${th('rq.send')}</span></button>`,
+      title: `${icon('d20')} ${th(annonce ? 'tjc.rq.ask' : 'rq.ask')}`, body, wide: true, cls: 'rq-sheet',
+      foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${icon('check')}<span>${th(annonce ? 'tjc.rq.send' : 'rq.send')}</span></button>`,
       onClose: () => res(result),
     });
     const sel = s.el.querySelector('#rq-check');
@@ -86,8 +90,8 @@ export async function openAsk(ctx, o = {}) {
     const dc = s.el.querySelector('#rq-dc');
     const show = s.el.querySelector('[name="showDc"]');
     let touched = !!o.showDc;
-    show.addEventListener('change', () => { touched = true; });
-    dc.addEventListener('input', () => { if (!touched) show.checked = dc.value !== ''; });
+    show?.addEventListener('change', () => { touched = true; });
+    dc.addEventListener('input', () => { if (!touched && show) show.checked = dc.value !== ''; });
     dc.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); s.el.querySelector('[data-ok]').click(); } });
     if (o.dc == null) setTimeout(() => dc.focus({ preventScroll: true }), 60);
     const ok = s.el.querySelector('[data-ok]');
@@ -101,12 +105,12 @@ export async function openAsk(ctx, o = {}) {
       const mode = s.el.querySelector('[name="mode"]:checked')?.value;
       ok.disabled = true;
       try {
-        const r = await ctx.api.post(rqKey(ctx), { check, targets, dc: dcv, showDc: dcv != null && show.checked, mode: mode === 'adv' || mode === 'dis' ? mode : undefined, secret: s.el.querySelector('[name="secret"]').checked, note: s.el.querySelector('#rq-note').value.trim() }, { queue: false, label: 'rq' });
+        const r = await ctx.api.post(rqKey(ctx), { check, targets, dc: dcv, showDc: dcv != null && (annonce || show.checked), mode: mode === 'adv' || mode === 'dis' ? mode : undefined, secret: !annonce && s.el.querySelector('[name="secret"]').checked, note: s.el.querySelector('#rq-note').value.trim() }, { queue: false, label: 'rq' });
         result = r;
         ctx.store.invalidate(rqKey(ctx), { exact: true });
         s.close(true);
         ctx.play?.('ok');
-        toast(t('rq.sent', { check: checkText(check), list: r.targets.map((x) => x.name).join(', ') }), { type: 'ok' });
+        toast(t(annonce ? 'tjc.rq.sent' : 'rq.sent', { check: checkText(check), list: r.targets.map((x) => x.name).join(', ') }), { type: 'ok' });
       } catch (e) { ok.disabled = false; err(e.message); }
     };
   });
@@ -117,7 +121,7 @@ function answerHtml(ctx, r, tg) {
   const a = (r.answers || []).find((x) => x.characterId === tg.characterId);
   const name = `<span class="grow">${esc(tg.name)}</span>`;
   if (!a) {
-    return `<li data-key="rqa-${esc(tg.characterId)}" class="rq-wait">${name}<span class="muted small">${th('rq.waiting')}</span>${r.open ? `<button type="button" class="iconbtn sm bordered" data-a="rq-gmroll" data-req="${esc(r.id)}" data-char="${esc(tg.characterId)}" aria-label="${th('rq.rollFor', { name: tg.name })}" title="${th('rq.rollFor', { name: tg.name })}">${icon('d20')}</button>` : ''}</li>`;
+    return `<li data-key="rqa-${esc(tg.characterId)}" class="rq-wait">${name}<span class="muted small">${th('rq.waiting')}</span>${r.open && ctx.role === 'gm' ? `<button type="button" class="iconbtn sm bordered" data-a="rq-gmroll" data-req="${esc(r.id)}" data-char="${esc(tg.characterId)}" aria-label="${th('rq.rollFor', { name: tg.name })}" title="${th('rq.rollFor', { name: tg.name })}">${icon('d20')}</button>` : ''}</li>`;
   }
   const tone = a.success === true ? 'ok' : a.success === false ? 'bad' : '';
   const verdict = a.success === true ? th('rq.success') : a.success === false ? th('rq.failure') : '';
@@ -144,8 +148,9 @@ export function gmRequestsHtml(ctx, { quick = true, limitClosed = 2 } = {}) {
   const closed = items.filter((r) => !r.open).slice(0, limitClosed);
   const quickRow = quick ? `<div class="chips rq-quick" role="group" aria-label="${th('rq.quick')}">${QUICK_CHECKS.slice(0, 5).map((c) => `<button type="button" class="chip" data-a="rq-ask" data-check="${esc(checkValue(c))}">${esc(checkText(c))}</button>`).join('')}</div>` : '';
   const list = [...open, ...closed];
-  return `<div class="rq-gm" data-key="rq-gm"><div class="row wrap rq-gmh"><button type="button" class="btn sm primary" data-a="rq-ask">${icon('d20')}<span>${th('rq.ask')}</span></button></div>${quickRow}
-    ${q.loading && !q.data ? '' : list.length ? `<ul class="rq-list">${list.map((r) => requestHtml(ctx, r)).join('')}</ul>` : `<p class="muted small" data-key="rq-none">${th('rq.none')}</p>`}</div>`;
+  const annonce = ctx.role !== 'gm'; // 4.3 : organisateur d'une campagne entre joueurs
+  return `<div class="rq-gm" data-key="rq-gm"><div class="row wrap rq-gmh"><button type="button" class="btn sm primary" data-a="rq-ask">${icon('d20')}<span>${th(annonce ? 'tjc.rq.ask' : 'rq.ask')}</span></button></div>${quickRow}
+    ${q.loading && !q.data ? '' : list.length ? `<ul class="rq-list">${list.map((r) => requestHtml(ctx, r)).join('')}</ul>` : `<p class="muted small" data-key="rq-none">${th(annonce ? 'tjc.rq.none' : 'rq.none')}</p>`}</div>`;
 }
 
 /** « Qui remarque ? » : Perception passive du groupe du soir contre un DD (rien n'est envoyé aux joueurs). */
@@ -185,7 +190,7 @@ export function requestBanner(ctx) {
   return list.slice(0, 2).map(({ r, chars }) => {
     const sub = [r.dc != null ? th('rq.dcTag', { n: r.dc }) : '', r.mode ? th('soiree.dice.' + r.mode) : '', r.secret ? th('rq.secretTag') : ''].filter(Boolean).join(' · ');
     return `<section class="tb-turn rq-bar" data-key="rq-bar-${esc(r.id)}" aria-labelledby="rq-bar-${esc(r.id)}-t">
-      <div class="tb-txt">${icon('d20')}<b id="rq-bar-${esc(r.id)}-t">${th('rq.banner')}${t('ui.colon')}${checkHtml(r.check)}</b><span>${[sub, r.note ? esc(r.note) : ''].filter(Boolean).join(' — ')}</span></div>
+      <div class="tb-txt">${icon('d20')}<b id="rq-bar-${esc(r.id)}-t">${th(r.annonce ? 'tjc.rq.banner' : 'rq.banner')}${t('ui.colon')}${checkHtml(r.check)}</b><span>${[sub, r.note ? esc(r.note) : ''].filter(Boolean).join(' — ')}</span></div>
       <div class="tb-acts">${chars.map((c) => `<button type="button" class="btn tb-btn tb-main" data-a="rq-answer" data-req="${esc(r.id)}" data-char="${esc(c.id)}">${icon('d20')}<span>${chars.length > 1 ? th(phys ? 'rq.rolledFor' : 'rq.rollFor', { name: c.name }) : th(phys ? 'soir.init.rolled' : 'rq.roll')}</span></button>`).join('')}
         <button type="button" class="btn tb-btn" data-a="rq-later" data-id="${esc(r.id)}">${th('soir.init.later')}</button></div></section>`;
   }).join('');
@@ -200,7 +205,7 @@ export function requestTodoItems(ctx) {
   const phys = physicalDice(ctx);
   return myPending(ctx, store.get(rqKey(ctx))?.items).map(({ r, chars }) => {
     const sub = [r.dc != null ? th('rq.dcTag', { n: r.dc }) : '', r.mode ? th('soiree.dice.' + r.mode) : '', r.secret ? th('rq.secretTag') : '', r.note ? esc(r.note) : ''].filter(Boolean).join(' · ');
-    return `<li class="nc-todo-li" data-key="nc-rq-${esc(r.id)}"><span class="grow">${icon('d20')} <b>${th('rq.banner')}${t('ui.colon')}${checkHtml(r.check)}</b>${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
+    return `<li class="nc-todo-li" data-key="nc-rq-${esc(r.id)}"><span class="grow">${icon('d20')} <b>${th(r.annonce ? 'tjc.rq.banner' : 'rq.banner')}${t('ui.colon')}${checkHtml(r.check)}</b>${sub ? `<br><small class="muted">${sub}</small>` : ''}</span>
       <span class="row nowrap">${chars.map((c) => `<button type="button" class="btn sm primary" data-a="rq-answer" data-req="${esc(r.id)}" data-char="${esc(c.id)}">${icon('d20')}<span>${chars.length > 1 ? th(phys ? 'rq.rolledFor' : 'rq.rollFor', { name: c.name }) : th(phys ? 'soir.init.rolled' : 'rq.roll')}</span></button>`).join('')}</span></li>`;
   });
 }
@@ -269,6 +274,6 @@ api.events.on((evt) => {
     const c = n.payload?.check || {};
     play('ok');
     if (userPrefs()?.vibrate !== false) { try { navigator.vibrate?.([100, 50, 100]); } catch (e) { /* vibration non permise */ } }
-    announce(t('rq.notif', { check: termText(c.en || '', c.fr || '') }), { urgent: true });
+    announce(t(n.payload?.by ? 'tjc.rq.notif' : 'rq.notif', { check: termText(c.en || '', c.fr || '') }), { urgent: true });
   }
 });

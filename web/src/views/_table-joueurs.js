@@ -3,7 +3,9 @@
    - Réglages → Campagne : tenue par les joueurs (organisateurs, MJ hors Grimoire, passer à un MJ) ou, pour un MJ,
      passer la campagne aux joueurs ;
    - couverture : « Tenue par les joueurs · MJ : X (hors Grimoire) » ;
-   - personnages hors Grimoire (fiche légère tenue par la table) : ajout et modification depuis le module « Groupe ».
+   - personnages hors Grimoire (fiche légère tenue par la table) : ajout et modification depuis le module « Groupe » ;
+   - 4.3 (table-joueurs-complete) : « Mener la table » (views/mener.js) pour les organisateurs, depuis Réglages →
+     Campagne et la session du jour.
    Le serveur décide de chaque geste (shared/tenue.js, perms.peutCommeMj) : `commeMj` n'en est que le reflet. */
 import { registerGlobalActions } from '../core/actions.js';
 import { t, th, getLang as lang } from '../core/i18n.js';
@@ -74,6 +76,12 @@ export function tenueLigne(ctx) {
   return [tn.joueurs ? t('tj.cover.players') : '', mj].filter(Boolean).join(' · ');
 }
 
+/** 4.3 (table-joueurs-complete) : lien « Mener la table » (#/c/<cid>/mener), pour un organisateur d'une campagne entre joueurs. */
+export function menerBouton(ctx, cls = 'btn') {
+  if (ctx.role === 'gm' || !modeJoueurs(ctx) || !commeMj(ctx, 'ecran')) return '';
+  return `<a class="${cls}" data-key="tjc-mener" href="${esc(href({ cid: ctx.cid, view: 'mener' }))}">${icon('mjScreen')}<span>${th('tjc.btn')}</span></a>`;
+}
+
 // ------------------------------------------------------------ Réglages → Campagne
 
 /** Bloc en tête de Réglages → Campagne : tenue, organisateurs, MJ hors Grimoire, bascule. */
@@ -100,6 +108,7 @@ export function tenueSection(ctx) {
       <div class="row full"><button type="submit" class="btn">${icon('check')}<span>${th('ui.save')}</span></button></div></form>`;
   return `<div class="banner tj-mode" data-key="tj-mode" role="status">${icon('users')}<div class="grow"><b>${th('tj.mode.title')}</b><p class="small">${th('tj.mode.body')}</p>
       <p class="small">${th('tj.orga.who', { names: orgs.map(nom).join(', ') })}</p></div></div>
+    ${tn.organise ? `<div class="sub" data-key="tj-k-mener"><h3>${icon('mjScreen')} ${th('tjc.title')}</h3><p class="hint">${th('tjc.btnHint')}</p><div class="row">${menerBouton(ctx)}</div></div>` : ''}
     <div class="sub" data-key="tj-k-mj"><h3>${th('tj.mjHors.title')}</h3>${mjForm}</div>
     <div class="sub" data-key="tj-k-orga"><h3>${th('tj.orga.title')}</h3><p class="hint">${th('tj.orga.hint')}</p>${mq.loading ? '' : orgList}</div>
     <div class="sub" data-key="tj-k-normal"><h3>${icon('castle')} ${th('tj.toNormal.title')}</h3><p class="hint">${th('tj.toNormal.hint')}</p>

@@ -135,7 +135,7 @@ The server offers **81 tools**, grouped below by use; `list_campaigns` is one of
 | `area_damage` | area damage (fireball, breath…) on several combatants, like the app's area tool: one damage roll, each creature's saving throw, a roll request to the characters, then everything is applied (or a preview with `apply: false`); combat leader | yes |
 | `post_session_event` | add a line to the shared log of the session in progress (note, loot, kill, quote, clue, NPC, place, death, level, rest…); visible to the **group** by default (or GM, or private); refused to guests | yes |
 | `edit_session_event` | fix the text of a session log line: yours, or (GM) a line the group can see; the previous version stays in the history | yes |
-| `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
+| `request_roll` / `list_roll_requests` / `close_roll_request` | **GM**: ask for a skill check, saving throw or ability check (DC shown or hidden, Advantage, secret), read the answers, close; (4.3) **organizer of a campaign run by the players**: call a roll for the whole table (DC always shown, never secret), follow each answer, close; **player**: see the requests aimed at your characters and answer with `roll_dice` (`request_id`) | yes / no / yes |
 | `list_tables` / `roll_table` | the random tables you can read; roll like the app (weighted rows, dice in the result, nested `[[Other table]]` tables); `post` adds the result to the live session log (group, GM or private) | no / yes with `post` |
 | `list_shops` / `buy_from_shop` | the shops run by the GM (numbered items, prices set by the GM, stock left, rarity); buy an item for **your** character: the purse pays (with change), the item goes into the bag, the stock goes down; short of money or sold out, nothing is sold | no / yes |
 | `get_map` | read a map as you are allowed to see it: grid, how much is revealed, terrain, labels, symbols, pins, building plan (thin walls, doors, windows, floor, furniture; 4.0); **fog of war is applied by the server** (a player receives neither secret doors nor secret objects). The GM can ask for the players' view (`as_players`): only revealed cells and pins shared with the group. A board with vision on: ambient light, lights, open doors and what the party sees (a player only learns what their party sees) | no |
@@ -169,7 +169,7 @@ The server offers **81 tools**, grouped below by use; `list_campaigns` is one of
 | `get_room` | **GM only**: the rooms of a dungeon map, or one room's sheet (read-aloud text, description, linked encounter, treasure, traps, how much is revealed) | no |
 | `list_scenes` / `advance_scene` | **GM only**: the scene-by-scene session plan (the current session's plan or a given one: current scene, clues and those found; without a plan, the list of plans); run it: next scene, start, played, skip or reset; nothing is shown to the players | no / yes |
 | `mark_clue_found` | **GM only**: note that a plan clue was found (or undo it), and in which scene; the clue is not published for all that: `publish_entry` shows it to the group | yes |
-| `set_ambiance` | **GM only**: the table screen's ambient sound: list, play an ambience, stop (`stop`, or `cut` at once), pause, resume, volume; the table hears it | yes (no for `list`) |
+| `set_ambiance` | **GM** (4.3: and an organizer of a campaign run by the players, with the table’s ambiences only): the table screen's ambient sound: list, play an ambience, stop (`stop`, or `cut` at once), pause, resume, volume; the table hears it | yes (no for `list`) |
 
 ### Ready-made prompts and engine offers
 
@@ -251,7 +251,7 @@ Claude has exactly your account's rights in the campaign:
 | Buy from a shop (`buy_from_shop`) | for your characters | for their characters | no |
 | Roll on a table (`roll_table`) | tables shared with you | all of their own | the group's, without `post` |
 | Pieces on a map (`place_on_board`) | move your own piece, if the GM allows it | everything | no |
-| Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes) | yes | no |
+| Homebrew monsters, encounters, roll requests (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | no (answering a request: yes; 4.3: an organizer of a campaign run by the players calls a roll with `request_roll`) | yes | no |
 | Rooms and traps (`list_traps`, `place_trap`, `get_room`) | no | yes | no |
 | Quick poll (`ask_poll`, `vote_poll`, `close_poll`) | ask, vote, close your own | ask, vote, close any | read only |
 | Next session's slots (`propose_slots`, `answer_slots`), question to the GM (`ask_gm`) | yes | yes | read the slots only |
@@ -259,7 +259,7 @@ Claude has exactly your account's rights in the campaign:
 | Current combat (`next_turn`, `update_combatant`, `area_damage`) | your character's conditions, and your turn; everything, if you lead the combat | everything | no |
 | Fix a log line (`edit_session_event`) | your own | their own and the group's | no |
 | Clocks and fog (`advance_clock`, `reveal_map_area`) | the clocks and maps you authored | yes | no |
-| Session plan and ambience (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | no | yes | no |
+| Session plan and ambience (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | no (4.3: `set_ambiance` for an organizer of a campaign run by the players, the table’s ambiences) | yes | no |
 | Add an entry to a register | your registers | their registers | no |
 | Material for an expedition report (`expedition_report_context`) | yes | yes | no |
 

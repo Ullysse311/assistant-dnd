@@ -34,6 +34,17 @@ The Grimoire is the table's memory: your sheet and bag, your notebook, what the 
 - **Nobody reads “GM only”** (4.0.2): your GM is not on the Grimoire, so a page, a feed line, a note or a roll only offer **Private**, **Group** or chosen people; **To the GM** leaves the navigation (its old address says why), and the level-up assistant does not offer “Ask the GM”. On a map you created, **Start combat** (under the board) links the tokens to the combatants, like the button on the **Combat** screen.
 - **If your GM joins in**: an organizer, in **Settings → Campaign**, **Hand over to a GM** (the GM must already be a member, invited as a player). They become GM, the GM tools come back on, and nothing is lost: everyone keeps what they wrote, with its visibility. The other way round, a GM who stops can **Hand over to the players** (see the GM guide).
 
+### Running the table between players
+<!-- aide: mener -->
+
+(4.3) In a campaign run by the players, the **organizers** run the game table the way a GM would, without ever showing more than the group already sees: **Tonight → Session → Run the table** (also in **Settings → Campaign**).
+
+- **Table screen**: **Create** a link (it is shown only once), open it on the TV or projector, **Revoke** it. The screen only shows what is published to the group: never a “GM” page, a session plan, or an ambience or file of a former GM. It turns off by itself if whoever started it stops organizing (removed from the organizers, made a guest) or if the campaign is handed to a GM who is not them. A fresh invitation’s QR code (**Settings → Members**) can be sent to it.
+- **Called rolls**: **Call a roll** (button on the session, or **Run the table → Called rolls**): the roll (“Perception”), the characters asked, the DC. The DC is known to the whole table and a called roll is never secret. Each player asked sees the **Called roll** banner and rolls from their sheet (app dice or real dice); the organizer follows everyone’s answer and **Closes** the roll. The table screen shows “3 of 5 succeeded” (“3 of 5 have rolled” without a DC), with no names. “Roll for them” stays with the GM.
+- **Control room**: show a sheet **published to the group** in full (NPC, place, handout, map; a private sheet is refused), black screen, timer, a speaking NPC, the queue of what comes next. The session plan and the illustrated scene stay with the GM.
+- **Table sound**: with the **Ambient sound** module on (**Settings → Modules**; the **Between players** preset turns it off), the **Ambient sound** screen: the audio files and ambiences an organizer adds there are **published to the group** (any member can listen to them) and play on the table screen; a former GM’s ones stay theirs and are never played. Music (a YouTube video on the screen, your own Spotify) is in the control room.
+- **A player who does not organize, a guest**: none of this (the server refuses); they roll when a roll is called for them. When a campaign is handed to the players, the control room starts empty and the former GM’s roll requests are dropped.
+
 ## 2. Finding your way: five spaces
 <!-- aide: dashboard -->
 

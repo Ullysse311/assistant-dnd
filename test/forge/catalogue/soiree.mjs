@@ -735,6 +735,68 @@ export const cas = [
       'e2e:test_apres_session.py',
     ],
   },
+  // 4.3 (table-joueurs-complete) : jets annoncés, régie et son d'une campagne tenue par les joueurs
+  {
+    id: 'soiree.jets-annonces',
+    titre: { fr: 'Jet annoncé entre joueurs : « Perception, DD 15 » à toute la table, chacun lance de sa fiche, l’écran compte les réussites' },
+    acteur: 'joueur',
+    etapes: [
+      'Un organisateur : Ce soir → Session → Annoncer un jet (ou Mener la table → Jets annoncés)',
+      'Chaque joueur visé voit le bandeau « Jet annoncé » et lance depuis sa fiche (dés de l’appli ou vrais dés)',
+      'L’écran de table affiche « 3 sur 5 ont réussi » (« 3 sur 5 ont lancé » sans DD) ; l’organisateur clôt le jet',
+    ],
+    attendu: 'Les demandes de jet existantes, pas un mécanisme parallèle : DD toujours montré, jamais secret (imposé par le serveur) ; '
+      + 'l’organisateur suit les réponses de chacun, l’écran ne montre que des nombres, jamais un nom ; avis « X annonce un jet » ; '
+      + '« Lancer pour lui » reste au MJ ; joueur qui n’organise pas, invité : 403 ; request_roll et close_roll_request du connecteur suivent les mêmes droits',
+    elements: [
+      'route:GET /campaigns/:cid/roll-requests',
+      'route:POST /campaigns/:cid/roll-requests',
+      'route:POST /campaigns/:cid/roll-requests/:id/close',
+      'outil:request_roll',
+      'outil:close_roll_request',
+      'ecran:mener',
+      'ecran:session',
+      'ecran:tv',
+      'aide:mener',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs-complete.test.js',
+      'unit:test/web/table-joueurs-complete.test.js',
+      'e2e:test_table_joueurs_complete.py',
+    ],
+  },
+  {
+    id: 'soiree.regie-son-joueurs',
+    titre: { fr: 'Régie et son entre joueurs : un organisateur montre une fiche publiée à l’écran, lance une ambiance ou une musique depuis son téléphone' },
+    acteur: 'joueur',
+    etapes: [
+      'Mener la table → Régie : ajouter un lieu ou un PNJ publié à la file, « Montrer » ; écran noir, minuteur, PNJ qui parle',
+      'Mener la table → Son de la table : ambiances et fichiers audio de la table, lancer une ambiance (écran de table)',
+      'Régie → Musique : une vidéo YouTube à l’écran, ou son propre Spotify',
+    ],
+    attendu: 'Rien de réservé au MJ : une fiche non publiée au groupe est refusée (409), une page « MJ » introuvable (404) ; la scène illustrée et le plan de session restent au MJ (403) ; '
+      + 'fichiers audio et ambiances ajoutés par un organisateur publiés au groupe, ceux d’un ancien MJ ni listés ni joués ; ambiance qui part toute seule : celles de la table seulement ; '
+      + 'passage aux joueurs : régie remise à vide, demandes de jet de l’ancien MJ oubliées ; set_ambiance du connecteur suit les mêmes droits',
+    elements: [
+      'route:GET /campaigns/:cid/regie',
+      'route:POST /campaigns/:cid/regie',
+      'route:GET /campaigns/:cid/ambiance',
+      'route:POST /campaigns/:cid/ambiance/files',
+      'route:POST /campaigns/:cid/ambiance/items',
+      'route:POST /campaigns/:cid/ambiance/live',
+      'route:POST /campaigns/:cid/musique/youtube',
+      'outil:set_ambiance',
+      'ecran:mener',
+      'ecran:ambiance',
+      'aide:mener',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs-complete.test.js',
+      'e2e:test_table_joueurs_complete.py',
+    ],
+  },
   // 4.0 (lot E, immersion-scenes) : scène illustrée, documents en grand, mode immersion du joueur
   {
     id: 'soiree.scene-illustree',

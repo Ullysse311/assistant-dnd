@@ -1,0 +1,16 @@
+/* 4.3 (table-joueurs-complete) : jet annoncé sur l'écran de table d'une campagne entre joueurs (views/_tv-jets.js).
+   Lisible à 3 m : le nom du jet et son DD, puis « 3 sur 5 ont réussi » en très grand, une pastille par personnage visé. */
+.tjtv-jets { display: flex; flex-direction: column; gap: .3em; }
+@media (min-width: 900px) { .tv:not(.tv-fight) .tv-grid > .tjtv-jets { grid-column: 1 / -1; } }
+.tjtv-check { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2em .7em; margin: 0; font-size: clamp(1.5rem, min(3.4vw, 6vh), 4.2rem); line-height: 1.1; }
+.tjtv-check b { font-family: var(--font-title); font-weight: var(--title-weight, 700); overflow-wrap: anywhere; }
+.tjtv-dc { font-weight: 800; font-variant-numeric: tabular-nums; border: 2px solid currentColor; border-radius: var(--pill); padding: 0 .5em; font-size: .8em; }
+.tjtv-mode { font-size: .6em; font-weight: 700; color: var(--muted); }
+.tjtv-big { font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(2.2rem, min(6vw, 11vh), 8rem); line-height: 1.02; margin: .1em 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tjtv-pips { display: flex; flex-wrap: wrap; gap: .35em; margin: .1em 0; }
+.tjtv-pip { width: 1.1em; height: 1.1em; border-radius: 50%; border: 3px solid var(--muted); background: var(--surface); }
+.tjtv-pip.tjtv-ok { background: var(--ok); border-color: var(--ok); }
+.tjtv-pip.tjtv-ko { background: var(--bad); border-color: var(--bad); }
+.tjtv-pip.tjtv-done { background: var(--brand); border-color: var(--brand); }
+.tjtv-sub { margin: 0; font-weight: 700; }
+.tjtv-jets.tjtv-closed .tjtv-big { color: var(--muted); }
