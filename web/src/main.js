@@ -19,8 +19,8 @@ import { installerMesures, mesurer } from './core/mesures.js'; // 3.2 (lot 8, AD
 import { route as routeActuelle, onRoute } from './core/router.js';
 // page « module désactivé » (hooks.moduleOff, action mod-on) : posée par le noyau (4.0, poids-3 : un écran de campagne ne
 // se dessine qu'une fois le noyau là)
-// 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte, sur tous les écrans
-import './views/_presence.js';
+// 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte : 4.3 (cure du socle), posées
+// par le noyau de campagne (src/noyau.js) : elles ne servent que dans une campagne, qui ne s'affiche qu'avec lui
 
 /* global __BUILD__ */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';

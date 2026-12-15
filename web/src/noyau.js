@@ -5,7 +5,7 @@
    /api/me et le dictionnaire), sinon juste après la connexion ; aucun écran de campagne ne s'affiche avant lui. */
 import viewsList from './views/_noyau.js';
 import widgetsList from './widgets/index.js';
-import { setHudRules } from './core/hud.js';
+import { setHudRules, hudHtml, hudCharacter, hudSpaces, hudLigne, hudActions } from './core/hud.js';
 import { derive, concentrationLabel, CONDITIONS } from '../../shared/rules/index.js';
 import { wildFormOf, creatureName } from '../../shared/creatures.js';
 // 3.0 (UX2) : fil d'Ariane, « Récents » et dernières visites des rubriques (points d'extension de la coquille)
@@ -22,6 +22,13 @@ import { installerPortes } from './core/portes.js';
 // 3.1 (lot 6, monde-atlas, VP12, VP19) : lumière et météo du monde, fond vivant de l'accueil (chargé à la demande)
 import { installerLumiere } from './core/lumiere.js';
 import { userPrefs, onPrefs } from './core/prefs.js';
+// 4.3 (cure du socle) : lumière qui suit le geste (VP17), encre qui sèche (VP20) et repli JavaScript du défilement des
+// en-têtes (VP18), sortis du socle : ils n'agissent que sur les écrans de campagne (core/motion.js les appelait)
+import { onAfterRender } from './core/motion.js';
+import { installLight, relight, syncTilt } from './core/motion-lumiere.js';
+import { inkPass } from './core/motion-encre.js';
+import { installTableau } from './core/motion-tableau.js';
+import { installRetours } from './core/motion-retours.js'; // effets visuels des gestes (VP6), PV qui changent
 // 3.2 (lot 10, UX7) : bandeau du guide de la campagne d'essai, chaîné devant le bandeau de tour
 import { installerGuideBac } from './views/_bac.js';
 // 3.2 (lot 10, UX9) : annonces du combat pour les lecteurs d'écran (région polie), à chaque rendu d'un écran de campagne
@@ -31,6 +38,9 @@ import { useCombat } from './views/_soiree.js';
 import { installPeek } from './views/_peek.js';
 import './views/_commande-ia.js'; // R23 (chantier J) : commande inconnue de la barre → Claude propose une commande
 import './views/_recherche-raccourci.js'; // raccourci « / » : la recherche depuis tout écran de la campagne
+// 2.13 (BK1) : présence (écran de l'onglet, « … écrit ») et gestes en direct sur la carte ; 4.3 (cure du socle) : sortie
+// du socle, elle n'agit que dans une campagne (flux de la campagne ouvert après le noyau ; rattrapage dans le module)
+import './views/_presence.js';
 // 4.0 (poids-3) : sortis du socle (le premier affichage n'en a pas besoin), la marge du noyau les reçoit : réglages des
 // courriels (actions mail-* : adresse, résumé, essai, invitation) ; la double authentification (réglages, activation
 // obligatoire) y est déjà par views/double-auth.js. Ils ne pèsent ainsi ni sur le socle ni sur l'écran Réglages.
@@ -41,14 +51,28 @@ import './views/_modules.js';
 // de l'en-tête, Aide), donc avec le noyau
 import { maybeTour, openTour } from './core/tour.js';
 import { registerGlobalActions } from './core/actions.js';
+import { hooks as shellHooks } from './core/shell.js';
+// 4.3 (cure du socle) : version de règles de la campagne affichée (et sa table, shared/rulesets.js), sortie du socle
+import { setCampaignRuleset, refResolver } from './core/ruleset.js';
 
 setHudRules({ derive, concentrationLabel, CONDITIONS, wildFormOf, creatureName });
+// 4.3 (cure du socle) : le bandeau du personnage (core/hud.js) et ses actions arrivent avec le noyau, plus dans le socle
+shellHooks.hud = { html: hudHtml, character: hudCharacter, spaces: hudSpaces, ligne: hudLigne };
+registerGlobalActions(hudActions);
+shellHooks.regles = { campagne: setCampaignRuleset, resolveur: refResolver };
 watchTier(() => app.render());
 // 3.0 (lot 3, UX5 + UX17) : gestes tactiles, menu contextuel, panneau latéral (à la demande) et fenêtres synchronisées
 installerGestesPanneaux();
 installerCinema();
 installerPortes();
 installerLumiere();
+installLight();
+installTableau();
+installRetours();
+onAfterRender(() => relight());
+onAfterRender((root) => inkPass(root));
+const inclinaison = () => syncTilt(userPrefs().tiltLight);
+onPrefs(inclinaison); inclinaison();
 installerGuideBac();
 installerAnnoncesCombat(useCombat);
 // visite des nouveautés au premier écran de campagne (core/app.js), et l'action qui la rejoue

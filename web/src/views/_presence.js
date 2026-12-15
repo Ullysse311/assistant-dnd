@@ -204,6 +204,13 @@ api.events.on((evt) => {
   }
 });
 
+// 4.3 (cure du socle) : module posé par le noyau de campagne ; si le flux de la campagne s'est ouvert avant lui (son
+// « hello » est passé), l'écran de cet onglet est annoncé quand même
+{
+  const ouvert = api.events.state().cid;
+  if (ouvert && typeof setTimeout === 'function') { state.cid = ouvert; setTimeout(() => sendScreen(true), 0); }
+}
+
 if (typeof document !== 'undefined') {
   document.addEventListener('input', onInput, true);
   document.addEventListener('submit', (ev) => { if (ev.target?.closest?.('[data-rt-typing]')) stopTyping(); }, true);

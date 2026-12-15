@@ -194,6 +194,7 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/q2-admin.test.js',
+      'unit:test/server/copie-pc.test.js',
     ],
   },
   {

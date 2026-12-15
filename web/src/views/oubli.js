@@ -3,7 +3,7 @@
    correspond, un lien vient de partir ». Le lien reçu mène à la page existante #/reset/<jeton>.
    Sans courriels réglés sur le serveur : l'écran le dit et renvoie vers l'administrateur. */
 import { fieldHtml } from '../core/dom.js';
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 import { MAIL_STATUS } from './_courriel-oubli.js';
 
 // 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)

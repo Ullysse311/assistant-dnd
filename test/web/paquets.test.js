@@ -200,12 +200,20 @@ test('assemblage réel : socle + un morceau par vue à la demande, rien ne retom
     // connexion, ni les courriels, ni la page « module désactivé », ni la visite des nouveautés, ni le pavé des PV
     for (const f of ['views/invite.js', 'views/oubli.js', 'views/reset.js', 'views/courriel.js', 'views/desinscription.js', 'views/_double-auth.js', 'views/_courriels.js', 'views/_outils.js', 'views/_modules.js', 'core/tour.js', 'core/hppad.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
     assert.ok(![...socle].some((f) => f.includes('shared/rules/')), 'le moteur de règles n’est pas dans le socle');
+    // 4.3 (cure du socle) : bandeau du personnage, présence, effets de campagne (lumière, encre, tableaux d'en-tête,
+    // retours des gestes) et version de règles de la campagne arrivent avec le noyau ; l'écran de connexion n'a plus
+    // views/_shared.js (ses en-têtes publics sont dans views/_entree.js)
+    const auNoyau = ['core/hud.js', 'views/_presence.js', 'core/motion-lumiere.js', 'core/motion-encre.js', 'core/motion-tableau.js', 'core/motion-retours.js', 'core/ruleset.js'];
+    for (const f of [...auNoyau, 'views/_shared.js']) assert.ok(!socle.has(f), `hors du socle : ${f}`);
+    assert.ok(![...socle].some((f) => f.endsWith('shared/rulesets.js')), 'la table des versions de règles n’est pas dans le socle');
+    for (const f of ['views/_entree.js', 'core/motion.js']) assert.ok(socle.has(f), `dans le socle : ${f}`);
     const noyau = new Set();
     for (const [k, v] of Object.entries(meta.outputs)) {
       const rel = path.relative(dist, path.resolve(ROOT, k)).split(path.sep).join('/');
       if (b.noyau.includes(rel)) for (const input of Object.keys(v.inputs)) noyau.add(input.replace(/^.*web\/src\//, ''));
     }
     for (const f of ['views/dashboard.js', 'views/fiche.js', 'views/_perso-acces.js', 'views/campaigns.js', 'widgets/index.js', 'views/_fiche-parcours.js', 'views/_carte-moteur-pont.js']) assert.ok(noyau.has(f), `dans le noyau : ${f}`);
+    for (const f of auNoyau) assert.ok(noyau.has(f), `dans le noyau : ${f}`);
     // 4.0 (poids-2) : modules du tableau de bord, parcours de la fiche, moteur et éditeur des cartes : à la demande
     for (const f of ['widgets/des.js', 'widgets/carte.js', 'views/_g1-flows.js', 'views/_espace-flows.js', 'views/_carte-render.js', 'views/_carte-edit.js']) assert.ok(!noyau.has(f) && !socle.has(f), `à la demande : ${f}`);
     for (const f of b.files) assert.ok(fs.existsSync(path.join(dist, f)), `fichier listé absent : ${f}`);
