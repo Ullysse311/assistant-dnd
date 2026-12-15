@@ -23,7 +23,7 @@ export const ETAPES = {
 
 /** Arguments de la ligne de commande → options. Lève une erreur lisible sur une option inconnue. */
 export function lireArguments(argv) {
-  const o = { niveau: null, couches: null, rapport: null, e2e: null, base: 'main', exigerPorte: false, liste: false, dossierCouches: null, aide: false };
+  const o = { niveau: null, couches: null, rapport: null, e2e: null, base: 'main', exigerPorte: false, liste: false, dossierCouches: null, aide: false, coeurs: null };
   for (const a of argv) {
     const [k, ...rest] = a.split('=');
     const v = rest.join('=');
@@ -35,6 +35,7 @@ export function lireArguments(argv) {
     else if (k === '--exiger-porte') o.exigerPorte = true;
     else if (k === '--liste') o.liste = true;
     else if (k === '--dossier-couches') o.dossierCouches = v;
+    else if (k === '--coeurs') { if (!/^\d+$/.test(v) || Number(v) < 1) throw new Error(`--coeurs attend un entier positif : ${a}`); o.coeurs = Number(v); }
     else if (k === '--aide' || k === '--help' || k === '-h') o.aide = true;
     else throw new Error(`option inconnue : ${a}`);
   }
@@ -55,7 +56,10 @@ export async function decouvrirCouches(dossier) {
       const c = m.couche;
       if (!c || typeof c.code !== 'string' || !Array.isArray(c.niveaux) || typeof m.lancer !== 'function') throw new Error('« export const couche = { code, nom, niveaux } » et « export async function lancer » attendus');
       if (attendu && attendu !== c.code) throw new Error(`le fichier annonce ${attendu} mais la couche dit ${c.code}`);
-      couches.push({ code: c.code, nom: c.nom || { fr: c.code }, niveaux: c.niveaux, ordre: Number.isFinite(c.ordre) ? c.ordre : 50, fichier });
+      // 4.3 (Forge express) : parties de la couche et celles qui ne tournent que seules (calme), pour le lanceur parallèle
+      const parties = Array.isArray(c.parties) ? c.parties : Array.isArray(m.PARTIES) ? m.PARTIES : null;
+      const calme = c.calme === true || (Array.isArray(c.calme) && parties && c.calme.every((x) => parties.includes(x))) ? c.calme : null;
+      couches.push({ code: c.code, nom: c.nom || { fr: c.code }, niveaux: c.niveaux, ordre: Number.isFinite(c.ordre) ? c.ordre : 50, fichier, ...(parties ? { parties } : {}), ...(calme ? { calme } : {}) });
     } catch (e) { erreurs.push({ fichier, message: e.message }); }
   }
   return { couches, erreurs };

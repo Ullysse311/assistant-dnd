@@ -28,7 +28,8 @@ THEMES = ['clair', 'sombre', 'grimoire', 'atlas', 'forge', 'feerique', 'antre-mj
           'tobin', 'mass-baf', 'aldwyn', 'saz', 'alyiosha', 'joe', 'buttercup', 'john', 'ren']
 
 # fresh : appelé avant le premier scénario « vrai serveur » de chaque fichier (run.py repart alors de données neuves)
-CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False, 'fresh': None}
+# claim (4.3, Forge express) : avec --jobs, réserve un fichier de scénarios pour ce processus (False : un autre l'a pris)
+CFG = {'base': None, 'real': None, 'filter': '', 'verbose': False, 'fresh': None, 'claim': None}
 TESTS = []
 RESULTS = []
 
@@ -43,8 +44,14 @@ def test(name, real=False):
 
 def run_all(browser):
     last_mod = None
+    claimed = {}
     for t in TESTS:
         if CFG['filter'] and not any(f in t['name'] for f in CFG['filter'].split('||')):
+            continue
+        # --jobs (4.3) : chaque processus prend le fichier suivant encore libre, au moment de le commencer
+        if CFG['claim'] and claimed.setdefault(t['mod'], None) is None:
+            claimed[t['mod']] = bool(CFG['claim'](t['mod']))
+        if CFG['claim'] and not claimed[t['mod']]:
             continue
         if t['real'] and not CFG['real']:
             RESULTS.append((t['name'], 'IGNORÉ', 0, 'vrai serveur absent (--real)'))
