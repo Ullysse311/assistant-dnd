@@ -138,7 +138,7 @@ function marchesView(ctx, d, map) {
 }
 
 // ------------------------------------------------------------ écran
-export const lazy = { id: 'peuplement', title: 'pp.title', icon: 'castle', roles: ['gm'] }; // campagne, hors navigation (défauts) : le socle n'en porte que l'essentiel
+export const lazy = { id: 'peuplement', title: 'pp.view', icon: 'castle', roles: ['gm'] }; // campagne, hors navigation (défauts) : le socle n'en porte que l'essentiel
 export default {
   ...lazy,
   render(ctx) {

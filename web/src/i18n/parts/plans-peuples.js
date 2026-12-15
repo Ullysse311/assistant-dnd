@@ -2,6 +2,7 @@
 // Marches » (lieux cachés proposés sur la carte de région). Écran views/peuplement.js et ses portes dans la vue Carte.
 // Mêmes clés en français et en anglais.
 const fr = {
+  'pp.view': 'Peupler la carte',
   'pp.title': 'Peupler ce donjon',
   'pp.intro': 'Chaque salle reçoit un nom, un texte à lire, une rencontre à la mesure du groupe, parfois un piège et un trésor. Relis, change ce qui ne te plaît pas, puis ouvre en jeu. Les joueurs ne voient rien avant.',
   'pp.open': 'Peupler ce donjon',
@@ -113,6 +114,7 @@ const fr = {
 };
 
 const en = {
+  'pp.view': 'Populate the map',
   'pp.title': 'Populate this dungeon',
   'pp.intro': 'Every room gets a name, a text to read aloud, an encounter sized for the party, sometimes a trap and a treasure. Review it, change what you dislike, then open it in play. Players see nothing before that.',
   'pp.open': 'Populate this dungeon',
