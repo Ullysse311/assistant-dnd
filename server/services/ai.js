@@ -9,6 +9,7 @@ import * as entries from './entries.js';
 import * as characters from './characters.js';
 import * as srd from './srd.js';
 import * as homebrew from './homebrew.js';
+import { tableLang } from './encounters.js';
 import { search as searchAll } from './search.js';
 import { computed, reserves, registers, reservesText } from './sheetsummary.js';
 import { findUnsafe } from '../lib/safekeys.js';
@@ -85,6 +86,18 @@ function entriesContext(items, max = 12, maxChars = 1200) {
 }
 function readableFull(ctx, actor, ids) { return ids.map((id) => { try { return entries.get(ctx, actor, id, { withContext: false }); } catch { return null; } }).filter(Boolean); }
 
+/**
+ * 4.3 (rail) : langue(s) du résumé de session. La langue du lecteur ; et, si la langue de la table (réglage de la
+ * campagne `lang`, anglais s'il n'est pas posé, comme `tableLang` des rencontres) est une autre, une seconde version
+ * dans celle-ci sous un séparateur, pour la partager avec la table. Rien de propre à une table en particulier.
+ */
+export function recapLangs(ctx, actor, L) {
+  const T = tableLang(ctx, actor.campaignId);
+  const nom = (x) => (x === 'en' ? 'English' : 'French');
+  if (T !== L) return `${nom(L)}, then the same summary in ${nom(T)} below a --- separator (the table's language, to share with the table)`;
+  return `${nom(L)} only`;
+}
+
 /** Construit la requête (system + messages) pour un mode. */
 export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = [], sessionId, entryId, characterId, voice, lang, screen }) {
   const L = lang || actor.user.lang || 'fr';
@@ -127,7 +140,7 @@ export function buildPrompt(ctx, actor, { mode = 'ask', input = '', history = []
       const sess = entries.get(ctx, actor, sessionId, { withContext: false });
       const feed = entries.list(ctx, actor, { session: sessionId, withChildren: true, limit: 300, sort: 'created', full: true }).items.reverse();
       const ctxText = entriesContext(feed, 300, 800);
-      if (mode === 'recap') system += `\nTask: write the end-of-session summary from the group's published notes below. Format: a title line, then 5 to 12 bullet points in chronological order (who, what, where, loot, open threads), then "Open questions". Keep only facts present in the notes. Write it in ${L === 'en' ? 'English only' : 'French then an English version below a --- separator (the table plays in English and posts the English version on Slack)'}.`;
+      if (mode === 'recap') system += `\nTask: write the end-of-session summary from the group's published notes below. Format: a title line, then 5 to 12 bullet points in chronological order (who, what, where, loot, open threads), then "Open questions". Keep only facts present in the notes. Write it in ${recapLangs(ctx, actor, L)}.`;
       else system += `\nTask: retell the session as a short narrative (300-500 words) ${voice ? `in the voice of ${String(voice).slice(0, 80)}` : 'in the voice of a travelling bard'}, faithful to the notes, to be read aloud at the start of the next session. No new facts.`;
       system += `\n<session title="${fenceAttr(sess.title)}" data='${fenceJson(sess.data || {}).replace(/'/g, '\\u0027').slice(0, 500)}'>\n${fenceText(String(sess.body || '').slice(0, 2000))}\n</session>\n<session_notes>\n${ctxText}\n</session_notes>`;
       user = user || (mode === 'recap' ? (L === 'en' ? 'Write the session summary.' : 'Rédige le résumé de la session.') : (L === 'en' ? 'Tell the story of the session.' : 'Raconte la session.'));
