@@ -510,6 +510,18 @@ Dans **Générer un lieu**, le type **Château** se prépare et s'ouvre en jeu c
 - **Atlas** : une ville générée se range d'elle-même au niveau **Ville**, entre la région (pose sur la région un repère qui mène à la ville) et les lieux.
 - **Générer…** sur une ville garde tes retouches comme pour les autres cartes, et met à jour les repères de lieux posés automatiquement que tu n'as ni renommés ni reliés à une fiche ; les autres restent tels quels.
 
+### La carte des joueurs (4.3)
+<!-- aide: carte-joueurs -->
+
+Sur une carte que la table voit, **Carte des joueurs** (en tête de l'écran Carte) ouvre le calque où les joueurs tracent de mémoire ce qu'ils ont retenu : repères (nom, note, sûr ou incertain) et tracés à main levée (rivière, chemin, autre), signés et datés. Ta carte, montrée en pâle dessous telle que la table la voit (brouillard compris, jamais tes secrets), n'est jamais modifiée : leurs traits ne passent ni dans ton éditeur ni dans la version de la carte.
+
+- Tu peux tracer comme eux. Tu ne corriges pas le repère d'un joueur, mais tu peux le **Retirer** s'il est mal placé (**Annuler**, dans le message qui suit, le remet).
+- **Masquer aux joueurs** cache toute la carte des joueurs d'un geste (avant une révélation, ou si elle en dit trop) : tu la vois toujours, eux plus du tout, et ils n'y tracent plus ; **Montrer aux joueurs** la rend.
+- Deux souvenirs différents de la même rivière restent côte à côte, chacun signé : c'est voulu.
+- **Sans carte** (tu dessines sur papier) : n'importe quel membre crée une **Nouvelle carte des joueurs**, sur un parchemin vierge ou une image déposée (photo de ta carte papier, croquis).
+- Campagne tenue par les joueurs : les organisateurs ont ces deux gestes (retirer le repère d'un autre, masquer).
+- Le clone d'une campagne et ta bibliothèque ne reprennent pas la carte des joueurs. Claude (**Lire une carte**) la résume en lecture seule ; masquée, il ne la décrit pas aux joueurs.
+
 ### Le plateau de jeu : jetons, mesures et combat sur la carte
 
 Sur toute carte quadrillée, en mode **Voir**, la barre au-dessus de la carte porte les outils du plateau : **Déplacer**, **Règle**, **Gabarit**, **Cadrer les jetons** et, pour toi, **Jeton**. Le panneau **Plateau** (à droite au PC, sous la carte au téléphone) montre le jeton choisi, le combat en cours, la liste des jetons et les **Réglages du plateau**.

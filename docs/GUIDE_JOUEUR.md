@@ -428,6 +428,20 @@ Le MJ peut te donner un document **morceau par morceau** : une lettre déchirée
 
 Dans **Marches → Carte**, les cartes du MJ se rangent les unes dans les autres : monde, région, ville, donjon. En tête de la carte, le fil **Atlas : où se trouve cette carte** mène aux cartes plus larges ; **Plus près** liste les cartes où mènent ses repères. Touche un repère puis **Entrer** : la carte plus précise s'ouvre en grandissant depuis le repère (sans animation avec les animations réduites). Un repère peut aussi mener à une fiche du wiki. Tu ne vois que les cartes et les fiches que le MJ t'a montrées ; un repère vers ce qui t'est caché reste sans lien.
 
+### La carte des joueurs (4.3)
+<!-- aide: carte-joueurs -->
+
+**Marches → Carte → Carte des joueurs** ouvre ce dont la table se souvient : une carte tracée de mémoire par les joueurs, par-dessus la carte du MJ montrée en pâle (telle que tu la vois, brouillard compris ; la carte du MJ n'est jamais modifiée). Choisis la carte en tête de l'écran ; **Carte du MJ** y revient.
+
+- **Repère** : touche la carte là où tu te souviens de quelque chose, donne-lui un **Nom** (« Gué du Loup »), une **Note** si tu veux, et dis si tu en es **Sûr** ou si c'est **Incertain**. **Repère au centre de la vue** le pose sans toucher la carte (au clavier : flèches pour déplacer la vue, + et − pour zoomer).
+- **Tracé** : choisis **Rivière**, **Chemin** ou **Autre tracé**, puis trace du doigt ou à la souris ; deux doigts déplacent et zooment la carte. Chaque trait s'enregistre seul, signé de tes initiales ; **Annuler**, dans le message qui suit, le retire.
+- **Voir** : touche un repère ou un tracé, ou choisis-le dans la liste (sous la carte au téléphone, avec les outils ; à côté sur un grand écran) : qui l'a posé, quand, sûr ou incertain, sa note. Un tracé incertain est en pointillés, un repère incertain cerclé de pointillés.
+- **Désaccords** : si quelqu'un se souvient de la rivière autrement, il trace la sienne : les deux restent côte à côte, chacune signée. Personne ne corrige le souvenir d'un autre.
+- **Tes repères et tes tracés** : **Corriger** (nom, note, certitude, genre du tracé), **Déplacer** (puis touche le nouvel endroit), **Retracer** (le nouveau trait remplace l'ancien), **Retirer** ; chaque geste a son **Annuler**.
+- **Le MJ** (ou un organisateur, dans une campagne tenue par les joueurs) peut retirer un repère mal placé et **Masquer aux joueurs** toute la carte des joueurs d'un geste : masquée, tu ne la vois plus et tu n'y traces plus, jusqu'à ce qu'il la montre de nouveau.
+- **Sans carte du MJ** (il dessine sur papier) : **Nouvelle carte des joueurs** crée une carte que toute la table voit et où chacun trace : un **Parchemin vierge**, ou une **Image déposée** (un croquis, la photo de la carte papier).
+- Les autres voient tes traits arriver sans recharger la page. Un invité regarde sans tracer ; l'écran de table ne montre pas la carte des joueurs. Claude, avec **Lire une carte**, la lit aussi, sans rien y changer.
+
 ### Le monde qui vit : lumière, météo et « Pendant ce temps… » (3.1)
 <!-- aide: monde -->
 

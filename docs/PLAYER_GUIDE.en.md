@@ -428,6 +428,20 @@ The GM can give you a document **piece by piece**: a torn letter, a treasure map
 
 In **Marches → Map**, the GM's maps nest inside one another: world, region, city, dungeon. At the top of the map, the **Atlas: where this map sits** trail leads to wider maps; **Closer** lists the maps its pins lead to. Tap a pin then **Enter**: the closer map opens, growing from the pin (no animation with reduced motion). A pin can also lead to a wiki entry. You only see the maps and entries the GM has shown you; a pin to something hidden from you has no link.
 
+### The players’ map (4.3)
+<!-- aide: carte-joueurs -->
+
+**Marches → Map → Players’ map** opens what the table remembers: a map the players draw from memory, over the GM's map shown faded (as you see it, fog of war included; the GM's map is never changed). Pick the map at the top of the screen; **GM’s map** goes back to it.
+
+- **Marker**: tap the map where you remember something, give it a **Name** (“Wolf Ford”), a **Note** if you like, and say whether you are **Sure** or it is **Uncertain**. **Marker at the center of the view** places it without touching the map (with the keyboard: arrow keys move the view, + and − zoom).
+- **Line**: choose **River**, **Path** or **Other line**, then draw with a finger or the mouse; two fingers move and zoom the map. Each line saves on its own, signed with your initials; **Undo**, in the message that follows, removes it.
+- **View**: tap a marker or a line, or pick it in the list (below the map on a phone, with the tools; beside it on a large screen): who placed it, when, sure or uncertain, its note. An uncertain line is dashed, an uncertain marker has a dashed ring.
+- **Disagreements**: if someone remembers the river differently, they draw theirs: both stay side by side, each signed. Nobody corrects someone else's memory.
+- **Your markers and lines**: **Correct** (name, note, certainty, kind of line), **Move** (then tap the new place), **Redraw** (the new line replaces the old one), **Remove**; each gesture has its **Undo**.
+- **The GM** (or an organizer, in a campaign run by the players) can remove a misplaced marker and **Hide from players** the whole players' map in one gesture: hidden, you no longer see it or draw on it, until it is shown again.
+- **Without a GM map** (the GM draws on paper): **New players’ map** creates a map the whole table sees and draws on: a **Blank parchment**, or an **Uploaded image** (a sketch, a photo of the paper map).
+- Others see your lines arrive without reloading the page. A guest watches without drawing; the table screen does not show the players' map. Claude, with **Read a map**, reads it too, without changing anything.
+
 ### The living world: light, weather and “Meanwhile…” (3.1)
 <!-- aide: monde -->
 

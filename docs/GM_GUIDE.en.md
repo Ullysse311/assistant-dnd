@@ -510,6 +510,18 @@ In **Generate a place**, the **Castle** kind is prepared and opened in play like
 - **Atlas**: a generated town files itself at the **City** level, between the region (put a pin on the region that leads to the town) and the places.
 - **Generate…** on a town keeps your edits as on other maps, and updates the automatically placed place pins you have neither renamed nor linked to a page; the others stay as they are.
 
+### The players’ map (4.3)
+<!-- aide: carte-joueurs -->
+
+On a map the table sees, **Players’ map** (at the top of the Map screen) opens the layer where players draw from memory what they remember: markers (name, note, sure or uncertain) and freehand lines (river, path, other), signed and dated. Your map, shown faded underneath as the table sees it (fog of war included, never your secrets), is never changed: their lines go neither into your editor nor into the map's version.
+
+- You can draw like them. You do not correct a player's marker, but you can **Remove** it if it is misplaced (**Undo**, in the message that follows, puts it back).
+- **Hide from players** hides the whole players' map in one gesture (before a reveal, or if it says too much): you still see it, they no longer do and can no longer draw on it; **Show to players** brings it back.
+- Two different memories of the same river stay side by side, each signed: that is on purpose.
+- **Without a map** (you draw on paper): any member creates a **New players’ map**, on a blank parchment or an uploaded image (a photo of your paper map, a sketch).
+- Campaign run by the players: organizers have these two gestures (remove someone else's marker, hide).
+- Cloning a campaign and your library do not take the players' map. Claude (**Read a map**) summarizes it read-only; when hidden, it does not describe it to players.
+
 ### The game board: tokens, measuring and combat on the map
 
 On any gridded map, in **View** mode, the bar above the map holds the board tools: **Move**, **Measure**, **Template**, **Fit tokens** and, for you, **Token**. The **Board** panel (on the right on a computer, under the map on a phone) shows the selected token, the current combat, the token list and the **Board settings**.
