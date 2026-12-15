@@ -88,7 +88,9 @@ export const SORTIES = {
   // monde et règles
   srd_lookup: o({ items: liste({ kind: S, id: S }), ruleset: S }),
   srd_get: o({ kind: S, id: S, item: o({ id: S }), ruleset: S }),
-  get_map: o({ items: opt(liste({ id: S, title: S })), map: opt(o({ id: S, title: S })), pins: opt(liste({ id: S })), pieces: opt(liste({ id: S })) }),
+  get_map: o({ items: opt(liste({ id: S, title: S })), map: opt(o({ id: S, title: S })), pins: opt(liste({ id: S })), pieces: opt(liste({ id: S })),
+    // 4.3 (cartographes) : carte des joueurs, telle que le lecteur la voit
+    calque: opt(o({ masque: B, items: liste({ id: S, k: S }) })) }),
   place_on_board: o({ board: o({ mapId: S, pieces: z.array(z.any()) }) }),
   // MJ
   gm_bonus: o({ bonus: o({ id: S }).nullable(), gmBonuses: liste({ id: S }) }),

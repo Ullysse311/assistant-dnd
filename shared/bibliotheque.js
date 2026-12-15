@@ -11,8 +11,8 @@ export const LIB_KINDS = Object.freeze(['monstre', 'objet', 'npc', 'trap', 'map'
 /** Bornes : éléments par compte, octets des images par compte, longueur d'un titre, taille du contenu (JSON). */
 export const LIB_LIMITS = Object.freeze({ items: 500, bytes: 64 * 1024 * 1024, title: 120, data: 2_000_000 });
 
-/** Clés d'une carte qui ne partent jamais : plateau, carte de région, donjon (servis à part), image masquée. */
-const MAP_DROP = ['board', 'region', 'dungeon', 'playerImage', 'assetId'];
+/** Clés d'une carte qui ne partent jamais : plateau, carte de région, donjon, carte des joueurs (servis à part), image masquée. */
+const MAP_DROP = ['board', 'region', 'dungeon', 'calque', 'playerImage', 'assetId'];
 
 /**
  * Carte copiée dans la bibliothèque : data sans plateau, carte de région, donjon ni image masquée ; le brouillard

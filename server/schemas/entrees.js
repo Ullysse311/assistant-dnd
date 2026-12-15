@@ -83,6 +83,9 @@ export const SCHEMAS_DONNEES = Object.freeze({
     level: parmi(['world', 'region', 'city', 'dungeon']),
     // 4.0 (lieux-ville) : dessin vectoriel d'une ville générée (vérifié en détail par shared/ville-donnees.js)
     ville: objetBrut(),
+    // 4.3 (cartographes) : carte des joueurs (calque des membres, vérifié en détail par shared/calque.js ; écrit
+    // seulement par services/calque.js) ; joueurs : carte des joueurs seule (fond vierge ou image déposée, sans carte du MJ)
+    calque: objetBrut(), joueurs: bool(),
   }),
   pin: type({ x: nombre(), y: nombre(), entryId: id(), revealed: bool(), path: listeBrute(),
     // 4.0 (lieux-ville) : lieu notable d'une ville (bâtiment où l'on entre)

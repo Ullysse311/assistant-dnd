@@ -43,6 +43,7 @@ export const GESTES = Object.freeze({
   bascule: 'organisateur', // passer la campagne en mode normal (un membre devient MJ)
   maison: 'organisateur', // 4.1 : gérer tout le contenu maison (chaque joueur crée et gère déjà le sien)
   retours: 'organisateur', // 4.2.1 : lire les retours anonymes de fin de session (totaux et mots mélangés)
+  calque: 'organisateur', // 4.3 : carte des joueurs, retirer le repère ou le tracé d'un autre, masquer le calque
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 

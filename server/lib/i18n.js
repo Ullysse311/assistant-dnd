@@ -305,6 +305,15 @@ const EXACT = {
   'Aucune route en cours.': 'No route in progress.', 'Danger : de 0 à 3.': 'Danger: from 0 to 3.', 'Écris ce qui s’est passé.': 'Write what happened.', 'Trop de cases notées sur cette carte.': 'Too many cells noted on this map.',
   'Événement introuvable.': 'Event not found.', 'Opération inconnue.': 'Unknown operation.', 'Réglage du jet de rencontre inconnu.': 'Unknown encounter roll setting.',
   'Inscris d’abord ton personnage à cette expédition.': 'Sign your character up for this expedition first.', 'Seuls l’organisateur et le MJ changent la liste.': 'Only the organiser and the GM can change the list.', 'Liste invalide.': 'Invalid list.',
+  // 4.3 (cartographes) : carte des joueurs (services/calque.js)
+  'Opération inconnue sur la carte des joueurs.': 'Unknown operation on the players’ map.', 'Position hors de la carte.': 'Position outside the map.',
+  'Tracé illisible : au moins deux points sur la carte, 200 au plus.': 'Unreadable line: at least two points on the map, 200 at most.', 'Un repère a besoin d’un nom.': 'A marker needs a name.',
+  'La carte des joueurs est pleine : retirez d’abord des repères ou des tracés.': 'The players’ map is full: remove some markers or lines first.',
+  'La carte des joueurs a trop de points de tracé : retirez d’abord des tracés.': 'The players’ map has too many line points: remove some lines first.',
+  'Repère ou tracé introuvable.': 'Marker or line not found.', 'Le MJ a masqué la carte des joueurs.': 'The GM has hidden the players’ map.',
+  'Seul son auteur corrige un repère ou un tracé ; le MJ ou un organisateur peut seulement le retirer.': 'Only its author can correct a marker or a line; the GM or an organizer can only remove it.',
+  'Seuls le MJ et les organisateurs masquent la carte des joueurs.': 'Only the GM and the organizers can hide the players’ map.', 'Ce repère ou ce tracé ne peut plus être remis.': 'This marker or line can no longer be put back.',
+  'L’écran de table ne montre pas la carte des joueurs.': 'The table screen does not show the players’ map.', 'Un invité ne trace rien sur la carte des joueurs.': 'Guests cannot draw on the players’ map.',
   // 2.5 (M6, M8) : salles de donjon et pièges
   'Un piège maison se crée depuis la carte (Salles et pièges).': 'Homebrew traps are created from the map (Rooms and traps).', 'Un piège maison se modifie depuis la carte (Salles et pièges).': 'Homebrew traps are changed from the map (Rooms and traps).',
   'Seul le MJ lance une rencontre.': 'Only the GM can launch an encounter.', 'Cette entrée n’est pas une rencontre.': 'This entry is not an encounter.', 'Cette rencontre n’a aucune créature.': 'This encounter has no creature.',
