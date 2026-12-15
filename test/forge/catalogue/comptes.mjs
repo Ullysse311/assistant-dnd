@@ -30,6 +30,7 @@ export const cas = [
       'unit:test/server/api.test.js',
       'unit:test/server/double-auth.test.js',
       'e2e:test_apercus.py',
+      'e2e:test_cure_socle.py',
     ],
   },
   {
