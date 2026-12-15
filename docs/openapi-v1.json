@@ -15645,6 +15645,28 @@
               "object",
               "null"
             ]
+          },
+          "calque": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "joueurs": {
+            "anyOf": [
+              {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ]
+              }
+            ]
           }
         },
         "additionalProperties": {}
