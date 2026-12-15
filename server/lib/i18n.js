@@ -593,6 +593,17 @@ const EXACT = {
   'Commence d’abord cette scène dans le plan de session : seule la scène en cours se montre à la table.': 'Start this scene in the session plan first: only the current scene can be shown to the table.',
   'Cette scène n’a pas d’image : ajoute-en une dans le plan de session, ou publie le portrait de son lieu.': 'This scene has no image: add one in the session plan, or publish its place’s portrait.',
   'Image introuvable : choisis une image (PNG, JPEG, WebP, GIF ou AVIF) envoyée dans la campagne.': 'Image not found: choose an image (PNG, JPEG, WebP, GIF or AVIF) uploaded to the campaign.',
+  // 4.3 (plans-peuples) : peupler un donjon, zones qui réagissent, remplir les Marches
+  'Peupler : seulement une carte de souterrain quadrillée (donjon, grotte).': 'Populate: only a gridded underground map (dungeon, cave).',
+  'Graine : lettres et chiffres, 32 au plus.': 'Seed: letters and digits, 32 at most.',
+  'Milieu inconnu.': 'Unknown setting.',
+  'Aucune salle à peupler sur cette carte.': 'No room to populate on this map.',
+  'Aucun brouillon : peuple d’abord le donjon.': 'No draft: populate the dungeon first.',
+  'Rencontre : quatre lignes au plus.': 'Encounter: four lines at most.',
+  'Monstre inconnu.': 'Unknown monster.',
+  'Le plan a changé depuis le tirage : peuple-le à nouveau.': 'The plan changed since the draw: populate it again.',
+  'Remplir les Marches : seulement une carte de région quadrillée.': 'Fill the Marches: only a gridded region map.',
+  'Choisis au moins un lieu.': 'Pick at least one place.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {
@@ -638,6 +649,7 @@ const PATTERNS = [
   [/^(.+) : pas encore rechargée\.$/, (m) => `${m[1]}: not recharged yet.`],
   [/^Pièges maison : (\d+) au plus par campagne\.$/, (m) => `Homebrew traps: at most ${m[1]} per campaign.`],
   [/^Pièges posés : (\d+) au plus par carte\.$/, (m) => `Placed traps: at most ${m[1]} per map.`],
+  [/^Peupler : (\d+) salles au plus\.$/, (m) => `Populate: at most ${m[1]} rooms.`], // 4.3 (plans-peuples)
   [/^Piège maison : (\d+) (tests|tranches|états) au plus\.$/, (m) => `Homebrew trap: at most ${m[1]} ${{ tests: 'checks', tranches: 'level bands', états: 'conditions' }[m[2]]}.`],
   [/^Tranche (\d+) : liste de dégâts attendue\.$/, (m) => `Level band ${m[1]}: a list of damage is expected.`],
   [/^Tranche (\d+) : (\d+) lignes de dégâts au plus\.$/, (m) => `Level band ${m[1]}: at most ${m[2]} damage lines.`],

@@ -149,8 +149,9 @@ export const DOMAINES = {
       // 4.0 (table-joueurs-2) : « Après la session » (repérage sans IA, création en lot, journal) et index pour Claude
       'apres-session'],
     interface: {
-      // salles de donjon (MJ) : jetons et révélations sur le plateau
-      board: ['get', 'op'],
+      // salles de donjon (MJ) : jetons et révélations sur le plateau ; 4.3 (plans-peuples) : onTokenMoved, une salle dont
+      // la zone est armée réagit quand un personnage y entre (mj/peuplement)
+      board: ['get', 'onTokenMoved', 'op'],
       // rencontres et salles de donjon (MJ) lancées dans le combat ; lignes du journal du combat rédigées (journal-fiche)
       combat: ['current', 'logText', 'op', 'start'],
       // écran de table : ambiance (MJ) ; jetons et invitations retirés avec un compte ou une campagne
@@ -201,6 +202,8 @@ export const DOMAINES = {
       + 'ambiance sonore, régie de l’écran de table, plusieurs MJ par campagne, boutiques, documents à révéler par morceaux, '
       + 'bibliothèque personnelle du MJ, carnet de bord de la session, équilibre des projecteurs, brouillon de session assisté.',
     services: ['encounters', 'scenes', 'dungeon', 'followers', 'ambiance', 'regie', 'gmteam', 'shops', 'morceaux',
+      // 4.3 (plans-peuples) : donjon peuplé, zones qui réagissent, lieux des Marches proposés au MJ
+      'peuplement',
       // 3.2 (lot 10, mj-carnet) : bibliothèque personnelle du MJ (MJ6), carnet de bord (MJ7), équilibre des projecteurs (MJ8),
       // brouillon de session assisté (MJ3)
       'bibliotheque', 'carnetbord', 'projecteurs', 'brouillon',
