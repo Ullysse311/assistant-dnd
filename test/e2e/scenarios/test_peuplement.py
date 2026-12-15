@@ -142,6 +142,7 @@ def t_peuplement(b):
         enc = api(pn, 'GET', f'{B}/entries/{rooms[1]["enc"]}')['body']
         assert enc['visibility'] == 'private' and enc['data']['monsters'][0]['srd'] == choix, enc
         assert api(pj, 'GET', f'{B}/entries/{rooms[1]["enc"]}')['status'] == 404
+        pj.errors[:] = [x for x in pj.errors if 'status of 404' not in x]  # le refus attendu ci-dessus
         je = api(pj, 'GET', f'{B}/entries/{mid}')['body']
         assert 'rooms' not in je['data'] and rooms[1]['name'] not in str(je)
         jb = api(pj, 'GET', f'{B}/entries/{mid}/board')['body']['board']
