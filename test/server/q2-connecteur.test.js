@@ -73,7 +73,7 @@ test('MJ-21 / MJ-11 / MJ-16 : matière du rapport (chroniqueur lisible, cartes q
   assert.equal(closed.status, 200, closed.text);
 
   for (const who of ['julien', 'noah']) {
-    const txt = textOf(await okCall(who, 'expedition_report_context', { expedition_id: exp.id }));
+    const txt = textOf(await okCall(who, 'session_recap_context', { expedition_id: exp.id }));
     assert.ok(!txt.includes('[object Object]'), `${who} : chroniqueur illisible\n${txt}`);
     assert.match(txt, /Chroniqueur : Tobin \(julien\)/);
     assert.match(txt, /statut : terminée/);
@@ -87,14 +87,14 @@ test('MJ-21 / MJ-11 / MJ-16 : matière du rapport (chroniqueur lisible, cartes q
     assert.ok(!txt.includes('Hidden chest'), 'vue des joueurs : pas de note du MJ');
   }
   // compte anglais : statut et pluriels anglais
-  const en = textOf(await okCall('sarah', 'expedition_report_context', { expedition_id: exp.id }));
+  const en = textOf(await okCall('sarah', 'session_recap_context', { expedition_id: exp.id }));
   assert.match(en, /Chronicler: Tobin \(julien\)/);
   assert.match(en, /status: done/);
   assert.match(en, /defeated: Goblin Boss, Goblin Warrior \(1 of 4\) — damage dealt 31 \(40 rolled\)/);
   assert.match(en, /Square cells 4 × 3 \(12\) · fog of war: 3 of 12 cells revealed/);
   // invité : refusé par le connecteur comme par la route REST
-  await errCall('invite', 'expedition_report_context', { expedition_id: exp.id }, /invité ne prépare pas de rapport/);
-  await errCall('invite', 'expedition_report_context', {}, /invité ne prépare pas de rapport/);
+  await errCall('invite', 'session_recap_context', { expedition_id: exp.id }, /invité ne prépare pas de rapport/);
+  await errCall('invite', 'session_recap_context', { expedition_id: 'latest' }, /invité ne prépare pas de rapport/);
   assert.equal((await guest.get(`/api/campaigns/${cid}/expeditions/${exp.id}/report-material`)).status, 403);
   // le résumé de soirée garde le chiffre annoncé et donne aussi les PV réellement perdus
   const dg = (await gm.get(`/api/campaigns/${cid}/sessions/${s.id}/digest?audience=group`)).body;

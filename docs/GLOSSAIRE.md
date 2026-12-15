@@ -15,6 +15,7 @@ Relevé sur la 2.13 : « session » nommait déjà l'événement dans le modèle
 | Le texte écrit à la fin (par le MJ ou Claude), publié au groupe | **résumé de session** | **session summary** |
 | Les chiffres calculés : distinctions, dés, combats, butin, statistiques | **bilan de session** (« Bilans de session ») | **session recap** |
 | La préparation scène par scène | **plan de session** | **session plan** |
+| (4.3) Un résumé de session ou une traduction de page confié au Claude d'un membre, et l'écran qui les range | **travail d'écriture** (la file, l'écran **Travaux**, « fais les travaux du Grimoire ») | **writing job** (the queue, the **Writing jobs** screen, "do the Grimoire jobs") |
 | Les avis anonymes des présents après la session (outils de sécurité) | **retours de fin de session** | **end-of-session check-ins** |
 | L'espace et l'onglet qui rassemblent tout ce qui touche à la session du jour | **Ce soir** | **Tonight** |
 | Le mode du téléphone pendant la session (grands boutons, écran allumé) | **mode Soirée** | **game night mode** |

@@ -69,15 +69,38 @@ async function donNeuf(C, w, role) {
   return r.body.gift;
 }
 
+/**
+ * Travail d'écriture neuf (4.3) : le joueur refuse les travaux encore ouverts de la file, puis demande la traduction de
+ * la note du groupe ; avec `preneur`, ce membre le prend aussitôt (pour rendre sa proposition). Campagne archivée : le
+ * travail du monde (rien ne s'y écrit).
+ */
+async function travailNeuf(C, w, preneur) {
+  if (C.etat === 'archivee') return { id: C.travail };
+  const file = await w.u.joueur.get(`${C.B}/scribes`);
+  for (const j of file.body?.items || []) if (['pending', 'taken', 'proposed'].includes(j.status)) await w.u.joueur.post(`${C.B}/scribes/${j.id}/refuse`, {});
+  const r = await w.u.joueur.post(`${C.B}/scribes`, { kind: 'translate', entryId: C.noteGroupe });
+  if (r.status !== 201) throw new Error(`prep travail → ${r.status} ${r.text}`);
+  if (preneur && w.u[preneur]) await w.u[preneur].post(`${C.B}/scribes/${r.body.id}/take`, {});
+  return r.body;
+}
+
 export const CAS = [
   // ============================================================ compte et campagnes
   { outil: 'whoami', global: true, attendu: TOUS, args: () => ({}), rest: () => get('/api/me'), forme: sc('user.username') },
-  { outil: 'list_campaigns', global: true, attendu: TOUS, args: () => ({}), rest: () => get('/api/campaigns'), forme: sc('items') },
+  // 4.3 : list_campaigns est regroupé dans whoami (members: true)
+  { outil: 'whoami', nom: 'avec les membres', global: true, attendu: TOUS, args: () => ({ members: true }), rest: () => get('/api/campaigns'), forme: sc('campaigns') },
 
   // ============================================================ recherche et lecture
   { outil: 'search', attendu: MEMBRES, args: (C) => ({ q: 'Ren', include_srd: true, campaign: C.id }), rest: (C) => get(`${C.B}/search?q=Ren`), forme: sc('entries') },
   // 4.0 (table-joueurs-2) : ce qui existe déjà dans la campagne (lecture seule, droits du lecteur ; pas de route REST)
   { outil: 'campaign_index', attendu: MEMBRES, args: (C) => ({ max: 20, campaign: C.id }), forme: sc('entries') },
+  // 4.3 (Bureau des scribes) : file des travaux d'écriture ; prendre et rendre écrivent dans la file (archivée : refusé)
+  { outil: 'list_writing_jobs', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), forme: sc('items') },
+  { outil: 'take_writing_job', attendu: ECRIVENT, prep: (C, w) => travailNeuf(C, w), args: (C, w, role, p) => ({ job_id: p.id, campaign: C.id }),
+    rest: (C, w, role, p) => post(`${C.B}/scribes/${p.id}/take`), forme: sc('context.version') },
+  { outil: 'submit_writing_job', attendu: ECRIVENT, prep: (C, w, role) => travailNeuf(C, w, role),
+    args: (C, w, role, p) => ({ job_id: p.id, title: w.L('Récit traduit', 'Translated tale'), body: w.L('Le texte traduit.', 'The translated text.'), campaign: C.id }),
+    rest: (C, w, role, p) => post(`${C.B}/scribes/${p.id}/proposal`, { title: w.L('Récit traduit', 'Translated tale'), body: w.L('Le texte traduit.', 'The translated text.') }), forme: sc('job.status') },
   { outil: 'list_entries', attendu: MEMBRES, args: (C) => ({ limit: 100, campaign: C.id }), rest: (C) => get(`${C.B}/entries?limit=100`), forme: sc('items') },
   { outil: 'get_entry', nom: 'pnj du groupe', attendu: MEMBRES, args: (C) => ({ id: C.npc, campaign: C.id }), rest: (C) => get(`${C.B}/entries/${C.npc}`), forme: sc('entry.id') },
   { outil: 'get_entry', nom: 'note privée', attendu: PROPRIO, args: (C) => ({ id: C.notePriv, campaign: C.id }), rest: (C) => get(`${C.B}/entries/${C.notePriv}`) },
@@ -168,8 +191,9 @@ export const CAS = [
   { outil: 'add_register_entry', attendu: PROPRIO, args: (C, w) => ({ register_id: C.register, values: { nom: w.L('La Licorne', 'The Unicorn'), note: 3 }, campaign: C.id }) },
   { outil: 'get_map', nom: 'liste', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/entries?type=map`) },
   { outil: 'get_map', nom: 'une carte', attendu: MEMBRES, args: (C) => ({ map_id: C.map, campaign: C.id }), rest: (C) => get(`${C.B}/entries/${C.map}`) },
-  { outil: 'expedition_report_context', attendu: V({ joueur: 'ok', autre: 'ok', mj: 'ok', mjInvite: 'ok' }), args: (C) => ({ expedition_id: C.exp, campaign: C.id }),
-    rest: (C) => get(`${C.B}/expeditions/${C.exp}/report-material`) },
+  // 4.3 : expedition_report_context est regroupé dans session_recap_context (expedition_id) ; module Expéditions éteint : refusé
+  { outil: 'session_recap_context', nom: 'expédition', attendu: V({ joueur: 'ok', autre: 'ok', mj: 'ok', mjInvite: 'ok' }), args: (C) => ({ expedition_id: C.exp, campaign: C.id }),
+    etats: { eteinte: V({ autres: 'refus' }) }, rest: (C) => get(`${C.B}/expeditions/${C.exp}/report-material`), forme: sc('expedition.id') },
 
   // ============================================================ soirée de jeu (2.3)
   { outil: 'list_shops', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/entries?type=shop`), restEtats: ['active', 'archivee'] },
@@ -252,9 +276,10 @@ export const CAS = [
   // ============================================================ outils 4.0 : monde
   { outil: 'reveal_map_area', attendu: MJ, args: (C) => ({ map_id: C.carteBrume, room: 'rcaveau', campaign: C.id }), forme: sc('revealed') },
   { outil: 'get_game_time', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), forme: (r) => (r.structuredContent?.active !== true ? 'temps de jeu non suivi (active ≠ true)' : r.structuredContent?.events?.length !== 1 ? `événements à venir : ${r.structuredContent?.events?.length} (1 attendu)` : null) },
-  { outil: 'list_clocks', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/entries?type=clock`),
+  // 4.3 : list_clocks est regroupé dans get_game_time (section des horloges)
+  { outil: 'get_game_time', nom: 'horloges', attendu: MEMBRES, args: (C) => ({ campaign: C.id }), rest: (C) => get(`${C.B}/entries?type=clock`),
     // le joueur ne voit que l'horloge montrée ; le MJ voit aussi la sienne
-    forme: (r, C, w, role) => { const ids = (r.structuredContent?.items || []).map((x) => x.id); return ids.includes(C.clockGm) !== (role === 'mj') ? `horloge du MJ ${role === 'mj' ? 'absente' : 'visible'} (${role})` : !ids.includes(C.clock) ? 'horloge montrée absente' : null; } },
+    forme: (r, C, w, role) => { const ids = (r.structuredContent?.clocks || []).map((x) => x.id); return ids.includes(C.clockGm) !== (role === 'mj') ? `horloge du MJ ${role === 'mj' ? 'absente' : 'visible'} (${role})` : !ids.includes(C.clock) ? 'horloge montrée absente' : null; } },
   { outil: 'advance_clock', attendu: MJ, args: (C) => ({ id: C.clock, by: 1, campaign: C.id }),
     rest: (C) => ({ m: 'PATCH', p: `${C.B}/entries/${C.clock}`, b: { data: { segments: 6, filled: 2 } } }), forme: sc('clock.filled') },
   { outil: 'advance_clock', nom: 'horloge du MJ', attendu: MJ, args: (C) => ({ id: C.clockGm, by: 1, campaign: C.id }) },

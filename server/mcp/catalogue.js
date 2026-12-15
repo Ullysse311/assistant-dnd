@@ -9,7 +9,7 @@
 import { z } from 'zod';
 
 /** Version du catalogue : change quand un outil arrive, part ou change de contrat (paramètres, sortie). */
-export const CATALOGUE_VERSION = '4.0';
+export const CATALOGUE_VERSION = '4.1';
 
 /**
  * Groupes par domaine, dans l'ordre de la liste. Chaque outil du serveur est dans exactement un groupe (testé).
@@ -17,9 +17,11 @@ export const CATALOGUE_VERSION = '4.0';
  */
 export const GROUPES = Object.freeze({
   compte: { fr: 'Compte et notifications', en: 'Account and notifications',
-    outils: ['whoami', 'list_campaigns', 'list_notifications', 'mark_notifications_read'] },
+    outils: ['whoami', 'list_notifications', 'mark_notifications_read'] },
   campagne: { fr: 'Wiki et base commune', en: 'Wiki and shared base',
-    outils: ['search', 'campaign_index', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry', 'recent_activity', 'ask_gm'] },
+    outils: ['search', 'campaign_index', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry', 'recent_activity', 'ask_gm',
+      // 4.3 (Bureau des scribes) : file des travaux d'écriture de la table
+      'list_writing_jobs', 'take_writing_job', 'submit_writing_job'] },
   personnage: { fr: 'Personnages', en: 'Characters',
     outils: ['list_characters', 'get_character', 'list_character_actions', 'character_action', 'undo_character', 'list_spells', 'prepare_spell', 'cast_spell',
       'add_item', 'equip_item', 'item_charges', 'get_bonuses', 'update_stock', 'list_features', 'use_feature', 'get_xp', 'list_creatures',
@@ -27,9 +29,9 @@ export const GROUPES = Object.freeze({
   table: { fr: 'Session à la table', en: 'Session at the table',
     outils: ['roll_dice', 'get_combat', 'next_turn', 'update_combatant', 'area_damage', 'post_session_event', 'edit_session_event', 'get_poll', 'ask_poll', 'vote_poll',
       'close_poll', 'list_roll_requests', 'request_roll', 'close_roll_request', 'list_tables', 'roll_table', 'list_shops', 'buy_from_shop',
-      'session_recap_context', 'expedition_report_context', 'propose_slots', 'answer_slots'] },
+      'session_recap_context', 'propose_slots', 'answer_slots'] },
   monde: { fr: 'Monde et règles', en: 'World and rules',
-    outils: ['srd_lookup', 'srd_get', 'get_map', 'place_on_board', 'reveal_map_area', 'get_game_time', 'list_clocks', 'advance_clock'] },
+    outils: ['srd_lookup', 'srd_get', 'get_map', 'place_on_board', 'reveal_map_area', 'get_game_time', 'advance_clock'] },
   mj: { fr: 'Outils du MJ', en: 'GM tools',
     outils: ['gm_bonus', 'award_xp', 'create_monster', 'list_encounters', 'prepare_encounter', 'start_encounter', 'list_traps', 'place_trap', 'get_room',
       'list_scenes', 'advance_scene', 'mark_clue_found', 'set_ambiance'] },
@@ -45,10 +47,28 @@ export const groupeDe = (nom) => GROUPE_DE.get(nom) || null;
  * version du Grimoire qui le retire ; `depuis` : la version qui l'annonce.
  * @type {Readonly<Record<string, { remplacant: string, depuis: string, retireEn: string, comment: { fr: string, en: string } }>>}
  */
-export const DEPASSES = Object.freeze({
-  list_campaigns: { remplacant: 'whoami', depuis: '3.1', retireEn: '3.2',
-    comment: { fr: 'whoami avec members: true', en: 'whoami with members: true' } },
+export const DEPASSES = Object.freeze({});
+
+/**
+ * Outils regroupés dans un outil proche (4.3, Bureau des scribes : le catalogue reste à 81 outils malgré les trois outils
+ * de la file des travaux). Ils ne sont plus dans `tools/list` (le modèle ne les voit plus) mais répondent encore une
+ * version à un appel par leur ancien nom (client qui a gardé l'ancienne liste, script), avec un avis en tête du texte ;
+ * retirés en `retireEn`. `dans` : l'outil qui fait désormais la même chose ; `comment` : l'appel équivalent.
+ * list_campaigns était dépassé depuis la 3.1 (annoncé retiré en 3.2) : il rejoint ce régime.
+ * @type {Readonly<Record<string, { dans: string, depuis: string, retireEn: string, comment: { fr: string, en: string } }>>}
+ */
+export const REGROUPES = Object.freeze({
+  list_campaigns: { dans: 'whoami', depuis: '4.3', retireEn: '4.4', comment: { fr: 'whoami avec members = true', en: 'whoami with members = true' } },
+  list_clocks: { dans: 'get_game_time', depuis: '4.3', retireEn: '4.4', comment: { fr: 'get_game_time (section des horloges)', en: 'get_game_time (clocks section)' } },
+  expedition_report_context: { dans: 'session_recap_context', depuis: '4.3', retireEn: '4.4', comment: { fr: 'session_recap_context avec expedition_id', en: 'session_recap_context with expedition_id' } },
 });
+
+/** Avis en tête du résultat d'un outil regroupé (appelé par son ancien nom). */
+export function avisRegroupe(nom, lang) {
+  const r = REGROUPES[nom];
+  if (!r) return '';
+  return lang === 'en' ? `Note: ${nom} is now part of ${r.dans} and will be removed in ${r.retireEn}: use ${r.comment.en}.` : `Note : ${nom} est regroupé dans ${r.dans} et sera retiré en ${r.retireEn} : utilise ${r.comment.fr}.`;
+}
 
 /** Début de la description d'un outil dépassé (le modèle le lit avant le reste). */
 export function avisDepasse(nom, lang) {

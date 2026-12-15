@@ -82,14 +82,13 @@ Claude Code reçoit la réponse sur une adresse locale (`http://localhost:<port>
 ## 3. Ce que Claude peut faire
 <!-- aide: connecteur-outils -->
 
-Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns` en fait partie pour une dernière version, puis laisse sa place à `whoami` (voir « Catalogue, résultats structurés et erreurs » plus bas). La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
+Le serveur propose **81 outils**, rangés ci-dessous par usage. En 4.3, les trois outils du Bureau des scribes sont arrivés et trois anciens outils ont rejoint un outil proche (`list_campaigns` dans `whoami`, `list_clocks` dans `get_game_time`, `expedition_report_context` dans `session_recap_context`) : voir « Catalogue, résultats structurés et erreurs » plus bas. La colonne « Écrit ? » dit si l'outil change quelque chose ; Claude te demande ton accord avant chaque écriture (voir « Qui peut faire quoi » plus bas).
 
 ### Compte, recherche et pages de la campagne
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
 | `whoami` | ton compte, tes campagnes et ton rôle, tes personnages ; avec `members`, les membres de chaque campagne | non |
-| `list_campaigns` | **dépassé**, retiré en 3.2 : tes campagnes et leurs membres ; Claude prend `whoami` avec `members` à la place | non |
 | `list_notifications` / `mark_notifications_read` | tes notifications (la cloche) : les plus récentes ou les non lues ; les marquer lues (certaines ou toutes), seulement si tu le demandes | non / oui |
 | `search` | recherche plein texte dans ce que tu peux lire + noms de personnages + référence SRD | non |
 | `campaign_index` | ce qui existe déjà dans la campagne, en bref : titres et identifiants des PNJ, lieux, factions, objets, quêtes, créatures et indices que tu peux lire (les tiens privés signalés), quêtes ouvertes, dernière session, personnages (dont ceux **hors Grimoire**) ; Claude le lit avant de créer des pages, pour ne rien doubler | non |
@@ -146,16 +145,15 @@ Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `ask_poll` | poser un sondage pendant la session en cours : question, 2 à 6 réponses, durée (30, 60 ou 120 secondes, ou 0 : fermé à la main), vote secret (par défaut) ou à main levée ; pas pour un invité ; un seul ouvert à la fois. (3.2) Avec `ends_at` (date de fin, de 10 minutes à 30 jours) : sondage **entre deux sessions**, sans session en cours, fermé seul à cette date, annoncé à la table par une notification (5 ouverts au plus). `vote_poll` et `close_poll` sans `poll_id` visent le sondage de la session, sinon le seul ouvert entre deux sessions (plusieurs : donne `poll_id`) | oui |
 | `vote_poll` | voter (ou changer son vote) par numéro ou par texte de la réponse, tant que le sondage est ouvert ; pas pour un invité | oui |
 | `close_poll` | fermer le sondage avant l'heure (son auteur ou le MJ) | oui |
-| `session_recap_context` | rassembler la matière d'un résumé de session (lecture seule) | non |
-| `expedition_report_context` | rassembler la matière d'un rapport d'expédition : l'expédition, ses sessions, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (lecture seule ; joueur ou MJ, pas un invité, comme dans l'appli) | non |
+| `session_recap_context` | rassembler la matière d'un résumé de session (lecture seule) ; avec `expedition_id` (un identifiant, ou `latest` pour la dernière), la matière d'un rapport d'expédition : l'expédition, ses sessions, le fil commun, les combats, les dégâts, le butin, les documents révélés, les cartes mises à jour (joueur ou MJ, pas un invité, comme dans l'appli) | non |
 | `propose_slots` / `answer_slots` | proposer des créneaux pour la prochaine session (dates, heure facultative ; visible du groupe par défaut) ; voir les créneaux ouverts et répondre oui, peut-être ou non à chacun ; pas pour un invité | oui / oui (non sans `answers`) |
 
 ### Le monde : heure, horloges et brouillard
 
 | Outil | Ce qu'il fait | Écrit ? |
 | --- | --- | --- |
-| `get_game_time` | l'heure et la date dans le monde, le moment du jour, la lumière du dehors, la météo du jour et les prochains événements programmés que tu vois | non |
-| `list_clocks` / `advance_clock` | les horloges de la campagne que tu vois (menaces, projets) et leurs segments remplis ; avancer ou reculer une horloge de quelques segments (son auteur, en général le MJ ; la table le voit si l'horloge est montrée) | non / oui |
+| `get_game_time` | l'heure et la date dans le monde, le moment du jour, la lumière du dehors, la météo du jour, les prochains événements programmés et les horloges de la campagne que tu vois (menaces, projets) avec leurs segments remplis | non |
+| `advance_clock` | avancer ou reculer une horloge de quelques segments (son auteur, en général le MJ ; la table le voit si l'horloge est montrée) | non / oui |
 | `reveal_map_area` | révéler (ou recacher) une salle d'une carte de donjon, ou toute une carte sous brouillard, comme l'appli (MJ ou auteur de la carte) ; la table est prévenue, sauf avec `announce: false` | oui |
 
 ### Réservé au MJ
@@ -204,12 +202,28 @@ Une page du wiki (PNJ, lieu, quête, indice, session, rumeur…) peut porter **u
 
 Qui peut modifier la page peut écrire sa traduction (une page commune : tout joueur ; une page du MJ : le MJ). Le titre traduit fait 200 caractères au plus, le texte la même longueur que celui d'une page.
 
+<!-- aide: connecteur-travaux -->
+### Le Bureau des scribes : faire les travaux d'écriture de la table (4.3)
+
+Dans l'écran **Travaux** de l'appli (menu **Plus**), un membre demande un travail d'écriture sur une page commune : le **résumé de session** d'une session (à partir des notes publiées au groupe) ou la **traduction d'une page** du wiki dans l'autre langue. Le travail attend dans une file ; le Claude d'un membre le fait, avec **son** abonnement (le serveur n'appelle aucune IA), et rend une **proposition**. Rien ne change dans la campagne avant qu'un membre qui peut modifier la page l'accepte dans l'écran Travaux, différences à l'appui.
+
+Rien ne part tout seul : quelqu'un doit dire à son Claude « **fais les travaux du Grimoire** ». Claude suit alors ces étapes :
+
+| Outil | Ce qu'il fait | Écrit ? |
+| --- | --- | --- |
+| `list_writing_jobs` | la file des travaux d'écriture de tes campagnes : ceux que tu peux prendre et ceux que tu as pris (genre, page, état, identifiant) | non |
+| `take_writing_job` | prendre un travail : Claude reçoit la **consigne** du genre, écrite par le Grimoire (le demandeur ne donne jamais de consigne), et le **contexte**, seulement ce que voit le groupe (même quand c'est le MJ qui le prend), tout texte de membre balisé comme une donnée ; un travail pris et non rendu en 24 h redevient libre | non (la file seulement) |
+| `submit_writing_job` | rendre la proposition (le texte ; le titre traduit pour une traduction) : elle attend dans la file, rien ne change dans la campagne | non (la file seulement) |
+
+**Pack de compétences Claude.** Pour que la phrase suffise, le Guide de l'appli (et l'écran Travaux) propose deux compétences à télécharger pour Claude (fichiers `SKILL.md` dans une archive) : **« fais les travaux du Grimoire »** et **« prépare mon tour »**. Elles ne contiennent aucun secret, seulement l'adresse de ton Grimoire et la marche à suivre avec ce connecteur ; ajoute-les dans Claude (**Réglages → Capacités → Compétences**), le connecteur restant nécessaire.
+
 **Propositions du moteur.** Quand le SRD dit qu'une créature « peut » faire quelque chose (Acharnement en tombant à 0 PV, Métabolisme surnaturel au jet d'initiative, ramasser les armes lancées…), le moteur de règles ne l'applique jamais seul : le résultat de l'outil contient une section **« Propositions du moteur (rien n'est appliqué) »** avec l'appel exact à faire. Claude doit te demander d'abord ; il n'applique la proposition qu'avec ton accord. Il en va de même pour un registre relié à une réserve : l'ajout d'une visite **propose** de reporter les pains obtenus dans la réserve.
 
 ### Catalogue, résultats structurés et erreurs
 
-- **Groupes et version du catalogue.** Les outils arrivent toujours dans le même ordre, en six groupes : Compte et notifications, Wiki et base commune, Personnages, Session à la table, Monde et règles, Outils du MJ. Chaque outil porte son groupe et la version du catalogue (4.0 pour le Grimoire 3.1) dans `_meta` (`grimoire/groupe`, `grimoire/catalogue`) ; un client qui ne connaît pas ces clés les ignore. Les descriptions sont courtes : avec vingt et un outils de plus, le catalogue prend à peu près la même place dans la conversation que celui de la 3.0 (mesure approchée, sans appel : `node scripts/mcp-jetons.mjs`).
-- **Outil dépassé.** `list_campaigns` répond encore pendant la 3.1, mais sa description commence par « DÉPASSÉ (retiré en 3.2) » et son `_meta` porte `grimoire/depasse` (remplaçant, version d'annonce, version de retrait) : Claude prend `whoami` avec `members`. Il disparaît en 3.2.
+- **Groupes et version du catalogue.** Les outils arrivent toujours dans le même ordre, en six groupes : Compte et notifications, Wiki et base commune, Personnages, Session à la table, Monde et règles, Outils du MJ. Chaque outil porte son groupe et la version du catalogue (4.1 pour le Grimoire 4.3) dans `_meta` (`grimoire/groupe`, `grimoire/catalogue`) ; un client qui ne connaît pas ces clés les ignore. Les descriptions sont courtes : avec vingt et un outils de plus, le catalogue prend à peu près la même place dans la conversation que celui de la 3.0 (mesure approchée, sans appel : `node scripts/mcp-jetons.mjs`).
+- **Outil dépassé.** Un outil qui va partir répond encore une version : sa description commence par « DÉPASSÉ (retiré en …) » et son `_meta` porte `grimoire/depasse` (remplaçant, version d'annonce, version de retrait). Aucun outil n'est dans ce cas en 4.3.
+- **Outils regroupés (4.3).** Pour que le catalogue reste à 81 outils malgré les trois outils du Bureau des scribes, trois outils ont rejoint un outil proche qui fait déjà la même chose : `list_campaigns` → `whoami` avec `members` (il était dépassé depuis la 3.1), `list_clocks` → `get_game_time` (section des horloges, `clocks` dans le résultat structuré), `expedition_report_context` → `session_recap_context` avec `expedition_id` (même matière, mêmes droits). Ils ne sont plus dans la liste des outils, mais un client ou un script qui les appelle encore par leur nom reçoit la même réponse, précédée d'un avis « Note : … est regroupé dans … et sera retiré en 4.4 » ; ils disparaissent en 4.4. Rien ne se perd : aucun usage n'est cassé sans prévenir.
 - **Résultats structurés.** Chaque outil déclare un schéma de sortie (`outputSchema`) et rend, à côté du texte que Claude lit, un `structuredContent` conforme à ce schéma (identifiants, comptes, état d'un combat, d'un plan, d'une horloge…), que les clients et les vues peuvent lire sans analyser le texte.
 - **Erreurs normalisées.** Une erreur d'outil commence toujours par « Erreur (code) : cause », suivie d'une ligne « Remède : … » dans la langue du compte (en anglais « Error (code): … » et « Fix: … »). Le code entre parenthèses est celui du serveur (`forbidden`, `not_found`, `no_live_session`…) ; pour un programme, `_meta["grimoire/erreur"]` reprend le code, la cause et le remède, et range l'erreur (`aide`) dans un vocabulaire stable : `invalid`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `archived`, `module_off`, `no_session`, `unavailable`, `too_large`, `rate_limited`, `cancelled` ou `error`. Un refus de droits (`forbidden`) dit à Claude de ne pas chercher un autre chemin.
 
@@ -263,7 +277,8 @@ Claude a exactement les droits de ton compte dans la campagne :
 | Horloges et brouillard (`advance_clock`, `reveal_map_area`) | les horloges et les cartes dont tu es l'auteur | oui | non |
 | Plan de session et ambiance (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | non (4.3 : `set_ambiance` pour un organisateur d’une campagne tenue par les joueurs, ambiances de la table) | oui | non |
 | Ajouter une entrée à un registre | tes registres | ses registres | non |
-| Matière d'un rapport d'expédition (`expedition_report_context`) | oui | oui | non |
+| Matière d'un rapport d'expédition (`session_recap_context` avec `expedition_id`) | oui | oui | non |
+| Travaux d'écriture (`list_writing_jobs`, `take_writing_job`, `submit_writing_job`) | oui (rendre : seulement un travail que tu as pris) | oui, avec la même lecture que le groupe | non |
 
 **Ce que Claude ne fait jamais** : modifier la fiche d'un autre joueur (les seules écritures du MJ sur une fiche de joueur sont `gm_bonus` et `award_xp`), écrire dans le registre d'un autre, voir une case de carte non révélée, les notes ou étiquettes secrètes du MJ, ou toucher aux jetons d'accès de l'écran de table (aucun outil ne les lit, et un jeton d'affichage n'ouvre pas le connecteur). Les jetons **posés sur une carte** sont autre chose : un joueur ne reçoit jamais un jeton caché ni un monstre caché du combat.
 

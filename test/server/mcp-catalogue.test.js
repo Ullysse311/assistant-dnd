@@ -9,7 +9,7 @@ import path from 'node:path';
 import { loadConfig } from '../../server/config.js';
 import { createContext } from '../../server/app.js';
 import { catalogueVu } from '../../scripts/mcp-jetons.mjs';
-import { CATALOGUE_VERSION, GROUPES, DEPASSES, groupeDe, avisDepasse, schemaEntree } from '../../server/mcp/catalogue.js';
+import { CATALOGUE_VERSION, GROUPES, DEPASSES, REGROUPES, groupeDe, avisDepasse, avisRegroupe, schemaEntree } from '../../server/mcp/catalogue.js';
 import { SORTIES, sortieJson, ecartSortie } from '../../server/mcp/sorties.js';
 import { erreurOutil, codeAide, remede, CODES_AIDE } from '../../server/mcp/erreurs.js';
 import { jetonsApproches, jetonsOutil, bilanCatalogue } from '../../server/mcp/jetons.js';
@@ -39,7 +39,8 @@ test('groupes : chaque outil du serveur est dans exactement un groupe, aucun gro
   for (const t of fr.tools) assert.equal(t._meta['grimoire/groupe'], groupeDe(t.name), t.name);
   for (const [id, g] of Object.entries(GROUPES)) {
     assert.ok(g.fr && g.en && g.fr !== g.en, `${id} : nom FR/EN`);
-    assert.ok(g.outils.length >= 4, `${id} : au moins quatre outils`);
+    // 4.3 : « Compte et notifications » garde trois outils depuis que list_campaigns est regroupé dans whoami
+    assert.ok(g.outils.length >= 3, `${id} : au moins trois outils`);
   }
   assert.equal(groupeDe('outil_inconnu'), null);
 });
@@ -50,7 +51,7 @@ test('ordre fixe : tools/list suit l’ordre des groupes, le même dans les deux
 });
 
 test('outil dépassé : annoncé en tête de description, remplaçant offert, _meta de retrait ; l’alias marche encore', () => {
-  assert.ok(Object.keys(DEPASSES).length >= 1);
+  // 4.3 : aucun outil dépassé pour l'instant (list_campaigns est passé dans REGROUPES) ; la règle reste pour le suivant
   for (const [nom, d] of Object.entries(DEPASSES)) {
     assert.ok(TOUS().includes(nom), `${nom} : gardé une version (alias)`);
     assert.ok(TOUS().includes(d.remplacant), `${nom} : remplaçant ${d.remplacant} offert`);
@@ -65,6 +66,22 @@ test('outil dépassé : annoncé en tête de description, remplaçant offert, _m
     assert.doesNotMatch(t.description, /^DÉPASSÉ/, t.name);
     assert.equal(t._meta['grimoire/depasse'], undefined, t.name);
   }
+});
+
+test('outils regroupés (4.3) : absents de tools/list et des groupes, outil d’accueil offert, avis FR/EN, schéma de sortie gardé', () => {
+  assert.deepEqual(Object.keys(REGROUPES).sort(), ['expedition_report_context', 'list_campaigns', 'list_clocks']);
+  for (const [nom, r] of Object.entries(REGROUPES)) {
+    assert.ok(!TOUS().includes(nom), `${nom} : plus dans un groupe`);
+    assert.ok(!fr.tools.some((t) => t.name === nom) && !en.tools.some((t) => t.name === nom), `${nom} : plus annoncé`);
+    assert.ok(TOUS().includes(r.dans), `${nom} : ${r.dans} offert`);
+    assert.match(r.retireEn, /^\d+\.\d+$/);
+    assert.equal(avisRegroupe(nom, 'fr'), `Note : ${nom} est regroupé dans ${r.dans} et sera retiré en ${r.retireEn} : utilise ${r.comment.fr}.`);
+    assert.equal(avisRegroupe(nom, 'en'), `Note: ${nom} is now part of ${r.dans} and will be removed in ${r.retireEn}: use ${r.comment.en}.`);
+    assert.ok(SORTIES[nom], `${nom} : sa sortie reste vérifiée tant qu'il répond`);
+  }
+  assert.equal(avisRegroupe('whoami', 'fr'), '');
+  assert.equal(fr.tools.length, 81);
+  assert.equal(en.tools.length, 81);
 });
 
 test('schéma d’entrée : JSON Schema 2020-12 sans $schema ; sans paramètre, objet fermé', () => {

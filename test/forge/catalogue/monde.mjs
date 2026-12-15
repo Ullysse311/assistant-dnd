@@ -41,7 +41,7 @@ export const cas = [
     elements: [
       'route:GET /campaigns/:cid/expeditions/:id/report-material',
       'route:POST /campaigns/:cid/expeditions/:id/report',
-      'outil:expedition_report_context',
+      'outil:session_recap_context',
       'prompt:expedition_report',
     ],
     verifie_par: [

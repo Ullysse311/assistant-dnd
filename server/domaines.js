@@ -40,6 +40,8 @@ export const DOMAINES = {
       'spotify',
       // 4.3 (rail) : retours de la table sur l'appli (deux questions après une session, « Signaler un souci »)
       'retours',
+      // 4.3 (Bureau des scribes) : pack de compétences Claude (SKILL.md génériques) téléchargé depuis l'aide
+      'competences',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -61,7 +63,7 @@ export const DOMAINES = {
       + 'entre serveurs) ; entrées du wiki et des espaces privés (création, lecture filtrée par les droits, révisions, liens, '
       + 'commentaires, corbeille, écriture à plusieurs en direct), fichiers, fil d’activité, recherche plein texte, exports, vues '
       + 'personnalisées, résumé des hubs de navigation, couverture de la campagne, accueil des campagnes, '
-      + 'succès du groupe, Slack et Discord, campagne d’essai des premiers pas.',
+      + 'succès du groupe, Slack et Discord, campagne d’essai des premiers pas, file des travaux d’écriture (Bureau des scribes).',
     services: [
       'campaigns', 'lifecycle', 'quotas', 'campaignarchive', 'importer', 'exporter', 'entries', 'entryremove', 'corbeille',
       'activity', 'assets', 'search', 'slack', 'layouts', 'achievements', 'hubs',
@@ -77,6 +79,9 @@ export const DOMAINES = {
       'tablejoueurs',
       // 4.0.2 (accueil-campagnes) : résumé de l'accueil des campagnes (GET /me/hall), lu avec les droits du compte
       'hall',
+      // 4.3 (Bureau des scribes) : file des travaux d'écriture (résumé de la soirée, traduction d'une page), propositions
+      // rendues par le Claude d'un membre et acceptées par services/entries.js avec les droits de qui accepte
+      'scribes',
     ],
     interface: {
       // succès du groupe repris par la chronique d'un personnage

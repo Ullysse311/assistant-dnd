@@ -12,7 +12,7 @@ export const cas = [
     acteur: 'connecteur',
     etapes: [
       'Relier le connecteur (OAuth : enregistrement, PKCE, consentement)',
-      'Appeler whoami et list_campaigns',
+      'Appeler whoami (avec les membres de chaque campagne)',
       'Lister puis révoquer ses connexions depuis l’appli',
     ],
     attendu: 'Claude ne voit jamais plus que le joueur ; jeton révoqué refusé',
@@ -20,7 +20,6 @@ export const cas = [
       'route:GET /me/connector',
       'route:DELETE /me/connector/:clientId',
       'outil:whoami',
-      'outil:list_campaigns',
       'ecran:claude',
       'module:claude',
     ],
@@ -59,6 +58,26 @@ export const cas = [
     ],
     verifie_par: ['QA5', 'QA6', 'QA7', 'unit:test/server/mcp-v4.test.js'],
   },
+  // 4.3 (Bureau des scribes) : la file des travaux d'écriture, faite par le Claude d'un membre avec son abonnement
+  {
+    id: 'connecteur.travaux-ecriture',
+    titre: { fr: 'Par Claude : faire les travaux d’écriture de la table (« fais les travaux du Grimoire »)' },
+    acteur: 'connecteur',
+    etapes: [
+      'Télécharger la compétence « fais les travaux du Grimoire » depuis l’aide et l’ajouter à Claude',
+      'Lister les travaux à faire, en prendre un : consigne écrite par le Grimoire, contexte limité à ce que voit le groupe',
+      'Rendre la proposition (résumé de session, ou traduction avec son titre)',
+    ],
+    attendu: 'Rien ne change dans la campagne avant « Accepter » ; le MJ qui prend un travail ne reçoit que ce que voit le groupe ; texte des membres entre balises (consigne glissée dans une note jamais suivie) ; invité et campagne archivée refusés ; pack sans secret',
+    elements: [
+      'outil:list_writing_jobs',
+      'outil:take_writing_job',
+      'outil:submit_writing_job',
+      'route:GET /help/skills/:id',
+      'aide:connecteur-travaux',
+    ],
+    verifie_par: ['QA4', 'QA6', 'unit:test/server/mcp-scribes.test.js', 'unit:test/server/scribes.test.js'],
+  },
   {
     id: 'connecteur.outils-table',
     titre: { fr: 'Par Claude, le MJ à la table : tour suivant, dégâts, zone, ligne du fil, carte' },
@@ -86,13 +105,12 @@ export const cas = [
     etapes: [
       'Lire les plans de session et avancer une scène',
       'Marquer un indice trouvé',
-      'Lire et avancer les horloges ; lire l’heure et la météo du jeu',
+      'Lire l’heure, la météo et les horloges du jeu ; avancer une horloge',
       'Lister et jouer une ambiance',
     ],
     attendu: 'Les horloges et indices du MJ restent invisibles aux joueurs ; gestes réservés au MJ ; canaris jamais renvoyés',
     elements: [
       'outil:get_game_time',
-      'outil:list_clocks',
       'outil:advance_clock',
       'outil:list_scenes',
       'outil:advance_scene',

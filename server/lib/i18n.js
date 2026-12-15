@@ -613,6 +613,24 @@ const EXACT = {
   'Le plan a changé depuis le tirage : peuple-le à nouveau.': 'The plan changed since the draw: populate it again.',
   'Remplir les Marches : seulement une carte de région quadrillée.': 'Fill the Marches: only a gridded region map.',
   'Choisis au moins un lieu.': 'Pick at least one place.',
+  // 4.3 (Bureau des scribes) : file des travaux d'écriture et pack de compétences Claude
+  'Travail introuvable.': 'Job not found.',
+  'Un invité ne demande pas de travail d’écriture.': 'A guest doesn’t request writing jobs.',
+  'Seule une page publiée au groupe va dans la file : le Claude d’un autre membre ne lit que ce que voit le groupe.': 'Only a page published to the group can go in the queue: another member’s Claude only reads what the group sees.',
+  'Un résumé de session se demande pour une session.': 'A session summary can only be requested for a session.',
+  'Cette page ne se traduit pas par la file des travaux.': 'This page can’t be translated through the job queue.',
+  'Cette session n’a pas encore commencé : rien à résumer.': 'This session hasn’t started yet: there is nothing to sum up.',
+  'Ce travail est déjà dans la file.': 'This job is already in the queue.',
+  'Un invité ne prend pas de travail d’écriture.': 'A guest doesn’t take writing jobs.',
+  'Cette page n’est plus publiée au groupe : le travail ne peut plus être pris.': 'This page is no longer published to the group: the job can no longer be taken.',
+  'Ce travail est déjà pris par un autre membre.': 'Another member has already taken this job.',
+  'Ce travail n’est plus libre.': 'This job is no longer open.',
+  'Seul le membre qui a pris ce travail rend sa proposition.': 'Only the member who took this job can submit its proposal.',
+  'Ce travail n’a pas de proposition à accepter.': 'This job has no proposal to accept.',
+  'Tu peux lire cette page, mais pas la modifier : un membre qui le peut acceptera la proposition.': 'You can read this page but not change it: a member who can will accept the proposal.',
+  'Ce travail est déjà tranché.': 'This job has already been decided.',
+  'Seuls le demandeur et les membres qui peuvent modifier la page refusent ce travail.': 'Only the requester and the members who can change the page can refuse this job.',
+  'Compétence introuvable.': 'Skill not found.',
 };
 /** Raisons d'une opération refusée de l'édition à plusieurs (shared/coedition.js, opValide et appliquer). */
 const COEDIT_RAISONS = {
@@ -760,6 +778,8 @@ const PATTERNS = [
   [/^Minuteur : de 0 à (\d+) minutes\.$/, (m) => `Timer: from 0 to ${m[1]} minutes.`],
   [/^Déclencheur : ([a-z, ]+) ou rien\.$/, (m) => `Trigger: ${m[1]} or none.`],
   [/^Ta bibliothèque garde (\d+) éléments au plus : retires-en d'abord\.$/, (m) => `Your library keeps at most ${m[1]} items: remove some first.`],
+  // 4.3 (Bureau des scribes)
+  [/^La file garde (\d+) travaux ouverts au plus : attends qu’ils soient faits\.$/, (m) => `The queue holds at most ${m[1]} open jobs: wait until they are done.`],
 ];
 
 /** Traduit un message du serveur dans la langue voulue (inchangé en français ou s'il est inconnu). */

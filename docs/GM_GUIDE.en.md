@@ -334,6 +334,11 @@ In **GM → Scenes**, **Draft with Claude** suggests the plan of the next sessio
 
 Each request counts in the AI usage tracking and quotas, like the other uses of Claude.
 
+### Writing jobs handed to the table's Claudes (4.3)
+<!-- aide: travaux -->
+
+The **More → Writing jobs** screen (see the player guide) also serves the GM: request the **session summary** of a started session or the **translation** of a shared page, and the Claude of a member who says "do the Grimoire jobs" writes it with **their own** subscription (the server calls no AI, and nothing counts in the campaign's AI quotas). What is yours alone never goes through the queue: a "GM", private or custom page (a clue not revealed yet, for instance), a session plan or an ambience cannot be requested, and the context the Claude receives only keeps the notes published to the group, **even when your own Claude takes the job**. A submitted proposal changes nothing: a member who can change the page accepts it under **To review**, with the differences shown (for one of your pages not written together, only you). An accepted summary becomes the session's text (it replaces the previous one, kept in the history).
+
 ### Live logbook (3.2)
 <!-- aide: carnet-de-bord -->
 

@@ -197,6 +197,10 @@ export const TITLES = {
   srd_get: { fr: 'Lire une fiche SRD', en: 'Read an SRD record' },
   recent_activity: { fr: 'Activité récente', en: 'Recent activity' },
   session_recap_context: { fr: 'Matière pour un résumé de session', en: 'Material for a session summary' },
+  // 4.3 (Bureau des scribes) : file des travaux d'écriture
+  list_writing_jobs: { fr: 'Travaux d’écriture de la table', en: 'Table writing jobs' },
+  take_writing_job: { fr: 'Prendre un travail d’écriture', en: 'Take a writing job' },
+  submit_writing_job: { fr: 'Rendre une proposition', en: 'Submit a proposal' },
   session_recap: { fr: 'Résumé de session', en: 'Session summary' },
   prepare_turn: { fr: 'Préparer mon tour', en: 'Prepare my turn' },
   end_of_session: { fr: 'Fin de session', en: 'End of session' },

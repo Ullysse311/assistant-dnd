@@ -53,10 +53,14 @@ async function errCall(who, name, args, re) {
 test('liste des outils : noms, titres et annotations', async () => {
   const { tools } = await M.julien.listTools();
   const names = tools.map((t) => t.name);
-  for (const n of ['whoami', 'list_campaigns', 'search', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry',
-    'list_characters', 'get_character', 'list_character_actions', 'character_action', 'undo_character', 'roll_dice', 'srd_lookup', 'srd_get', 'recent_activity', 'session_recap_context']) {
+  for (const n of ['whoami', 'search', 'list_entries', 'get_entry', 'create_entry', 'update_entry', 'publish_entry', 'add_comment', 'delete_entry',
+    'list_characters', 'get_character', 'list_character_actions', 'character_action', 'undo_character', 'roll_dice', 'srd_lookup', 'srd_get', 'recent_activity', 'session_recap_context',
+    'list_writing_jobs', 'take_writing_job', 'submit_writing_job']) {
     assert.ok(names.includes(n), `outil ${n}`);
   }
+  // 4.3 (Bureau des scribes) : trois outils regroupés dans un outil proche ne sont plus annoncés (81 outils en tout)
+  for (const n of ['list_campaigns', 'list_clocks', 'expedition_report_context']) assert.ok(!names.includes(n), `${n} regroupé`);
+  assert.equal(tools.length, 81);
   for (const t of tools) {
     assert.ok(t.title, `${t.name} a un titre`);
     assert.ok(t.description && t.description.length > 20, `${t.name} a une description`);
@@ -92,7 +96,7 @@ test('guides du connecteur et README : chaque outil est décrit, et le nombre d�
   }
 });
 
-test('whoami et list_campaigns : seulement ses campagnes et ses personnages', async () => {
+test('whoami et list_campaigns (regroupé dans whoami, répond encore avec un avis) : seulement ses campagnes et ses personnages', async () => {
   const w = await okCall('julien', 'whoami');
   assert.match(textOf(w), /Mages de Toulouse/);
   assert.match(textOf(w), /Tobin/);
@@ -101,7 +105,11 @@ test('whoami et list_campaigns : seulement ses campagnes et ses personnages', as
   assert.equal(w.structuredContent.campaigns[0].role, 'player');
   assert.ok(!textOf(w).includes('Autre table'));
   const g = await okCall('noah', 'list_campaigns');
+  assert.match(textOf(g), /^Note : list_campaigns est regroupé dans whoami et sera retiré en 4\.4 : utilise whoami avec members = true\./);
   assert.equal(g.structuredContent.items.length, 2);
+  const wm = await okCall('noah', 'whoami', { members: true });
+  assert.equal(wm.structuredContent.campaigns.length, 2);
+  assert.doesNotMatch(textOf(wm), /^Note/);
   assert.ok(g.structuredContent.items[0].members.some((m) => m.username === 'julien'));
   const o = await okCall('dehors', 'whoami');
   assert.match(textOf(o), /Tu ne fais encore partie d’aucune campagne/);

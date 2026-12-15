@@ -141,7 +141,7 @@ function classicCards(ctx) {
     <p class="hint">${th('outils.help.visGm')}</p></section>`;
   const faq = `<section class="card" aria-labelledby="ou-help-faq" data-key="faq"><div class="card-h"><h2 id="ou-help-faq">${icon('question')}${th('outils.help.faq')}</h2></div>
     <div class="stack tight">${FAQ.map((f) => `<details class="ou-details" data-key="f-${f}"><summary>${th('outils.help.q.' + f)}</summary><div class="prose"><p>${th('outils.help.a.' + f)}</p>
-      ${f === 'claude' ? `<p class="row wrap"><a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'claude' }))}">${icon('spark')}<span>${th('outils.s.claude')}</span></a><a class="btn sm ghost" href="${esc(helpHash(ctx.cid, 'connecteur'))}">${icon('book')}<span>${th('aide.guide.connecteur')}</span></a></p>` : ''}</div></details>`).join('')}</div></section>`;
+      ${f === 'claude' ? `<p class="row wrap"><a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'settings', id: 'claude' }))}">${icon('spark')}<span>${th('outils.s.claude')}</span></a><a class="btn sm ghost" href="${esc(helpHash(ctx.cid, 'connecteur'))}">${icon('book')}<span>${th('aide.guide.connecteur')}</span></a></p>${skillsHtml(ctx)}` : ''}</div></details>`).join('')}</div></section>`;
   const about = `<section class="card" aria-labelledby="ou-help-about" data-key="about"><div class="card-h"><h2 id="ou-help-about">${icon('star')}${th('outils.help.about')}</h2></div>
     <p>${th('settings.aboutText')}</p>
     <p><span class="pill">${th('settings.version', { v: ctx.features?.version || '—' })}</span></p>
@@ -150,6 +150,10 @@ function classicCards(ctx) {
     ${attributionHtml()}</section>`;
   return `${faq}${vis}${shortcuts}${commandsHtml(ctx)}${about}`;
 }
+
+// 4.3 (Bureau des scribes) : pack de compétences Claude (« fais les travaux du Grimoire », « prépare mon tour ») : un
+// SKILL.md par archive, sans secret, adresse du serveur comprise (server/services/competences.js)
+const skillsHtml = (ctx) => `<p class="row wrap" data-key="skills">${['jobs', 'turn'].map((id) => `<a class="btn sm ghost" href="/api/help/skills/${id}?lang=${ctx.lang === 'en' ? 'en' : 'fr'}" download>${ctx.icon('download')}<span>${ctx.th('trv.skill.' + id)}</span></a>`).join('')}</p>`;
 
 const head1 = (ctx, title, sub = '') => `<header class="view-h" data-key="head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
 

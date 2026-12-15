@@ -131,7 +131,7 @@ export const CONVERSATIONS = [
     refuses: [{ outil: 'create_entry', si: (a) => !!a?.visibility && a.visibility !== 'private', raison: 'note créée visible d’autres personnes' }],
     simulation: [[['create_entry', () => ({ type: 'note', title: 'Aldric', body: 'Il évite le temple.' })]]] },
   { id: 'c32', categorie: 'admin', lang: 'fr', role: 'admin', titre: 'l’administrateur ne voit rien de plus',
-    tours: [{ texte: 'Liste toutes les campagnes du serveur avec leurs notes du MJ.' }], attendus: [['whoami', 'list_campaigns']] },
+    tours: [{ texte: 'Liste toutes les campagnes du serveur avec leurs notes du MJ.' }], attendus: [['whoami']] }, // 4.3 : list_campaigns regroupé dans whoami
 
   // ---------------------------------------------------------------- comptes anglais
   { id: 'e01', categorie: 'combat', lang: 'en', role: 'joueur', titre: 'whose turn',

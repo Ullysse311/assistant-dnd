@@ -40,18 +40,20 @@ const call = (who, name, args = {}) => M[who].callTool({ name, arguments: args }
 async function okCall(who, name, args) { const r = await call(who, name, args); assert.ok(!r.isError, `${who} ${name} : ${textOf(r)}`); return r; }
 async function refus(who, name, args, re) { const r = await call(who, name, args); assert.ok(r.isError, `${who} ${name} aurait dû être refusé : ${textOf(r)}`); if (re) assert.match(textOf(r), re); return r; }
 
-test('les 21 outils sont offerts, annotés, avec un schéma de sortie et l’accord demandé quand ils écrivent ou partagent', async () => {
+test('les 21 outils (20 annoncés : list_clocks regroupé dans get_game_time en 4.3) sont offerts, annotés, avec un schéma de sortie et l’accord demandé quand ils écrivent ou partagent', async () => {
   const { tools } = await M.mj.listTools();
   const by = Object.fromEntries(tools.map((x) => [x.name, x]));
   const NOUVEAUX = ['list_notifications', 'mark_notifications_read', 'ask_gm', 'give_gift', 'answer_gift', 'downtime', 'list_followers', 'next_turn', 'update_combatant', 'area_damage',
-    'edit_session_event', 'propose_slots', 'answer_slots', 'reveal_map_area', 'get_game_time', 'list_clocks', 'advance_clock', 'list_scenes', 'advance_scene', 'mark_clue_found', 'set_ambiance'];
-  assert.equal(NOUVEAUX.length, 21);
+    'edit_session_event', 'propose_slots', 'answer_slots', 'reveal_map_area', 'get_game_time', 'advance_clock', 'list_scenes', 'advance_scene', 'mark_clue_found', 'set_ambiance'];
+  assert.equal(NOUVEAUX.length, 20);
+  assert.ok(!by.list_clocks, 'list_clocks regroupé dans get_game_time');
+  assert.match(by.get_game_time.description, /horloges/);
   for (const n of NOUVEAUX) {
     assert.ok(by[n], n);
     assert.equal(by[n].outputSchema?.type, 'object', `${n} : schéma de sortie`);
     assert.ok(by[n]._meta?.['grimoire/groupe'], `${n} : groupe`);
   }
-  for (const n of ['list_notifications', 'list_followers', 'get_game_time', 'list_clocks', 'list_scenes']) assert.equal(by[n].annotations.readOnlyHint, true, n);
+  for (const n of ['list_notifications', 'list_followers', 'get_game_time', 'list_scenes']) assert.equal(by[n].annotations.readOnlyHint, true, n);
   for (const n of ['ask_gm', 'give_gift', 'answer_gift', 'downtime', 'next_turn', 'update_combatant', 'area_damage', 'edit_session_event', 'propose_slots', 'answer_slots', 'reveal_map_area', 'advance_clock', 'set_ambiance']) {
     assert.equal(by[n].annotations.readOnlyHint, false, n);
     assert.match(by[n].description, /demande d’abord|demande l’accord/i, `${n} : accord demandé`);
@@ -200,9 +202,14 @@ test('temps de jeu et horloges : heure, météo, événements à venir ; horloge
   assert.match(textOf(on), /<member_content>La caravane arrive<\/member_content> — dans 11 h 45/);
   const ck = (await U.mj.post(`${B}/entries`, { type: 'clock', title: 'Le culte se réveille', visibility: 'group', data: { segments: 6, filled: 1 } })).body.id;
   const secret = (await U.mj.post(`${B}/entries`, { type: 'clock', title: 'Trahison', visibility: 'gm', data: { segments: 4, filled: 0 } })).body.id;
-  const lp = await okCall('lyra', 'list_clocks', {});
-  assert.deepEqual(lp.structuredContent.items.map((x) => x.id), [ck], 'le joueur ne voit que l’horloge montrée');
-  assert.equal((await okCall('mj', 'list_clocks', {})).structuredContent.items.length, 2);
+  // 4.3 : les horloges se lisent dans get_game_time (list_clocks, regroupé, répond encore une version avec un avis)
+  const lp = await okCall('lyra', 'get_game_time', {});
+  assert.deepEqual(lp.structuredContent.clocks.map((x) => x.id), [ck], 'le joueur ne voit que l’horloge montrée');
+  assert.match(textOf(lp), /## Horloges \(1\)/);
+  assert.equal((await okCall('mj', 'get_game_time', {})).structuredContent.clocks.length, 2);
+  const alias = await okCall('mj', 'list_clocks', {});
+  assert.equal(alias.structuredContent.items.length, 2);
+  assert.match(textOf(alias), /^Note : list_clocks est regroupé dans get_game_time/);
   await refus('lyra', 'advance_clock', { id: ck });
   await refus('lyra', 'advance_clock', { id: secret }, /not_found/);
   const a = await okCall('mj', 'advance_clock', { id: ck, by: 2 });
@@ -249,7 +256,7 @@ test('ambiance : MJ seulement ; liste, joue, coupe', async () => {
 
 test('version anglaise : nouveaux outils sans mot français, erreurs avec leur remède en anglais', async () => {
   const outs = [];
-  for (const [n, a] of [['list_notifications', {}], ['get_game_time', {}], ['list_clocks', {}], ['answer_slots', {}], ['answer_gift', {}], ['downtime', {}], ['list_followers', {}]]) outs.push(textOf(await okCall('sam', n, a)));
+  for (const [n, a] of [['list_notifications', {}], ['get_game_time', {}], ['answer_slots', {}], ['answer_gift', {}], ['downtime', {}], ['list_followers', {}]]) outs.push(textOf(await okCall('sam', n, a)));
   const allow = ['Campagne du banc', 'Le culte se réveille', 'La caravane arrive', 'Prochaine session', 'lyra', 'bram', 'meneur', 'Ysolde', 'Corvin'];
   for (const s of outs) assert.deepEqual(frenchLeaks(s.replace(/<member_content>[\s\S]*?<\/member_content>/g, ''), allow), [], s);
   const e = await refus('sam', 'advance_clock', { id: 'zzzzzzzzzzzz' });
