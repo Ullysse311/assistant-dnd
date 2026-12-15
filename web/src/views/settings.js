@@ -249,9 +249,11 @@ function notifications(ctx) {
     device = sub(th('outils.push.device'), `<p class="hint">${th('outils.push.hint')}</p><p data-key="push-st"><span class="pill${st === 'on' ? ' ok' : st === 'denied' ? ' bad' : ''}">${th('outils.push.state.' + st)}</span></p>${btn}`, 'n-dev');
   }
   // carte X (2.3, pour qui mène une table) ; alertes d'administration (2.2.1)
-  const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
+  // 4.2.1 : campagne tenue par les joueurs : la carte X prévient toute la table
+  const xTable = ctx.role === 'player' && modeJoueurs(ctx);
+  const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' || xTable ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
   // 3.2 (UX8) : d'abord le canal de chaque type (appli, courriel, coupé), puis ce qui sonne aussi sur l'appareil
-  return `${notifTopicsBlock(ctx)}${sub(th('nc.push.kinds'), `<p class="hint">${th('nc.push.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th('outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
+  return `${notifTopicsBlock(ctx)}${sub(th('nc.push.kinds'), `<p class="hint">${th('nc.push.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th(k === 'safety_x' && xTable ? 'outils.notif.k.safety_xTable' : 'outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
     ${sub(th('outils.notif.sound'), check(ctx, 'notifSound', ctx.prefs.notifSound === true, t('outils.notif.soundOn'), ctx.prefs.sounds ? '' : t('outils.notif.soundNeedsSounds')), 'n-sound')}
     ${mailPrefsBlock(ctx)}`;

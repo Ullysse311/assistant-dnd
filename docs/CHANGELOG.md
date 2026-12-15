@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Prochaine version
+
+- **Carte X entre joueurs** [joueurs] : dans une campagne tenue par les joueurs, la carte X prévient désormais toute la table, tout de suite et sans dire qui (avant, elle ne prévenait que les comptes MJ, donc personne) ; chaque joueur voit le bandeau « Carte X » et peut le marquer « Vu ». Les textes le disent (« Prévenir la table »). Campagnes avec un MJ : rien ne change.
+- **Retours de fin de session entre joueurs** [joueurs] : les organisateurs lisent les réponses anonymes à « Comment s'est passée la session ? » (personne ne les lisait) ; un organisateur qui a répondu lui-même ne les voit qu'à partir de trois réponses, pour ne pas reconnaître celle de l'autre.
+- **Pour les développeurs** : gestes `carteX` (joueurs) et `retours` (organisateurs) dans `shared/tenue.js` ; avis `safety_x` avec `table: true` ; test « entre joueurs » de `test/server/securite-table.test.js`, scénario de bout en bout « carte X entre joueurs » de `test_securite.py`. Aucune migration.
+
 ## 4.2.0 (14 décembre 2026) — bilan entre joueurs, bottes d'arme, contenu dans les deux langues
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les pages et le contenu maison existants ne changent pas : leur traduction s'ajoute quand on veut.

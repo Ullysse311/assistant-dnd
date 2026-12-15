@@ -273,7 +273,7 @@ const EXACT = {
   'Ce personnage a déjà répondu à cette demande.': 'This character has already answered this request.', 'Fiche illisible : impossible de calculer ce jet.': 'Unreadable sheet: this roll can’t be worked out.',
   // outils de sécurité à la table (2.3)
   'Un invité ne participe pas à la sécurité de la table.': 'A guest doesn’t take part in the table’s safety tools.',
-  'Carte X déjà envoyée : le MJ est prévenu.': 'X-card already sent: the GM knows.', 'Seul le MJ peut faire ça.': 'Only the GM can do that.',
+  'Carte X déjà envoyée : le MJ est prévenu.': 'X-card already sent: the GM knows.', 'Carte X déjà envoyée : la table est prévenue.': 'X-card already sent: the table knows.', 'Seul le MJ peut faire ça.': 'Only the GM can do that.',
   'Session introuvable ou trop ancienne.': 'Session not found or too old.', 'Tu n’étais pas à cette session.': 'You weren’t at this session.',
   'Tu as déjà répondu pour cette session.': 'You’ve already answered for this session.',
   // 2.4 (J1) : intermèdes entre les sorties

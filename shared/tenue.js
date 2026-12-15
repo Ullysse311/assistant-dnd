@@ -19,7 +19,8 @@ export const ORGANISATEURS_MAX = 10;
  * - 'joueurs' : à tout membre au rôle `player` (jamais à un invité ni à l'écran de table) ;
  * - 'organisateur' : aux seuls organisateurs.
  * Tout autre geste reste au MJ (plan de session, ambiance, régie, rencontres préparées, demandes de jet, prétirés…).
- * Un geste n'ouvre jamais une lecture réservée au MJ : le bilan (`bilan`) ne contient que ce que voit le groupe.
+ * Un geste n'ouvre jamais une lecture réservée au MJ : le bilan (`bilan`) ne contient que ce que voit le groupe. Seule
+ * exception, `retours` : les retours anonymes de fin de session, écrits pour qui tient la table (totaux et mots mélangés).
  */
 export const GESTES = Object.freeze({
   // voie joueurs : ce qui attend d'habitude le MJ
@@ -32,6 +33,7 @@ export const GESTES = Object.freeze({
   rumeur: 'joueurs', // trancher une rumeur ou une théorie (vraie, fausse)
   annonce: 'joueurs', // annoncer une page publiée à la table
   bilan: 'joueurs', // 4.2 : bilan de la soirée (brouillon calculé pour le groupe, lignes retirées, écran de table, publication)
+  carteX: 'joueurs', // 4.2.1 : la carte X prévient toute la table (sans dire qui) ; bandeau et « Vu » pour chaque joueur
   // organisation de la campagne
   reglages: 'organisateur', // nom, version de règles, réglages de la campagne, MJ hors Grimoire
   modules: 'organisateur',
@@ -40,6 +42,7 @@ export const GESTES = Object.freeze({
   archiver: 'organisateur',
   bascule: 'organisateur', // passer la campagne en mode normal (un membre devient MJ)
   maison: 'organisateur', // 4.1 : gérer tout le contenu maison (chaque joueur crée et gère déjà le sien)
+  retours: 'organisateur', // 4.2.1 : lire les retours anonymes de fin de session (totaux et mots mélangés)
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 

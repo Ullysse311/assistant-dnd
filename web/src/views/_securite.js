@@ -3,6 +3,8 @@
      privés ; la synthèse sans nom de la table ; pour le MJ, les bilans de fin de séance (totaux et mots, mélangés).
    - Mode Soirée : la carte X (« Carte X ») prévient le MJ sans dire qui, et peut mettre la soirée en pause.
    - Bandeau du MJ « Carte X » (partout dans la campagne) jusqu'à « Vu ».
+   - 4.2.1 : campagne tenue par les joueurs (personne n'y a le rôle MJ) : la carte X prévient toute la table, chaque
+     joueur voit le bandeau (et peut le marquer « Vu ») ; les organisateurs lisent les retours de fin de session.
    - « Ce soir », après une séance : le bilan anonyme (bien / mitigé / mal à l'aise, un mot facultatif).
    Serveur : services/safety.js (GET/PUT /safety, POST /safety/x, /safety/x/seen, /safety/feedback). */
 import { registerGlobalActions } from '../core/actions.js';
@@ -24,6 +26,10 @@ const LATER_KEY = 'gdg.safe.later';
 
 /** Libellé d'un sujet : suggestion (« #clé ») dans ma langue, sinon le texte libre. */
 export const topicLabel = (s) => (String(s).startsWith('#') ? t('safe.topic.' + String(s).slice(1)) : String(s));
+
+/** 4.2.1 : campagne tenue par les joueurs (le serveur décide : geste `carteX`, `retours` de shared/tenue.js). */
+const entreJoueurs = (ctx) => !!ctx.campaign?.tenue?.joueurs;
+const litRetours = (ctx) => ctx.role === 'gm' || (ctx.role === 'player' && !!ctx.campaign?.tenue?.organise);
 
 function useSafety(ctx) {
   if (!ctx.cid || ctx.role === 'guest') return null;
@@ -70,12 +76,12 @@ export function securiteSection(ctx) {
     <div class="row safe-add" data-key="safe-add"><label class="sr" for="safe-new">${th('safe.add.label')}</label><input id="safe-new" type="text" maxlength="${SAFETY_LIMITS.text}" placeholder="${th('safe.add.ph')}" autocomplete="off">
       <button type="button" class="btn" data-a="safe-add" data-v="veil">${icon('eyeoff')}<span>${th('safe.add.veil')}</span></button>
       <button type="button" class="btn" data-a="safe-add" data-v="line">${icon('x')}<span>${th('safe.add.line')}</span></button></div>`;
-  const gm = ctx.role === 'gm' ? `<div class="sec" data-key="safe-fb"><h3>${th('safe.fb.title')}</h3><p class="hint">${th('safe.fb.hint')}</p>${feedbackHtml(ctx, d.feedback)}</div>` : '';
+  const gm = litRetours(ctx) ? `<div class="sec" data-key="safe-fb"><h3>${th('safe.fb.title')}</h3><p class="hint">${th('safe.fb.hint')}</p>${feedbackHtml(ctx, d.feedback)}</div>` : '';
   const mineSec = `<div class="sec" data-key="safe-mine"><h3>${th('safe.mine')}</h3><p class="hint">${th('safe.mineHint')}</p>${mine}</div>`;
   const tableSec = `<div class="sec" data-key="safe-table"><h3>${th('safe.table.title')}</h3>${tableHtml(ctx, d.table)}</div>`;
-  const xSec = `<div class="sec" data-key="safe-x"><h3>${th('safe.x.title')}</h3><p class="hint">${th(ctx.role === 'gm' ? 'safe.x.hintGm' : 'safe.x.hint')}</p></div>`;
-  // le MJ lit d'abord la table et les bilans ; un joueur commence par ses propres listes
-  return `<p class="hint">${th('safe.intro')}</p>${ctx.role === 'gm' ? tableSec + gm + xSec + mineSec : mineSec + tableSec + xSec}`;
+  const xSec = `<div class="sec" data-key="safe-x"><h3>${th('safe.x.title')}</h3><p class="hint">${th(ctx.role === 'gm' ? 'safe.x.hintGm' : entreJoueurs(ctx) ? 'safe.x.hintTable' : 'safe.x.hint')}</p></div>`;
+  // le MJ lit d'abord la table et les bilans ; un joueur commence par ses propres listes (un organisateur : puis les bilans)
+  return `<p class="hint">${th('safe.intro')}</p>${ctx.role === 'gm' ? tableSec + gm + xSec + mineSec : mineSec + tableSec + gm + xSec}`;
 }
 
 async function saveMine(ctx, lines, veils) {
@@ -101,16 +107,17 @@ async function setTopic(ctx, text, v) {
 /** Bouton « Carte X » du mode Soirée (membres présents, hors MJ et invités). */
 export function xCardButton(ctx) {
   if (!ctx.cid || ctx.role !== 'player') return '';
-  return `<button type="button" class="btn sm safe-xbtn" data-a="safe-x" title="${th('safe.x.btnHint')}">${icon('x')}<span>${th('safe.x.btn')}</span></button>`;
+  return `<button type="button" class="btn sm safe-xbtn" data-a="safe-x" title="${th(entreJoueurs(ctx) ? 'safe.x.btnHintTable' : 'safe.x.btnHint')}">${icon('x')}<span>${th('safe.x.btn')}</span></button>`;
 }
 function openXCard(ctx) {
+  const tbl = entreJoueurs(ctx);
   const s = sheet({
     title: th('safe.x.title'),
     cls: 'safe-xsheet',
-    body: `<p>${th('safe.x.sheetText')}</p>
-      <div class="safe-xacts"><button type="button" class="btn primary lg" data-safe-x="1">${icon('x')}<span>${th('safe.x.send')}</span></button>
-      <button type="button" class="btn lg" data-safe-x="2">${icon('clock')}<span>${th('safe.x.sendPause')}</span></button></div>
-      <p class="small muted">${th('safe.x.private')}</p>`,
+    body: `<p>${th(tbl ? 'safe.x.sheetTextTable' : 'safe.x.sheetText')}</p>
+      <div class="safe-xacts"><button type="button" class="btn primary lg" data-safe-x="1">${icon('x')}<span>${th(tbl ? 'safe.x.sendTable' : 'safe.x.send')}</span></button>
+      <button type="button" class="btn lg" data-safe-x="2">${icon('clock')}<span>${th(tbl ? 'safe.x.sendPauseTable' : 'safe.x.sendPause')}</span></button></div>
+      <p class="small muted">${th(tbl ? 'safe.x.privateTable' : 'safe.x.private')}</p>`,
     onMount: (api2) => {
       api2.el.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-safe-x]');
@@ -119,7 +126,7 @@ function openXCard(ctx) {
         try {
           const r = await api.post(`${safetyKey(ctx.cid)}/x`, { pause: b.dataset.safeX === '2' }, { queue: false });
           api2.close(true);
-          toast(t(r.paused ? 'safe.x.sentPaused' : 'safe.x.sent'), { type: 'ok', ms: 8000 });
+          toast(t(r.paused ? (tbl ? 'safe.x.sentPausedTable' : 'safe.x.sentPaused') : tbl ? 'safe.x.sentTable' : 'safe.x.sent'), { type: 'ok', ms: 8000 });
         } catch (err) {
           for (const x of api2.el.querySelectorAll('[data-safe-x]')) x.disabled = false;
           toast(err.status === 429 ? err.message : t('app.actionError', { msg: err.message }), { type: err.status === 429 ? 'ok' : 'error' });
@@ -131,13 +138,16 @@ function openXCard(ctx) {
   return s;
 }
 
-/** Bandeau du MJ « Carte X » : quelqu'un à la table a touché la carte X (sans dire qui), jusqu'à « Vu ». */
+/** Bandeau du MJ « Carte X » : quelqu'un à la table a touché la carte X (sans dire qui), jusqu'à « Vu ». 4.2.1 : celui de
+ *  chaque joueur dans une campagne tenue par les joueurs. */
 export function xBanner(ctx) {
-  if (ctx.role !== 'gm' || !ctx.cid) return '';
+  const tbl = ctx.role === 'player' && entreJoueurs(ctx);
+  if ((ctx.role !== 'gm' && !tbl) || !ctx.cid) return '';
   const x = ctx.use(safetyKey(ctx.cid)).data?.x;
   if (!x) return '';
+  const txt = tbl ? (x.n > 1 ? 'safe.x.bannerNTable' : 'safe.x.banner1Table') : x.n > 1 ? 'safe.x.bannerN' : 'safe.x.banner1';
   return `<section class="tb-turn safe-xbar" data-key="safe-x" role="alert" aria-labelledby="safe-x-t">
-    <div class="tb-txt">${icon('x')}<b id="safe-x-t">${th('safe.x.banner')}</b><span>${th(x.n > 1 ? 'safe.x.bannerN' : 'safe.x.banner1', { n: x.n, t: ctx.fmtDate(x.at, 'time') })}</span></div>
+    <div class="tb-txt">${icon('x')}<b id="safe-x-t">${th('safe.x.banner')}</b><span>${th(txt, { n: x.n, t: ctx.fmtDate(x.at, 'time') })}</span></div>
     <div class="tb-acts"><button type="button" class="btn tb-btn tb-main" data-a="safe-x-seen">${icon('check')}<span>${th('safe.x.seen')}</span></button></div></section>`;
 }
 
@@ -150,8 +160,8 @@ export function feedbackAskHtml(ctx) {
   const mood = ctx.ui.safeMood;
   return `<section class="card sv-card safe-ask" data-key="safe-ask" aria-labelledby="safe-ask-h"><div class="card-h"><h2 id="safe-ask-h">${icon('shield')}<span>${th('safe.ask.title', { title: ask.title })}</span></h2></div>
     <div class="safe-moods" role="radiogroup" aria-label="${th('safe.ask.title', { title: ask.title })}">${MOODS.map((m) => `<label class="safe-mood" data-key="sm-${m}"><input type="radio" name="safe-mood" value="${m}" data-a="safe-mood"${mood === m ? ' checked' : ''}><span>${icon(MOOD_ICON[m])}<b>${th('safe.mood.' + m)}</b></span></label>`).join('')}</div>
-    <label class="field"><span>${th('safe.ask.note')}</span><textarea id="safe-note" rows="2" maxlength="${SAFETY_LIMITS.note}" placeholder="${th('safe.ask.notePh')}" data-keep="1"></textarea></label>
-    <p class="small muted">${th('safe.ask.private')}</p>
+    <label class="field"><span>${th(entreJoueurs(ctx) ? 'safe.ask.noteTable' : 'safe.ask.note')}</span><textarea id="safe-note" rows="2" maxlength="${SAFETY_LIMITS.note}" placeholder="${th('safe.ask.notePh')}" data-keep="1"></textarea></label>
+    <p class="small muted">${th(entreJoueurs(ctx) ? 'safe.ask.privateTable' : 'safe.ask.private')}</p>
     <div class="row"><button type="button" class="btn primary" data-a="safe-fb" data-session="${esc(ask.sessionId)}"${mood ? '' : ' disabled'}>${icon('send')}<span>${th('safe.ask.send')}</span></button>
       <button type="button" class="btn ghost" data-a="safe-later" data-session="${esc(ask.sessionId)}">${th('safe.ask.later')}</button></div></section>`;
 }

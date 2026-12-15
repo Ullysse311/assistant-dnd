@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, party } from './helpers.js';
-import { URGENT } from '../../server/services/notifications.js';
+import { URGENT, render } from '../../server/services/notifications.js';
 import * as safety from '../../server/services/safety.js';
 import { tr } from '../../server/lib/i18n.js';
 
@@ -146,4 +146,81 @@ test('bilan de fin de séance : présents seulement, une fois, anonyme, totaux �
   assert.equal((await P.remy.get(`${B}/safety`)).body.ask, null, 'absent : rien à remplir');
   assert.equal((await P.remy.post(`${B}/safety/feedback`, { sessionId: s2.id, mood: 'good' })).status, 403);
   assert.equal((await P.julien.get(`${B}/safety`)).body.ask.sessionId, s2.id);
+});
+
+// 4.2.1 : campagne tenue par les joueurs (personne n'y a le rôle MJ, le MJ mène hors du Grimoire). Avant, la carte X ne
+// prévenait que les comptes MJ, donc personne, et les retours de fin de session n'étaient lus par personne.
+test('entre joueurs : la carte X prévient toute la table sans dire qui ; « Vu » par un joueur ; les organisateurs lisent les retours', async () => {
+  safety._reset();
+  const PW = 'motdepasse-solide';
+  const orga = await srv.userClient('orga-x');
+  assert.equal((await P.gm.post(`/api/admin/campaign-rights/${orga.user.id}`, { confirm: true, maxCampaigns: 1 })).status, 200);
+  const c = await orga.post('/api/campaigns/entre-joueurs', { name: 'La Table du Gué' });
+  assert.equal(c.status, 201, c.text);
+  const T = `/api/campaigns/${c.body.id}`;
+  const join = async (username, role = 'player') => {
+    const inv = (await orga.post(`${T}/invites`, { role })).body;
+    const cl = srv.client();
+    const r = await cl.post(`/api/invites/${inv.token}/accept`, { username, password: PW, displayName: username[0].toUpperCase() + username.slice(1) });
+    assert.equal(r.status, 201, r.text);
+    cl.user = r.body.user;
+    return cl;
+  };
+  const bea = await join('bea-x'), cyr = await join('cyr-x'), visite = await join('visite-x', 'guest');
+  assert.equal(srv.ctx.db.prepare("SELECT COUNT(*) n FROM memberships WHERE campaign_id = ? AND role = 'gm'").get(c.body.id).n, 0, 'aucun MJ');
+
+  const s = (await bea.post(`${T}/sessions`, { title: 'Soirée au gué' })).body;
+  await cyr.post(`${T}/sessions/${s.id}/join`, {});
+  await orga.post(`${T}/sessions/${s.id}/join`, {});
+  const got = [];
+  const ecoute = (cl, role, nom) => srv.ctx.hub.add({ campaignId: c.body.id, userId: cl.user.id, role }, { write: (d) => got.push([nom, d]), end() {} });
+  const offs = [ecoute(orga, 'player', 'orga'), ecoute(cyr, 'player', 'cyr'), ecoute(visite, 'guest', 'visite')];
+  try {
+    const r = await bea.post(`${T}/safety/x`, { pause: true });
+    assert.equal(r.status, 200, r.text);
+    assert.deepEqual(r.body, { ok: true, paused: true });
+    for (const nom of ['orga', 'cyr']) {
+      const avis = got.filter(([w, d]) => w === nom && d.includes('"safety_x"'));
+      assert.equal(avis.length, 1, `un avis pour ${nom}`);
+      assert.ok(avis[0][1].includes('"table":true'), 'avis « toute la table »');
+      assert.ok(!avis[0][1].includes(bea.user.id) && !avis[0][1].toLowerCase().includes('bea'), 'l’avis ne dit pas qui');
+      assert.ok(got.some(([w, d]) => w === nom && d.includes('"kind":"safety"')), `${nom} : le bandeau se met à jour`);
+    }
+    assert.ok(!got.some(([w, d]) => w === 'visite' && (d.includes('safety_x') || d.includes('"kind":"safety"'))), 'l’invité n’est pas prévenu');
+  } finally { for (const off of offs) off(); }
+  // texte de l'avis : la table prévient le MJ qui mène hors du Grimoire
+  assert.match(render('safety_x', { paused: true, table: true }, 'fr').body, /La session est en pause\. Préviens le MJ, sans chercher qui\.$/);
+  assert.match(render('safety_x', { paused: false, table: true }, 'en').body, /Let the GM know, without looking for who\.$/);
+  assert.doesNotMatch(render('safety_x', { paused: false }, 'fr').body, /Préviens le MJ/, 'campagne avec un MJ : texte inchangé');
+  assert.equal(srv.ctx.db.prepare("SELECT COUNT(*) n FROM notifications WHERE kind = 'safety_x'").get().n, 0, 'rien de gardé');
+  // le bandeau : chaque joueur (celui qui l'a touchée aussi, pour que rien ne le distingue), jamais l'invité
+  for (const cl of [orga, cyr, bea]) assert.equal((await cl.get(`${T}/safety`)).body.x.n, 1);
+  assert.equal((await visite.get(`${T}/safety`)).body.x, undefined);
+  // anti-rebond : message pour la table
+  const again = await bea.post(`${T}/safety/x`, {});
+  assert.equal(again.status, 429);
+  assert.equal(again.body.error.message, 'Carte X déjà envoyée : la table est prévenue.');
+  assert.equal(tr(again.body.error.message, 'en'), 'X-card already sent: the table knows.');
+  // « Vu » : tout joueur ; jamais l'invité
+  assert.equal((await visite.post(`${T}/safety/x/seen`, {})).status, 403);
+  assert.equal((await cyr.post(`${T}/safety/x/seen`, {})).status, 200);
+  assert.equal((await orga.get(`${T}/safety`)).body.x, null);
+  // la soirée reprend (geste ouvert aux joueurs) et se termine
+  assert.equal((await bea.post(`${T}/sessions/${s.id}/pause`, { on: false })).status, 200);
+  assert.equal((await bea.post(`${T}/sessions/${s.id}/end`, {})).status, 200);
+
+  // retours de fin de session : les organisateurs les lisent ; un autre joueur et l'invité, non
+  const fbDe = async (cl) => (await cl.get(`${T}/safety`)).body.feedback?.find((x) => x.sessionId === s.id);
+  assert.equal((await orga.get(`${T}/safety`)).body.ask?.sessionId, s.id, 'l’organisateur était là : on lui demande aussi');
+  assert.equal((await orga.post(`${T}/safety/feedback`, { sessionId: s.id, mood: 'good', note: 'Belle soirée.' })).status, 200);
+  await cyr.post(`${T}/safety/feedback`, { sessionId: s.id, mood: 'uneasy', note: 'Le gué était trop long.' });
+  // l'organisateur a répondu lui-même : à deux réponses, il devinerait l'autre ; il lui en faut trois
+  let fb = await fbDe(orga);
+  assert.equal(fb.total, 2); assert.equal(fb.minShown, 3); assert.equal(fb.counts, null); assert.deepEqual(fb.notes, []);
+  assert.equal((await cyr.get(`${T}/safety`)).body.feedback, undefined, 'un joueur non organisateur ne lit pas les retours');
+  assert.equal((await visite.get(`${T}/safety`)).body.feedback, undefined);
+  await bea.post(`${T}/safety/feedback`, { sessionId: s.id, mood: 'mixed' });
+  fb = await fbDe(orga);
+  assert.deepEqual(fb.counts, { good: 1, mixed: 1, uneasy: 1 });
+  assert.deepEqual(fb.notes, ['Belle soirée.', 'Le gué était trop long.']);
 });

@@ -7,6 +7,8 @@ export default {
   'GET /campaigns/:cid/safety': { attendu: 'membre' },
   'PUT /campaigns/:cid/safety': { attendu: 'ecrivain', corps: { lines: ['Araignées géantes'], veils: [] } },
   'POST /campaigns/:cid/safety/x': { attendu: 'ecrivain', corps: { pause: false } },
+  // 4.2.1 : dans une campagne tenue par les joueurs, tout joueur marque « Vu » (geste `carteX`) : la Forge ne décrit pas de
+  // seconde campagne, ce cas est vérifié par test/server/securite-table.test.js (« entre joueurs »)
   'POST /campaigns/:cid/safety/x/seen': { attendu: 'mj' },
   // avant les présences de la matrice (rejoindre une soirée terminée y inscrit encore : question notée par la Forge)
   'POST /campaigns/:cid/safety/feedback': {
