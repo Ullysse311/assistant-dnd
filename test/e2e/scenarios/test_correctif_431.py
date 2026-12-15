@@ -124,3 +124,36 @@ def t_sac(b):
         assert_clean(pJ, 'julien')
     finally:
         cJ.close()
+
+
+@test('correctif-431-moine : la ligne d’attaque dit que la dague lance le dé des Arts martiaux, en français et en anglais', real=True)
+def t_moine(b):
+    for user, lang, attendu in (('remy', 'fr', 'Arts martiaux'), ('remy', 'en', 'Martial Arts: 1d6 instead of 1d4')):
+        c, p, cid = open_as(b, user, w=1366, h=900, lang=lang)
+        B = f'/api/campaigns/{cid}'
+        try:
+            api(p, 'PATCH', '/api/me', {'lang': lang})
+            if lang == 'en':
+                p.reload(); p.wait_for_function("location.hash.startsWith('#/c/')", timeout=10000); settle(p, 600)
+            mass = next(x for x in api(p, 'GET', f'{B}/characters')['body']['items'] if x['mine'] and x['name'].startswith('Mass'))
+            full = api(p, 'GET', f'{B}/characters/{mass["id"]}')['body']
+            sheet = full['sheet']
+            if not any(w.get('nameEn') == 'Dagger' for w in sheet.get('weapons') or []):
+                sheet['weapons'] = (sheet.get('weapons') or []) + [{'id': 'dague-ma', 'name': 'Dague', 'nameEn': 'Dagger', 'die': '1d4', 'ability': 'finesse', 'addMod': True, 'type': 'Piercing', 'props': 'Finesse, Light, Thrown', 'range': '20/60'}]
+                r = api(p, 'PUT', f'{B}/characters/{mass["id"]}/sheet', {'sheet': sheet, 'label': 'dague (test)'})
+                assert r['status'] == 200, r
+            p.evaluate("([c, id]) => window.__GDG.prefs.setCampaignPrefs(c, { activeCharacter: id })", [cid, mass['id']])
+            p.evaluate("(c) => window.__GDG.store.invalidate('/api/campaigns/' + c + '/characters')", cid)
+            go(p, f'#/c/{cid}/fiche'); settle(p, 900)
+            p.wait_for_selector('[data-key="atks"] .esp-atk', timeout=10000)
+            txt = p.inner_text('[data-key="atks"]')
+            ligne = next((l for l in p.locator('[data-key="atks"] .esp-atk').all_inner_texts() if 'Dag' in l), '')
+            assert '1d6' in ligne and attendu in ligne and '1d4' in ligne, f'{lang} : {ligne!r} ({txt!r})'
+            if lang == 'en':
+                assert 'au lieu' not in txt and 'Arts martiaux' not in txt, txt
+            clean(p)
+            assert_clean(p, user)
+        finally:
+            if lang == 'en':
+                api(p, 'PATCH', '/api/me', {'lang': 'fr'})
+            c.close()
