@@ -44,7 +44,9 @@ test('« À la table » : présents de la session en cours dans son ordre, sinon
   assert.equal(r.live, true);
   const beaucoup = Array.from({ length: 8 }, (_, i) => ({ id: 'p' + i }));
   assert.deepEqual([aLaTable(beaucoup, null).persos.length, aLaTable(beaucoup, null).reste], [5, 3]);
-  assert.deepEqual(aLaTable(null, null), { persos: [], reste: 0, live: false });
+  // 4.2.2 : la suite de la liste, dépliée par « et 3 de plus »
+  assert.deepEqual(aLaTable(beaucoup, null).autres.map((c) => c.id), ['p5', 'p6', 'p7']);
+  assert.deepEqual(aLaTable(null, null), { persos: [], reste: 0, autres: [], live: false });
 });
 
 test('PV d’« À la table » : chiffres quand la fiche est lisible, sinon l’état de santé seul', () => {

@@ -4,7 +4,7 @@ English release notes for the players, the GM and the administrator, shown in th
 
 ## 4.3.0 (15 December 2026) — the full player-run table, the players' map, maps that fill themselves, writing jobs
 
-**Two migrations, additive, applied on their own at start-up**: 031 (the table's feedback on the app, `app_feedback` table) and 032 (writing jobs of the Scribes' Desk, `scribe_jobs` table). No existing data is rewritten. **Nothing required from the administrator** except deploying the archive (update without downtime, rollback to 4.2.1 possible). The daily copy to your computer is fixed once your `grimoire` folder is on 4.3 (see below).
+**Two migrations, additive, applied on their own at start-up**: 031 (the table's feedback on the app, `app_feedback` table) and 032 (writing jobs of the Scribes' Desk, `scribe_jobs` table). No existing data is rewritten. **Nothing required from the administrator** except deploying the archive (update without downtime, rollback to the previous version possible). The daily copy to your computer is fixed once your `grimoire` folder is on 4.3 (see below).
 
 In short:
 
@@ -14,6 +14,16 @@ In short:
 - **The Scribes' Desk** [players, GM]: **More → Writing jobs**: ask for a session summary or a translation of a shared page; a member's Claude ("do the Grimoire jobs", on their own subscription) takes it through the connector and returns a proposal; you review the differences, then **Accept** or **Refuse**. Nothing changes before "Accept"; only what the group sees goes through the queue. A Claude skill can be downloaded from the screen.
 - **Feedback on the app** [all]: after a session, two questions about the app (what helped, what got in the way), and **Report a problem** in the "…" menu (screen and version attached); the administrator reads them in **Settings → Administration → Feedback from the table**.
 - **A lighter start** [all]: what the home page downloads first goes from 600 to 526 KB; what is only used inside a campaign arrives with it. Nothing changes on screen.
+
+## 4.2.2 (15 December 2026) — "and N more" at the table, shared pages
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. Pages already shared keep their setting.
+
+In short:
+
+- **The whole table** [everyone]: in the PC sidebar, "and 4 more" is now a button that unfolds the whole "At the table" list (each character opens their sheet), with the keyboard or the mouse; **Show less** folds it back.
+- **Shared pages without a GM** [players]: when the players run the campaign, a note, a session report, a handout, a collection, a list or a table shared with the group becomes a shared page: everyone can edit it, and every change is kept in the history.
+- **"Shared page" box** [players, GM]: in **Who can read this?**, the author of a page shared with the group makes it a shared page, or keeps it for themselves, with one box, whatever its type (before, only wiki entries could be).
 
 ## 4.2.1 (15 December 2026) — X-card in player-run campaigns
 

@@ -60,6 +60,16 @@ export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 
 /** La campagne (réglages) est-elle tenue par les joueurs ? */
 export const estJoueurs = (settings) => !!settings && typeof settings === 'object' && settings.tenue === TENUE_JOUEURS;
+/** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous. */
+export const TYPES_WIKI = Object.freeze(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
+/** 4.2.2 : sans MJ, les pages écrites (notes, comptes rendus, documents, listes…) deviennent communes elles aussi. */
+export const TYPES_PAGES_JOUEURS = Object.freeze(['note', 'session', 'event', 'handout', 'collection', 'list', 'table']);
+/**
+ * Une entrée publiée au groupe devient-elle « page commune » d'office ? Les fiches du wiki partout ; sans MJ (campagne
+ * tenue par les joueurs), aussi les pages écrites. L'auteur peut toujours changer ce choix (« Qui peut lire ? »).
+ * @param {string} type @param {any} settings réglages de la campagne
+ */
+export const communeParDefaut = (type, settings) => TYPES_WIKI.includes(type) || (estJoueurs(settings) && TYPES_PAGES_JOUEURS.includes(type));
 /** Organisateurs (identifiants) d'une campagne tenue par les joueurs ; liste vide sinon. */
 export function organisateursDe(settings) {
   if (!estJoueurs(settings) || !Array.isArray(settings.organisateurs)) return [];

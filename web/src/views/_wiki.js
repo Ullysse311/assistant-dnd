@@ -13,7 +13,8 @@ import { vocabWord, isOn } from '../../../shared/modules.js';
 import { formatCoins, cpToCoins, split } from '../../../shared/loot.js';
 import { diffLines, diffHunks, diffStats, merge3, mergeData, markHtml, httpsUrl, sourceHost, srdStatsMode, revealedMonsters, canSeeSrdStats, SRD_STATS_MODES, npcAttitude, suiviDecouvertes } from './_wikilib.js';
 import { privateNotesPanel } from './_espace.js';
-import { sansMj, visPermise } from './_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
+import { sansMj, visPermise, modeJoueurs } from './_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
+import { communeParDefaut, TENUE_JOUEURS } from '../../../shared/tenue.js'; // 4.2.2 : page commune d'office
 import { videHtml, erreurHtml } from './_vide.js';
 import { blasonSvg, TYPES_BLASON } from './_blason.js'; // 3.1 (lot 5, VP3)
 import { fusionner as fusionnerHorsLigne } from '../core/file-logique.js'; // 3.2 (UX10)
@@ -294,26 +295,33 @@ export async function changeVisibility(ctx, entry) {
     const people = `<fieldset class="wk-acl"><legend>${th('wiki.vis.people')}</legend>${others.map((m) => `<label class="check"><input type="checkbox" name="acl" value="${esc(m.id)}"${acl.has(m.id) ? ' checked' : ''}><span>${esc(m.displayName || m.username)} <small>${th('role.' + m.role)}</small></span></label>`).join('')}</fieldset>`;
     const s = ctx.sheet({
       title: `${ctx.icon('eye')} ${th('wiki.vis.title')}`,
-      body: `<p class="muted">${esc(entry.title || '')}</p><div class="stack tight" role="radiogroup" aria-label="${th('wiki.vis.who')}">${opts}</div>${people}`,
+      // 4.2.2 : partagée au groupe, une page devient « commune » (tout le monde peut la modifier) d'une case, quel que soit
+      // son type ; cochée d'office comme le décide le serveur (fiches du wiki ; sans MJ, aussi notes et comptes rendus :
+      // shared/tenue.js, communeParDefaut)
+      body: `<p class="muted">${esc(entry.title || '')}</p><div class="stack tight" role="radiogroup" aria-label="${th('wiki.vis.who')}">${opts}</div>${people}
+        <div class="wk-collab" data-key="wk-collab"><label class="check"><input type="checkbox" name="collab"${(entry.visibility === 'group' ? entry.collab : communeParDefaut(entry.type, modeJoueurs(ctx) ? { tenue: TENUE_JOUEURS } : null)) ? ' checked' : ''}><span>${th('wiki.vis.collab')}</span></label></div>`,
       foot: `<button type="button" class="btn ghost" data-close>${th('ui.cancel')}</button><button type="button" class="btn primary" data-ok>${th('ui.save')}</button>`,
       onClose: (v) => res(v || null),
     });
-    const sync = () => { const v = s.el.querySelector('input[name="wkvis"]:checked')?.value; s.el.querySelector('.wk-acl').hidden = v !== 'custom'; };
+    const sync = () => { const v = s.el.querySelector('input[name="wkvis"]:checked')?.value; s.el.querySelector('.wk-acl').hidden = v !== 'custom'; s.el.querySelector('.wk-collab').hidden = v !== 'group'; };
     s.el.addEventListener('change', sync); sync();
     s.el.querySelector('[data-ok]').onclick = () => {
       const v = s.el.querySelector('input[name="wkvis"]:checked')?.value || entry.visibility;
-      s.close({ visibility: v, acl: Array.from(s.el.querySelectorAll('input[name="acl"]:checked')).map((x) => x.value) });
+      const collab = !!s.el.querySelector('input[name="collab"]')?.checked;
+      s.close({ visibility: v, acl: Array.from(s.el.querySelectorAll('input[name="acl"]:checked')).map((x) => x.value), ...(v === 'group' ? { collab } : {}) });
     };
   });
-  if (!choice || (choice.visibility === entry.visibility && choice.visibility !== 'custom')) return null;
+  if (!choice) return null;
+  const collabSeul = choice.visibility === 'group' && entry.visibility === 'group' && choice.collab !== !!entry.collab;
+  if (choice.visibility === entry.visibility && choice.visibility !== 'custom' && !collabSeul) return null;
   if (choice.visibility === 'group' && entry.visibility !== 'group' && !(await confirmGroup(ctx))) return null;
-  const prev = { visibility: entry.visibility, acl: entry.acl || [] };
+  const prev = { visibility: entry.visibility, acl: entry.acl || [], ...(entry.visibility === 'group' ? { collab: !!entry.collab } : {}) };
   const res = await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), choice, { queue: false });
   // le portrait suit la fiche (sinon les autres ne verraient pas l'image)
   const portrait = entry.data?.portrait;
   if (portrait && entry.mine) ctx.api.patch(ctx.path(`/assets/${portrait}`), { visibility: choice.visibility === 'group' ? 'group' : choice.visibility === 'gm' ? 'gm' : 'private' }, { queue: false }).catch(() => {});
   afterWrite(ctx);
-  ctx.toast(choice.visibility === 'group' ? t('wiki.vis.published') : t('wiki.vis.changed', { vis: visLabel(choice.visibility) }), { type: 'ok' });
+  ctx.toast(collabSeul ? t(choice.collab ? 'wiki.vis.collabOn' : 'wiki.vis.collabOff') : choice.visibility === 'group' ? t('wiki.vis.published') : t('wiki.vis.changed', { vis: visLabel(choice.visibility) }), { type: 'ok' });
   // 3.0 (UX6) : publier ou changer la visibilité s'annule et se rétablit (même route, même choix)
   const setVis = (v) => async () => { await ctx.api.post(ctx.path(`/entries/${entry.id}/visibility`), v, { queue: false }); afterWrite(ctx); };
   ctx.pushUndo(t('wiki.undo.vis'), setVis(prev), { redo: setVis(choice) });

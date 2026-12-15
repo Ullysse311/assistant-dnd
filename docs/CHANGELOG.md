@@ -2,7 +2,7 @@
 
 ## 4.3.0 (15 décembre 2026) — la table entre joueurs complète, carte des joueurs, plans peuplés, travaux d'écriture
 
-**Deux migrations, additives, appliquées seules au démarrage** : 031 (retours de la table sur l'appli, table `app_feedback`) et 032 (travaux d'écriture du Bureau des scribes, table `scribe_jobs`). Aucune donnée existante n'est réécrite. **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive (mise à jour sans coupure, retour possible vers la 4.2.1). La copie quotidienne vers ton ordinateur se corrige quand ton dossier `grimoire` est à la 4.3 (voir plus bas).
+**Deux migrations, additives, appliquées seules au démarrage** : 031 (retours de la table sur l'appli, table `app_feedback`) et 032 (travaux d'écriture du Bureau des scribes, table `scribe_jobs`). Aucune donnée existante n'est réécrite. **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive (mise à jour sans coupure, retour possible vers la version précédente). La copie quotidienne vers ton ordinateur se corrige quand ton dossier `grimoire` est à la 4.3 (voir plus bas).
 
 En bref :
 
@@ -21,6 +21,22 @@ En détail :
 - **Connecteur Claude** : trois outils des travaux d'écriture (`list_writing_jobs`, `take_writing_job`, `submit_writing_job`) ; trois outils proches regroupés pour rester à 81 : `list_campaigns` dans `whoami`, `list_clocks` dans `get_game_time`, `expedition_report_context` dans `session_recap_context` (les anciens noms répondent encore, avec un avis, jusqu'à la 4.4). Le calque des joueurs est lu (lecture seule) par `get_map`.
 - **Forge express** : couches et étapes en même temps dans un budget de cœurs (porte de version visée sous 75 min au lieu de 2 h 29), parties sensibles à la charge passées seules à la fin, scénarios et captures distribués au fil de l'eau ; captures stables d'une version à l'autre (numéro de version et date d'impression figés pendant la visite). Nouvelle couche de nuit QA13 « Entretien et sécurité » (audit des dépendances, revue OAuth du connecteur : remarques au rapport, jamais de correction).
 - **Pour les développeurs** : gestes `ecran`, `jets`, `regie`, `son` et `calque` (organisateurs) dans `shared/tenue.js` ; services `retours` (domaine compte), `calque` (monde), `peuplement` (MJ), `scribes` et `competences` ; migrations 031 et 032 (prochaine libre 033) ; module `views/_retours.js` chargé au geste depuis le socle (`chargerRetours`).
+
+## 4.2.2 (15 décembre 2026) — « et N de plus » à la table, pages communes
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les pages déjà partagées gardent leur réglage.
+
+En bref :
+
+- **« À la table » en entier** [tous] : dans la barre latérale du PC, « et 4 de plus » est maintenant un bouton qui déplie toute la liste (chaque personnage mène à sa fiche), au clavier comme à la souris ; **Voir moins** la replie.
+- **Pages communes sans MJ** [joueurs] : dans une campagne tenue par les joueurs, une note, un compte rendu de session, un document, une collection, une liste ou une table partagée avec le groupe devient une page commune : tout le monde peut la modifier, chaque modification reste dans l'historique.
+- **Case « Page commune »** [joueurs, MJ] : dans **Qui peut lire ?**, l'auteur d'une page partagée avec le groupe la rend commune, ou la garde pour lui seul, d'une case, quel que soit son type (avant, seules les fiches du wiki pouvaient l'être).
+
+En détail :
+
+- **« À la table »** : `aLaTable` renvoie aussi `autres` ; la suite est un `<details>` dont l'état ouvert tient d'un rendu à l'autre.
+- **Pages communes** : `communeParDefaut(type, réglages)` (`shared/tenue.js`) décide de la valeur d'office, au serveur (création, publication) comme dans la feuille **Qui peut lire ?** ; une page déjà partagée garde son choix quand on la republie. Avec un MJ, rien ne change d'office.
+- **Pour les développeurs** : test « pages communes (4.2.2) » de `test/server/table-joueurs.test.js`, scénarios `test_correctif_422.py` (table-et-plus, page-commune).
 
 ## 4.2.1 (15 décembre 2026) — carte X entre joueurs
 
