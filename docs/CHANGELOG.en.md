@@ -2,6 +2,19 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.3.0 (15 December 2026) — the full player-run table, the players' map, maps that fill themselves, writing jobs
+
+**Two migrations, additive, applied on their own at start-up**: 031 (the table's feedback on the app, `app_feedback` table) and 032 (writing jobs of the Scribes' Desk, `scribe_jobs` table). No existing data is rewritten. **Nothing required from the administrator** except deploying the archive (update without downtime, rollback to 4.2.1 possible). The daily copy to your computer is fixed once your `grimoire` folder is on 4.3 (see below).
+
+In short:
+
+- **Running the table between players** [players]: in a player-run campaign, the organizers get **Run the table**: their own table screens, **called rolls** ("Perception, DC 15"; everyone rolls from their sheet, the screen shows "3 of 5 succeeded", no names), the stage controls (pages published to the group only) and the table's sound. Never more than the group already sees; the screen goes dark if its creator stops organizing.
+- **The players' map** [players, GM]: **Marches → Map → Players’ map**: the table draws from memory, over the GM's map shown faded, markers (name, note, sure or unsure) and freehand lines (river, path), signed and dated; two different memories stay side by side. The GM's map is never touched; the GM can remove a misplaced marker or hide the layer. Without a GM map: a blank parchment or a photo of the paper map.
+- **Maps that fill themselves** [GM]: **Populate this dungeon** gives each room a name, read-aloud text, an encounter sized for the party (monsters from the campaign's rules version), sometimes a trap or treasure; the GM reviews, then **Opens it in play**. **Reactive zones**: a token entering a room lifts the fog, starts the encounter or an ambience. **Fill the Marches** suggests places hidden under the fog (lair, ruin, shrine, rumor). No AI, same seed same result.
+- **The Scribes' Desk** [players, GM]: **More → Writing jobs**: ask for a session summary or a translation of a shared page; a member's Claude ("do the Grimoire jobs", on their own subscription) takes it through the connector and returns a proposal; you review the differences, then **Accept** or **Refuse**. Nothing changes before "Accept"; only what the group sees goes through the queue. A Claude skill can be downloaded from the screen.
+- **Feedback on the app** [all]: after a session, two questions about the app (what helped, what got in the way), and **Report a problem** in the "…" menu (screen and version attached); the administrator reads them in **Settings → Administration → Feedback from the table**.
+- **A lighter start** [all]: what the home page downloads first goes from 600 to 526 KB; what is only used inside a campaign arrives with it. Nothing changes on screen.
+
 ## 4.2.1 (15 December 2026) — X-card in player-run campaigns
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. Campaigns with a GM do not change.
