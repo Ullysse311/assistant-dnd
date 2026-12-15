@@ -153,7 +153,9 @@ export function get(ctx, actor, mapId) { return present(ctx, actor, mapRow(ctx, 
 function save(ctx, rowId, dz) {
   const row = fresh(ctx, rowId);
   const data = parseJson(row.data) || {};
-  const out = { traps: dz.traps };
+  // 4.3 (plans-peuples) : brouillon du peuplement et zones (services/peuplement.js) gardés tels quels
+  const { traps: _t, tv: _v, launch: _l, ...autres } = data.dungeon && typeof data.dungeon === 'object' ? data.dungeon : {};
+  const out = { ...autres, traps: dz.traps };
   if (dz.tv) out.tv = dz.tv;
   if (dz.launch) out.launch = dz.launch;
   ctx.db.prepare('UPDATE entries SET data = ?, updated_at = ? WHERE id = ?').run(toJson({ ...data, dungeon: out }), now(), row.id);

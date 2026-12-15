@@ -15,7 +15,7 @@ import { PACES } from '../../../shared/travel.js';
 import { fmtSpan } from './_temps-logic.js';
 import { passTime, timeState } from './_temps.js';
 import { choose } from './_espace.js';
-import { entryHref, useMonsters, useRules } from './_mj.js';
+import { entryHref, useMonsters, useRules, isGm } from './_mj.js';
 import { loadView } from '../core/app.js';
 
 export const regionKey = (ctx, id) => ctx.path(`/entries/${id}/region`);
@@ -68,6 +68,9 @@ export function layerHtml(ctx, map, m, rg) {
   return `<svg class="ct-region-svg" viewBox="0 0 ${m.width} ${m.height}" preserveAspectRatio="none" aria-hidden="true" focusable="false" data-key="rg-${esc(map.id)}">${danger}${routes}${noted}${home}${party}</svg>`;
 }
 
+/** 4.3 (plans-peuples) : « Remplir les Marches » (MJ, carte d'extérieur) : écran chargé à la demande views/peuplement.js. */
+const marches = (ctx, map, m) => (isGm(ctx) && terrainMap(m) ? `<a class="btn sm" href="${esc(ctx.href({ cid: ctx.cid, view: 'peuplement', id: map.id }))}">${ctx.icon('pin')}<span>${ctx.th('pp.marches.open')}</span></a>` : '');
+
 // ------------------------------------------------------------ carte « Région » de la colonne
 const dangerPill = (ctx, d) => (d > 0 ? `<span class="pill rg-pill-d${d}">${ctx.th('rg.danger.' + d)}</span>` : '');
 function routeLine(ctx, x) {
@@ -83,7 +86,7 @@ export function panel(ctx, map, m, rg) {
   if (!r.on) {
     if (!rg.canEdit || !terrainMap(m)) return '';
     return `<section class="card inner rg-card" data-key="rg-off" aria-labelledby="rg-h"><h2 id="rg-h" class="mj-h3">${icon('mjRoute')} ${th('rg.title')}</h2>
-      <p class="small">${th('rg.offIntro')}</p><div class="row end"><button type="button" class="btn sm primary" data-a="rg-settings" data-on="1">${icon('mjRoute')}<span>${th('rg.enable')}</span></button></div></section>`;
+      <p class="small">${th('rg.offIntro')}</p><div class="row end wrap">${marches(ctx, map, m)}<button type="button" class="btn sm primary" data-a="rg-settings" data-on="1">${icon('mjRoute')}<span>${th('rg.enable')}</span></button></div></section>`;
   }
   if (rg.canEdit) { useMonsters(ctx); useRules(ctx); } // tirage d'une rencontre après un pas
   const cur = currentRoute(r);
@@ -107,7 +110,7 @@ export function panel(ctx, map, m, rg) {
   const past = r.routes.length ? `<details class="rg-routes" data-key="rg-routes"><summary>${th('rg.routes', { n: r.routes.length })}</summary><ul class="list">${r.routes.map((x, k) => `<li data-key="rgr-${esc(x.id)}"${x.id === ctx.ui.rgRoute ? ' class="on"' : ''}><button type="button" class="mj-linkbtn" data-a="rg-route" data-id="${esc(x.id)}" aria-pressed="${x.id === ctx.ui.rgRoute}"><span class="t">${icon('mjRoute')} ${esc(routeName(ctx, x, k))}${x === cur ? ` <span class="pill ok">${th('rg.inProgress')}</span>` : ''}</span><span class="s">${routeLine(ctx, x)}</span></button>${x.exp ? ` <a class="small" href="${esc(entryHref(ctx, x.exp))}">${th('rg.openExp')}</a>` : ''}</li>`).join('')}</ul></details>` : '';
   const legend = `<div class="row wrap rg-legend" data-key="rg-legend"><label class="check small"><input type="checkbox" data-a="rg-danger-toggle"${ctx.ui.rgDanger !== false ? ' checked' : ''}><span>${th('rg.showDanger')}</span></label>${[1, 2, 3].map((d) => `<span class="rg-key"><span class="rg-sw rg-d${d}" aria-hidden="true"></span><span class="xsmall">${th('rg.danger.' + d)}</span></span>`).join('')}</div>`;
   return `<section class="card inner rg-card" data-key="rg" aria-labelledby="rg-h"><div class="row between"><h2 id="rg-h" class="mj-h3">${icon('mjRoute')} ${th('rg.title')}</h2>${rg.canEdit ? `<button type="button" class="iconbtn sm" data-a="rg-settings" aria-label="${th('rg.settings')}" title="${th('rg.settings')}">${icon('gear')}</button>` : ''}</div>
-    ${where}${curBox}${moves}${legend}${past}</section>`;
+    ${where}${curBox}${moves}${legend}${past}${isGm(ctx) && terrainMap(m) ? `<div class="row wrap rg-btns">${marches(ctx, map, m)}</div>` : ''}</section>`;
 }
 
 // ------------------------------------------------------------ journal d'une case

@@ -535,6 +535,33 @@ export const cas = [
     ],
   },
   {
+    // 4.3 (plans-peuples) : les plans qui se remplissent seuls
+    id: 'monde.peuplement',
+    titre: { fr: 'Plans peuplés : peupler un donjon, zones qui réagissent, remplir les Marches (4.3)' },
+    acteur: 'mj',
+    etapes: [
+      'Depuis « Salles et pièges », ouvrir « Peupler ce donjon », choisir un milieu et tirer (même graine, même tirage)',
+      'Relire : changer un monstre, retirer une salle, corriger un texte, laisser une salle vide',
+      'Ouvrir en jeu : fiches des salles écrites, rencontres préparées (privées), pièges posés (jetons cachés)',
+      'Régler la zone d’une salle : le jeton d’un personnage qui y entre lève le brouillard et lance la rencontre, une fois',
+      'Sur une carte de région, « Remplir les Marches » : lieux proposés sous le brouillard, posés en repères cachés avec rumeur',
+    ],
+    attendu: 'Réservé au MJ ; rien ne part vers un joueur (carte, connecteur, temps réel) avant l’ouverture ou le déclenchement',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id/peuplement',
+      'route:POST /campaigns/:cid/entries/:id/peuplement',
+      'route:POST /campaigns/:cid/entries/:id/marches',
+      'ecran:peuplement',
+      'aide:peuplement',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/peuplement.test.js',
+      'unit:test/shared/peuplement.test.js',
+      'e2e:test_peuplement.py',
+    ],
+  },
+  {
     id: 'monde.lumiere',
     titre: { fr: 'Lumière et météo du monde, fond animé par thème (3.1, VP12, VP19)' },
     acteur: 'joueur',
