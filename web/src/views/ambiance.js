@@ -5,13 +5,16 @@
      bruitage, volume, boucle, fondus d'entrée et de sortie, ordre), supprimer.
    - Fichiers audio : envoi (le serveur reconnaît le type à la signature et borne taille et place), écoute sur l'appareil
      seulement, renommer, supprimer ; rappel des droits d'auteur et lien vers l'aide.
-   Réservé au MJ (le serveur refuse tout autre compte) ; module « Ambiance sonore » (403 module_off s'il est éteint). */
+   Réservé au MJ (le serveur refuse tout autre compte) ; module « Ambiance sonore » (403 module_off s'il est éteint).
+   4.3 (table-joueurs-complete) : aussi les organisateurs d'une campagne entre joueurs (geste `son`) : ils ne voient et
+   n'ajoutent que les sons de la table (fichiers et ambiances publiés au groupe, services/ambiance.js). */
 import { isGm, gmOnly, head, skel, errBox, emptyBox } from './_mj.js';
 import { libKey, liveKey, consoleHtml, consoleActions, fxButtons, summary } from './_ambiance.js';
 import { AMB, FADES, ROLES, AUDIO_TYPES, AUDIO_LABEL, trackDefaults } from '../../../shared/ambiance.js';
 import { bytesText } from './_q2-logic.js';
 import { esc } from '../core/util.js';
 import { sheet } from '../core/dom.js';
+import { commeMj } from './_table-joueurs.js'; // 4.3 (table-joueurs-complete) : les organisateurs mènent le son de la table
 
 const ACCEPT = 'audio/*,.mp3,.ogg,.opus,.oga,.m4a,.aac,.wav,.flac';
 const filesUrl = (ctx, id = '') => ctx.path(`/ambiance/files${id ? `/${encodeURIComponent(id)}` : ''}`);
@@ -259,12 +262,12 @@ export default {
   ...lazy,
   render(ctx) {
     if (!ctx.campaign) return skel(3);
-    if (!isGm(ctx)) return gmOnly(ctx);
+    if (!isGm(ctx) && !commeMj(ctx, 'son')) return gmOnly(ctx);
     const { th, icon } = ctx;
     const bq = ctx.use(libKey(ctx));
     const lq = ctx.use(liveKey(ctx));
     const tools = `<button type="button" class="btn primary" data-a="amb-new"${bq.data ? '' : ' disabled'}>${icon('plus')}<span>${th('amb.new')}</span></button>`;
-    const top = head(ctx, 'amb.title', 'amb.intro', tools, 'volume');
+    const top = head(ctx, 'amb.title', isGm(ctx) ? 'amb.intro' : 'tjc.amb.intro', tools, 'volume');
     if (bq.loading && !bq.data) return `${top}${skel(3)}`;
     if (bq.error && !bq.data) return `${top}${errBox(ctx, bq.error, 'amb-err')}`;
     const lib = bq.data || {};

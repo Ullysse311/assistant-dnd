@@ -17,11 +17,16 @@
 //   Une fois montrée, elle devient la « Scène en cours » des téléphones (GET …/regie/scene : titre montré à la table et
 //   image, jamais le titre ni les notes du MJ), jusqu'à la scène suivante ; « Revenir à la carte » la retire de l'écran
 //   seulement. Avis `{ kind: 'tv', action: 'scene' }` aux membres (ils relisent avec leurs droits).
+// - 4.3 (table-joueurs-complete) : dans une campagne tenue par les joueurs, un organisateur (geste `regie` de
+//   shared/tenue.js) lit et pilote la régie comme un MJ, avec ses propres droits de lecture : fiches publiées montrées,
+//   écran noir, minuteur, PNJ qui parle, file, ouverture, générique ; jamais la scène illustrée (plan de session, réservé
+//   au MJ) ; les ambiances sont celles de la table (services/ambiance.js). La bascule vers les joueurs efface l'état de
+//   la régie de l'ancien MJ (reinitialiser : file, réplique ou fiche préparées ne passent pas aux joueurs).
 import { now, addSeconds } from '../lib/ids.js';
 import { AppError, bad, forbidden, notFound } from '../lib/errors.js';
 import { parseJson } from '../db/index.js';
 import { lireEtat, ecrireEtat } from '../lib/taches.js';
-import { canReadEntry } from '../lib/perms.js';
+import { canReadEntry, assertTientTable, audienceCommeMj } from '../lib/perms.js';
 import { isArchived } from '../lib/archived.js';
 import { moduleOn, assertModule } from '../lib/modules.js';
 import * as entries from './entries.js';
@@ -35,7 +40,8 @@ import { immersionDe } from '../../shared/immersion.js';
 import { isVoiceAsset } from '../../shared/notesvocales.js';
 
 const SCOPE = 'regie';
-const mustGm = (actor) => { if (!actor?.isGm) throw forbidden('Réservé au MJ.'); };
+/** MJ de la campagne, ou organisateur d'une campagne tenue par les joueurs (geste `regie`). */
+const mustGm = (ctx, actor) => assertTientTable(ctx, actor, 'regie');
 const notPublished = () => new AppError(409, 'not_published', 'Publie d’abord cette fiche au groupe : l’écran de table ne montre que ce que la table peut lire.');
 const QUEUE_MSG = { bad_item: 'Élément de la file invalide.', queue_full: `La file de la régie garde ${REGIE.queue} éléments au plus.`, no_item: 'Élément introuvable dans la file.', bad_op: 'Geste inconnu.' };
 
@@ -65,9 +71,19 @@ function save(ctx, cid, s, { publish = true } = {}) {
   }
   return next;
 }
-const publishRegie = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'tv', action: 'regie' }, (a) => !!a.display || !!a.isGm);
+const publishRegie = (ctx, cid) => { const aud = audienceCommeMj(ctx, cid, 'regie'); ctx.hub?.publish(cid, { kind: 'tv', action: 'regie' }, (a) => !!a.display || aud(a)); };
 /** Oublie l'état d'une campagne en mémoire (tests, campagne supprimée). @param {any} ctx @param {string} cid */
 export function forget(ctx, cid) { states(ctx).delete(cid); }
+/**
+ * 4.3 (table-joueurs-complete) : remet la régie à vide (bascule vers les joueurs : rien de ce que l'ancien MJ avait
+ * préparé ou montré — file, réplique, fiche, scène — ne passe aux organisateurs) ; l'écran de table est prévenu.
+ * @param {any} ctx @param {string} cid
+ */
+export function reinitialiser(ctx, cid) {
+  const before = stateOf(ctx, cid);
+  save(ctx, cid, { ...emptyRegie(), seq: before.seq || 0 });
+  if (before.scene) publishScene(ctx, cid);
+}
 
 const rowOf = (ctx, id) => (isEntryId(id) ? ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(id) : null);
 function liveSession(ctx, cid) {
@@ -87,7 +103,8 @@ function npcRow(ctx, actor, id) {
 }
 function ambianceRow(ctx, actor, id) {
   const r = rowOf(ctx, id);
-  if (!r || r.deleted_at || r.campaign_id !== actor.campaignId || r.type !== 'ambiance') throw notFound('Ambiance introuvable.');
+  // 4.3 : un organisateur ne voit que les ambiances de la table (publiées au groupe), jamais celles d'un ancien MJ
+  if (!r || r.deleted_at || r.campaign_id !== actor.campaignId || r.type !== 'ambiance' || (!actor.isGm && r.visibility !== 'group')) throw notFound('Ambiance introuvable.');
   return r;
 }
 
@@ -95,7 +112,9 @@ function ambianceRow(ctx, actor, id) {
 /** Titre d'une fiche pour le MJ (et si elle est publiée). */
 function refView(ctx, actor, id) {
   const r = rowOf(ctx, id);
-  if (!r || r.deleted_at || r.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, r)) return { id, missing: true };
+  // 4.3 : ambiance de la table (publiée au groupe) pour un organisateur (type réservé au MJ par canReadEntry)
+  const table = !!r && !actor.isGm && r.type === 'ambiance' && r.visibility === 'group' && !r.deleted_at && r.campaign_id === actor.campaignId;
+  if (!table && (!r || r.deleted_at || r.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, r))) return { id, missing: true };
   return { id, type: r.type, title: r.title, published: r.visibility === 'group' };
 }
 /**
@@ -104,7 +123,7 @@ function refView(ctx, actor, id) {
  * @param {any} ctx @param {any} actor
  */
 export function view(ctx, actor) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const s = stateOf(ctx, actor.campaignId);
   const amb = ambiance.currentOf(ctx, actor.campaignId);
   const screens = (ctx.hub?.connections(actor.campaignId) || []).filter((c) => c.actor?.display).length;
@@ -119,7 +138,8 @@ export function view(ctx, actor) {
     ambiance: { current: amb.current ? refView(ctx, actor, amb.current) : null, auto: amb.auto ? { reason: amb.auto.reason, at: amb.auto.at } : null, tension: tensionNow(ctx, actor.campaignId) },
     session: ses ? { id: ses.id, title: ses.title } : null,
     screens,
-    scene: sceneGmView(ctx, actor, ses), // 4.0 (immersion-scenes)
+    // 4.0 (immersion-scenes) ; 4.3 : rien pour un organisateur (plan de session, réservé au MJ)
+    scene: actor.isGm ? sceneGmView(ctx, actor, ses) : null,
     now: now(),
   };
 }
@@ -173,12 +193,14 @@ export const ACTIONS = ['black', 'timer', 'camera', 'npc', 'quiet', 'show', 'hid
  * @param {any} ctx @param {any} actor @param {any} [body]
  */
 export function command(ctx, actor, body = {}) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const cid = actor.campaignId;
   if (isArchived(ctx, cid)) throw forbidden('Campagne archivée : lecture seule.');
   const b = body && typeof body === 'object' ? body : {};
   const action = ACTIONS.includes(b.action) ? b.action : null;
   if (!action) throw bad(`Action : ${ACTIONS.join(', ')}.`);
+  // 4.3 : la scène illustrée vient d'un plan de session, réservé au MJ
+  if (action === 'scene' && !actor.isGm) throw forbidden('Réservé au MJ.');
   let s = stateOf(ctx, cid);
   switch (action) {
     case 'black': s = { ...s, black: b.on !== false }; break;
@@ -248,7 +270,7 @@ const voiceHits = new WeakMap();
  * @param {any} ctx @param {any} actor @param {{ level?: any }} [body]
  */
 export function voice(ctx, actor, { level } = {}) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const s = stateOf(ctx, actor.campaignId);
   if (!s.auto.voice || !s.npc) return { ok: false, sent: 0 };
   let m = voiceHits.get(ctx);

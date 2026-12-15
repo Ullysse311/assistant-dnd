@@ -85,6 +85,8 @@ The **GM screen** is arranged like your Home (see "Customizing your interface" i
 
 **Taking it back**: in a campaign run by the players, an organizer chooses **Hand over to a GM** and picks a member (invited as a player first); they become GM (notice “You now run …”), the GM tools come back on, and everything the players wrote stays theirs, with its visibility. In a campaign run by the players, nobody becomes GM any other way (not by an invitation, a role or a handover).
 
+**What organizers run** (4.3): once the campaign is with the players, its organizers run the game table from **Run the table**: their own table screens, called rolls (DC known to the whole table, never secret), the control room (sheets published to the group only) and the table sound (files and ambiences published to the group). The control room starts empty and your roll requests are dropped; your ambiences and audio files stay yours and are never played between players; your session plan and illustrated scene stay closed. If you take it back, the screens started by organizers turn off (except the new GM’s).
+
 **Off-Grimoire characters**: in your campaign too, a player who does not come to the app can have a light sheet, added by anyone from **Company** → **Off-Grimoire characters**; you see all of it and enter it in fights like the others.
 
 ### Campaign modules and vocabulary

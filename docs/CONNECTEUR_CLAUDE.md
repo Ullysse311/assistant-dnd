@@ -137,7 +137,7 @@ Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `area_damage` | dégâts de zone (boule de feu, souffle…) sur plusieurs combattants, comme la zone de l'appli : un jet de dégâts, la sauvegarde de chaque créature, une demande de jet aux personnages, puis tout est appliqué (ou un aperçu avec `apply: false`) ; meneur du combat | oui |
 | `post_session_event` | ajouter une ligne au fil de la session en cours (note, butin, ennemi vaincu, citation, indice, PNJ, lieu, mort, niveau, repos…) ; visible du **groupe** par défaut (ou MJ, ou privé) ; refusé aux invités | oui |
 | `edit_session_event` | corriger le texte d'une ligne du fil de la session : la tienne, ou (MJ) une ligne visible du groupe ; la version précédente reste dans l'historique | oui |
-| `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
+| `request_roll` / `list_roll_requests` / `close_roll_request` | **MJ** : demander un test, une sauvegarde ou un test de caractéristique (DD montré ou caché, avantage, secret), lire les réponses, clore ; (4.3) **organisateur d’une campagne tenue par les joueurs** : annoncer un jet à toute la table (DD toujours montré, jamais secret), suivre chaque réponse, clore ; **joueur** : voir les demandes qui visent tes personnages et y répondre avec `roll_dice` (`request_id`) | oui / non / oui |
 | `list_tables` / `roll_table` | les tables aléatoires que tu peux lire ; tirer comme l'appli (lignes pondérées, dés du résultat, tables imbriquées `[[Autre table]]`) ; `post` ajoute le résultat au fil de la session en cours (groupe, MJ ou privé) | non / oui si `post` |
 | `list_shops` / `buy_from_shop` | les boutiques tenues par le MJ (articles numérotés, prix fixés par le MJ, stock restant, rareté) ; acheter un article pour **ton** personnage : la bourse paie (avec rendu de monnaie), l'objet va dans le sac, le stock baisse ; sans argent ou si l'article est épuisé, rien n'est vendu | non / oui |
 | `get_map` | lire une carte telle que tu as le droit de la voir : grille, part révélée, terrains, étiquettes, symboles, repères, plan du bâtiment (murs fins, portes, fenêtres, étage, mobilier ; 4.0) ; le **brouillard est appliqué par le serveur** (un joueur ne reçoit ni porte secrète ni objet secret). Le MJ peut demander la vue des joueurs (`as_players`) : seulement les cases révélées et les repères publiés au groupe. Plateau avec la vision activée : lumière ambiante, lumières, portes ouvertes et ce que voit le groupe (un joueur n'apprend que ce que voit son groupe) | non |
@@ -171,7 +171,7 @@ Le serveur propose **81 outils**, rangés ci-dessous par usage ; `list_campaigns
 | `get_room` | **MJ seulement** : les salles d'une carte de donjon, ou la fiche d'une salle (texte à lire, description, rencontre liée, trésor, pièges, part révélée) | non |
 | `list_scenes` / `advance_scene` | **MJ seulement** : le plan de session en scènes (celui de la session en cours ou un plan donné : scène en cours, indices et ceux trouvés ; sans plan, la liste des plans) ; le conduire : scène suivante, commencer, jouée, passée ou remise à zéro ; rien n'est montré aux joueurs | non / oui |
 | `mark_clue_found` | **MJ seulement** : noter qu'un indice du plan a été trouvé (ou l'annuler), et dans quelle scène ; l'indice n'est pas publié pour autant : `publish_entry` le montre au groupe | oui |
-| `set_ambiance` | **MJ seulement** : l'ambiance sonore de l'écran de table : lister, jouer une ambiance, arrêter (`stop`, ou `cut` d'un coup), pause, reprise, volume ; la table l'entend | oui (non pour `list`) |
+| `set_ambiance` | **MJ** (4.3 : et organisateur d’une campagne tenue par les joueurs, avec les seules ambiances de la table) : l'ambiance sonore de l'écran de table : lister, jouer une ambiance, arrêter (`stop`, ou `cut` d'un coup), pause, reprise, volume ; la table l'entend | oui (non pour `list`) |
 
 ### Modèles de demande et propositions du moteur
 
@@ -253,7 +253,7 @@ Claude a exactement les droits de ton compte dans la campagne :
 | Acheter chez le marchand (`buy_from_shop`) | pour tes personnages | pour ses personnages | non |
 | Tirer sur une table (`roll_table`) | les tables qu'on te partage | toutes les siennes | celles du groupe, sans `post` |
 | Jetons sur une carte (`place_on_board`) | déplacer ton jeton, si le MJ le permet | tout | non |
-| Monstres maison, rencontres, demandes de jet (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | non (répondre à une demande : oui) | oui | non |
+| Monstres maison, rencontres, demandes de jet (`create_monster`, `prepare_encounter`, `start_encounter`, `request_roll`) | non (répondre à une demande : oui ; 4.3 : un organisateur d’une campagne tenue par les joueurs annonce un jet par `request_roll`) | oui | non |
 | Salles et pièges (`list_traps`, `place_trap`, `get_room`) | non | oui | non |
 | Sondage éclair (`ask_poll`, `vote_poll`, `close_poll`) | poser, voter, fermer le sien | poser, voter, fermer n'importe lequel | lire seulement |
 | Créneaux de la prochaine session (`propose_slots`, `answer_slots`), question au MJ (`ask_gm`) | oui | oui | lire les créneaux seulement |
@@ -261,7 +261,7 @@ Claude a exactement les droits de ton compte dans la campagne :
 | Combat en cours (`next_turn`, `update_combatant`, `area_damage`) | les états de ton personnage, et ton tour ; tout, si tu mènes le combat | tout | non |
 | Corriger une ligne du fil (`edit_session_event`) | les tiennes | les tiennes et celles du groupe | non |
 | Horloges et brouillard (`advance_clock`, `reveal_map_area`) | les horloges et les cartes dont tu es l'auteur | oui | non |
-| Plan de session et ambiance (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | non | oui | non |
+| Plan de session et ambiance (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | non (4.3 : `set_ambiance` pour un organisateur d’une campagne tenue par les joueurs, ambiances de la table) | oui | non |
 | Ajouter une entrée à un registre | tes registres | ses registres | non |
 | Matière d'un rapport d'expédition (`expedition_report_context`) | oui | oui | non |
 

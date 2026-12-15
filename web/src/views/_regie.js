@@ -8,7 +8,8 @@
    - file de ce qui sera montré (fiche, ambiance, plan, réplique) : « Montrer » d'un geste ;
    - ce qui part tout seul : ambiance qui suit la soirée (scène, combat, ouverture), ambiance qui réagit au combat ;
      rejouer l'ouverture de la soirée ou le générique de fin.
-   Données : GET/POST /api/campaigns/:cid/regie (MJ seulement, services/regie.js). */
+   Données : GET/POST /api/campaigns/:cid/regie (MJ seulement, services/regie.js ; 4.3 : aussi les organisateurs d'une
+   campagne entre joueurs, depuis « Mener la table », sans la scène illustrée du plan de session). */
 import { api } from '../core/api.js';
 import { store } from '../core/store.js';
 import { route, onRoute } from '../core/router.js';
@@ -64,8 +65,9 @@ function wire() {
     if (document.querySelector('.cin-rg-mini iframe')) pokeMinis();
     if (evt.kind === 'tv' || evt.kind === 'ambiance' || evt.kind === 'combat') store.invalidate(`/api/campaigns/${evt.cid}/regie`, { exact: true });
   });
-  // le micro s'arrête dès qu'on quitte l'écran du MJ (rien n'écoute en arrière-plan)
-  onRoute((r) => { if (r.view !== 'ecran-mj') micStop(); });
+  // le micro s'arrête dès qu'on quitte l'écran du MJ (4.3 : ou « Mener la table » d'un organisateur ; rien n'écoute en
+  // arrière-plan)
+  onRoute((r) => { if (r.view !== 'ecran-mj' && r.view !== 'mener') micStop(); });
 }
 
 // ------------------------------------------------------------ micro du MJ (VP37)

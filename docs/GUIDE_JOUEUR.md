@@ -34,6 +34,17 @@ Le Grimoire est la mémoire de la table : ta fiche et ton sac, ton carnet, ce qu
 - **Personne ne lit « réservé au MJ »** (4.0.2) : votre MJ n'est pas sur le Grimoire, donc une page, une ligne du fil, une note ou un jet ne proposent que **Privé**, **Groupe** ou des personnes choisies ; **Au MJ** quitte la navigation (son ancienne adresse le dit), et l'assistant de montée de niveau ne propose pas « Demander au MJ ». Sur une carte que tu as créée, **Lancer le combat** (sous le plateau) relie les jetons aux combattants, comme le bouton de l'écran **Combat**.
 - **Si votre MJ s'y met** : un organisateur, dans **Réglages → Campagne**, **Passer la direction à un MJ** (le MJ doit déjà être membre, invité en joueur). Il devient MJ, les outils du MJ se rallument, et rien n'est perdu : chacun garde ce qu'il a écrit, avec sa visibilité. À l'inverse, un MJ qui arrête peut **Passer aux joueurs** (voir le guide du MJ).
 
+### Mener la table entre joueurs
+<!-- aide: mener -->
+
+(4.3) Dans une campagne tenue par les joueurs, les **organisateurs** mènent la table de jeu comme le ferait un MJ, sans jamais montrer plus que ce que voit déjà le groupe : **Ce soir → Session → Mener la table** (aussi dans **Réglages → Campagne**).
+
+- **Écran de table** : **Créer** un lien (il n'est montré qu'une fois), l'ouvrir sur la télévision ou le vidéoprojecteur, le **Révoquer**. L'écran ne montre que ce qui est publié au groupe : jamais une page « MJ », un plan de session, une ambiance ou un fichier d'un ancien MJ. Il s'éteint tout seul si celui qui l'a lancé cesse d'organiser (retiré des organisateurs, devenu invité) ou si la campagne passe à un MJ qui n'est pas lui. Le QR code d'une invitation fraîche (**Réglages → Membres**) peut y être envoyé.
+- **Jets annoncés** : **Annoncer un jet** (bouton de la session, ou **Mener la table → Jets annoncés**) : le jet (« Perception »), les personnages visés, le DD. Le DD est connu de toute la table et un jet annoncé n'est jamais secret. Chaque joueur visé voit le bandeau **Jet annoncé** et lance depuis sa fiche (dés de l'appli ou vrais dés) ; l'organisateur suit les réponses de chacun et **Clore** le jet. L'écran de table affiche « 3 sur 5 ont réussi » (« 3 sur 5 ont lancé » sans DD), sans aucun nom. « Lancer pour lui » reste au MJ.
+- **Régie** : montrer en grand une fiche **publiée au groupe** (PNJ, lieu, document, carte ; une fiche privée est refusée), écran noir, minuteur, PNJ qui parle, file de ce qui sera montré ensuite. Le plan de session et la scène illustrée restent au MJ.
+- **Son de la table** : avec le module **Ambiance sonore** allumé (**Réglages → Modules** ; le préréglage **Entre joueurs** l'éteint), l'écran **Ambiance sonore** : les fichiers audio et les ambiances qu'un organisateur y ajoute sont **publiés au groupe** (tout membre peut les écouter) et jouent sur l'écran de table ; ceux d'un ancien MJ restent les siens, jamais joués. La musique (une vidéo YouTube à l'écran, ton propre Spotify) est dans la régie.
+- **Un joueur qui n'organise pas, un invité** : rien de tout cela (le serveur refuse) ; il lance quand un jet lui est annoncé. Quand une campagne passe aux joueurs, la régie repart à vide et les demandes de jet de l'ancien MJ sont oubliées.
+
 ## 2. Se repérer : cinq espaces
 <!-- aide: dashboard -->
 

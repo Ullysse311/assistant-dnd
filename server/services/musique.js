@@ -15,6 +15,9 @@
 // { seq, at, yt: { key, video, list, title, corner, playing, volume, at } | null, spotify: { by, playing, at } | null }.
 // Rattaché au module « Ambiance sonore » (éteint : rien de tout cela). Avis temps réel { kind: 'musique' } aux MJ, et
 // aux écrans de table pour YouTube (l'écran relit GET /display/:token/musique : ni nom ni titre, seulement la vidéo).
+// 4.3 (table-joueurs-complete) : dans une campagne tenue par les joueurs, un organisateur (geste `son` de
+// shared/tenue.js) mène la musique comme un MJ : YouTube sur l'écran de table, Spotify sur son propre compte lié (jamais
+// celui d'un autre). La musique d'une scène reste au MJ (plan de session).
 import { AppError, bad, forbidden } from '../lib/errors.js';
 import { int, oneOf, str } from '../lib/validate.js';
 import { now } from '../lib/ids.js';
@@ -24,6 +27,7 @@ import { lireEtat, ecrireEtat } from '../lib/taches.js';
 import { appel, compteDe, disponible, erreur } from './spotify.js';
 import * as ambiance from './ambiance.js';
 import { resolve as resolveDisplay } from './display.js';
+import { assertTientTable, audienceCommeMj } from '../lib/perms.js';
 import {
   MUSIC, CORNERS, SPOTIFY_ACTIONS, YT_ACTIONS, parseSpotify, parseYoutube, cleanMusic, cleanTitle, cleanCorner, cleanVolume,
   playerView, deviceView, playlistView, trackView, musicLink,
@@ -36,7 +40,8 @@ const DEVICE_RE = /^[A-Za-z0-9_-]{1,100}$/;
 const PLAYLIST_RE = /^[A-Za-z0-9]{22}$/;
 
 const guard = (ctx, actor) => {
-  if (!actor?.isGm || actor.display) throw forbidden('Réservé au MJ.');
+  if (!actor || actor.display) throw forbidden('Réservé au MJ.');
+  assertTientTable(ctx, actor, 'son'); // MJ, ou organisateur d'une campagne entre joueurs (4.3)
   assertModule(ctx, actor, MODULE);
 };
 const allowed = (ctx, cid) => moduleOn(ctx, cid, MODULE) && !isArchived(ctx, cid);
@@ -58,8 +63,8 @@ function save(ctx, cid, s) {
   try { ecrireEtat(ctx, SCOPE, cid, next, { expiresAt: Date.now() + IDLE_MS }); } catch (e) { ctx.log?.warn?.('musique', e?.message); }
   return next;
 }
-/** Avis aux MJ (et aux écrans de table quand YouTube change). */
-const publish = (ctx, cid, action, { screens = false } = {}) => ctx.hub?.publish(cid, { kind: 'musique', action }, (a) => !!a.isGm || (screens && !!a.display));
+/** Avis aux MJ et aux organisateurs (et aux écrans de table quand YouTube change). */
+const publish = (ctx, cid, action, { screens = false } = {}) => { const aud = audienceCommeMj(ctx, cid, 'son'); ctx.hub?.publish(cid, { kind: 'musique', action }, (a) => (a.display ? screens : aud(a))); };
 
 /** L'ambiance du Grimoire s'arrête (fondu) : Spotify ou YouTube prend la place, jamais de mélange. */
 function silenceAmbiance(ctx, actor) {

@@ -14,6 +14,7 @@ import { checkSettings, getCampaign } from './campaigns.js';
 import { notifyUser, notifyMembers } from './notifications.js';
 import { revokeByCreator as revokeDisplays } from './display.js';
 import { forget as forgetAmbiance } from './ambiance.js';
+import { reinitialiser as viderRegie } from './regie.js'; // 4.3 (table-joueurs-complete)
 import * as characters from './characters.js';
 import { applyPreset, offList, cleanOff, OUTILS_MJ } from '../../shared/modules.js';
 import { TENUE_JOUEURS, estJoueurs, organisateursDe, nettoyerMjHors, ORGANISATEURS_MAX } from '../../shared/tenue.js';
@@ -73,6 +74,8 @@ export function organisateurs(ctx, actor, { ajouter, retirer } = {}) {
     if (!orgs.length) throw bad('La campagne doit garder au moins un organisateur.', 'last_organizer');
   }
   ctx.db.prepare('UPDATE campaigns SET settings = ? WHERE id = ?').run(toJson({ ...st, organisateurs: orgs }), actor.campaignId);
+  // 4.3 (table-joueurs-complete) : l'écran de table lancé par un organisateur retiré s'éteint tout de suite
+  if (retirer && !orgs.includes(String(retirer))) revokeDisplays(ctx, String(retirer), actor.campaignId);
   for (const uid of [ajouter, retirer].filter(Boolean)) ctx.hub?.dropUser(actor.campaignId, String(uid));
   publish(ctx, actor.campaignId);
   return getCampaign(ctx, actor.user, actor.campaignId);
@@ -108,6 +111,8 @@ export function basculer(ctx, actor, { vers, mjId, organisateurId, mjHors } = {}
       ctx.db.prepare("UPDATE memberships SET role = 'gm' WHERE campaign_id = ? AND user_id = ?").run(c.id, target.id);
       ctx.db.prepare('UPDATE campaigns SET settings = ? WHERE id = ?').run(toJson(next), c.id);
     })();
+    // 4.3 (table-joueurs-complete) : les écrans de table des organisateurs s'éteignent (sauf celui du nouveau MJ)
+    for (const o of organisateursDe(st)) if (o !== target.id) revokeDisplays(ctx, o, c.id);
     for (const m of ctx.db.prepare('SELECT user_id FROM memberships WHERE campaign_id = ?').all(c.id)) ctx.hub?.dropUser(c.id, m.user_id);
     if (target.id !== actor.userId) notifyUser(ctx, target.id, c.id, 'campaign_transferred', { campaign: c.name, by });
     logAdmin(ctx, actor.userId, 'campaign_transferred', { targetUserId: target.id, campaignId: c.id, detail: { campaignName: c.name, targetName: target.display_name, targetUsername: target.username, demoted: [], keepGm: false, from: 'joueurs' } });
@@ -129,6 +134,14 @@ export function basculer(ctx, actor, { vers, mjId, organisateurId, mjHors } = {}
   })();
   for (const g of gms) revokeDisplays(ctx, g, c.id); // écrans de table ouverts par les anciens MJ
   forgetAmbiance(ctx, c.id);
+  // 4.3 (table-joueurs-complete) : rien de ce que l'ancien MJ préparait ne passe aux organisateurs : régie (file,
+  // réplique, fiche ou scène montrées) remise à vide, demandes de jet oubliées (éphémères : 12 heures au plus ; leurs
+  // jets restent dans l'historique des dés, avec leur visibilité)
+  viderRegie(ctx, c.id);
+  ctx.db.transaction(() => {
+    ctx.db.prepare('DELETE FROM roll_answers WHERE request_id IN (SELECT id FROM roll_requests WHERE campaign_id = ?)').run(c.id);
+    ctx.db.prepare('DELETE FROM roll_requests WHERE campaign_id = ?').run(c.id);
+  })();
   for (const mm of ctx.db.prepare('SELECT user_id FROM memberships WHERE campaign_id = ?').all(c.id)) ctx.hub?.dropUser(c.id, mm.user_id);
   notifyMembers(ctx, c.id, 'campaign_players', { campaign: c.name, by }, { except: [actor.userId] });
   logAdmin(ctx, actor.userId, 'campaign_to_players', { campaignId: c.id, detail: { campaignName: c.name, demoted: gms.map((g) => nameOf(ctx, g)).filter(Boolean) } });

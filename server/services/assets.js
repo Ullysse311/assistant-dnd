@@ -35,8 +35,10 @@ export const isAudio = isAudioMime;
  * Enregistre un fichier. Fichiers audio (2.9, M11) : seulement par l'écran Ambiance (`audio: true`, services/ambiance.js,
  * MJ seulement), toujours réservés aux MJ (visibilité « gm »), taille bornée par MAX_AUDIO_MB ; les joueurs ne les
  * entendent que diffusés par l'écran de table. Les autres fichiers : MAX_UPLOAD_MB.
+ * 4.3 (table-joueurs-complete) : `table: true` (posé seulement par services/ambiance.js, après le contrôle du geste
+ * `son` d'un organisateur d'une campagne tenue par les joueurs) : fichier audio de la table, publié au groupe.
  */
-export function save(ctx, actor, { buffer, name = '', visibility = 'private', audio = false, flou = null }) {
+export function save(ctx, actor, { buffer, name = '', visibility = 'private', audio = false, flou = null, table = false }) {
   assertCanCreate(actor);
   if (!buffer?.length) throw bad('Fichier vide.');
   const mime = sniff(buffer);
@@ -46,7 +48,7 @@ export function save(ctx, actor, { buffer, name = '', visibility = 'private', au
   if (audio && !sound) throw bad('Fichier audio non reconnu (MP3, OGG/Opus, M4A/AAC, WAV ou FLAC).');
   if (!mime) throw bad('Format non pris en charge (PNG, JPEG, WebP, GIF, AVIF ou PDF).');
   if (sound && !audio) throw bad('Un fichier audio s’envoie depuis l’écran Ambiance (MJ).');
-  if (sound) { if (!actor.isGm) throw forbidden('Seul le MJ envoie des fichiers audio.'); visibility = 'gm'; }
+  if (sound) { if (!actor.isGm && !table) throw forbidden('Seul le MJ envoie des fichiers audio.'); visibility = actor.isGm ? 'gm' : 'group'; }
   checkStorage(ctx, actor.campaignId, buffer.length); // 2.6 (A13) : place de la campagne réglée par l'administrateur
   verifierPlaceMembre(ctx, actor.userId, buffer.length); // 3.2 (SV10) : place maximale par membre, toutes campagnes
   const id = newId();

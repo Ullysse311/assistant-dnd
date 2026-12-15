@@ -671,7 +671,37 @@ export const cas = [
     verifie_par: [
       'QA4',
       'unit:test/server/table-joueurs.test.js',
+      'unit:test/server/table-joueurs-complete.test.js',
       'e2e:test_table_joueurs.py',
+    ],
+  },
+  // 4.3 (table-joueurs-complete) : la table de jeu entre joueurs, menée par les organisateurs
+  {
+    id: 'campagnes.mener-table',
+    titre: { fr: 'Un organisateur mène la table entre joueurs : écran de table lancé par lui, qui s’éteint quand il cesse d’organiser' },
+    acteur: 'joueur',
+    etapes: [
+      'Ce soir → Session (ou Réglages → Campagne) → Mener la table',
+      'Écran de table : créer un lien, l’ouvrir sur la télévision, le révoquer ; QR code d’invitation envoyé à l’écran',
+      'Un autre organisateur le retire des organisateurs (ou il devient invité, ou la campagne passe à un MJ)',
+    ],
+    attendu: 'L’écran ne montre que ce que voit le groupe (jamais une page « MJ », un plan de session, une ambiance ou un fichier d’un ancien MJ) ; '
+      + 'il s’éteint quand son créateur cesse d’organiser ou que la campagne repasse en mode normal sans qu’il en soit le MJ ; '
+      + 'joueur qui n’organise pas, invité : une explication à l’écran, 403 sur chaque route ; avis temps réel aux organisateurs, jamais à un invité ; '
+      + 'campagne avec un MJ : rien ne change',
+    elements: [
+      'ecran:mener',
+      'route:GET /campaigns/:cid/display-tokens',
+      'route:POST /campaigns/:cid/display-tokens',
+      'route:DELETE /campaigns/:cid/display-tokens/:ref',
+      'ecran:tv',
+      'aide:mener',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/table-joueurs-complete.test.js',
+      'unit:test/server/securite-2.0.test.js',
+      'e2e:test_table_joueurs_complete.py',
     ],
   },
 ];

@@ -15,10 +15,15 @@
 //   (`POST /display/:token/sound`, en mémoire, `ctx.ambianceScreens`) et le MJ le voit. Seule écriture d'un écran de
 //   table : son propre état de son, jamais une donnée de la campagne.
 // L'état du son des écrans et la carte X restent en mémoire (le QR code d'invitation aussi).
+// - 4.3 (table-joueurs-complete) : dans une campagne tenue par les joueurs, un organisateur (geste `son` de
+//   shared/tenue.js) prépare et lance les ambiances comme un MJ, mais seulement celles « de la table » : ses fichiers
+//   audio et ses ambiances sont publiés au groupe (visibilité « group » : tout membre peut lire le fichier, rien n'y est
+//   réservé au MJ) ; les fichiers et ambiances « gm » d'un ancien MJ ne lui sont jamais montrés ni jouables, et
+//   l'ambiance qui part toute seule (ouverture, combat) n'est choisie que parmi celles de la table. Un MJ voit tout.
 import fs from 'node:fs';
 import path from 'node:path';
 import { now, sha256 } from '../lib/ids.js';
-import { AppError, bad, conflict, forbidden, notFound } from '../lib/errors.js';
+import { AppError, bad, conflict, notFound } from '../lib/errors.js';
 import { int, oneOf, str } from '../lib/validate.js';
 import { toJson, parseJson } from '../db/index.js';
 import { assertModule, moduleOn } from '../lib/modules.js';
@@ -33,23 +38,29 @@ import {
 } from '../../shared/ambiance.js';
 import { AMB_TRIGGERS, autoFades } from '../../shared/cinema.js';
 import { isVoiceAsset, notVoiceSql } from '../../shared/notesvocales.js'; // 3.2 (JO9) : fichiers des notes vocales tenus à l'écart
+import { assertTientTable, audienceCommeMj, tenueDe } from '../lib/perms.js';
 
-const gmOnly = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
-const guard = (ctx, actor) => { gmOnly(actor); assertModule(ctx, actor, 'ambiance'); };
+/** MJ de la campagne, ou organisateur d'une campagne tenue par les joueurs (geste `son`), module allumé. */
+const guard = (ctx, actor) => { assertTientTable(ctx, actor, 'son'); assertModule(ctx, actor, 'ambiance'); };
+/** 4.3 : l'acteur ne voit que ce qui est « de la table » (publié au groupe) : tout acteur qui n'est pas MJ. */
+const tableOf = (actor) => !actor?.isGm;
+/** Avis temps réel aux MJ et aux organisateurs (geste `son`) ; `display` : aux écrans de table aussi. */
+const pub = (ctx, cid, payload, { display = false } = {}) => { const aud = audienceCommeMj(ctx, cid, 'son'); ctx.hub?.publish(cid, payload, (a) => (a.display ? display : aud(a))); };
 
 // ------------------------------------------------------------ fichiers audio
-const fileRows = (ctx, cid) => ctx.db.prepare(`SELECT a.id, a.name, a.mime, a.size, a.owner_id AS ownerId, a.created_at AS createdAt, u.display_name AS ownerName
-  FROM assets a LEFT JOIN users u ON u.id = a.owner_id WHERE a.campaign_id = ? AND a.mime LIKE 'audio/%' AND ${notVoiceSql('a')} ORDER BY a.created_at DESC`).all(cid);
+const fileRows = (ctx, cid, table = false) => ctx.db.prepare(`SELECT a.id, a.name, a.mime, a.size, a.owner_id AS ownerId, a.created_at AS createdAt, u.display_name AS ownerName
+  FROM assets a LEFT JOIN users u ON u.id = a.owner_id WHERE a.campaign_id = ? AND a.mime LIKE 'audio/%' AND ${notVoiceSql('a')}${table ? " AND a.visibility = 'group'" : ''} ORDER BY a.created_at DESC`).all(cid);
 const fileOut = (r, cid) => ({ id: r.id, name: r.name || '', mime: r.mime, size: r.size, ownerName: r.ownerName || null, createdAt: r.createdAt, url: `/api/campaigns/${cid}/assets/${r.id}` });
 function audioRow(ctx, actor, id) {
   const a = ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(String(id || ''), actor.campaignId);
   if (!a || !isAudioMime(a.mime) || isVoiceAsset(a.name)) throw notFound('Fichier audio introuvable.'); // 3.2 (JO9) : jamais une note vocale
+  if (tableOf(actor) && a.visibility !== 'group') throw notFound('Fichier audio introuvable.'); // 4.3 : fichiers de la table seulement
   return a;
 }
-/** Fichiers audio de la campagne (tous les MJ les partagent). */
+/** Fichiers audio de la campagne (tous les MJ les partagent) ; un organisateur, ceux de la table. */
 export function files(ctx, actor) {
   guard(ctx, actor);
-  return fileRows(ctx, actor.campaignId).map((r) => fileOut(r, actor.campaignId));
+  return fileRows(ctx, actor.campaignId, tableOf(actor)).map((r) => fileOut(r, actor.campaignId));
 }
 /**
  * Envoie un fichier audio (MJ) : reconnu par ses premiers octets, borné par MAX_AUDIO_MB et la place de la campagne.
@@ -59,8 +70,10 @@ export function files(ctx, actor) {
  */
 export function upload(ctx, actor, { buffer, name = '' } = {}) {
   guard(ctx, actor);
-  const meta = assets.save(ctx, actor, { buffer, name: fileLabel(name) || 'audio', visibility: 'gm', audio: true });
-  ctx.hub?.publish(actor.campaignId, { kind: 'ambiance', action: 'files' }, (a) => !!a.isGm);
+  // 4.3 : fichier d'un organisateur : de la table (publié au groupe) ; d'un MJ : réservé aux MJ, comme avant
+  const table = tableOf(actor);
+  const meta = assets.save(ctx, actor, { buffer, name: fileLabel(name) || 'audio', visibility: table ? 'group' : 'gm', audio: true, table });
+  pub(ctx, actor.campaignId, { kind: 'ambiance', action: 'files' });
   return { id: meta.id, name: meta.name, mime: meta.mime, size: meta.size, createdAt: meta.createdAt, url: meta.url };
 }
 /**
@@ -76,7 +89,7 @@ export function renameFile(ctx, actor, id, { name } = {}) {
   const n = cleanName(str(name, { name: 'nom', min: 1, max: AMB.fileName }), AMB.fileName).replace(/^voice:/i, '').trim();
   if (!n) throw bad('Champ « nom » obligatoire.', 'missing_field', { field: 'nom' });
   ctx.db.prepare('UPDATE assets SET name = ? WHERE id = ?').run(n, a.id);
-  ctx.hub?.publish(actor.campaignId, { kind: 'ambiance', action: 'files' }, (x) => !!x.isGm);
+  pub(ctx, actor.campaignId, { kind: 'ambiance', action: 'files' });
   return fileOut({ ...a, name: n, createdAt: a.created_at }, actor.campaignId);
 }
 /** Supprime un fichier audio (tout MJ) ; les pistes qui le citaient sont marquées « fichier manquant ». */
@@ -85,13 +98,13 @@ export function removeFile(ctx, actor, id) {
   const a = audioRow(ctx, actor, id);
   ctx.db.prepare('DELETE FROM assets WHERE id = ?').run(a.id);
   try { fs.unlinkSync(path.join(ctx.config.uploadsDir, a.id)); } catch { /* déjà absent */ }
-  ctx.hub?.publish(actor.campaignId, { kind: 'ambiance', action: 'files' }, (x) => !!x.isGm);
+  pub(ctx, actor.campaignId, { kind: 'ambiance', action: 'files' });
   return { ok: true };
 }
 
 // ------------------------------------------------------------ ambiances
 // 3.2 (JO9) : le fichier d'une note vocale (privée à son auteur, ou partagée aux MJ) n'est jamais une piste
-const audioIds = (ctx, cid) => new Set(ctx.db.prepare(`SELECT id FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%' AND ${notVoiceSql()}`).all(cid).map((r) => r.id));
+const audioIds = (ctx, cid, table = false) => new Set(ctx.db.prepare(`SELECT id FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%' AND ${notVoiceSql()}${table ? " AND visibility = 'group'" : ''}`).all(cid).map((r) => r.id));
 function out(row, have) {
   const d = parseJson(row.data);
   const tracks = (Array.isArray(d.tracks) ? d.tracks : []).map((t) => ({ ...t, missing: !have.has(t.asset) }));
@@ -105,16 +118,17 @@ function cleanTrigger(v) {
 }
 function ambRow(ctx, actor, id) {
   const row = ctx.db.prepare("SELECT * FROM entries WHERE id = ? AND campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL").get(String(id || ''), actor.campaignId);
-  if (!row) throw notFound('Ambiance introuvable.');
+  // 4.3 : un organisateur ne touche qu'aux ambiances de la table (publiées au groupe)
+  if (!row || (tableOf(actor) && row.visibility !== 'group')) throw notFound('Ambiance introuvable.');
   return row;
 }
-const listRows = (ctx, cid) => ctx.db.prepare("SELECT * FROM entries WHERE campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL ORDER BY title COLLATE NOCASE, created_at").all(cid);
-/** Pistes validées : fichiers audio de la campagne seulement. */
+const listRows = (ctx, cid, table = false) => ctx.db.prepare(`SELECT * FROM entries WHERE campaign_id = ? AND type = 'ambiance' AND deleted_at IS NULL${table ? " AND visibility = 'group'" : ''} ORDER BY title COLLATE NOCASE, created_at`).all(cid);
+/** Pistes validées : fichiers audio de la campagne seulement (un organisateur : ceux de la table). */
 function checkTracks(ctx, actor, list) {
   if (list !== undefined && !Array.isArray(list)) throw bad('Pistes : liste attendue.');
   if (Array.isArray(list) && list.length > AMB.tracks) throw bad(`Ambiance : ${AMB.tracks} pistes au plus.`);
   const tracks = cleanTracks(list || []);
-  const have = audioIds(ctx, actor.campaignId);
+  const have = audioIds(ctx, actor.campaignId, tableOf(actor));
   if (tracks.some((t) => !have.has(t.asset))) throw bad('Piste : fichier audio introuvable dans cette campagne.');
   return tracks;
 }
@@ -123,15 +137,16 @@ const cleanAmbName = (v) => {
   if (!n) throw bad('Champ « nom » obligatoire.', 'missing_field', { field: 'nom' });
   return n;
 };
-const announce = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action: 'list' }, (a) => !!a.isGm || !!a.display); // l'écran : « Activer le son » dès la première ambiance
+const announce = (ctx, cid) => pub(ctx, cid, { kind: 'ambiance', action: 'list' }, { display: true }); // l'écran : « Activer le son » dès la première ambiance
 
 /** Ambiances, fichiers audio et bornes (écran Ambiance du MJ). */
 export function library(ctx, actor) {
   guard(ctx, actor);
-  const have = audioIds(ctx, actor.campaignId);
+  const table = tableOf(actor);
+  const have = audioIds(ctx, actor.campaignId, table);
   const used = ctx.db.prepare(`SELECT COALESCE(SUM(size), 0) AS n FROM assets WHERE campaign_id = ? AND mime LIKE 'audio/%' AND ${notVoiceSql()}`).get(actor.campaignId).n;
   return {
-    items: listRows(ctx, actor.campaignId).map((r) => out(r, have)),
+    items: listRows(ctx, actor.campaignId, table).map((r) => out(r, have)),
     files: files(ctx, actor),
     limits: { maxMb: ctx.config.maxAudioMb, tracks: AMB.tracks, ambiances: AMB.max, name: AMB.name },
     audioBytes: used,
@@ -139,7 +154,7 @@ export function library(ctx, actor) {
 }
 export function get(ctx, actor, id) {
   guard(ctx, actor);
-  return out(ambRow(ctx, actor, id), audioIds(ctx, actor.campaignId));
+  return out(ambRow(ctx, actor, id), audioIds(ctx, actor.campaignId, tableOf(actor)));
 }
 /** Nouvelle ambiance (MJ) : { name, tracks? }. */
 export function create(ctx, actor, body = {}) {
@@ -149,7 +164,9 @@ export function create(ctx, actor, body = {}) {
   if (n >= AMB.max) throw bad(`Ambiances : ${AMB.max} au plus par campagne.`, 'too_many');
   const tracks = checkTracks(ctx, actor, body.tracks);
   const trigger = cleanTrigger(body.trigger);
-  const e = entries.create(ctx, actor, { type: 'ambiance', title: name, visibility: 'gm', data: { tracks, ...(trigger ? { trigger } : {}) } }, { trusted: true });
+  // 4.3 : ambiance d'un organisateur : de la table (publiée au groupe ; type toujours réservé au MJ pour les lectures
+  // ordinaires, perms.GM_ONLY_TYPES : seul ce service la montre, aux organisateurs et aux MJ)
+  const e = entries.create(ctx, actor, { type: 'ambiance', title: name, visibility: tableOf(actor) ? 'group' : 'gm', data: { tracks, ...(trigger ? { trigger } : {}) } }, { trusted: true });
   announce(ctx, actor.campaignId);
   return get(ctx, actor, e.id);
 }
@@ -157,7 +174,7 @@ export function create(ctx, actor, body = {}) {
 export function update(ctx, actor, id, body = {}) {
   guard(ctx, actor);
   const row = ambRow(ctx, actor, id);
-  if (body.ifVersion != null && Number(body.ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: out(row, audioIds(ctx, actor.campaignId)) });
+  if (body.ifVersion != null && Number(body.ifVersion) !== row.version) throw conflict('Quelqu’un a modifié cet élément entre-temps. Recharge pour voir sa version.', { current: out(row, audioIds(ctx, actor.campaignId, tableOf(actor))) });
   const name = body.name !== undefined ? cleanAmbName(body.name) : row.title;
   const data = parseJson(row.data);
   if (body.tracks !== undefined) data.tracks = checkTracks(ctx, actor, body.tracks);
@@ -208,7 +225,7 @@ function saveLive(ctx, cid, s) {
   lives(ctx).set(cid, s);
   try { ecrireEtat(ctx, SCOPE, cid, s, { expiresAt: Date.parse(s.at || now()) + AMB.idleH * 3600e3 }); } catch (e) { ctx.log?.warn?.('ambiance', e?.message); }
 }
-const publishLive = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'ambiance', action: 'live' }, (a) => !!a.display || !!a.isGm);
+const publishLive = (ctx, cid) => pub(ctx, cid, { kind: 'ambiance', action: 'live' }, { display: true });
 
 export const ACTIONS = ['play', 'stop', 'cut', 'pause', 'resume', 'volume', 'fx'];
 function apply(ctx, actor, cur, body) {
@@ -217,7 +234,7 @@ function apply(ctx, actor, cur, body) {
   const s = { ...cur, fx: pruneFx(cur.fx, Date.now()), seq: (cur.seq || 0) + 1, at: t, by: actor.userId };
   // 3.0 (lot 4, MJ11) : un geste du MJ sur ce qui joue reprend la main sur l'ambiance lancée toute seule
   if (['play', 'stop', 'cut'].includes(action) && !body.auto) s.auto = null;
-  const have = audioIds(ctx, actor.campaignId);
+  const have = audioIds(ctx, actor.campaignId, tableOf(actor));
   const exists = (a) => have.has(a);
   if (action === 'play') {
     const row = ambRow(ctx, actor, body.ambianceId);
@@ -264,9 +281,13 @@ export function command(ctx, actor, body = {}) {
 /** Acteur « régie » d'une campagne (gestes automatiques : aucun compte ne les fait). */
 const systemActor = (cid) => ({ user: { id: 'regie', displayName: '', lang: 'fr' }, userId: null, campaignId: cid, role: 'gm', isGm: true, system: true });
 const ambianceAllowed = (ctx, cid) => moduleOn(ctx, cid, 'ambiance') && !isArchived(ctx, cid);
-/** Ambiance qui porte ce déclencheur (la plus récemment modifiée), ou null. @param {any} ctx @param {string} cid @param {string} trigger */
+/**
+ * Ambiance qui porte ce déclencheur (la plus récemment modifiée), ou null ; 4.3 : dans une campagne tenue par les
+ * joueurs, seulement parmi celles de la table (jamais une ambiance d'un ancien MJ).
+ * @param {any} ctx @param {string} cid @param {string} trigger
+ */
 export function triggered(ctx, cid, trigger) {
-  const rows = listRows(ctx, cid).filter((r) => parseJson(r.data).trigger === trigger);
+  const rows = listRows(ctx, cid, !!tenueDe(ctx, cid)).filter((r) => parseJson(r.data).trigger === trigger);
   rows.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
   return rows[0]?.id || null;
 }
@@ -334,7 +355,7 @@ export function reportSound(ctx, token, body = {}) {
   const next = { unlocked: body.unlocked === true, playing: body.playing === true, ms: t, win, hits };
   m.set(ref, next);
   const wasOnline = !!prev && t - prev.ms < SCREEN_ONLINE_MS;
-  if (!wasOnline || prev.unlocked !== next.unlocked || prev.playing !== next.playing) ctx.hub?.publish(cid, { kind: 'ambiance', action: 'screen' }, (a) => !!a.isGm);
+  if (!wasOnline || prev.unlocked !== next.unlocked || prev.playing !== next.playing) pub(ctx, cid, { kind: 'ambiance', action: 'screen' });
   return { ok: true };
 }
 
@@ -344,9 +365,12 @@ export function live(ctx, actor) {
   guard(ctx, actor);
   const s = liveOf(ctx, actor.campaignId);
   const nowMs = Date.now();
+  // 4.3 : un organisateur ne lit pas le nom d'une ambiance qui n'est pas de la table (une ambiance d'un ancien MJ ne
+  // joue plus après la bascule ; par prudence)
+  const nommee = !!s.current && (!tableOf(actor) || listRows(ctx, actor.campaignId, true).some((r) => r.id === s.current));
   return {
     seq: s.seq, at: s.at, master: s.master, paused: !!s.paused,
-    current: s.current ? { id: s.current, name: s.currentName || '' } : null,
+    current: s.current ? { id: s.current, name: nommee ? s.currentName || '' : '' } : null,
     playing: !!s.bed && !s.paused,
     bed: s.bed ? { key: s.bed.key, tracks: s.bed.tracks.map((x) => ({ ...x, src: `/api/campaigns/${actor.campaignId}/assets/${x.asset}` })) } : null,
     pool: (s.pool || []).map((a) => ({ asset: a, src: `/api/campaigns/${actor.campaignId}/assets/${a}` })),

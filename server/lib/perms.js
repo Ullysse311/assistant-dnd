@@ -53,6 +53,26 @@ export function peutCommeMj(ctx, actor, geste) {
 export function assertCommeMj(ctx, actor, geste, message = 'Réservé au MJ.') {
   if (!peutCommeMj(ctx, actor, geste)) throw forbidden(message);
 }
+/**
+ * 4.3 (table-joueurs-complete) : comme assertCommeMj, avec le message qui convient au mode de la campagne : celui du
+ * service en mode normal (inchangé), « Réservé aux organisateurs de la campagne. » dans une campagne entre joueurs.
+ * @param {any} ctx @param {import('./types.js').Actor} actor @param {string} geste @param {string} [message]
+ */
+export function assertTientTable(ctx, actor, geste, message = 'Réservé au MJ.') {
+  if (peutCommeMj(ctx, actor, geste)) return;
+  throw forbidden(actor?.tenue?.joueurs ? 'Réservé aux organisateurs de la campagne.' : message);
+}
+/**
+ * 4.3 (table-joueurs-complete) : audience d'un avis temps réel réservé au MJ (hub.publish) étendue aux membres à qui
+ * ce geste est ouvert (organisateurs d'une campagne tenue par les joueurs). Réglages lus une fois ; jamais un invité,
+ * l'écran de table ni un MJ invité d'expédition (gestePermis).
+ * @param {any} ctx @param {string} campaignId @param {string} geste
+ * @returns {(a: any) => boolean}
+ */
+export function audienceCommeMj(ctx, campaignId, geste) {
+  const s = ctx?.db ? tenueDe(ctx, campaignId) : null;
+  return (a) => !!a && !a.display && (!!a.isGm || (!!s && gestePermis(a, s, a.userId, geste)));
+}
 
 /**
  * 2.6 (M13) « MJ de l'expédition X » : identifiants des expéditions dont ce membre (joueur ou invité, jamais MJ de la

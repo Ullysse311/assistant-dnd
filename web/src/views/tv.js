@@ -17,7 +17,9 @@
    parle, écran noir, minuteur, ponctuations), caméra réalisée sur la carte de combat (VP34), écran d'attente avec la
    carte de région en parallaxe et la citation du soir (VP7), cadre de combat (VP28). Aperçu de la régie du MJ (MJ1) :
    #/tv/apercu-<campagne>, ouvert dans un cadre de l'écran du MJ, lit GET /api/campaigns/:cid/regie/apercu (mêmes
-   filtres que l'écran, sans le son) et se relit quand la régie le lui demande (postMessage de la même origine). */
+   filtres que l'écran, sans le son) et se relit quand la régie le lui demande (postMessage de la même origine).
+   4.3 (table-joueurs-complete) : campagne entre joueurs, écran lancé par un organisateur (mêmes filtres : ce que voit le
+   groupe) ; le dernier jet annoncé y compte les réussites (views/_tv-jets.js), relu à chaque avis `rollreq`. */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -38,6 +40,7 @@ import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraO
 import { tvMusiqueKey, tvMusiqueSync, tvMusiqueDrop } from './_musique-tv.js'; // 4.0 (musique) : lecteur YouTube
 import { sceneTvHtml } from './_scene-tv.js'; // 4.0 (immersion-scenes) : scène illustrée plein écran
 import { docGrandHtml } from './_document-grand.js'; // 4.0 (immersion-scenes) : document montré en grand
+import { jetsTvHtml } from './_tv-jets.js'; // 4.3 (table-joueurs-complete) : jet annoncé entre joueurs (« 3 sur 5 ont réussi »)
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
 import { appliquerLumiere, poserFond, lumiereVue } from '../core/lumiere.js'; // 3.1 (lot 6, VP12) : lumière et météo du monde
@@ -375,12 +378,14 @@ export default {
     // 4.0 (immersion-scenes) : hors combat, un document, un lieu ou un PNJ montré arrive en grand, posé sur la table
     const rev = poll ? '' : board || (c ? '' : docGrandHtml(ctx, s.revealed, s)) || revealedHtml(ctx, s.revealed, s);
     const read = board ? readHtml(ctx, s.board) : '';
+    // 4.3 (table-joueurs-complete) : campagne entre joueurs, dernier jet annoncé par un organisateur (nombres seulement)
+    const jets = jetsTvHtml(ctx, s.jets);
     // 3.0 (VP7) : écran d'attente pendant la soirée (rien d'autre à montrer) : carte de région en parallaxe et citation
-    const wait = !c && !rev && !poll && !paused && s.session ? waitHtml(ctx, s) : '';
-    const idle = !c && !rev && !poll && !wait ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
+    const wait = !c && !rev && !poll && !paused && !jets && s.session ? waitHtml(ctx, s) : '';
+    const idle = !c && !rev && !poll && !wait && !jets ? `<section class="tv-panel tv-idle"><p class="tv-big">${icon('campfire')}${s.session ? th('soir.tv.idle') : th('soir.tv.noSession')}</p></section>` : '';
     // l'ordre prend toute la largeur quand rien d'autre n'est montré (sur deux colonnes s'il est long)
-    const solo = (c && !rev && !quote && !poll) || !!wait;
-    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${tvSoundAsk(ctx, aq.data)}${turn}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${wait}${wait ? '' : quote}</div>`;
+    const solo = (c && !rev && !quote && !poll && !jets) || !!wait;
+    const grid = `<div class="tv-grid${solo ? ' tv-solo' : ''}">${tvSoundAsk(ctx, aq.data)}${turn}${jets}${c ? orderHtml(ctx, c) : ''}${poll}${rev}${read}${paused ? '' : idle}${wait}${wait ? '' : quote}</div>`;
     // historique des derniers jets publics sur le côté (si le MJ montre les dés sur l'écran)
     const dice = dq.data?.settings?.show ? tvHistoryHtml(dq.data.items || []) : '';
     return `<div class="tv${c ? ' tv-fight cin-tv-fight' : ''}${c?.started ? ' cin-tv-started' : ''}${wait ? ' cin-tv-waiting' : ''}${pv ? ' cin-tv-preview' : ''}${poll ? ' tv-haspoll' : ''}${board ? ' tv-hasboard' : ''}${read ? ' tv-hasread' : ''}${board && quote ? ' tv-hasquote' : ''}${paused ? ' tv-paused' : ''}${dice ? ' tv-hasdice' : ''}" data-key="tv">${head}${paused}${dice ? `<div class="tv-split" data-key="tv-split">${grid}${dice}</div>` : grid}

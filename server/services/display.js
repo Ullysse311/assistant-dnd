@@ -3,6 +3,11 @@
 // seulement ce qui est publié au groupe (jamais une note privée, « au MJ » ou « choisis »), l'ordre d'initiative sans
 // combattant caché, des états de santé en mots (jamais de PV chiffrés), le dernier document ou la dernière carte
 // révélés, la citation du soir. Le jeton n'ouvre aucune autre route de l'API (ce n'est ni un cookie ni un jeton OAuth).
+// 4.3 (table-joueurs-complete) : dans une campagne tenue par les joueurs, un organisateur (geste `ecran` de
+// shared/tenue.js) crée, liste et révoque les liens comme un MJ ; l'écran montre la même chose (acteur de l'écran :
+// seulement ce que voit le groupe ; jamais une scène de plan de session, réservé au MJ) et s'éteint quand son créateur
+// cesse d'organiser la campagne ou qu'elle repasse en mode normal. Il y affiche aussi le jet annoncé en cours (« 3 sur
+// 5 ont réussi », services/rollrequests.js pourEcran).
 import { newToken, sha256, now, addSeconds } from '../lib/ids.js';
 import { bad, forbidden, notFound } from '../lib/errors.js';
 import { str } from '../lib/validate.js';
@@ -25,10 +30,14 @@ import { graineDe, couleurJoueur } from '../../shared/portrait.js';
 import { lumiereDuMonde } from '../../shared/lumiere.js';
 import { pourEcran as morceauxPourEcran } from './morceaux.js';
 import { immersionDe } from '../../shared/immersion.js'; // 4.0 (immersion-scenes)
+import { assertTientTable, audienceCommeMj } from '../lib/perms.js';
+import { estJoueurs, gestePermis } from '../../shared/tenue.js';
+import { pourEcran as jetsPourEcran } from './rollrequests.js'; // 4.3 (table-joueurs-complete) : jet annoncé
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
-const mustGm = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.'); };
+/** MJ de la campagne, ou organisateur d'une campagne tenue par les joueurs (geste `ecran`). */
+const mustGm = (ctx, actor) => assertTientTable(ctx, actor, 'ecran');
 
 /**
  * @param {import('../lib/types.js').Ctx} ctx
@@ -36,7 +45,7 @@ const mustGm = (actor) => { if (!actor.isGm) throw forbidden('Réservé au MJ.')
  * @param {{ label?: string }} [options]
  */
 export function create(ctx, actor, { label } = {}) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const n = ctx.db.prepare('SELECT COUNT(*) n FROM display_tokens WHERE campaign_id = ? AND revoked_at IS NULL').get(actor.campaignId).n;
   if (n >= MAX_TOKENS) throw forbidden('Trop d’écrans de table actifs : révoque d’abord un ancien lien.');
   const token = newToken(24);
@@ -49,13 +58,13 @@ export function create(ctx, actor, { label } = {}) {
 }
 
 export function list(ctx, actor) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   return ctx.db.prepare(`SELECT substr(d.token_hash, 1, 12) AS ref, d.label, d.created_at AS createdAt, d.last_used_at AS lastUsedAt, u.display_name AS createdByName
     FROM display_tokens d LEFT JOIN users u ON u.id = d.created_by WHERE d.campaign_id = ? AND d.revoked_at IS NULL ORDER BY d.created_at DESC`).all(actor.campaignId);
 }
 
 export function revoke(ctx, actor, ref) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const r = String(ref || '');
   if (!REF_RE.test(r)) throw notFound('Écran de table introuvable ou révoqué.');
   const row = ctx.db.prepare('SELECT token_hash FROM display_tokens WHERE campaign_id = ? AND substr(token_hash, 1, 12) = ? AND revoked_at IS NULL').get(actor.campaignId, r);
@@ -70,6 +79,8 @@ const displayUserId = (ref) => `display:${ref}`;
 
 // Durée de vie (audit 2.0, B-1) : un lien d'écran inutilisé pendant 30 jours expire, et un lien ne vaut que tant que
 // son créateur est MJ de la campagne et que son compte est actif (rétrogradé, retiré ou bloqué : l'écran s'éteint).
+// 4.3 (table-joueurs-complete) : ou tant qu'il organise la campagne tenue par les joueurs (retiré des organisateurs,
+// devenu invité, ou campagne repassée en mode normal sans qu'il en soit le MJ : l'écran s'éteint).
 export const IDLE_DAYS = 30;
 /** Révoque les écrans créés par un compte (dans une campagne, ou partout) et coupe ceux qui sont ouverts. */
 export function revokeByCreator(ctx, userId, campaignId = null) {
@@ -82,7 +93,13 @@ export function revokeByCreator(ctx, userId, campaignId = null) {
   }
   return { displays: rows.length };
 }
-const creatorStillGm = (ctx, row) => !row.created_by || !!ctx.db.prepare("SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.user_id = ? AND m.role = 'gm' AND u.disabled = 0").get(row.campaign_id, row.created_by);
+function creatorStillGm(ctx, row) {
+  if (!row.created_by) return true;
+  const m = ctx.db.prepare('SELECT m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.campaign_id = ? AND m.user_id = ? AND u.disabled = 0').get(row.campaign_id, row.created_by);
+  if (!m) return false;
+  if (m.role === 'gm') return true;
+  return m.role === 'player' && gestePermis({ role: 'player', isGm: false }, parseJson(row.campaign_settings), row.created_by, 'ecran');
+}
 
 /** Jeton → ligne valable (non révoquée, campagne existante), sinon 404 (même réponse quel que soit le cas). */
 export function resolve(ctx, token) {
@@ -199,9 +216,10 @@ function boardView(ctx, actor, assetUrl) {
  * 2.9 (M10) : ce que l'écran montre en grand, le plus récent du document ou de la carte révélés et du lieu ou PNJ
  * envoyé depuis le plan de séance (fiche publiée au groupe seulement : services/scenes.js).
  */
-function revealedNow(ctx, actor, assetUrl, session) {
-  // 3.0 (lot 4, MJ1) : aussi la fiche montrée par la régie ; la plus récente des trois gagne
-  const all = [revealedView(ctx, actor, assetUrl, session), sceneForDisplay(ctx, actor, '', session, assetUrl), regieShown(ctx, actor, assetUrl, session)].filter(Boolean);
+function revealedNow(ctx, actor, assetUrl, session, joueurs = false) {
+  // 3.0 (lot 4, MJ1) : aussi la fiche montrée par la régie ; la plus récente des trois gagne. 4.3 : entre joueurs, rien
+  // d'un plan de session (réservé au MJ, que personne ne conduit dans ce mode)
+  const all = [revealedView(ctx, actor, assetUrl, session), joueurs ? null : sceneForDisplay(ctx, actor, '', session, assetUrl), regieShown(ctx, actor, assetUrl, session)].filter(Boolean);
   all.sort((a, b) => String(b.revealedAt || '').localeCompare(String(a.revealedAt || '')));
   return all[0] || null;
 }
@@ -254,13 +272,15 @@ function sceneOnTv(ctx, cid, scn, board, revealed) {
 /** État de l'écran pour une ligne de jeton (ou l'aperçu de la régie) et une façon de nommer les fichiers. */
 function stateOf(ctx, row, assetUrl) {
   const actor = actorOf(row);
+  const settings = parseJson(row.campaign_settings);
+  const joueurs = estJoueurs(settings);
   const session = liveSession(ctx, actor.campaignId);
   const combat = combatView(ctx, actor, assetUrl);
-  let revealed = revealedNow(ctx, actor, assetUrl, session);
+  let revealed = revealedNow(ctx, actor, assetUrl, session, joueurs);
   const board = boardView(ctx, actor, assetUrl);
   // 4.0 (immersion-scenes) : scène illustrée montrée plein écran ; une scène montrée efface ce qui avait été montré
-  // avant elle (« Revenir à la carte » ne fait pas revenir un vieux document)
-  const scn = regieScene(ctx, actor, assetUrl, session);
+  // avant elle (« Revenir à la carte » ne fait pas revenir un vieux document). 4.3 : jamais entre joueurs (plan du MJ)
+  const scn = joueurs ? null : regieScene(ctx, actor, assetUrl, session);
   if (scn && revealed && String(revealed.revealedAt || '') < scn.at) revealed = null;
   return {
     campaign: { id: row.campaign_id, name: row.campaign_name, lang: actor.user.lang },
@@ -284,7 +304,9 @@ function stateOf(ctx, row, assetUrl) {
     // 3.1 (lot 6, VP12) : lumière et météo du monde (heure de jeu, temps du jour : réglages publics de la campagne)
     monde: lumiereDuMonde(parseJson(row.campaign_settings)),
     // 4.0 (immersion-scenes) : mouvements permis à l'écran par la campagne (scène, document qui se pose)
-    immersion: { mouvement: immersionDe(parseJson(row.campaign_settings)).tvMouvement },
+    immersion: { mouvement: immersionDe(settings).tvMouvement },
+    // 4.3 (table-joueurs-complete) : jet annoncé à la table entre joueurs (compte des réussites, DD connu de tous)
+    jets: jetsPourEcran(ctx, actor.campaignId, settings),
     at: now(),
   };
 }
@@ -344,9 +366,10 @@ function diceOf(ctx, row) {
 export function asset(ctx, token, assetId) {
   const row = resolve(ctx, token);
   const actor = actorOf(row);
+  const joueurs = estJoueurs(parseJson(row.campaign_settings));
   const session = liveSession(ctx, actor.campaignId);
   const urls = tokenAssets(token);
-  const rev = revealedNow(ctx, actor, urls, session);
+  const rev = revealedNow(ctx, actor, urls, session, joueurs);
   const brd = boardView(ctx, actor, urls);
   // 3.0 (lot 4) : portrait du PNJ qui parle, lieu de départ de l'ouverture, carte de région de l'écran d'attente
   const rg = regieForDisplay(ctx, actor, urls, session);
@@ -357,7 +380,7 @@ export function asset(ctx, token, assetId) {
   const allowed = [rev?.image, brd?.image, rg?.npc?.image, rg?.opening?.place?.image, region?.image, ...pcs].some((u) => u && u.endsWith(`/assets/${encodeURIComponent(want)}`));
   // 4.0 (immersion-scenes) : l'image de la scène illustrée montrée par le MJ (fichier « au MJ » compris : la montrer à
   // la table est son geste), seulement tant qu'elle est à l'écran
-  const scn = !allowed && want ? sceneOnTv(ctx, actor.campaignId, regieScene(ctx, actor, urls, session), brd, rev) : null;
+  const scn = !allowed && want && !joueurs ? sceneOnTv(ctx, actor.campaignId, regieScene(ctx, actor, urls, session), brd, rev) : null;
   const scene = !!scn?.image && scn.image.endsWith(`/assets/${encodeURIComponent(want)}`);
   const a = allowed ? ctx.db.prepare("SELECT * FROM assets WHERE id = ? AND campaign_id = ? AND visibility = 'group'").get(want, actor.campaignId)
     : scene ? ctx.db.prepare('SELECT * FROM assets WHERE id = ? AND campaign_id = ?').get(want, actor.campaignId) : null;
@@ -389,7 +412,7 @@ export function visuel(ctx, token, vid) {
  * @param {import('../lib/types.js').Actor} actor
  */
 export function preview(ctx, actor) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const c = ctx.db.prepare('SELECT id, name, settings FROM campaigns WHERE id = ?').get(actor.campaignId);
   if (!c) throw notFound('Campagne introuvable.');
   const row = { campaign_id: c.id, campaign_name: c.name, campaign_settings: c.settings, token_hash: 'apercu000000', label: '' };
@@ -408,7 +431,7 @@ export function preview(ctx, actor) {
 // le MJ la retire, ou au redémarrage du serveur : jamais de QR code sur l'écran sans geste du MJ.
 export const INVITE_SHOW_MIN = 15;
 const tvInvites = (ctx) => { if (!ctx.tvInvites) ctx.tvInvites = new Map(); return ctx.tvInvites; };
-const tvPublish = (ctx, cid) => ctx.hub?.publish(cid, { kind: 'tv', action: 'invite' }, (a) => !!a.display || !!a.isGm);
+const tvPublish = (ctx, cid) => { const aud = audienceCommeMj(ctx, cid, 'ecran'); ctx.hub?.publish(cid, { kind: 'tv', action: 'invite' }, (a) => !!a.display || aud(a)); };
 const inviteRow = (ctx, cid, hash) => ctx.db.prepare('SELECT * FROM invites WHERE token_hash = ? AND campaign_id = ?').get(hash, cid);
 const inviteValid = (ctx, i) => !!i && !i.used_at && i.expires_at > now() && inviteIssuerOk(ctx, i) && !isArchived(ctx, i.campaign_id);
 
@@ -423,7 +446,7 @@ function inviteForDisplay(ctx, cid) {
 }
 /** État pour le MJ (sans l'adresse) : { shown, ref, role, until, expiresAt }. */
 export function inviteStatus(ctx, actor) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const x = tvInvites(ctx).get(actor.campaignId);
   const i = x ? inviteRow(ctx, actor.campaignId, x.hash) : null;
   if (!x || x.until < now() || !inviteValid(ctx, i)) { if (x) tvInvites(ctx).delete(actor.campaignId); return { shown: false }; }
@@ -436,7 +459,7 @@ export function inviteStatus(ctx, actor) {
  * @param {{ token?: string }} [options]
  */
 export function showInvite(ctx, actor, { token } = {}) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const t = String(token || '');
   if (!/^[A-Za-z0-9_-]{16,100}$/.test(t)) throw bad('Invitation invalide ou expirée.');
   const hash = sha256(t);
@@ -459,7 +482,7 @@ export function dropDeadInvites(ctx, campaignIds) {
 }
 /** Le MJ retire l'invitation de l'écran de table. */
 export function hideInvite(ctx, actor) {
-  mustGm(actor);
+  mustGm(ctx, actor);
   const had = tvInvites(ctx).delete(actor.campaignId);
   if (had) tvPublish(ctx, actor.campaignId);
   return { shown: false };

@@ -85,6 +85,8 @@ L'**écran du MJ** se range comme ton Accueil (voir « Personnaliser son interfa
 
 **Reprendre la direction** : dans une campagne tenue par les joueurs, un organisateur choisit **Passer la direction à un MJ** et désigne un membre (invité d'abord en joueur) ; il devient MJ (avis « Tu mènes maintenant … »), les outils du MJ se rallument, et tout ce que les joueurs ont écrit leur reste, avec sa visibilité. Dans une campagne tenue par les joueurs, personne ne devient MJ autrement (ni par une invitation, ni par un rôle, ni par la transmission).
 
+**Ce que les organisateurs mènent** (4.3) : une fois la campagne aux joueurs, ses organisateurs mènent la table de jeu depuis **Mener la table** : leurs propres écrans de table, des jets annoncés (DD connu de toute la table, jamais secrets), la régie (fiches publiées au groupe seulement) et le son de la table (fichiers et ambiances publiés au groupe). La régie repart à vide et tes demandes de jet sont oubliées ; tes ambiances et tes fichiers audio restent les tiens et ne sont jamais joués entre joueurs ; ton plan de session et ta scène illustrée restent fermés. Si tu reprends la direction, les écrans lancés par les organisateurs s'éteignent (sauf ceux du nouveau MJ).
+
 **Personnages hors Grimoire** : dans ta campagne aussi, un joueur qui ne vient pas sur l'appli peut avoir sa fiche légère, ajoutée par n'importe qui depuis **Compagnie** → **Personnages hors Grimoire** ; tu la vois en entier et tu l'inscris en combat comme les autres.
 
 ### Modules de la campagne et vocabulaire
