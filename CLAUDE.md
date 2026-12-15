@@ -39,8 +39,8 @@ npm run typecheck           # TypeScript en vérification seule (JSDoc) : server
 npm run build               # client → web/dist (GDG_DIST=<dossier> pour assembler ailleurs)
 npm run seed:demo && npm run start:demo   # http://localhost:3000, mot de passe grimoire-demo
 python3 test/e2e/run.py [filtre] --isolated --real   # scénarios navigateur (Playwright Python + Chromium) ; données neuves par fichier (--shared : une seule fois)
-python3 test/e2e/run.py --real --jobs              # toute la suite sur plusieurs navigateurs en parallèle (--jobs=N ; les plus longs fichiers d'abord)
-npm run forge -- --niveau=eclair   # la Forge (docs/FORGE.md) : contrat statique, catalogue des cas d'usage, tests touchés ; niveaux eclair|chantier|version|nuit ; rapport forge-rapport/rapport.html
+python3 test/e2e/run.py --real --jobs              # toute la suite sur plusieurs navigateurs en parallèle (--jobs=N ; les plus longs fichiers d'abord, chacun prend le suivant libre)
+npm run forge -- --niveau=eclair   # la Forge (docs/FORGE.md) : contrat statique, catalogue des cas d'usage, tests touchés ; niveaux eclair|chantier|version|nuit ; rapport forge-rapport/rapport.html ; couches en parallèle (--coeurs=1 : l'une après l'autre)
 ```
 - Comptes de démo : `julien` (admin, joueur, Tobin, FR), `noah` (MJ, EN), `remy` (joueur, FR), `sarah` (joueuse, EN), `visiteur` (invité).
 - Les tests qui comparent les données au PDF du SRD sont sautés sans `SRD_PDF=<chemin du PDF>` et `pdftotext`.

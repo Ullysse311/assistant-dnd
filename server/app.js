@@ -31,11 +31,13 @@ export function createContext(config) {
   const log = createLogger(config.logLevel);
   // 2.13 (QA8) : hasard et horloge de test (GRIMOIRE_TEST_GRAINE, GRIMOIRE_TEST_HORLOGE ; jamais en production)
   const test = installTestHooks(config);
+  // 4.3 (Forge express) : version figée pour les captures de QA9 (GRIMOIRE_TEST_VERSION ; jamais en production)
+  if (config.testVersion) test.push(`version ${config.testVersion}`);
   if (test.length) log.warn('test', `hasard et horloge de test actifs : ${test.join(', ')}`);
   // 2.13 (SV5) : requêtes lentes mesurées et comptées (SLOW_QUERY_MS, SLOW_QUERY_SAMPLE), avant toute requête préparée
   const lentes = surveillerLentes(db, { seuilMs: config.slowQueryMs ?? 50, echantillon: config.slowQuerySample ?? 1, log });
   // 2.13 (BK1) : temps réel v2 : numéros de séquence et journal court dans la base (reprise après une coupure)
-  const ctx = { config, db, hub: createHub({ db, now, log }), log, version: pkg.version, lentes };
+  const ctx = { config, db, hub: createHub({ db, now, log }), log, version: config.testVersion || pkg.version, lentes };
   // 4.0.1 : tous les comptes sur l'apparence par défaut (Atlas), une fois par base (services/users.js)
   const remis = remettreApparences(db);
   if (remis) log.info('apparence', `${remis} compte(s) remis sur l'apparence par défaut (Atlas)`);

@@ -22,6 +22,20 @@ export function chiffresResumes(e, n = 6) {
 const nomDe = (e) => (typeof e.nom === 'string' ? e.nom : e.nom?.fr || e.code);
 const catalogueDe = (r) => r.etapes.find((e) => e.code === 'QA1')?.details?.catalogue || null;
 const capturesDe = (r) => r.etapes.flatMap((e) => (e.details?.captures || []).map((c) => ({ ...c, code: e.code })));
+/** 4.3 (QA13, Nuit) : audit des dépendances et revue OAuth du connecteur (details.entretien de la couche), ou null. */
+export function entretienDe(r) {
+  const e = r.etapes.find((x) => x.code === 'QA13');
+  return e?.details?.entretien ? { ...e.details.entretien, avertissements: e.avertissements || [] } : null;
+}
+const GRAV = { critical: 'critique', high: 'haute', moderate: 'moyenne', low: 'basse', info: 'info' };
+const comptesAudit = (a) => Object.entries(a?.compte || {}).filter(([, n]) => n).map(([g, n]) => `${n} ${GRAV[g] || g}`).join(', ') || 'aucune';
+
+/** 4.3 (Forge express) : déroulé d'un passage en parallèle (une ligne par tâche : début, fin, poids), ou []. */
+export function deroule(r) {
+  const p = r.parallele;
+  if (!p || !(p.coeurs > 1) || !p.chronologie?.length) return [];
+  return [...p.chronologie].sort((a, b) => a.debut - b.debut || String(a.id).localeCompare(String(b.id))).map((c) => ({ ...c, nom: String(c.id).replace(/:calme$/, ' (seule)') }));
+}
 
 // ---------------------------------------------------------------- Markdown
 export function rapportMarkdown(r) {
@@ -35,6 +49,12 @@ export function rapportMarkdown(r) {
   for (const e of r.etapes) L.push(`| ${e.code} | ${mdCell(nomDe(e))} | ${ETATS[e.etat] || e.etat}${e.note ? ` (${mdCell(e.note)})` : ''} | ${duree(e.duree)} | ${mdCell(chiffresResumes(e).map(([k, v]) => `${k} ${v}`).join(' · '))} |`);
   for (const a of r.absentes) L.push(`| ${a.code} | ${mdCell(a.nom)} | ${ETATS.absente} |  |  |`);
   L.push('');
+  const dr = deroule(r);
+  if (dr.length) {
+    L.push(`## Déroulé (${r.parallele.coeurs} cœurs, ${r.parallele.navigateurs} navigateurs pour les scénarios, ${r.parallele.ouvriers} ouvrier(s) de captures)`, '', '| Tâche | Début | Fin | Cœurs |', '| --- | --- | --- | --- |');
+    for (const c of dr) L.push(`| ${mdCell(c.nom)} | ${duree(c.debut)} | ${duree(c.fin)} | ${c.poids} |`);
+    L.push('');
+  }
   L.push('## Régressions', '');
   if (!r.precedent) L.push('Pas de rapport précédent (`forge-rapport/precedent.json`) : rien à comparer.');
   else if (!r.regressions.length) L.push(`Aucune régression par rapport au rapport du ${r.precedent.date} (commit \`${r.precedent.commit || '?'}\`).`);
@@ -63,6 +83,30 @@ export function rapportMarkdown(r) {
     L.push('## Contrat statique (QA2)', '', '| Contrôle | État | Problèmes | Durée |', '| --- | --- | --- | --- |');
     for (const s of qa2) L.push(`| ${s.nom} | ${s.ignore ? `– ignoré (${s.ignore})` : s.ok ? '✓' : '✗'} | ${s.problemes} | ${duree(s.duree / 1000)} |`);
     L.push('');
+  }
+  const ent = entretienDe(r);
+  if (ent) {
+    // 4.3 : remarques seulement ; la Forge ne met rien à jour et ne corrige rien d'elle-même
+    L.push('## Entretien et sécurité (QA13)', '');
+    const d = ent.dependances;
+    if (d) {
+      if (d.erreur) L.push(`- Audit des dépendances impossible : ${mdCell(d.erreur)}`, '');
+      else {
+        L.push(`- Vulnérabilités : ${comptesAudit(d.audit)} ; en production : ${d.auditProd ? comptesAudit(d.auditProd) : '?'}`, '');
+        if (d.audit?.liste?.length) {
+          L.push('| Paquet | Gravité | Versions | Avis | Correctif |', '| --- | --- | --- | --- | --- |');
+          for (const v of d.audit.liste) L.push(`| ${mdCell(v.paquet)}${v.directe ? ' (directe)' : ''} | ${GRAV[v.gravite] || v.gravite} | ${mdCell(v.versions)} | ${mdCell(v.avis.map((x) => `${x.titre} ${x.url}`).join(' ; ') || `par ${v.par.join(', ')}`)} | ${mdCell(v.correctif)} |`);
+          L.push('');
+        }
+      }
+      const maj = (d.obsoletes || []).filter((x) => x.retard === 'majeure');
+      L.push(`- Retards : ${maj.length} majeur(s)${maj.length ? ` (${maj.map((x) => `${x.paquet} ${x.actuelle} → ${x.derniere}, ${x.genre}`).join(' ; ')})` : ''}, ${(d.obsoletes || []).length - maj.length} dans la plage de package.json`, '');
+    }
+    if (ent.oauth) {
+      L.push('### Revue du connecteur Claude (OAuth)', '', '| Point | Constat | Vérifié par | Non vérifié | Écarts |', '| --- | --- | --- | --- | --- |');
+      for (const p of ent.oauth) L.push(`| ${mdCell(p.sujet)} (${p.statut}) | ${mdCell(p.constat)} | ${mdCell(p.preuves.join(' ; ') || '—')} | ${mdCell(p.manques.join(' ; ') || '—')} | ${mdCell(p.ecarts.join(' ; ') || '—')} |`);
+      L.push('');
+    }
   }
   const caps = capturesDe(r);
   L.push('## Captures changées (QA9)', '');
@@ -115,6 +159,8 @@ export function rapportHtml(r) {
   for (const e of r.etapes) H.push(`<tr><td><code>${esc(e.code)}</code></td><td>${esc(nomDe(e))}</td><td class="${esc(e.etat)}">${esc(ETATS[e.etat] || e.etat)}${e.note ? `<br><small>${esc(e.note)}</small>` : ''}</td><td class="n">${esc(duree(e.duree))}</td><td>${chips(e)}</td></tr>`);
   for (const a of r.absentes) H.push(`<tr><td><code>${esc(a.code)}</code></td><td>${esc(a.nom)}</td><td class="absente">${esc(ETATS.absente)}</td><td></td><td></td></tr>`);
   H.push('</tbody></table>');
+  const dr = deroule(r);
+  if (dr.length) H.push(`<h2>Déroulé</h2>${pli(`${r.parallele.coeurs} cœurs, ${r.parallele.navigateurs} navigateurs pour les scénarios, ${r.parallele.ouvriers} ouvrier(s) de captures`, dr.length, `<table><thead><tr><th>Tâche</th><th>Début</th><th>Fin</th><th>Cœurs</th></tr></thead><tbody>${dr.map((c) => `<tr><td><code>${esc(c.nom)}</code></td><td class="n">${esc(duree(c.debut))}</td><td class="n">${esc(duree(c.fin))}</td><td class="n">${esc(c.poids)}</td></tr>`).join('')}</tbody></table>`)}`);
   H.push('<h2>Régressions</h2>');
   if (!r.precedent) H.push('<p>Pas de rapport précédent : rien à comparer.</p>');
   else H.push(liste(r.regressions, (x) => esc(x.message), `Aucune régression par rapport au rapport du ${r.precedent.date}.`));
@@ -138,6 +184,21 @@ export function rapportHtml(r) {
     H.push('<h2>Contrat statique (QA2)</h2><table><thead><tr><th>Contrôle</th><th>État</th><th>Problèmes</th><th>Durée</th></tr></thead><tbody>');
     for (const s of qa2) H.push(`<tr><td>${esc(s.nom)}</td><td class="${s.ignore ? 'ignoree' : s.ok ? 'ok' : 'echec'}">${s.ignore ? `– ignoré (${esc(s.ignore)})` : s.ok ? '✓' : '✗'}</td><td class="n">${s.problemes}</td><td class="n">${esc(duree(s.duree / 1000))}</td></tr>`);
     H.push('</tbody></table>');
+  }
+  const ent = entretienDe(r);
+  if (ent) {
+    H.push('<h2>Entretien et sécurité (QA13)</h2>');
+    const d = ent.dependances;
+    if (d?.erreur) H.push(`<p>Audit des dépendances impossible : ${esc(d.erreur)}</p>`);
+    else if (d) {
+      H.push(`<p>Vulnérabilités : ${esc(comptesAudit(d.audit))} ; en production : ${esc(d.auditProd ? comptesAudit(d.auditProd) : '?')}</p>`);
+      if (d.audit?.liste?.length) H.push(`<table><thead><tr><th>Paquet</th><th>Gravité</th><th>Versions</th><th>Avis</th><th>Correctif</th></tr></thead><tbody>${d.audit.liste.map((v) => `<tr><td><code>${esc(v.paquet)}</code>${v.directe ? ' (directe)' : ''}</td><td>${esc(GRAV[v.gravite] || v.gravite)}</td><td><code>${esc(v.versions)}</code></td><td>${esc(v.avis.map((x) => `${x.titre} ${x.url}`).join(' ; ') || `par ${v.par.join(', ')}`)}</td><td>${esc(v.correctif)}</td></tr>`).join('')}</tbody></table>`);
+    }
+    if (d) {
+      const ob = d.obsoletes || [];
+      H.push(pli('Retards des dépendances', ob.length, `<table><thead><tr><th>Paquet</th><th>Installée</th><th>Permise</th><th>Dernière</th><th>Retard</th></tr></thead><tbody>${ob.map((x) => `<tr><td><code>${esc(x.paquet)}</code> (${esc(x.genre)})</td><td>${esc(x.actuelle)}</td><td>${esc(x.voulue)}</td><td>${esc(x.derniere)}</td><td>${esc(x.retard)}</td></tr>`).join('')}</tbody></table>`));
+    }
+    if (ent.oauth) H.push(`<h3>Revue du connecteur Claude (OAuth)</h3><table><thead><tr><th>Point</th><th>Constat</th><th>Vérifié par</th><th>Non vérifié</th><th>Écarts</th></tr></thead><tbody>${ent.oauth.map((p) => `<tr><td>${esc(p.sujet)}<br><span class="${p.statut === 'vérifié' ? 'ok' : 'echec'}">${esc(p.statut)}</span></td><td>${esc(p.constat)}</td><td>${liste(p.preuves, esc, '—')}</td><td>${liste(p.manques, esc, '—')}</td><td>${liste(p.ecarts, esc, '—')}</td></tr>`).join('')}</tbody></table>`);
   }
   H.push('<h2>Captures changées (QA9)</h2>');
   const caps = capturesDe(r);

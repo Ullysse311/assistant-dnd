@@ -1,5 +1,6 @@
 // Exports : sauvegarde JSON de mes données, carnet Markdown compatible Obsidian (zip), livre de campagne (données), agenda ICS
 import { zip } from '../lib/zip.js';
+import { now } from '../lib/ids.js';
 import { parseJson } from '../db/index.js';
 import { entryReadableSql, sqlParams, GM_ONLY_TYPES } from '../lib/perms.js';
 import { list as listChars } from './characters.js';
@@ -87,7 +88,9 @@ export function book(ctx, actor) {
   const wiki = q(`SELECT e.*, u.display_name AS owner_name ${base} AND e.type IN ('npc','place','faction','item','quest','creature','quote') ORDER BY e.type, e.title COLLATE NOCASE`);
   const camp = ctx.db.prepare('SELECT name FROM campaigns WHERE id = ?').get(actor.campaignId);
   // 2.8 (J7) : une annexe par personnage (chronique, lignes marquantes), selon ce que le lecteur voit de chaque fiche
-  return { campaign: camp?.name, generatedAt: new Date().toISOString(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki, chronicles: chronicleForBook(ctx, actor) };
+  // 4.3 (Forge express) : date d'impression à l'horloge du serveur (now() : l'heure réelle en production, l'heure
+  // figée des captures de QA9 en test), comme les autres horodatages écrits par les services
+  return { campaign: camp?.name, generatedAt: now(), sessions: sessions.map((s) => ({ ...s, feed: feed.filter((f) => f.sessionId === s.id) })), wiki, chronicles: chronicleForBook(ctx, actor) };
 }
 
 // caractères de contrôle interdits dans un calendrier (injection de lignes)

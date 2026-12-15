@@ -10,7 +10,9 @@ Usage : python3 test/e2e/run.py [filtre] [--no-build] [--real] [--headed]
               scénarios peuvent alors dépendre de l'ordre)
   --jobs[=N]  répartit les fichiers de scénarios sur N navigateurs en parallèle (sans N : selon les processeurs, 4 au
               plus) ; chacun a son serveur statique et, avec --real, son vrai serveur ; les fichiers les plus longs partent
-              d'abord (durées de la dernière suite, gardées dans test/e2e/shots/.durees.json)
+              d'abord (durées de la dernière suite, gardées dans test/e2e/shots/.durees.json) et chaque navigateur prend
+              le fichier suivant encore libre quand il a fini le sien (4.3 : répartition au fil de l'eau, plus de lots
+              fixés d'avance)
 Captures : test/e2e/shots/. Code de sortie 1 si un test échoue.
 """
 import glob, importlib.util, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
@@ -29,8 +31,11 @@ DIST = os.environ.get('GDG_DIST') or (tempfile.mkdtemp(prefix='gdg-dist-') if '-
 FLAGS = {a.split('=', 1)[0] for a in sys.argv[1:] if a.startswith('--')}
 OPTS = dict(a[2:].split('=', 1) for a in sys.argv[1:] if a.startswith('--') and '=' in a)
 lib.CFG['filter'] = args[0] if args else ''
-# T3 : un processus « ouvrier » ne lance que les fichiers reçus (--files) et écrit ses résultats (--results)
+# T3 : un processus « ouvrier » ne lance que les fichiers reçus (--files) et écrit ses résultats (--results) ;
+# 4.3 : avec --claims=<dossier>, il les prend dans l'ordre reçu, chacun seulement s'il est encore libre (un fichier vide
+# créé dans ce dossier par le premier processus qui le commence)
 ONLY = [f for f in OPTS.get('files', '').split(',') if f]
+CLAIMS = OPTS.get('claims', '')
 DURATIONS = os.path.join(lib.SHOTS, '.durees.json')
 
 
@@ -158,13 +163,27 @@ def seed(folder, env):
 
 
 def load_scenarios(names=None):
-    """Importe les fichiers de scénarios (tous, ou seulement ceux nommés, sans .py) ; leurs @test remplissent lib.TESTS."""
-    for f in sorted(glob.glob(os.path.join(HERE, 'scenarios', '*.py'))):
+    """Importe les fichiers de scénarios (tous, ou seulement ceux nommés, sans .py) ; leurs @test remplissent lib.TESTS.
+    Une liste garde son ordre (4.3 : les plus longs d'abord avec --jobs) ; un ensemble, l'ordre alphabétique."""
+    files = sorted(glob.glob(os.path.join(HERE, 'scenarios', '*.py')))
+    if isinstance(names, list):
+        by_name = {os.path.basename(f)[:-3]: f for f in files}
+        files = [by_name[n] for n in names if n in by_name]
+    for f in files:
         name = os.path.basename(f)[:-3]
         if names is not None and name not in names:
             continue
         spec = importlib.util.spec_from_file_location(name, f)
         mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+
+
+def claim_file(folder, mod):
+    """Réserve le fichier de scénarios mod pour ce processus (création exclusive : le premier qui le demande l'a)."""
+    try:
+        os.close(os.open(os.path.join(folder, mod), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
 
 
 def jobs_count():
@@ -175,8 +194,10 @@ def jobs_count():
 
 
 def run_parallel():
-    """--jobs : répartit les fichiers de scénarios sur plusieurs processus ouvriers (run.py --files=…), un navigateur et
-    des serveurs chacun ; les plus longs d'abord, chacun au processus le moins chargé (durées de la dernière suite)."""
+    """--jobs : répartit les fichiers de scénarios sur plusieurs processus ouvriers (run.py --files=… --claims=…), un
+    navigateur et des serveurs chacun ; les plus longs d'abord (durées de la dernière suite), chaque processus prenant le
+    fichier suivant encore libre dès qu'il a fini le sien. Avant la 4.3, les fichiers étaient répartis d'avance en lots
+    de même durée estimée : une estimation fausse laissait un processus finir dix minutes après les autres."""
     load_scenarios()
     flt = lib.CFG['filter']
     count = {}
@@ -193,18 +214,16 @@ def run_parallel():
         known = {}
     weight = {m: (known.get(m) if not flt and isinstance(known.get(m), (int, float)) else n * 12.0) for m, n in count.items()}
     n = min(jobs_count(), len(count))
-    buckets = [[] for _ in range(n)]
-    load = [0.0] * n
-    for m in sorted(count, key=lambda k: -weight[k]):
-        k = load.index(min(load))
-        buckets[k].append(m); load[k] += weight[m]
+    order = sorted(count, key=lambda k: (-weight[k], k))
     tmp = tempfile.mkdtemp(prefix='gdg-e2e-jobs-')
+    claims = os.path.join(tmp, 'claims')
+    os.makedirs(claims)
     env = {**os.environ, **({'GDG_DIST': DIST} if DIST else {})}
     if '--real' in FLAGS:
         env['GDG_E2E_SEED'] = os.path.join(tmp, 'seed')
         os.makedirs(env['GDG_E2E_SEED'])
         seed(env['GDG_E2E_SEED'], {**os.environ, 'LOG_LEVEL': 'warn', **({'WEB_DIST': DIST} if DIST else {})})
-    keep = [a for a in sys.argv[1:] if a.startswith('--') and a.split('=', 1)[0] not in ('--jobs', '--isolated', '--files', '--results')]
+    keep = [a for a in sys.argv[1:] if a.startswith('--') and a.split('=', 1)[0] not in ('--jobs', '--isolated', '--files', '--results', '--claims')]
     print(f'{n} navigateurs en parallèle, {sum(count.values())} scénarios dans {len(count)} fichiers', flush=True)
     t0 = time.time()
     procs, lock = [], threading.Lock()
@@ -214,9 +233,9 @@ def run_parallel():
             with lock:
                 print(f'[{k + 1}] {line.rstrip()}', flush=True)
 
-    for k, b in enumerate(buckets):
+    for k in range(n):
         out = os.path.join(tmp, f'res-{k}.json')
-        cmd = [sys.executable, os.path.abspath(__file__), *([flt] if flt else []), '--no-build', *keep, '--files=' + ','.join(b), '--results=' + out]
+        cmd = [sys.executable, os.path.abspath(__file__), *([flt] if flt else []), '--no-build', *keep, '--files=' + ','.join(order), '--claims=' + claims, '--results=' + out]
         proc = subprocess.Popen(cmd, cwd=lib.ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
         th = threading.Thread(target=pump, args=(k, proc), daemon=True); th.start()
         procs.append((proc, th, out))
@@ -274,7 +293,9 @@ def main():
                 real.fresh()
             lib.CFG['fresh'] = fresh
         print('vrai serveur :', lib.CFG['real'], '(données partagées par toute la suite)' if '--shared' in FLAGS else '(données neuves pour chaque fichier de scénarios)')
-    load_scenarios(set(ONLY) if ONLY else None)
+    load_scenarios((ONLY if CLAIMS else set(ONLY)) if ONLY else None)
+    if CLAIMS:
+        lib.CFG['claim'] = partial(claim_file, CLAIMS)
     t0 = time.time()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=lib.CHROME, headless='--headed' not in FLAGS, args=['--no-sandbox'])

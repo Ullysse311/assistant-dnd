@@ -127,7 +127,7 @@ test('choix par niveau : éclair, chantier (scénarios seulement avec --e2e), ve
 });
 
 test('arguments de la ligne de commande', () => {
-  assert.deepEqual(lireArguments([]), { niveau: 'eclair', couches: null, rapport: null, e2e: null, base: 'main', exigerPorte: false, liste: false, dossierCouches: null, aide: false });
+  assert.deepEqual(lireArguments([]), { niveau: 'eclair', couches: null, rapport: null, e2e: null, base: 'main', exigerPorte: false, liste: false, dossierCouches: null, aide: false, coeurs: null });
   const o = lireArguments(['--niveau=chantier', '--couches=qa2, unit', '--e2e=wiki=x', '--exiger-porte']);
   assert.equal(o.niveau, 'chantier');
   assert.deepEqual(o.couches, ['QA2', 'UNIT']);
@@ -135,6 +135,10 @@ test('arguments de la ligne de commande', () => {
   assert.equal(o.exigerPorte, true);
   assert.throws(() => lireArguments(['--niveau=x']), /niveau inconnu/);
   assert.throws(() => lireArguments(['--rapide']), /option inconnue/);
+  // 4.3 (Forge express) : budget de cœurs
+  assert.equal(lireArguments(['--coeurs=4']).coeurs, 4);
+  assert.equal(lireArguments(['--coeurs=1']).coeurs, 1);
+  for (const x of ['0', '-2', '1.5', 'beaucoup', '']) assert.throws(() => lireArguments([`--coeurs=${x}`]), /coeurs/, x);
 });
 
 test('tests des fichiers touchés : le test lui-même, ceux qui importent le fichier, la doc, la Forge ; repli sur tout', () => {
