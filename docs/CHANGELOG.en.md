@@ -2,6 +2,16 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.2.2 (15 December 2026) — "and N more" at the table, shared pages
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. Pages already shared keep their setting.
+
+In short:
+
+- **The whole table** [everyone]: in the PC sidebar, "and 4 more" is now a button that unfolds the whole "At the table" list (each character opens their sheet), with the keyboard or the mouse; **Show less** folds it back.
+- **Shared pages without a GM** [players]: when the players run the campaign, a note, a session report, a handout, a collection, a list or a table shared with the group becomes a shared page: everyone can edit it, and every change is kept in the history.
+- **"Shared page" box** [players, GM]: in **Who can read this?**, the author of a page shared with the group makes it a shared page, or keeps it for themselves, with one box, whatever its type (before, only wiki entries could be).
+
 ## 4.2.1 (15 December 2026) — X-card in player-run campaigns
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. Campaigns with a GM do not change.

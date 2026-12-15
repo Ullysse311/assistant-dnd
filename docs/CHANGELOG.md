@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 4.2.2 (15 décembre 2026) — « et N de plus » à la table, pages communes
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les pages déjà partagées gardent leur réglage.
+
+En bref :
+
+- **« À la table » en entier** [tous] : dans la barre latérale du PC, « et 4 de plus » est maintenant un bouton qui déplie toute la liste (chaque personnage mène à sa fiche), au clavier comme à la souris ; **Voir moins** la replie.
+- **Pages communes sans MJ** [joueurs] : dans une campagne tenue par les joueurs, une note, un compte rendu de session, un document, une collection, une liste ou une table partagée avec le groupe devient une page commune : tout le monde peut la modifier, chaque modification reste dans l'historique.
+- **Case « Page commune »** [joueurs, MJ] : dans **Qui peut lire ?**, l'auteur d'une page partagée avec le groupe la rend commune, ou la garde pour lui seul, d'une case, quel que soit son type (avant, seules les fiches du wiki pouvaient l'être).
+
+En détail :
+
+- **« À la table »** : `aLaTable` renvoie aussi `autres` ; la suite est un `<details>` dont l'état ouvert tient d'un rendu à l'autre.
+- **Pages communes** : `communeParDefaut(type, réglages)` (`shared/tenue.js`) décide de la valeur d'office, au serveur (création, publication) comme dans la feuille **Qui peut lire ?** ; une page déjà partagée garde son choix quand on la republie. Avec un MJ, rien ne change d'office.
+- **Pour les développeurs** : test « pages communes (4.2.2) » de `test/server/table-joueurs.test.js`, scénarios `test_correctif_422.py` (table-et-plus, page-commune).
+
 ## 4.2.1 (15 décembre 2026) — carte X entre joueurs
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Les campagnes avec un MJ ne changent pas.
