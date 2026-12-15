@@ -859,6 +859,8 @@ Ton `deploy/.env` et tes données ne sont jamais remplacés par une mise à jour
 
 **Côté joueurs.** L'appli installée sur les téléphones et les ordinateurs garde une copie d'elle-même (hors ligne). Après une mise à jour du serveur, elle télécharge la nouvelle version et affiche « Une nouvelle version du Grimoire est prête » : toucher **Recharger** (ou fermer puis rouvrir l'appli). Depuis la 2.0.1, ce message revient à chaque ouverture tant que la nouvelle version attend, et l'appli se recharge d'elle-même, une fois, si elle reçoit les textes d'une autre version (ce qui donnait des libellés bruts comme « fd.tab.dashboard » juste après le passage en 2.0.0). **Depuis la 4.0.1**, plus rien à toucher : à la visite suivante, la nouvelle version s'installe, s'active, efface les anciennes copies et recharge l'appli d'elle-même (le message « Recharger » ne reste qu'en secours).
 
+**Quand mettre à jour.** Pas le jour d'une session de jeu ni la veille au soir : une table qui découvre un écran changé au moment de jouer perd du temps, et un souci se corrige mal pendant la partie. Une grande version s'essaie d'abord à côté de la vraie (§ 10.7). Un correctif de sécurité, lui, n'attend pas.
+
 **Relance `update.sh` une fois par mois même sans nouveauté** : il reconstruit l'image avec les derniers correctifs de sécurité de Node.js et de Debian, et met à jour Caddy.
 
 ### 10.3 Dépôt privé : mises à jour par git avec une clé de déploiement

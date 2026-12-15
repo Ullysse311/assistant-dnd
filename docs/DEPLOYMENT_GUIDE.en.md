@@ -863,6 +863,8 @@ An update never overwrites your `deploy/.env` or your data. A new version may br
 
 **For players.** The app installed on phones and computers keeps a copy of itself (offline). After a server update it downloads the new version and shows "A new version of the Grimoire is ready": tap **Reload** (or close and reopen the app). Since 2.0.1 this message comes back each time the app opens while the new version is waiting, and the app reloads itself, once, if it receives the texts of another version (which showed raw labels such as "fd.tab.dashboard" right after moving to 2.0.0).
 
+**When to update.** Not on a game day, nor the evening before: a table that finds a changed screen just as it sits down to play loses time, and a problem is hard to fix mid-game. Try a big release next to the real one first (§ 10.7). A security fix, though, does not wait.
+
 **Run `update.sh` once a month, even if there is no new release**: it rebuilds the image with the latest Node.js and Debian security fixes, and updates Caddy.
 
 ### 10.3 Private repository: updates via git with a deploy key

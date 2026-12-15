@@ -186,6 +186,14 @@ Chaque passage écrit `forge-rapport/rapport.html` (une page autonome, sans scri
 
 À chaque version, en plus de la Forge, des agents relisent : le diff de la version (correction, sécurité, permissions côté serveur, échappement, parité), chaque capture qui a changé à côté de celle d'avant (planche avant/après de QA9), la documentation touchée (guides FR/EN aux mêmes clés, `docs/API.md`, journal des versions) et les règles du jeu touchées (comparées au SRD). Leurs remarques s'ajoutent au rapport ; une remarque bloquante ferme la porte jusqu'à sa correction.
 
+## Cadence des versions (le rail, 4.3)
+
+- **Une version par semaine au plus**, réunie sur une branche par chantier, porte de version verte.
+- **Gel de 24 h avant une session de jeu** : rien ne part en production la veille au soir ni le jour d'une session, pour que la table ne découvre pas un écran changé au moment de jouer.
+- **Exception** : un correctif de sécurité ou d'un défaut qui gêne le jeu peut partir pendant le gel, sur l'accord de Julien, avec sa porte de version. C'est une règle de travail, pas un blocage technique : `serveur.mjs deployer` ne refuse rien.
+- Avant de déployer une grande version, elle s'essaie sur le serveur à côté de la vraie (`serveur.mjs essai`, guide de déploiement § 10.7).
+- Après chaque session, les retours de la table (Réglages → Administration → Retours) se lisent avant de choisir le contenu de la version suivante.
+
 ## Règles de la Forge
 
 - Un test instable n'est jamais mis de côté pour passer au vert : il se corrige (et s'inscrit au registre des tests instables tant qu'il n'est pas corrigé).
