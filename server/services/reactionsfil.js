@@ -2,7 +2,7 @@
 // compté, avec le nom de qui a réagi (pas de réaction anonyme). Migration 020 (table feed_reactions).
 // Droits (vérifiés ici) :
 //   - réagir : un joueur ou un MJ qui lit la ligne (jamais un invité ni l'écran de table) ; seulement une ligne du fil
-//     d'une soirée (entrée `event` rattachée à une soirée) ;
+//     d'une soirée (entrée rattachée à une soirée, sauf la soirée et un sondage ; 4.3.1 : plus seulement `event`) ;
 //   - lire : qui lit la ligne (droits des entrées, perms.js) ;
 //   - temps réel : { kind: 'reaction', id: <ligne> } à ceux qui lisent la ligne, avec les réactions telles qu'ils les
 //     voient (`mine` propre à chacun).
@@ -11,10 +11,15 @@ import { now } from '../lib/ids.js';
 import { canReadEntry } from '../lib/perms.js';
 import { CODES_FIL, regrouperReactions } from '../../shared/emojisfil.js';
 
-/** Ligne du fil d'une soirée, lisible par l'acteur, sinon 404. */
+/** Types rattachés à une soirée qui ne sont pas des lignes à réactions (la soirée elle-même, le sondage et ses votes). */
+const HORS_REACTIONS = ['session', 'poll'];
+/**
+ * Ligne du fil d'une soirée, lisible par l'acteur, sinon 404. 4.3.1 : toute entrée rattachée à la soirée que le fil
+ * montre (citation, indice, PNJ… écrits depuis le wiki pendant la soirée), pas seulement les lignes `event`.
+ */
 function lineFor(ctx, actor, id) {
   const row = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(id || ''));
-  if (!row || row.deleted_at || row.type !== 'event' || !row.session_id || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Ligne du fil introuvable.');
+  if (!row || row.deleted_at || HORS_REACTIONS.includes(row.type) || !row.session_id || row.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, row)) throw notFound('Ligne du fil introuvable.');
   return row;
 }
 const rowsOf = (ctx, ids) => (ids.length ? ctx.db.prepare(`SELECT r.entry_id, r.user_id, r.emoji, u.display_name AS name FROM feed_reactions r LEFT JOIN users u ON u.id = r.user_id
@@ -55,7 +60,7 @@ export function toggle(ctx, actor, entryId, body = {}) {
 export function forSession(ctx, actor, sessionId) {
   const s = ctx.db.prepare('SELECT * FROM entries WHERE id = ?').get(String(sessionId || ''));
   if (!s || s.type !== 'session' || s.deleted_at || s.campaign_id !== actor.campaignId || !canReadEntry(ctx, actor, s)) throw notFound('Session introuvable.');
-  const lines = ctx.db.prepare("SELECT * FROM entries WHERE session_id = ? AND type = 'event' AND deleted_at IS NULL AND id IN (SELECT DISTINCT entry_id FROM feed_reactions)").all(s.id)
+  const lines = ctx.db.prepare("SELECT * FROM entries WHERE session_id = ? AND type NOT IN ('session', 'poll') AND deleted_at IS NULL AND id IN (SELECT DISTINCT entry_id FROM feed_reactions)").all(s.id)
     .filter((r) => canReadEntry(ctx, actor, r));
   const all = rowsOf(ctx, lines.map((r) => r.id));
   /** @type {Record<string, any[]>} */

@@ -91,6 +91,8 @@ export function buildAttacks(s, ctx) {
     if (w.unarmed) die = monkOk ? maDie : null;
     else if (w.martialArtsDie) die = monkOk ? maDie : '1d4';
     else if (monkOk && faces(maDie) > faces(die) && /^1d\d+$/i.test(die)) die = maDie;
+    // 4.3.1 : le dé de l'arme remplacé par celui des Arts martiaux, pour le dire sur la fiche (« 1d8 au lieu de 1d4 »)
+    const maInstead = !w.unarmed && monkOk && die === maDie && w.die && w.die !== maDie ? w.die : null;
     if (monkOk && versatile && faces(maDie) > faces(versatile)) versatile = maDie;
     // modificateur aux dégâts : propriété Light de l'attaque supplémentaire (addMod false) sauf s'il est négatif,
     // ou Two-Weapon Fighting (p. 88) qui permet de l'ajouter (sans contrepartie : appliqué)
@@ -131,7 +133,7 @@ export function buildAttacks(s, ctx) {
       ...(magic ? [{ en: 'Magic', fr: 'Magique', value: magic }] : []), ...(archery ? [{ en: 'Archery', fr: 'Archery (Archerie)', value: 2 }] : []), ...atkB.parts];
     return {
       ...w0, hit, dmg, ...(dmgVersatile ? { dmgVersatile } : {}), ...(dmgOffhand ? { dmgOffhand } : {}), abilityUsed: ab, dmgType: w.dmgType, ...(w.type === undefined ? { type: w.dmgType } : {}),
-      ranged, thrown, range: w.range, mastery: w.mastery, masteryActive, critOn, heavyDis, gwf, ...(gwfMin ? { minDie: gwfMin } : {}), ...(gwfMinVersatile ? { minDieVersatile: gwfMinVersatile } : {}), martialArts: monkOk, options, parts,
+      ranged, thrown, range: w.range, mastery: w.mastery, masteryActive, critOn, heavyDis, gwf, ...(gwfMin ? { minDie: gwfMin } : {}), ...(gwfMinVersatile ? { minDieVersatile: gwfMinVersatile } : {}), martialArts: monkOk, ...(maInstead ? { martialArtsFor: maInstead } : {}), options, parts,
       ...(rage ? { rageDamage: rage } : {}), ...(dmgB.parts.length ? { dmgParts: dmgB.parts } : {}),
       en: w.nameEn || w.name || '', fr: w.name || w.nameEn || '',
     };

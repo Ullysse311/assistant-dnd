@@ -290,7 +290,10 @@ img.esp-portrait { object-fit: cover; padding: 0; }
 .esp-additem .btn { grid-column: 2; }
 @media (min-width: 720px) { .esp-additem { grid-template-columns: minmax(0, 1fr) 5.5rem minmax(0, 12rem) auto; } .esp-additem select, .esp-additem .btn { grid-column: auto; } }
 .esp-additem .esp-num { width: 5.5rem !important; }
-.esp-cat { font-size: var(--t-m); margin: var(--esp-3) 0 2px; color: var(--muted); display: flex; align-items: center; gap: var(--esp-1); }
+/* 4.3.1 (retour de la table) : sections du sac bien marquées : titre plus grand, à l'encre, trait dessous, nombre en pastille */
+.esp-cat { font-size: var(--t-l); font-weight: 800; margin: var(--esp-4, 16px) 0 var(--esp-1); padding-bottom: var(--esp-1); color: var(--ink); border-bottom: 2px solid var(--line); display: flex; align-items: center; gap: var(--esp-2, 8px); }
+.esp-cat:first-of-type { margin-top: var(--esp-3); }
+.esp-cat .esp-cat-n { font-size: var(--t-s); font-weight: 700; min-width: 1.75em; padding: 0 0.5em; line-height: 1.6; border-radius: var(--pill); border: 1px solid var(--line); color: var(--muted); text-align: center; }
 .esp-items > li { align-items: flex-start; }
 .esp-item .t { overflow-wrap: anywhere; }
 .esp-item-c { gap: 2px; align-items: center; }

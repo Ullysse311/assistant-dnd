@@ -669,3 +669,13 @@ export function readGivenValues(values, fields) {
   return { ok: true, ...out };
 }
 
+/**
+ * Remplace la ligne d'attente `tempId` par la ligne enregistrée `line` ; si `line` est déjà dans la liste (arrivée par le
+ * temps réel), retire seulement la ligne d'attente : jamais deux lignes au même identifiant.
+ * @param {any[]} items @param {string} tempId @param {any} line
+ */
+export function remplacerAttente(items, tempId, line) {
+  if (!line?.id) return items.map((x) => (x.id === tempId ? line : x));
+  if (items.some((x) => x.id === line.id)) return items.filter((x) => x.id !== tempId);
+  return items.map((x) => (x.id === tempId ? line : x));
+}

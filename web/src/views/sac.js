@@ -198,7 +198,7 @@ function inventory(ctx, c, inv, d) {
       <div class="row g1-sac-more" data-key="sac-more"><button type="button" class="btn ghost sm" data-a="g1-item-new" data-char="${esc(c.id)}">${icon('edit')}<span>${th('g1.sac.full')}</span></button><button type="button" class="btn ghost sm" data-a="g1-take-pick" data-char="${esc(c.id)}">${icon('book')}<span>${th('g1.take.fromCampaign')}</span></button></div>` : ''}
     ${inv.length > 6 ? `<label class="sr" for="sac-q">${th('espace.inv.search')}</label><input id="sac-q" type="search" data-bind="q" value="${esc(ctx.ui.q || '')}" placeholder="${th('espace.inv.search')}" autocomplete="off" class="esp-search">` : ''}
     ${vue === 'grille' ? grilleHtml(ctx, c, shown, { own, attuned, nom: (it) => nameOf(ctx, it), peek: (it) => itemPeek(ctx, it, { attuned: attuned.has(it.id) }), revele })
-    : cats.length ? cats.map(([cat, l]) => `<h3 class="esp-cat" data-key="cat-${cat.id}">${esc(ctx.termText(cat.en, cat.fr))} <small class="muted">${l.length}</small></h3><ul class="list esp-items" data-key="cl-${cat.id}">${l.map(row).join('')}</ul>`).join('')
+    : cats.length ? cats.map(([cat, l]) => `<h3 class="esp-cat" data-key="cat-${cat.id}">${esc(ctx.termText(cat.en, cat.fr))} <small class="esp-cat-n" title="${th('espace.moi.items', { n: l.length })}"><span aria-hidden="true">${l.length}</span><span class="sr">${th('espace.moi.items', { n: l.length })}</span></small></h3><ul class="list esp-items" data-key="cl-${cat.id}">${l.map(row).join('')}</ul>`).join('')
     : `<div class="empty"><p>${th(inv.length ? 'espace.inv.noMatch' : 'espace.inv.empty')}</p></div>`}</section>`;
 }
 

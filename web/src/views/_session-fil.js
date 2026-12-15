@@ -3,7 +3,7 @@
    butin tiré d'une ligne (action globale « tb-loot »), gestes de la session (lancer, rejoindre, partir, écrire au fil).
    Ce module reste dans le noyau de campagne ; session.js le réexporte. */
 import * as S from './_soiree.js';
-import { FEED_KINDS, FEED_ICONS, feedKind, lootFromLine } from './_soiree-logic.js';
+import { FEED_KINDS, FEED_ICONS, feedKind, lootFromLine, remplacerAttente } from './_soiree-logic.js';
 import { registerGlobalActions } from '../core/actions.js';
 import { viewOn } from '../core/modules.js';
 import { pollFeedItem } from './_sondage.js'; // sondage éclair (2.8, J8) : il reste dans le fil
@@ -131,7 +131,9 @@ export async function postFeed(ctx, form, values) {
   try {
     const res = await ctx.api.post(ctx.path(`/sessions/${s.id}/feed`), { body, kind, visibility }, { label: 'note' });
     if (res.queued) { ctx.toast(ctx.t('sync.queuedToast'), { type: 'warn' }); return; }
-    ctx.store.patch(key, (d) => ({ ...(d || {}), items: (d?.items || []).map((x) => (x.id === temp.id ? { ...res, pending: false } : x)) }));
+    // 4.3.1 : l'avis temps réel de la ligne peut arriver avant la réponse (le store l'a déjà ajoutée) : la ligne
+    // d'attente disparaît alors au lieu de devenir un doublon (deux lignes au même identifiant, réactions refusées)
+    ctx.store.patch(key, (d) => ({ ...(d || {}), items: remplacerAttente(d?.items || [], temp.id, { ...res, pending: false }) }));
     ctx.announce(ctx.t('soiree.feed.added'));
     // 3.0 (UX6) : la ligne ajoutée au fil part à la corbeille d'un Ctrl+Z, revient d'un Ctrl+Maj+Z
     if (res?.id) {

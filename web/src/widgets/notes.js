@@ -5,6 +5,7 @@ import { has } from '../core/i18n.js';
 import { visChip, remember, refreshEntries } from '../views/_espace.js';
 import { sansMj, visPermise } from '../views/_table-joueurs.js'; // revue-ecrans : pas de « MJ » entre joueurs
 import { noteTitle, extractTags } from '../views/_espace-logic.js';
+import { remplacerAttente } from '../views/_soiree-logic.js'; // 4.3.1 : ligne d'attente sans doublon
 
 const VIS = ['private', 'gm', 'group'];
 const listKey = (ctx) => ctx.path('/entries?type=note&owner=me&limit=6&full=1');
@@ -64,7 +65,7 @@ export default {
       form.reset();
       const res = await ctx.api.post(ctx.path('/entries'), { type: 'note', title: noteTitle(body), body, visibility, data: { tags: extractTags(body) } }, { label: 'note' });
       if (res.queued) { ctx.toast(ctx.t('sync.queuedToast'), { type: 'warn' }); return; }
-      ctx.store.patch(key, (d) => ({ ...(d || {}), items: (d?.items || []).map((x) => (x.id === temp.id ? res : x)) }));
+      ctx.store.patch(key, (d) => ({ ...(d || {}), items: remplacerAttente(d?.items || [], temp.id, res) })); // 4.3.1 : pas de doublon si le temps réel l'a déjà ajoutée
       refreshEntries(ctx);
       ctx.toast(ctx.t('w.notes.saved', { vis: ctx.t(visibility === 'gm' ? 'espace.vis.gm' : 'vis.' + visibility) }), { type: 'ok' });
       ctx.pushUndo(ctx.t('espace.note.undo'), async () => { await ctx.api.del(ctx.path(`/entries/${res.id}`), { queue: false }); refreshEntries(ctx); });

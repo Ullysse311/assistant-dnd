@@ -158,6 +158,13 @@ test('réactions sur le fil : liste fermée, nommées, comptées, bascule ; l’
   assert.deepEqual(audience(ev[0].allow).sort(), [P.gm.user.id, P.julien.user.id, P.remy.user.id, P.guest.user.id].sort());
   const pj = ev.at(-1).opts.project({ userId: P.julien.user.id, campaignId: P.cid, role: 'player', isGm: false });
   assert.equal(pj.item.reactions.find((x) => x.code === 'skull').mine, true);
+  // 4.3.1 : une citation écrite depuis le wiki pendant la soirée est une ligne du fil : on y réagit (avant : 404)
+  const quote = (await P.julien.post(`${B}/entries`, { type: 'quote', title: '« Ce n’est pas à moi. »', visibility: 'group', sessionId: s3, data: { sessionId: s3 } })).body;
+  const rq = await P.remy.post(`${B}/entries/${quote.id}/reactions`, { emoji: 'laugh' });
+  assert.equal(rq.status, 200, rq.text);
+  assert.deepEqual((await P.remy.get(`${B}/sessions/${s3}/reactions`)).body.items[quote.id].map((x) => x.code), ['laugh']);
+  await P.remy.post(`${B}/entries/${quote.id}/reactions`, { emoji: 'laugh' });
+  assert.equal((await P.julien.post(`${B}/entries/${s3}/reactions`, { emoji: 'up' })).status, 404, 'la soirée elle-même n’est pas une ligne');
 });
 
 test('réactions : une ligne privée du fil reste privée (ni lue, ni annoncée aux autres)', async () => {

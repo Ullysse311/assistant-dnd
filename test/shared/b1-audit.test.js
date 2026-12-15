@@ -251,6 +251,9 @@ test('C7/R4 Frappe à mains nues pour tous (p. 190) et Arts martiaux du moine (p
   assert.deepEqual([m.unarmed.hit, m.unarmed.dmg], [7, '1d8+4']);
   assert.deepEqual([m.attacks[0].hit, m.attacks[0].dmg], [7, '1d8+4'], 'arme de moine : Dex et dé d’arts martiaux');
   assert.equal(m.attacks[1].martialArts, false, 'Épée longue : arme de guerre sans Light, pas une arme de moine');
+  assert.equal(m.attacks[0].martialArtsFor, '1d6', '4.3.1 : la fiche dit « 1d8 au lieu de 1d6 »');
+  assert.equal(m.attacks[1].martialArtsFor, undefined);
+  assert.equal(m.unarmed.martialArtsFor, undefined, 'mains nues : pas de dé d’arme remplacé');
   assert.equal(m.grapple.ability, 'dex');
   const armored = d({ class: 'monk', level: 5, abilities: { str: 10, dex: 18 }, armor: 'leather' });
   assert.deepEqual([armored.unarmed.dmg, armored.grapple.ability], ['1', 'str'], 'en armure : pas d’arts martiaux');
