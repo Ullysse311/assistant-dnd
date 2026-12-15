@@ -168,4 +168,12 @@ test('captures posées : transitions de vue neutralisées et attendues, fenêtre
     assert.ok(Number(src.match(/FENETRE_REGLAGES = ([\d.]+)/)[1]) * 1000 > Number(ms));
   }
   assert.match(reglages, /performance\.now\(\) < \(ctx\.ui\.gotoUntil \|\| 0\)/);
+  // 4.3 : la fin de la fenêtre se lit aussi dans l'appli (crochet des tests), sous les mêmes noms
+  const appli = src.match(/RESTE_FENETRE_APPLI = \(([\s\S]*?)\)\n/)[1];
+  assert.match(appli, /window\.__GDG\?\.app\?\.ctx\?\.\(\)\?\.ui/);
+  assert.match(appli, /\(u\.gotoUntil \|\| 0\) \+ 100 - performance\.now\(\)/);
+  assert.doesNotMatch(src, /wait_for_function\(RESTE_FENETRE_APPLI/, 'lue à la demande, pas à chaque image (app.ctx() lit les données)');
+  assert.match(reglages, /ctx\.ui\.goto = id; ctx\.ui\.gotoUntil = performance\.now\(\)/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/src/main.js'), 'utf8'), /window\.__GDG = \{ app,/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'web/src/core/app.js'), 'utf8'), /ctx: \(\) => makeCtx\(currentRoute\(\)\)/);
 });

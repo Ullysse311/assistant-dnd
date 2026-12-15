@@ -384,6 +384,12 @@ ECRAN_POSE = "() => !document.documentElement.dataset.vt && !document.getElement
 # gotoUntil) ; après, la page ne bouge plus d'elle-même. Les captures des réglages attendent la fin de cette fenêtre
 # avant de remonter en haut : sinon un rendu tardif redescendait vers la section, selon l'instant.
 FENETRE_REGLAGES = 1.6
+# 4.3 : ce qui reste de la fenêtre de l'appli elle-même (ctx.ui.gotoUntil, à l'horloge performance.now, plus 100 ms
+# pour le défilement qu'un dernier rendu y lance), lu par le crochet des tests (window.__GDG) : sous forte charge, le
+# premier rendu de l'écran arrive tard et la rouvre au-delà de FENETRE_REGLAGES. Lu à la demande, jamais à chaque image
+# (app.ctx() lit aussi les données de la campagne).
+RESTE_FENETRE_APPLI = ("() => { const u = window.__GDG?.app?.ctx?.()?.ui; "
+                       "return u && u.goto ? Math.max(0, (u.gotoUntil || 0) + 100 - performance.now()) : 0; }")
 
 
 def ecran_pose(p):
@@ -413,16 +419,31 @@ def au_repos(p):
 # d'un genre inconnu pendant une unité est signalée (avertissement), car elle pourrait manquer aux unités suivantes.
 # Le processus principal réunit les résultats (chiffres, captures changées, planche, constats d'accessibilité,
 # empreintes des références).
+def fenetre_appli_finie(p):
+    """4.3 : un lien vers une section des réglages y descend en défilement doux, à chaque rendu pendant 1,5 s après le
+    premier (views/settings.js) ; la capture remonte ensuite en haut, comme à la prise des références. Sous forte
+    charge, ce premier rendu arrive tard : un rendu suivant redescendait vers la section après notre remontée, et la
+    remontée d'après coupait ce défilement en route. Le menu des réglages (collant à partir de 1100 px) ne finissait
+    alors pas repeint comme sur les références : le texte de « Connexion et sécurité » et « Apparence » décalé d'un
+    pixel (0,06 à 0,10 % de la capture, 6 à 10 captures de settings-apparence sur 168 par passage, au hasard, le 15
+    décembre 2026). On attend donc la fin de la fenêtre de l'appli, puis celle de son défilement."""
+    for _ in range(5):  # un rendu tardif rouvre la fenêtre une fois au plus ; 5 lectures au plus, 10 s au plus
+        reste = p.evaluate(RESTE_FENETRE_APPLI)
+        if not reste:
+            break
+        p.wait_for_timeout(int(min(reste, 2000)))
+    au_repos(p)
+
+
 def rester_en_haut(p, delai=5.0):
-    """4.3 : la page reste en haut. Sous forte charge, la fenêtre pendant laquelle un lien vers une section des réglages
-    y ramène (1,5 s après le rendu de l'écran, views/settings.js) peut finir après la nôtre (FENETRE_REGLAGES, comptée
-    depuis le changement d'adresse) : un rendu tardif redescendait vers la section (vu le 15 décembre 2026, machine
-    chargée à 16)."""
+    """4.3 : la page reste en haut. Filet de fenetre_appli_finie : si la page est encore redescendue vers la section,
+    on laisse ce défilement aller au bout (le menu des réglages se repeint comme sur les références) avant de remonter."""
     fin = time.monotonic() + delai
     while True:
         p.wait_for_timeout(200)
         if p.evaluate('window.scrollY') == 0 or time.monotonic() > fin:
             return
+        au_repos(p)
         p.evaluate('window.scrollTo(0, 0)')
         au_repos(p)
 
@@ -563,6 +584,7 @@ def capturer_unite(b, visite, unite, sortie, references, faire_acces, faire_styl
                 reste = FENETRE_REGLAGES - (time.monotonic() - arrivee)
                 if reste > 0:
                     p.wait_for_timeout(int(reste * 1000))
+                fenetre_appli_finie(p)
             if p.locator(visite.TOP).count() and key != 'dashboard':
                 p.keyboard.press('Escape'); lib.settle(p, 200)
             au_repos(p)  # 4.1 : un défilement doux (section des réglages) fini avant de remonter
