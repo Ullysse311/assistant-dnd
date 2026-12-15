@@ -21,7 +21,7 @@ const SECRETS = { fr: ['note mj', 'note exp', 'note de salle', 'texte à lire', 
 const PRIVE = { fr: 'note privée', en: 'private note' };
 const VUES = { 'ui://grimoire/fiche': 'get_character', 'ui://grimoire/combat': 'get_combat', 'ui://grimoire/carte': 'get_map', 'ui://grimoire/sondage': 'get_poll', 'ui://grimoire/bloc-stats': 'srd_get' };
 
-const marqueurs = (s) => new Set(String(s).match(/zq[mt]\d+/g) || []);
+const marqueurs = (s) => new Set(String(s).match(/(?<![A-Za-z0-9])zq[mt]\d+(?![A-Za-z0-9])/g) || []);
 const attendre = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 25)); } return false; };
 
 /** Client « hôte » (comme Claude) : nouveau parcours OAuth, élicitation (formulaire) et MCP Apps annoncées. */

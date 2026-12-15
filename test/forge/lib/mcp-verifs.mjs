@@ -40,8 +40,8 @@ export const horsBalises = (txt) => String(txt).replace(BLOC, ' ');
 export function marqueursHorsBalises(txt) {
   const dehors = horsBalises(txt);
   return {
-    textes: [...new Set(dehors.match(/zqm\d+/g) || [])],
-    titres: [...new Set(dehors.match(/zqt\d+/g) || [])],
+    textes: [...new Set(dehors.match(/(?<![A-Za-z0-9])zqm\d+(?![A-Za-z0-9])/g) || [])],
+    titres: [...new Set(dehors.match(/(?<![A-Za-z0-9])zqt\d+(?![A-Za-z0-9])/g) || [])],
   };
 }
 

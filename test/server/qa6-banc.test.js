@@ -57,6 +57,8 @@ test('vérifications : verdicts, texte des membres hors balises, forme, françai
   assert.equal(verdictRest({ status: 409, body: { error: { code: 'conflict' } } }).verdict, 'invalide');
   const h = marqueursHorsBalises('# zqt1\n<member_content author="A">zqm2 zqt3</member_content> puis zqm4');
   assert.deepEqual(h, { textes: ['zqm4'], titres: ['zqt1'] });
+  // 4.3 : un identifiant tiré au hasard qui contient « zqm66 » (…/entries/Bi5zqm66tm9e) n'est pas un texte de membre
+  assert.deepEqual(marqueursHorsBalises('grimoire://campaigns/x/entries/Bi5zqm66tm9e (zqm7) zqt12tm9e'), { textes: ['zqm7'], titres: [] });
   assert.deepEqual(formeGenerale({ content: [{ type: 'text', text: 'PV : undefined' }] }).length, 1);
   assert.deepEqual(formeGenerale({ content: [{ type: 'text', text: '<member_content>undefined</member_content> ok' }], structuredContent: {} }), []);
   assert.ok(francaisDansAnglais('Hit points: 12. Le personnage est blessé').length > 0);
