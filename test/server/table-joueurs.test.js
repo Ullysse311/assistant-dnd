@@ -261,6 +261,33 @@ test('personnages hors Grimoire : fiche légère tenue par la table, dans les de
   assert.equal((await P.guest.patch(C(P.cid, `/hors-grimoire/${n.body.id}`), { level: 3 })).status, 403);
 });
 
+test('pages communes (4.2.2) : sans MJ, une note ou un compte rendu partagé au groupe est modifiable par tous ; l’auteur garde le choix', async () => {
+  // à la création, partagée d'emblée
+  const n = await bea.post(C(T, '/entries'), { type: 'note', title: 'Notes de la table', body: 'x', visibility: 'group' });
+  assert.equal(n.status, 201, n.text);
+  assert.equal(n.body.collab, true, 'commune d’office sans MJ');
+  assert.equal((await cyr.patch(C(T, `/entries/${n.body.id}`), { body: 'y', ifVersion: n.body.version })).status, 200, 'un autre joueur la modifie');
+  // à la publication d'un compte rendu privé
+  const s = await bea.post(C(T, '/entries'), { type: 'session', title: 'Séance 1', body: 'a' });
+  assert.equal(s.body.collab, false);
+  const pub = await bea.post(C(T, `/entries/${s.body.id}/visibility`), { visibility: 'group' });
+  assert.equal(pub.status, 200, pub.text);
+  assert.equal(pub.body.collab, true);
+  // l'auteur la reprend pour lui seul, puis la rend de nouveau commune ; une nouvelle publication garde son choix
+  assert.equal((await bea.post(C(T, `/entries/${s.body.id}/visibility`), { visibility: 'group', collab: false })).body.collab, false);
+  assert.equal((await cyr.patch(C(T, `/entries/${s.body.id}`), { body: 'b' })).status, 403);
+  assert.equal((await bea.post(C(T, `/entries/${s.body.id}/visibility`), { visibility: 'group' })).body.collab, false, 'déjà partagée : le choix tient');
+  assert.equal((await bea.post(C(T, `/entries/${s.body.id}/visibility`), { visibility: 'group', collab: true })).body.collab, true);
+  const p = await bea.post(C(T, '/entries'), { type: 'note', title: 'Privée' });
+  assert.equal(p.body.collab, false, 'une note privée n’est pas commune');
+  // dans une campagne avec MJ, rien ne change : une note partagée reste à son auteur, sauf case cochée
+  const m = await P.julien.post(C(P.cid, '/entries'), { type: 'note', title: 'Note du groupe', visibility: 'group' });
+  assert.equal(m.body.collab, false);
+  const m2 = await P.julien.post(C(P.cid, '/entries'), { type: 'note', title: 'Note commune', visibility: 'group', collab: true });
+  assert.equal(m2.body.collab, true);
+  assert.equal((await P.remy.patch(C(P.cid, `/entries/${m2.body.id}`), { body: 'z' })).status, 200);
+});
+
 test('bascule : un membre devient MJ sans rien perdre, puis la campagne repasse aux joueurs', async () => {
   assert.equal((await cyr.post(C(T, '/tenue'), { vers: 'normal', mjId: cyr.user.id })).status, 403, 'réservé à l’organisateur');
   const before = (await bea.get(C(T, '/entries?limit=200'))).body.items.length;

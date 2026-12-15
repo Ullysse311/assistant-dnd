@@ -233,7 +233,15 @@
   .rail-wide #rail .rail-perso { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: var(--s-1) var(--s-2); border-radius: var(--r-2); color: var(--text); text-decoration: none; }
   .rail-wide #rail :is(.rail-perso-t, .rail-moi-t) { min-width: 0; line-height: 1.25; color: var(--text); text-decoration: none; }
   .rail-wide #rail :is(.rail-perso-t, .rail-moi-t) b { font: 500 var(--t-14)/1.25 var(--sans); }
-  .rail-wide #rail .rail-reste { margin: var(--s-1) 0 0; padding: 0 10px; }
+  .rail-wide #rail .rail-reste { margin: var(--s-1) 0 0; }
+  /* 4.2.2 : « et N de plus » déplie la suite de la liste ; « Voir moins » la replie */
+  .rail-wide #rail .rail-reste > summary { display: flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--r-2); cursor: pointer; list-style: none; }
+  .rail-wide #rail .rail-reste > summary::-webkit-details-marker { display: none; }
+  .rail-wide #rail .rail-reste > summary::after { content: '▾'; margin-left: var(--s-1); }
+  .rail-wide #rail .rail-reste[open] > summary::after { content: '▴'; }
+  .rail-wide #rail .rail-reste > summary:hover { color: var(--text); background: var(--surface); }
+  .rail-wide #rail .rail-reste > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .rail-wide #rail .rail-reste[open] > summary .rail-reste-plus, .rail-wide #rail .rail-reste:not([open]) > summary .rail-reste-moins { display: none; }
   #rail .mini-pv { display: block; width: 44px; height: 4px; border-radius: var(--r-plein); background: var(--surface-3); overflow: hidden; }
   #rail .mini-pv > i { display: block; height: 100%; border-radius: inherit; background: var(--ok); }
   #rail .mini-pv.moyen > i { background: var(--mid); }

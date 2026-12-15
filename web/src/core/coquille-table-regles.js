@@ -26,7 +26,8 @@ export function pvDe(c) {
 
 /**
  * Personnages « À la table » : ceux de la session en cours s'il y en a une (dans son ordre), sinon les personnages
- * actifs des joueurs (ni prétirés, ni retirés, ni morts) ; au plus `max`, avec le nombre de ceux qui restent.
+ * actifs des joueurs (ni prétirés, ni retirés, ni morts) ; au plus `max`, avec le nombre de ceux qui restent et leur
+ * liste (`autres`, dépliée par « et N de plus », 4.2.2).
  * @param {any[]} persos @param {any} live @param {number} [max]
  */
 export function aLaTable(persos, live, max = 5) {
@@ -39,7 +40,7 @@ export function aLaTable(persos, live, max = 5) {
   } else {
     out = list.filter((c) => !c.pregen && (!c.status || c.status === 'active') && c.kind !== 'npc' && c.type !== 'npc');
   }
-  return { persos: out.slice(0, max), reste: Math.max(0, out.length - max), live: !!(ids && ids.length) };
+  return { persos: out.slice(0, max), reste: Math.max(0, out.length - max), autres: out.slice(max), live: !!(ids && ids.length) };
 }
 
 /**

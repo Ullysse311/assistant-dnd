@@ -12,11 +12,14 @@ import { excerptOf } from '../../shared/excerpt.js';
 import { assertTypeOn, offTypesSql, assertModule } from '../lib/modules.js';
 import { GM_KEYS, activeLead, localToday, tzOf, signupDiff } from '../../shared/gmteam.js';
 import { pollView } from './pollview.js';
+import { TYPES_WIKI, communeParDefaut } from '../../shared/tenue.js';
 import { donneesPretes, monterDonnees, sansVersion, CLE_VERSION } from '../schemas/index.js';
 
 export const TYPES = ['note', 'npc', 'place', 'faction', 'item', 'quest', 'clue', 'creature', 'session', 'event', 'rumor', 'quote', 'handout', 'loot', 'collection', 'collection_item', 'map', 'pin', 'expedition', 'question', 'relation', 'stash', 'theory', 'calendar', 'debt', 'achievement', 'encounter', 'reminder', 'counter', 'table', 'list', 'shop', 'clock', 'downtime', 'trap', 'poll', 'plan', 'ambiance', 'follower'];
 /** Types « wiki » : une fois publiés au groupe, ils deviennent des pages communes modifiables par tous (collab par défaut). */
-export const WIKI_TYPES = new Set(['npc', 'place', 'faction', 'item', 'quest', 'creature', 'clue', 'rumor', 'theory', 'map', 'pin']);
+export const WIKI_TYPES = new Set(TYPES_WIKI);
+/** 4.2.2 : une entrée publiée au groupe devient-elle commune d'office (fiches du wiki ; sans MJ, aussi les pages écrites) ? */
+const communeIci = (ctx, campaignId, type) => communeParDefaut(type, parseJson(ctx.db.prepare('SELECT settings FROM campaigns WHERE id = ?').get(campaignId)?.settings));
 const MAX_BODY = 200000;
 const LINK_RE = /entry:([A-Za-z0-9]{12})/g;
 /** Types vers lesquels « @Nom » et « [[Nom]] » deviennent des liens (fiches de la base commune ou privées). */
@@ -461,7 +464,7 @@ export function create(ctx, actor, input, { trusted = false, importe = false } =
   if (input.lang != null) v.data = { ...(v.data && typeof v.data === 'object' ? v.data : {}), lang: oneOf(input.lang, LANGUES_CONTENU, { name: 'langue' }) };
   if (input.trad !== undefined && input.trad !== null) v.data = poserTrad(ctx, actor, v.data, tradRecue(input.trad), v.title || '', v.body || '', { selfId: id, groupOnly: visibility === 'group' });
   if (visibility === 'gm' && actor.isGm && input.type !== 'question') { /* un MJ peut garder une note « MJ » partagée avec les autres MJ */ }
-  const collab = v.collab ?? (visibility === 'group' && WIKI_TYPES.has(v.type) ? 1 : 0);
+  const collab = v.collab ?? (visibility === 'group' && communeIci(ctx, actor.campaignId, v.type) ? 1 : 0);
   ctx.db.transaction(() => {
     ctx.db.prepare(`INSERT INTO entries (id, campaign_id, owner_id, type, title, body, data, visibility, collab, parent_id, session_id, character_id, pinned, version, created_at, updated_at, revealed_at)
       VALUES (@id, @cid, @uid, @type, @title, @body, @data, @vis, @collab, @parent, @sess, @char, @pinned, 1, @t, @t, @rev)`).run({
@@ -740,7 +743,8 @@ export function setVisibility(ctx, actor, id, visibility, acl, { collab } = {}) 
   assertReadEntry(ctx, actor, row);
   if (row.owner_id !== actor.userId) throw forbidden('Seul l’auteur peut changer la visibilité.');
   const patch = { visibility, acl };
-  if (visibility === 'group') patch.collab = collab ?? (WIKI_TYPES.has(row.type) ? 1 : row.collab);
+  // une page déjà partagée garde son choix (sauf une fiche du wiki, toujours commune) ; à la publication, la règle par défaut
+  if (visibility === 'group') patch.collab = collab ?? (WIKI_TYPES.has(row.type) || (row.visibility !== 'group' && communeIci(ctx, row.campaign_id, row.type)) ? 1 : row.collab);
   const out = update(ctx, actor, id, patch, {});
   // document révélé ou carte : le fichier attaché suit la visibilité de l'entrée (révélation en un seul geste)
   // le portrait d'une fiche suit aussi sa publication (jamais l'inverse : dépublier ne cache pas une image déjà vue)

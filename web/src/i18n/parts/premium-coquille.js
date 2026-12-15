@@ -10,6 +10,7 @@ const K = {
   'coq.table': ['À la table', 'At the table'],
   'coq.table.hp': ['{cur} / {max} PV', '{cur} / {max} HP'],
   'coq.table.more': ['et {n} de plus', 'and {n} more'],
+  'coq.table.less': ['Voir moins', 'Show less'],
   'coq.moi.sheet': ['Ouvrir la fiche de {name}', 'Open {name}’s sheet'],
 };
 
