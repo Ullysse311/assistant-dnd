@@ -42,7 +42,7 @@ const m37 = { ...{ id: 'moi', scope: 'campaign', title: 'espace.nav.moi', navTit
 const m38 = { ...{ id: 'objectifs', scope: 'campaign', title: 'espace.nav.objectifs', navTitle: 'espace.nav.objectifs', icon: 'quest', nav: false, order: 15, roles: ['gm', 'player'] }, load: () => import('./objectifs.js') };
 const m39 = { ...{ id: 'oubli', scope: 'global', auth: false, layout: 'bare', title: 'mail.forgot.title' }, load: () => import('./oubli.js') };
 const m40 = { ...{ id: 'pantheon', title: 'nav.pantheon', icon: 'mjTomb', nav: true, order: 72 }, load: () => import('./pantheon.js') };
-const m41 = { ...{ id: 'peuplement', title: 'pp.view', icon: 'castle', roles: ['gm'] }, load: () => import('./peuplement.js') };
+const m41 = { ...{ id: 'peuplement', title: 'nav.carte', roles: ['gm'] }, load: () => import('./peuplement.js') };
 const m42 = { ...{ id: 'preparation', title: 'nav.preparation', icon: 'scroll', nav: true, order: 60, roles: ['gm'] }, load: () => import('./preparation.js') };
 const m43 = { ...{ id: 'projecteurs', scope: 'campaign', title: 'spot.title', navTitle: 'spot.tab', icon: 'mjSpot', nav: true, order: 62, roles: ['gm'], space: 'mj', spaceAfter: 'scenes' }, load: () => import('./projecteurs.js') };
 const m44 = { ...{ id: 'quetes', title: 'nav.quetes', icon: 'quest', nav: true, order: 22 }, load: () => import('./quetes.js') };
