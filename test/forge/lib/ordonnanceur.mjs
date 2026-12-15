@@ -15,7 +15,8 @@ import os from 'node:os';
 /**
  * Cœurs occupés en moyenne par chaque tâche (temps processeur / temps écoulé). Mesurés sur le conteneur à 4 cœurs le
  * 15 décembre 2026 (docs/FORGE.md, « Forge express ») : un navigateur de scénarios 0,49 cœur, un ouvrier de captures
- * 0,3 à 0,37 ; les couches de Node (tests, propriétés, contrat d'API…) un cœur. E2E et QA9 : selon leur nombre de
+ * 0,3 à 0,37 (QA9 entière : 0,93 cœur avec 2 ouvriers, 1,5 avec 4) ; les couches de Node (tests, propriétés, contrat
+ * d'API…) un cœur, `npm test` 1,1. E2E et QA9 : selon leur nombre de
  * navigateurs (E2E_NAVIGATEUR par navigateur) et d'ouvriers (QA9 + QA9_OUVRIER par ouvrier).
  */
 export const POIDS = {
