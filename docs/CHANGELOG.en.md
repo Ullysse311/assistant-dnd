@@ -2,6 +2,16 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.2.1 (15 December 2026) — X-card in player-run campaigns
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. Campaigns with a GM do not change.
+
+In short:
+
+- **X-card in player-run campaigns** [players]: when the players run the campaign, the X-card now tells the whole table at once, without saying who (before, it only told GM accounts, so nobody); every player sees the "X-card" banner and can mark it "Got it". The texts say so ("Tell the table", "Let the GM know, without looking for who").
+- **End-of-session check-ins between players** [players]: the organizers read the anonymous answers to "How was the session for you?" (nobody read them before); an organizer who answered too only sees them from three answers on, so they cannot recognize the other one.
+- **Nothing changes with a GM** [GM]: in a campaign run by a GM on the Grimoire, the X-card and the end-of-session check-ins stay for the GM alone, as before.
+
 ## 4.2.0 (14 December 2026) — recap in player-run campaigns, Weapon Mastery, content in both languages
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. Existing pages and homebrew do not change: a translation is added whenever someone wants one.
