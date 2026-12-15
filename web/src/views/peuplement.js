@@ -39,7 +39,7 @@ function drawCard(ctx, d) {
     <div class="pp-grid">
       <div class="field"><label for="pp-milieu">${th('pp.milieu')}</label><select id="pp-milieu" data-a="pp-milieu">${d.milieux.map((m) => opt(m, th('pp.m.' + m), milieu)).join('')}</select></div>
       <div class="field"><label for="pp-lang">${th('pp.lang')}</label><select id="pp-lang" data-a="pp-lang">${opt('fr', th('pp.lang.fr'), lang)}${opt('en', th('pp.lang.en'), lang)}</select></div>
-      <div class="field"><label for="pp-seed">${th('pp.seed')}</label><input id="pp-seed" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(ui.ppSeed ?? '')}" data-a="pp-seed" aria-describedby="pp-seed-h"><div class="hint" id="pp-seed-h">${th('pp.seedHint')}</div></div>
+      <div class="field"><label for="pp-seed">${th('pp.seed')}</label><input id="pp-seed" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(ui.ppSeed ?? '')}" data-bind="ppSeed" aria-describedby="pp-seed-h"><div class="hint" id="pp-seed-h">${th('pp.seedHint')}</div></div>
     </div>
     <fieldset class="field pp-with"><legend>${th('pp.with')}</legend><div class="row wrap">${chk('enc', 'pp.with.enc')}${chk('traps', 'pp.with.traps')}${chk('loot', 'pp.with.loot')}</div></fieldset>
     ${d.cave ? `<p class="small muted">${th('pp.cave')}</p>` : ''}
@@ -115,7 +115,7 @@ function marchesView(ctx, d, map) {
     <div class="pp-grid">
       <div class="field"><label for="pp-nombre">${th('pp.marches.count')}</label><select id="pp-nombre" data-a="pp-nombre">${[3, 4, 5, 6, 7, 8].map((n) => opt(n, n, nombre)).join('')}</select></div>
       <div class="field"><label for="pp-lang">${th('pp.lang')}</label><select id="pp-lang" data-a="pp-lang">${opt('fr', th('pp.lang.fr'), lang)}${opt('en', th('pp.lang.en'), lang)}</select></div>
-      <div class="field"><label for="pp-seed">${th('pp.seed')}</label><input id="pp-seed" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(ui.ppSeed ?? '')}" data-a="pp-seed" aria-describedby="pp-seed-h"><div class="hint" id="pp-seed-h">${th('pp.seedHint')}</div></div>
+      <div class="field"><label for="pp-seed">${th('pp.seed')}</label><input id="pp-seed" type="text" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(ui.ppSeed ?? '')}" data-bind="ppSeed" aria-describedby="pp-seed-h"><div class="hint" id="pp-seed-h">${th('pp.seedHint')}</div></div>
     </div>
     <div class="row wrap pp-btns"><button type="button" class="btn${marches ? '' : ' primary'}" data-a="pp-propose">${icon('dice')}<span>${th(marches ? 'pp.marches.again' : 'pp.marches.propose')}</span></button></div></section>`;
   const cur = marches && marches.id === map.id ? marches : null;
@@ -162,7 +162,6 @@ export default {
     'pp-milieu': (el, ctx) => ctx.set({ ppMilieu: el.value }),
     'pp-lang': (el, ctx) => ctx.set({ ppLang: el.value }),
     'pp-nombre': (el, ctx) => ctx.set({ ppNombre: Number(el.value) }),
-    'pp-seed': (el, ctx) => { ctx.ui.ppSeed = el.value; },
     'pp-opt': (el, ctx) => { ctx.ui['pp_' + el.dataset.k] = el.checked; },
     'pp-draw': async (el, ctx) => {
       const id = ctx.route.id;
