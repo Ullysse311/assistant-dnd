@@ -40,8 +40,8 @@ const voitX = (ctx, actor) => actor.isGm || peutCommeMj(ctx, actor, 'carteX');
 const xAudience = (joueurs) => (joueurs ? (a) => a.isGm || (a.role === 'player' && !a.display) : (a) => a.isGm);
 const recentX = (cid) => { const x = xState.get(cid); return x && Date.now() - Date.parse(x.at) < X_KEEP ? x : null; };
 
-/** Séances terminées récemment (les plus récentes d'abord). */
-function endedSessions(ctx, cid, { days = 30, limit = 5 } = {}) {
+/** Séances terminées récemment (les plus récentes d'abord). Aussi pour les retours sur l'appli (services/retours.js). */
+export function endedSessions(ctx, cid, { days = 30, limit = 5 } = {}) {
   const rows = ctx.db.prepare("SELECT id, title, data FROM entries WHERE campaign_id = ? AND type = 'session' AND deleted_at IS NULL AND data_status = 'ended' ORDER BY created_at DESC LIMIT 40").all(cid);
   const since = Date.now() - days * 864e5;
   return rows.map((r) => ({ id: r.id, title: r.title, d: parseJson(r.data) }))
@@ -49,7 +49,7 @@ function endedSessions(ctx, cid, { days = 30, limit = 5 } = {}) {
     .sort((a, b) => Date.parse(b.d.endedAt) - Date.parse(a.d.endedAt))
     .slice(0, limit);
 }
-const wasThere = (s, userId) => (Array.isArray(s.d.present) ? s.d.present : []).includes(userId);
+export const wasThere = (s, userId) => (Array.isArray(s.d.present) ? s.d.present : []).includes(userId);
 
 /** Vue de la sécurité de la table pour un membre. */
 export function get(ctx, actor) {

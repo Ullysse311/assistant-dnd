@@ -85,6 +85,7 @@ const TEXT = {
     handover: (p) => ({ title: `Passation de ${p.by || 'un MJ'}`, body: p.title || '' }),
     // 2.7 (A4) : un administrateur a réinitialisé la double authentification du compte (hors campagne)
     access_request: (p) => ({ title: `Demande d’accès : ${p.by || ''}`, body: `Veut héberger « ${p.campaign || ''} » sur ce Grimoire.` }),
+    app_feedback: (p) => ({ title: `Souci signalé par ${p.by || '?'}`, body: p.text || '' }), // 4.3 (rail) : aux administrateurs
     access_answer: (p) => ({ title: p.accepted ? 'Ta demande d’accès est acceptée' : 'Ta demande d’accès est refusée', body: p.reply || (p.accepted ? `Tu peux créer ${p.max || 1} campagne(s).` : '') }),
     // 3.2 (JO8) : prétiré pris ou rendu (aux MJ)
     pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} a rendu ${p.name || ''}` : `${p.by || '?'} joue ${p.name || ''}`, body: p.action === 'returned' ? 'Le prétiré est de nouveau libre.' : 'Prétiré pris pour la session.' }),
@@ -128,6 +129,7 @@ const TEXT = {
     exp_gm: EXP_GM.en,
     handover: (p) => ({ title: `Handover from ${p.by || 'a GM'}`, body: p.title || '' }),
     access_request: (p) => ({ title: `Access request: ${p.by || ''}`, body: `Wants to host “${p.campaign || ''}” on this Grimoire.` }),
+    app_feedback: (p) => ({ title: `Problem reported by ${p.by || '?'}`, body: p.text || '' }),
     access_answer: (p) => ({ title: p.accepted ? 'Your access request was accepted' : 'Your access request was declined', body: p.reply || (p.accepted ? `You can create ${p.max || 1} campaign(s).` : '') }),
     pregen: (p) => ({ title: p.action === 'returned' ? `${p.by || '?'} handed back ${p.name || ''}` : `${p.by || '?'} is playing ${p.name || ''}`, body: p.action === 'returned' ? 'The pre-generated character is free again.' : 'Pre-generated character taken for the session.' }),
     homebrew_player: (p) => ({ title: p.count > 1 ? `${p.by || '?'} added ${p.count} homebrew entries` : `${p.by || '?'} added “${p.name?.n || ''}”`, body: 'Homebrew created for their character: review it in Rules.' }),
@@ -235,7 +237,7 @@ async function sendPush(ctx, userId, kind, payload, campaignId) {
   if (prefs.push === false || (prefs.pushKinds && prefs.pushKinds[kind] === false)) return;
   const subs = ctx.db.prepare('SELECT endpoint, keys FROM push_subscriptions WHERE user_id = ?').all(userId);
   const msg = render(kind, payload, urow?.lang);
-  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : kind === 'mfa_reset' ? '/#/settings/connexion' : kind === 'access_request' ? '/#/settings/admin' : kind === 'access_answer' ? '/#/campaigns' : '/#/';
+  const url = campaignId ? `/#/c/${campaignId}` : kind === 'admin_alert' ? '/#/settings/admin' : kind === 'mfa_reset' ? '/#/settings/connexion' : kind === 'access_request' || kind === 'app_feedback' ? '/#/settings/admin' : kind === 'access_answer' ? '/#/campaigns' : '/#/';
   const body = JSON.stringify({ ...msg, kind, campaignId, payload, url });
   for (const s of subs) {
     try { await wp.sendNotification({ endpoint: s.endpoint, keys: JSON.parse(s.keys) }, body, { TTL: 3600 }); } catch (e) {

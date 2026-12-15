@@ -44,6 +44,7 @@ const FIELDS = {
   'prix d’entrée': 'input price', 'prix de sortie': 'output price', 'plafond de requêtes': 'request cap', 'plafond de coût': 'cost cap', 'coût IA': 'AI cost', // suivi de l'IA (2.8, A9)
   'genre': 'kind', 'consigne': 'brief', // bibliothèque, carnet de bord et brouillon du MJ (3.2, lot 10, mj-carnet)
   'traduction': 'translation', 'titre traduit': 'translated title', 'texte traduit': 'translated text', // pages traduisibles (4.2, contenu-bilingue)
+  'ce qui a servi': 'what helped', 'ce qui a gêné': 'what got in the way', 'souci': 'problem description', // retours de la table (4.3, rail)
 };
 const f = (n) => FIELDS[n] || n;
 
@@ -276,6 +277,9 @@ const EXACT = {
   'Carte X déjà envoyée : le MJ est prévenu.': 'X-card already sent: the GM knows.', 'Carte X déjà envoyée : la table est prévenue.': 'X-card already sent: the table knows.', 'Seul le MJ peut faire ça.': 'Only the GM can do that.',
   'Session introuvable ou trop ancienne.': 'Session not found or too old.', 'Tu n’étais pas à cette session.': 'You weren’t at this session.',
   'Tu as déjà répondu pour cette session.': 'You’ve already answered for this session.',
+  // retours de la table sur l'appli (4.3, rail)
+  'Un invité ne donne pas de retour sur une session.': 'A guest doesn’t give feedback on a session.', 'Écris au moins une des deux réponses.': 'Write at least one of the two answers.',
+  'Tu as déjà signalé plusieurs soucis cette heure-ci : réessaie un peu plus tard.': 'You’ve already reported several problems this hour: try again a little later.', 'Retour introuvable.': 'Feedback not found.',
   // 2.4 (J1) : intermèdes entre les sorties
   'Un intermède se déclare depuis l’écran Intermèdes.': 'Downtime activities are declared from the Downtime screen.', 'Un intermède se modifie depuis l’écran Intermèdes.': 'Downtime activities are changed from the Downtime screen.',
   'Intermède introuvable.': 'Downtime activity not found.', 'Un invité ne déclare pas d’intermède.': 'Guests cannot declare downtime.', 'Activité inconnue.': 'Unknown activity.',

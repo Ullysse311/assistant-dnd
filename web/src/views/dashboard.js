@@ -11,6 +11,7 @@ import { closeAllSheets } from '../core/dom.js';
 import { flushPrefs } from '../core/prefs.js';
 import { useMoment, momentHtml, soireeModeHtml, holdWake, liveHeros } from './_soiree-mode.js';
 import { feedbackAskHtml } from './_securite.js';
+import { retoursSoirHtml } from './_retours-soir.js'; // 4.3 (rail) : deux questions sur l'appli après une session
 import { readyCardHtml } from './_pret.js';
 import { tableClocksHtml } from './_horloges.js'; // 2.4 (M7) : horloges montrées à la table
 import { pendantCardHtml } from './_pendant.js'; // 3.1 (lot 6, MJ4) : « Pendant ce temps… » publié par le MJ
@@ -118,7 +119,7 @@ export default {
     // 4.0 premium (premium-ecrans) : la session en cours se pose sur la carte héroïque (panneau givré : mêmes gestes, d'où
     // « Mode Soirée » n'y est qu'une fois) ; les cartes du moment (sondage, absence, prêt…) à côté des derniers événements
     const live = editing ? null : liveHeros(ctx, m);
-    const colonne = editing ? '' : momentHtml(ctx, m, { heros: !!live }) + absenceCardHtml(ctx) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '');
+    const colonne = editing ? '' : momentHtml(ctx, m, { heros: !!live }) + absenceCardHtml(ctx) + readyCardHtml(ctx, m) + tableClocksHtml(ctx) + pendantCardHtml(ctx) + feedbackAskHtml(ctx) + retoursSoirHtml(ctx) + (ctx.role === 'player' ? firstStepsMini(ctx) : '');
     const head = editing ? `<header class="view-h" data-key="head"><div><h1>${esc(name)}</h1>${d ? editingLine(ctx, d) : ''}</div>
       <div class="row">${back}${headButtons(ctx, DASH, d, { editing })}</div></header>` : couvertureHtml(ctx, { sous: ctx.character?.name || '', greet, boutons: `${live ? '' : back}${headButtons(ctx, DASH, d, { editing })}`, live, colonne });
 

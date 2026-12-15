@@ -296,6 +296,8 @@ export function notifText(n, t) {
   if (n?.kind === 'mfa_reset') return { title: t('mfa.notif.title'), body: p.by ? t('mfa.notif.by', { by: p.by }) : t('mfa.notif.body') };
   // 3.2 (lot 8, AD7) : demande d'accès d'un MJ (aux administrateurs) et sa réponse (au demandeur)
   if (n?.kind === 'access_request') return { title: t('adr.notif.request', { name: p.by || '' }), body: t('adr.notif.requestBody', { campaign: p.campaign || '' }) };
+  // 4.3 (rail) : souci signalé par un membre (aux administrateurs)
+  if (n?.kind === 'app_feedback') return { title: t('retours.notif', { name: p.by || '' }), body: String(p.text || '') };
   if (n?.kind === 'access_answer') return { title: t(p.accepted ? 'adr.notif.accepted' : 'adr.notif.refused'), body: String(p.reply || '') || (p.accepted ? t('adr.notif.acceptedBody', { n: p.max || 1 }) : '') };
   // 2.6 (A8) : campagne transmise, le destinataire en devient MJ
   if (n?.kind === 'campaign_transferred') return { title: t('cv.notif.title', { campaign: p.campaign || '' }), body: p.by ? t('cv.notif.by', { by: p.by }) : t('cv.notif.body') };
@@ -355,6 +357,7 @@ export function notifTarget(n) {
   if (n?.kind === 'admin_alert') return { view: 'settings', id: 'admin', global: true }; // Réglages → Administration
   if (n?.kind === 'mfa_reset') return { view: 'settings', id: 'connexion', global: true }; // 2.7 (A4) : Réglages → Connexion et sécurité
   if (n?.kind === 'access_request') return { view: 'settings', id: 'admin', global: true }; // 3.2 (AD7) : Réglages → Administration
+  if (n?.kind === 'app_feedback') return { view: 'settings', id: 'admin', global: true }; // 4.3 (rail) : Retours de la table
   if (n?.kind === 'access_answer') return { view: 'campaigns', id: null, global: true }; // 3.2 (AD7) : écran des campagnes
   if (n?.kind === 'your_turn' || n?.kind === 'on_deck') return { view: 'combat', id: null };
   if (n?.kind === 'gift') return { view: 'sac', id: null }; // 2.4 (J4) : la carte « Dons » du sac

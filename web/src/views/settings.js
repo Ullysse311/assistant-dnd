@@ -11,6 +11,7 @@ import { ambient } from '../core/theme.js';
 import { setMe, setUserPrefs } from '../core/prefs.js';
 import { etatVoix, iconeEtatVoix, installerVoix, surEtatVoix } from '../core/voix.js'; // 3.2 (lot 10, UX14)
 import { signOut, views, app } from '../core/app.js';
+import { chargerAuGeste } from '../core/i18n.js';
 import { play } from '../core/sound.js';
 import { setVibrate, buzz } from '../core/motion.js'; // 3.0 (VP6) : vibrations
 import { enableTilt } from '../core/motion-lumiere.js'; // 3.0 (VP17) : lumière qui suit l'inclinaison
@@ -251,7 +252,7 @@ function notifications(ctx) {
   // carte X (2.3, pour qui mène une table) ; alertes d'administration (2.2.1)
   // 4.2.1 : campagne tenue par les joueurs : la carte X prévient toute la table
   const xTable = ctx.role === 'player' && modeJoueurs(ctx);
-  const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' || xTable ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert'] : [])];
+  const pushKinds = [...PUSH_KINDS, ...(ctx.role === 'gm' || xTable ? ['safety_x'] : []), ...(ctx.me?.isAdmin ? ['admin_alert', 'app_feedback'] : [])];
   // 3.2 (UX8) : d'abord le canal de chaque type (appli, courriel, coupé), puis ce qui sonne aussi sur l'appareil
   return `${notifTopicsBlock(ctx)}${sub(th('nc.push.kinds'), `<p class="hint">${th('nc.push.kindsHint')}</p><div class="ou-checks">${pushKinds.map((k) => `<label class="check"><input type="checkbox" data-a="ou-pushkind" data-kind="${k}"${kinds[k] === false ? '' : ' checked'}><span>${th(k === 'safety_x' && xTable ? 'outils.notif.k.safety_xTable' : 'outils.notif.k.' + k)}</span></label>`).join('')}</div>`, 'n-kinds')}
     ${device}
@@ -713,7 +714,17 @@ function admin(ctx) {
     ${can('surveillance') ? sub(th('sante.title'), health(ctx) + mailTestBlock(ctx), 'ad-health') : ''}
     ${can('surveillance') ? sub(th('alert.title'), alertsPanel(ctx), 'ad-alerts') : ''}
     ${can('surveillance') ? sub(th('errlog.title'), errorsPanel(ctx), 'ad-errors') : ''}
+    ${full ? sub(th('retours.adm.title'), retoursAdmin(ctx), 'ad-retours') : ''}
     ${supervisionPanels(ctx, sub, { auditLine, can, full })}`;
+}
+
+// 4.3 (rail) : Retours de la table (administrateur complet), chargés au geste : l'écran des Réglages est près de son plafond
+let retoursMod = null;
+let retoursAttente = null;
+function retoursAdmin(ctx) {
+  if (retoursMod) return retoursMod.retoursPanel(ctx);
+  retoursAttente ||= chargerAuGeste('views/_retours.js', () => import('./_retours.js')).then((m) => { retoursMod = m; app.render(); }).catch(() => { retoursAttente = null; });
+  return skel(2);
 }
 
 /** Santé du serveur : bilan à la demande (GET /api/admin/health, textes déjà dans la langue du compte). */

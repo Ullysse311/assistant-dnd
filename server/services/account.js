@@ -199,6 +199,8 @@ async function erase(ctx, u) {
     // 4.0 (musique ; migration 030) : compte Spotify lié (jetons chiffrés) et playlists de campagne choisies
     run('account', 'DELETE FROM music_accounts WHERE user_id = ?', uid);
     run('account', 'DELETE FROM music_playlists WHERE user_id = ?', uid);
+    // 4.3 (rail ; migration 031) : ses retours sur l'appli (signés) partent avec le compte
+    run('account', 'DELETE FROM app_feedback WHERE user_id = ?', uid);
     ctx.db.prepare('UPDATE error_log SET user_id = NULL WHERE user_id = ?').run(uid);
     // dons qu'il avait faits et qui attendaient : annulés (ses fiches n'existent plus)
     run('giftsCancelled', "UPDATE gifts SET status = 'cancelled', answered_at = ? WHERE from_user = ? AND status = 'pending'", t, uid);

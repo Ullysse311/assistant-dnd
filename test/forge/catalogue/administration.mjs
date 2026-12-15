@@ -268,6 +268,29 @@ export const cas = [
     ],
   },
   {
+    id: 'administration.retours',
+    titre: { fr: 'Retours de la table sur l’appli : deux questions après la session, « Signaler un souci », lecture par l’administrateur' },
+    acteur: 'joueur',
+    etapes: [
+      'Après une session terminée, répondre aux deux questions (présents seulement, une réponse)',
+      'Signaler un souci depuis le menu « … » (écran, version et erreurs du navigateur joints par le serveur)',
+      'L’administrateur lit les retours, les marque lus, en supprime un',
+    ],
+    attendu: 'Signé, jamais montré à la table ni au MJ ; lecture réservée à l’administrateur complet ; 5 soucis par heure ; effacé avec le compte',
+    elements: [
+      'route:GET /campaigns/:cid/app-feedback',
+      'route:POST /campaigns/:cid/app-feedback',
+      'route:POST /app-feedback/report',
+      'route:GET /admin/app-feedback',
+      'route:POST /admin/app-feedback/seen',
+      'route:POST /admin/app-feedback/:id/remove',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/retours.test.js',
+    ],
+  },
+  {
     id: 'administration.cout-ia',
     titre: { fr: 'Coût et plafonds de l’IA dans l’appli' },
     acteur: 'admin',

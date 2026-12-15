@@ -122,6 +122,8 @@ export function exportCompte(ctx, user) {
   };
   const ai = ctx.db.prepare("SELECT COUNT(*) n, SUM(CASE WHEN key_source = 'user' THEN 1 ELSE 0 END) own FROM ai_calls WHERE user_id = ?").get(uid);
   const request = ctx.db.prepare('SELECT campaign_name AS campaignName, players, message, status, reply, created_at AS createdAt, decided_at AS decidedAt FROM access_requests WHERE user_id = ? ORDER BY created_at DESC').all(uid);
+  // 4.3 (rail) : ses retours sur l'appli (deux questions d'après session, soucis signalés)
+  const appFeedback = all('SELECT kind, campaign_id AS campaignId, session_id AS sessionId, helped, bothered, body, place, version, created_at AS createdAt FROM app_feedback WHERE user_id = ? ORDER BY created_at');
   logAdmin(ctx, uid, 'account_exported', { targetUserId: uid, detail: { entries: entries.length, characters: characters.length } });
   return {
     format: EXPORT_FORMAT, v: 1, exportedAt: t, version: ctx.version || null,
@@ -130,6 +132,7 @@ export function exportCompte(ctx, user) {
     campaigns, entries, characters, comments, votes, rolls, whispers, files, security,
     ai: { calls: ai.n || 0, ownKey: ai.own || 0 },
     accessRequests: request,
+    appFeedback,
   };
 }
 

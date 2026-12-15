@@ -31,7 +31,7 @@ import Database from 'better-sqlite3';
 export const TABLES_VIDEES = [
   'auth_sessions', 'api_tokens', 'display_tokens', 'email_verifications', 'invites', 'oauth_clients', 'oauth_codes',
   'oauth_tokens', 'password_resets', 'push_subscriptions', 'secrets', 'user_backup_codes', 'user_passkeys', 'user_totp',
-  'idempotency', 'error_log', 'admin_audit', 'notifications', 'coedit_docs', 'durable_state',
+  'idempotency', 'error_log', 'admin_audit', 'notifications', 'coedit_docs', 'durable_state', 'app_feedback',
 ];
 /** Mot de passe inutilisable (verifyPassword le refuse toujours). */
 export const MOT_DE_PASSE_INUTILISABLE = '!pseudonymise';

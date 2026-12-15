@@ -4,7 +4,7 @@
    - data-bind="clé"  saisie → ctx.ui[clé] = valeur (rendu différé) ; binds[clé](valeur, ctx) si défini.
    Une action reçoit (el, ctx, ev). Les erreurs sont affichées en toast et journalisées. */
 import { debounce, ls } from './util.js';
-import { t } from './i18n.js';
+import { t, chargerAuGeste } from './i18n.js';
 import { toast, topSheet, sheet } from './dom.js';
 import { app, views, widgets, signOut } from './app.js';
 import { route, href, go, onRoute } from './router.js';
@@ -48,6 +48,7 @@ function menuSheet(ctx) {
       ${ctx.cid && ctx.role !== 'guest' && !ctx.campaign?.archivedAt ? row(`<button type="button" class="btn block ghost menu-i" data-a="cmd-open">${lucide('terminal')}<span>${esc(t('nav.command'))} <kbd>Ctrl+K</kbd></span></button>`) : ''}
       ${ctx.cid && views.has('aide') ? row(`<a class="btn block ghost menu-i" href="${esc(href({ cid: ctx.cid, view: 'aide' }))}">${lucide('circle-help')}<span>${esc(t('aide.menu'))}</span></a>`) : ''}
       ${row(`<button type="button" class="btn block ghost menu-i" data-a="tour-open">${lucide('compass')}<span>${esc(t('fd.menu.tour'))}</span></button>`)}
+      ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="souci-open">${lucide('message-square-warning')}<span>${esc(t('retours.menu'))}</span></button>`) : ''}
       ${ctx.cid ? row(`<a class="btn block ghost menu-i" href="#/campaigns">${lucide('castle')}<span>${esc(t('nav.switchCampaign'))}</span></a>`) : ''}
       ${me ? row(`<button type="button" class="btn block ghost menu-i" data-a="logout">${lucide('log-out')}<span>${esc(t('auth.logout'))}</span></button>`) : ''}</section></div>`;
   const s = sheet({ title: `${lucide('ellipsis')} ${esc(t('fd.menu.title'))}`, body, cls: 'menu-sheet-d' });
@@ -157,6 +158,8 @@ const GLOBAL = {
     });
   },
   'menu-open': (el, ctx) => menuSheet(ctx),
+  // 4.3 (rail) : « Signaler un souci », chargé au geste (views/_retours.js : rien dans le socle que l'entrée du menu)
+  'souci-open': (el, ctx) => chargerAuGeste('views/_retours.js', () => import('../views/_retours.js')).then((m) => m.ouvrirSignalement(ctx || app.ctx())).catch(report),
   ...noticeActions, // message à tous : fermer chez soi (2.7, A7)
   /** 1.x : « Plus » ouvrait la liste des écrans ; c'est maintenant le menu de l'en-tête. */
   'nav-more': (el, ctx) => menuSheet(ctx),
