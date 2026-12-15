@@ -66,7 +66,7 @@ test('QA6 : la fiche brute de get_character est balisée ; en anglais, sans les 
 
 test('QA6 : but et lieu d’une expédition entre <member_content> (matière du rapport)', async () => {
   const exp = (await P.gm.post(`${B}/entries`, { type: 'expedition', title: 'Vers la tour', visibility: 'group', data: { status: 'proposed', goal: 'goal-secret', place: 'place-secret', signups: [] } })).body;
-  const txt = await run('julien', 'expedition_report_context', { expedition_id: exp.id });
+  const txt = await run('julien', 'session_recap_context', { expedition_id: exp.id }); // 4.3 : regroupé (ancien expedition_report_context)
   for (const k of ['goal-secret', 'place-secret']) { assert.match(txt, new RegExp(k)); assert.ok(!hors(txt).includes(k), k); }
 });
 

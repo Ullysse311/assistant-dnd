@@ -58,7 +58,7 @@ async function errCall(who, name, args, re) {
 const sheetOf = async (client, cid, id) => (await client.get(`${CH(cid)}/${id}`)).body.sheet;
 
 const V2_TOOLS = ['list_spells', 'prepare_spell', 'cast_spell', 'add_item', 'equip_item', 'item_charges', 'get_bonuses', 'gm_bonus', 'update_stock',
-  'list_features', 'use_feature', 'get_xp', 'award_xp', 'list_registers', 'add_register_entry', 'get_map', 'expedition_report_context'];
+  'list_features', 'use_feature', 'get_xp', 'award_xp', 'list_registers', 'add_register_entry', 'get_map'];
 
 test('2.0 : nouveaux outils listés avec titre, description et annotations en français ; aucun outil d’écran de table', async () => {
   const { tools } = await M.julien.listTools();
@@ -68,7 +68,11 @@ test('2.0 : nouveaux outils listés avec titre, description et annotations en fr
     assert.ok(by[n].title && by[n].description.length > 60, n);
     assert.equal(by[n].annotations.openWorldHint, false, n);
   }
-  for (const n of ['list_spells', 'get_bonuses', 'list_features', 'get_xp', 'list_registers', 'get_map', 'expedition_report_context']) assert.equal(by[n].annotations.readOnlyHint, true, n);
+  for (const n of ['list_spells', 'get_bonuses', 'list_features', 'get_xp', 'list_registers', 'get_map']) assert.equal(by[n].annotations.readOnlyHint, true, n);
+  // 4.3 : expedition_report_context est regroupé dans session_recap_context (argument expedition_id)
+  assert.ok(!by.expedition_report_context);
+  assert.match(by.session_recap_context.description, /expedition_id/);
+  assert.ok(by.session_recap_context.inputSchema.properties.expedition_id);
   for (const n of ['prepare_spell', 'cast_spell', 'add_item', 'equip_item', 'item_charges', 'gm_bonus', 'update_stock', 'use_feature', 'award_xp', 'add_register_entry']) assert.equal(by[n].annotations.readOnlyHint, false, n);
   assert.equal(by.list_spells.title, 'Sorts d’un personnage');
   assert.match(by.use_feature.description, /proposition/);
@@ -469,7 +473,9 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   await remy.post(`/api/campaigns/${cid}/sessions/${s.id}/feed`, { body: 'Brann boit à la santé du groupe', kind: 'quote' });
   await gm.post(`/api/campaigns/${cid}/combats`, { name: 'Embuscade', combatants: [{ name: 'Squelette', init: 10, kind: 'npc', hp: { current: 0, max: 13 } }, { name: 'Nécromancien tapi', init: 18, kind: 'npc', hidden: true }] });
   await julien.post(E(cid), { type: 'loot', title: 'Butin de la crypte', visibility: 'group', sessionId: s.id, data: { coins: { gp: 12 }, items: [{ name: 'Dague runique', qty: 1 }] } });
-  const j = await okCall('julien', 'expedition_report_context', {});
+  const j = await okCall('julien', 'session_recap_context', { expedition_id: 'latest' });
+  assert.equal(j.structuredContent.expedition.id, exp.id);
+  assert.deepEqual(j.structuredContent.sessions.map((x) => x.id), [s.id]);
   const jt = textOf(j);
   assert.match(jt, /Vers la crypte de Valgris/);
   // but et lieu : texte libre des membres, balisé (Forge QA6)
@@ -483,19 +489,21 @@ test('rapport d’expédition : matière filtrée (privé, MJ, combattant caché
   assert.match(jt, /Butin de la crypte — 12 gp — Dague runique/);
   assert.ok(!jt.includes('dragon observe'), 'ligne « MJ » invisible au joueur');
   assert.ok(!jt.includes('Nécromancien'), 'combattant caché invisible');
+  // l'ancien nom répond encore une version (avis en tête), avec la même matière
   const r = textOf(await okCall('remy', 'expedition_report_context', { expedition_id: exp.id }));
+  assert.match(r, /^Note : expedition_report_context est regroupé dans session_recap_context et sera retiré en 4\.4/);
   assert.ok(!r.includes('triché') && !r.includes('dragon observe') && !r.includes('Nécromancien'), r);
-  const g = textOf(await okCall('noah', 'expedition_report_context', { expedition_id: exp.id }));
+  const g = textOf(await okCall('noah', 'session_recap_context', { expedition_id: exp.id }));
   assert.match(g, /dragon observe en secret — MJ \(pas pour le groupe sans accord\)/);
   assert.ok(!g.includes('triché'), 'la note privée du joueur reste privée, même pour le MJ');
   assert.ok(!g.includes('Nécromancien'), 'matière destinée au groupe : combattant caché exclu');
   // même règle que la route REST report-material : un invité ne prépare pas de rapport (QA MJ-21)
-  await errCall('invite', 'expedition_report_context', { expedition_id: exp.id }, /invité ne prépare pas de rapport/);
-  await errCall('dehors', 'expedition_report_context', { expedition_id: exp.id }, /introuvable/);
-  await errCall('julien', 'expedition_report_context', { expedition_id: s.id }, /pas une expédition/);
+  await errCall('invite', 'session_recap_context', { expedition_id: exp.id }, /invité ne prépare pas de rapport/);
+  await errCall('dehors', 'session_recap_context', { expedition_id: exp.id }, /introuvable/);
+  await errCall('julien', 'session_recap_context', { expedition_id: s.id }, /pas une expédition/);
   // modèles
   const pe = (await M.julien.getPrompt({ name: 'expedition_report', arguments: { expedition_id: exp.id, language: 'both' } })).messages[0].content.text;
-  assert.match(pe, /expedition_report_context avec expedition_id="/);
+  assert.match(pe, /session_recap_context avec expedition_id="/);
   assert.match(pe, /version anglaise/);
   assert.match(pe, /Ne publie jamais rien/);
   const pp = (await M.noah.getPrompt({ name: 'prepare_session', arguments: { focus: 'la crypte' } })).messages[0].content.text;
@@ -562,7 +570,7 @@ test('compte anglais : nouveaux outils, propositions et modèles en anglais, san
     assert.match(textOf(await run('list_registers', { register_id: col.id })), /price: 2 sp/);
     await run('list_registers', {});
     await run('get_map', {});
-    await run('expedition_report_context', {});
+    await run('session_recap_context', { expedition_id: 'latest' });
     await run('srd_get', { kind: 'monster', id: 'goblin-warrior' });
     assert.match(textOf(await run('list_spells', { character_id: data.ilse.id }, true)), /Character not found/);
     const pe = await A.getPrompt({ name: 'expedition_report', arguments: { language: 'en' } });

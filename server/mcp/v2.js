@@ -909,14 +909,13 @@ export function registerV2(K) {
   const FEED_KIND = { loot: ['butin', 'loot'], kill: ['ennemi vaincu', 'kill'], quote: ['citation', 'quote'], clue: ['indice', 'clue'], npc: ['PNJ', 'NPC'], place: ['lieu', 'place'], death: ['mort', 'death'], level: ['niveau', 'level up'], rest: ['repos', 'rest'], other: ['autre', 'other'] };
   const ids = (v) => (Array.isArray(v) ? v : v ? [v] : []).map((x) => (x && typeof x === 'object' ? x.id : x)).filter((x) => typeof x === 'string' && x);
 
-  tool('expedition_report_context', { hints: RO, description: D.expedition_report_context,
-    input: {
-      expedition_id: z.string().max(64).optional().describe(D.er_exp),
-      session_id: z.string().max(64).optional().describe(D.er_session),
-      max_entries: z.number().int().min(1).max(300).default(80).describe(D.er_max),
-      campaign: campaignArg,
-    } },
-  async ({ expedition_id, session_id, max_entries, campaign }) => {
+  /**
+   * Matière d'un rapport d'expédition (4.3 : servie par session_recap_context avec `expedition_id` ; l'ancien outil
+   * expedition_report_context, regroupé, répond encore une version par la même fonction). `expedition_id` « latest » (ou
+   * absent) : la dernière expédition passée.
+   */
+  async function expeditionMaterial({ expedition_id, session_id, max_entries = 80, campaign }) {
+    if (expedition_id === 'latest') expedition_id = undefined;
     let actor = expedition_id ? actorForEntry(expedition_id, campaign) : actorIn(campaign);
     assertModule(ctx, actor, 'expeditions'); // 2.6 (A14)
     // même règle que la route REST …/expeditions/:id/report-material (services/marches.js) : joueur ou MJ, pas d'invité
@@ -1004,14 +1003,22 @@ export function registerV2(K) {
     if (!sids.length) out.push('', L('Aucune session reliée à cette expédition : donne session_id si elle a eu lieu pendant une session.', 'No session linked to this expedition: give session_id if it happened during a session.'));
     out.push('', L('Rédige le rapport uniquement à partir de cette matière ; signale ce qui est incertain. Un rapport pour le groupe ne reprend que ce que le groupe peut lire (éléments marqués PRIVÉE, MJ ou PERSONNALISÉE : seulement avec l’accord de l’utilisateur). Ne publie rien sans son accord.',
       'Write the report only from this material; say when something is unclear. A report for the group only uses what the group can read (items marked PRIVATE, GM ONLY or CUSTOM: only with the user’s agreement). Publish nothing without their agreement.'));
-    return ok(out.join('\n'), structured);
-  });
+    return ok(out.join('\n'), { ...structured, campaignId: actor.campaignId });
+  }
+  tool('expedition_report_context', { hints: RO, description: D.expedition_report_context,
+    input: {
+      expedition_id: z.string().max(64).optional().describe(D.er_exp),
+      session_id: z.string().max(64).optional().describe(D.er_session),
+      max_entries: z.number().int().min(1).max(300).default(80).describe(D.er_max),
+      campaign: campaignArg,
+    } },
+  (a) => expeditionMaterial(a));
 
   // ------------------------------------------------------------------------------------------------ modèles
   const P2 = lang === 'en' ? {
     expedition: ({ expedition_id, campaign, language, style }) => [
       'Write the report of our expedition from the Grimoire de la Guilde.',
-      `1. Call expedition_report_context${expedition_id ? ` with expedition_id="${expedition_id}"` : ''}${campaign ? `${expedition_id ? ' and' : ' with'} campaign="${campaign}"` : ''} to gather the material.`,
+      `1. Call session_recap_context with expedition_id="${expedition_id || 'latest'}"${campaign ? ` and campaign="${campaign}"` : ''} to gather the material.`,
       `2. Write the report ${language === 'fr' ? 'in French' : language === 'both' ? 'in English, then a French version below a --- line' : 'in English'}: the party, the route and places, encounters and fights, loot and how it was shared, discoveries (map, clues, NPCs), open questions. Tone: ${style || 'a chronicler of the company, lively but faithful'}.`,
       '3. Do not invent anything: only use what the table wrote, and flag what is uncertain. The report is meant for the group: leave out anything private, "gm" or "custom" unless I agree.',
       '4. Show me the draft. Only then, offer to save it with create_entry (type "note", visibility "private", data {"kind": "expedition-report", "expeditionId": "<id>"}) and mention the expedition with entry:<id>. Never publish anything (publish_entry, post_session_event) without my explicit agreement.',
@@ -1019,14 +1026,14 @@ export function registerV2(K) {
     prepare: ({ campaign, expedition_id, focus }) => [
       'Help me prepare the next game session: I am the GM.',
       `1. Check with whoami that I am a GM of the campaign${campaign ? ` "${campaign}"` : ''}; if not, say so and stop.`,
-      `2. Gather the material: session_recap_context (latest session), list_entries (open quests: type "quest"; rumors: "rumor"; scheduled expeditions: "expedition"), list_characters (the party and their levels), get_map (maps and revealed areas), recent_activity.${expedition_id ? ` Focus on the expedition ${expedition_id} (get_entry, expedition_report_context).` : ''}${focus ? ` Focus: ${focus}.` : ''}`,
+      `2. Gather the material: session_recap_context (latest session), list_entries (open quests: type "quest"; rumors: "rumor"; scheduled expeditions: "expedition"), list_characters (the party and their levels), get_map (maps and revealed areas), recent_activity.${expedition_id ? ` Focus on the expedition ${expedition_id} (get_entry, session_recap_context with expedition_id).` : ''}${focus ? ` Focus: ${focus}.` : ''}`,
       '3. Suggest: 3 to 5 possible scenes, the secrets and clues to reveal (each secret with two or three ways to find it), 2 or 3 SRD encounters fitting the party’s level (srd_lookup / srd_get, with each creature’s XP and the SRD XP budget per character), NPCs to bring back, and the loose threads.',
       '4. None of this may be seen by the players: publish nothing and do not post to the session log. If I ask you to save it, create a note with create_entry with visibility "gm" (GM only), never "group".',
     ],
   } : {
     expedition: ({ expedition_id, campaign, language, style }) => [
       'Rédige le rapport de notre expédition à partir du Grimoire de la Guilde.',
-      `1. Appelle expedition_report_context${expedition_id ? ` avec expedition_id="${expedition_id}"` : ''}${campaign ? `${expedition_id ? ' et' : ' avec'} campaign="${campaign}"` : ''} pour rassembler la matière.`,
+      `1. Appelle session_recap_context avec expedition_id="${expedition_id || 'latest'}"${campaign ? ` et campaign="${campaign}"` : ''} pour rassembler la matière.`,
       `2. Écris le rapport ${language === 'en' ? 'en anglais' : language === 'both' ? 'en français, puis une version anglaise sous une ligne ---' : 'en français'} : la compagnie, l’itinéraire et les lieux, les rencontres et les combats, le butin et son partage, les découvertes (carte, indices, PNJ), les questions en suspens. Ton : ${style || 'celui d’un chroniqueur de la compagnie, vivant mais fidèle'}.`,
       '3. N’invente rien : reprends seulement ce que la table a écrit, et signale ce qui est incertain. Le rapport est destiné au groupe : n’y mets rien de privé, « gm » ou « custom » sans mon accord.',
       '4. Montre-moi le brouillon. Ensuite seulement, propose de l’enregistrer avec create_entry (type "note", visibilité "private", data {"kind": "expedition-report", "expeditionId": "<id>"}) en citant l’expédition avec entry:<id>. Ne publie jamais rien (publish_entry, post_session_event) sans mon accord explicite.',
@@ -1034,7 +1041,7 @@ export function registerV2(K) {
     prepare: ({ campaign, expedition_id, focus }) => [
       'Aide-moi à préparer la prochaine session : je suis le MJ.',
       `1. Vérifie avec whoami que je suis MJ de la campagne${campaign ? ` « ${campaign} »` : ''} ; sinon, dis-le et arrête-toi.`,
-      `2. Rassemble la matière : session_recap_context (dernière session), list_entries (quêtes ouvertes : type "quest" ; rumeurs : "rumor" ; expéditions prévues : "expedition"), list_characters (la compagnie et ses niveaux), get_map (cartes et zones révélées), recent_activity.${expedition_id ? ` Concentre-toi sur l’expédition ${expedition_id} (get_entry, expedition_report_context).` : ''}${focus ? ` Thème : ${focus}.` : ''}`,
+      `2. Rassemble la matière : session_recap_context (dernière session), list_entries (quêtes ouvertes : type "quest" ; rumeurs : "rumor" ; expéditions prévues : "expedition"), list_characters (la compagnie et ses niveaux), get_map (cartes et zones révélées), recent_activity.${expedition_id ? ` Concentre-toi sur l’expédition ${expedition_id} (get_entry, session_recap_context avec expedition_id).` : ''}${focus ? ` Thème : ${focus}.` : ''}`,
       '3. Propose : 3 à 5 scènes possibles, les secrets et indices à révéler (chaque secret avec deux ou trois façons de le découvrir), 2 ou 3 rencontres du SRD adaptées au niveau de la compagnie (srd_lookup / srd_get, avec l’XP de chaque créature et le budget d’XP par personnage du SRD), des PNJ à faire revenir, et les fils en suspens.',
       '4. Rien de tout cela ne doit être vu par les joueurs : ne publie rien et n’écris pas dans le fil de la session. Si je te demande de l’enregistrer, crée une note avec create_entry en visibilité "gm" (MJ seulement), jamais "group".',
     ],
@@ -1060,4 +1067,6 @@ export function registerV2(K) {
       focus: z.string().optional().describe(D.pa_focus),
     },
   }, (a) => ({ messages: [{ role: 'user', content: { type: 'text', text: P2.prepare(a).join('\n') } }] }));
+  // 4.3 : la matière d'un rapport d'expédition est aussi servie par session_recap_context (expedition_id)
+  return { expeditionMaterial };
 }

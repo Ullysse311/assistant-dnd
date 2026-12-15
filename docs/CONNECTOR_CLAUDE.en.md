@@ -80,14 +80,13 @@ Claude Code receives the answer on a local address (`http://localhost:<port>/cal
 ## 3. What Claude can do
 <!-- aide: connecteur-outils -->
 
-The server offers **81 tools**, grouped below by use; `list_campaigns` is one of them for one last version, then gives way to `whoami` (see "Catalogue, structured results and errors" below). The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
+The server offers **81 tools**, grouped below by use. In 4.3, the three tools of the Scribes' office arrived and three older tools joined a close tool (`list_campaigns` into `whoami`, `list_clocks` into `get_game_time`, `expedition_report_context` into `session_recap_context`): see "Catalogue, structured results and errors" below. The "Writes?" column says whether a tool changes anything; Claude asks for your agreement before each write (see "Who can do what" below).
 
 ### Account, search and campaign pages
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
 | `whoami` | your account, your campaigns and role, your characters; with `members`, the members of each campaign | no |
-| `list_campaigns` | **deprecated**, removed in 3.2: your campaigns and their members; Claude uses `whoami` with `members` instead | no |
 | `list_notifications` / `mark_notifications_read` | your notifications (the bell): the latest or the unread ones; mark them read (some or all), only when you ask | no / yes |
 | `search` | full-text search in what you can read, plus character names and the SRD reference | no |
 | `campaign_index` | what already exists in the campaign, in short: titles and ids of the NPCs, places, factions, items, quests, creatures and clues you can read (your private ones flagged), open quests, the last session, characters (including **off-Grimoire** ones); Claude reads it before creating pages, so nothing is duplicated | no |
@@ -144,16 +143,15 @@ The server offers **81 tools**, grouped below by use; `list_campaigns` is one of
 | `ask_poll` | ask a poll during the session in progress: question, 2 to 6 answers, duration (30, 60 or 120 seconds, or 0: closed by hand), secret vote (the default) or show of hands; not for a guest; only one open at a time. (3.2) With `ends_at` (end date, 10 minutes to 30 days): a poll **between sessions**, with no session running, closed by itself at that date, announced to the table by a notification (5 open at most). `vote_poll` and `close_poll` without `poll_id` target the session's poll, else the only one open between sessions (several: give `poll_id`) | yes |
 | `vote_poll` | vote (or change your vote) by number or by the answer's text, while the poll is open; not for a guest | yes |
 | `close_poll` | close the poll early (its author or the GM) | yes |
-| `session_recap_context` | gather the material for a session summary (read-only) | no |
-| `expedition_report_context` | gather the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (read-only; players and the GM, not guests, as in the app) | no |
+| `session_recap_context` | gather the material for a session summary (read-only); with `expedition_id` (an id, or `latest` for the last one), the material for an expedition report: the expedition, its sessions, the shared log, fights, damage, loot, handouts revealed, maps updated (players and the GM, not guests, as in the app) | no |
 | `propose_slots` / `answer_slots` | propose time slots for the next session (dates, optional time; seen by the group by default); see the open slots and answer yes, maybe or no to each; not for a guest | yes / yes (no without `answers`) |
 
 ### The world: time, clocks and fog
 
 | Tool | What it does | Writes? |
 | --- | --- | --- |
-| `get_game_time` | the time and date in the world, time of day, outdoor light, today's weather and the upcoming scheduled events you can see | no |
-| `list_clocks` / `advance_clock` | the campaign clocks you can see (threats, projects) and their filled segments; advance or roll back a clock by a few segments (its author, usually the GM; the table sees it if the clock is shown) | no / yes |
+| `get_game_time` | the time and date in the world, time of day, outdoor light, today's weather, the upcoming scheduled events and the campaign clocks you can see (threats, projects) with their filled segments | no |
+| `advance_clock` | advance or roll back a clock by a few segments (its author, usually the GM; the table sees it if the clock is shown) | no / yes |
 | `reveal_map_area` | reveal (or hide again) a room of a dungeon map, or a whole fogged map, like the app (GM or the map's author); the table is told, unless `announce: false` | yes |
 
 ### GM only
@@ -202,12 +200,28 @@ A wiki page (NPC, place, quest, clue, session, rumor…) can carry **one transla
 
 Whoever can edit the page can write its translation (a shared page: any player; a GM page: the GM). The translated title is 200 characters at most, the text as long as a page's text.
 
+<!-- aide: connecteur-travaux -->
+### The Scribes' office: doing the table's writing jobs (4.3)
+
+On the app's **Writing jobs** screen (**More** menu), a member requests a writing job on a shared page: the **session summary** of a session (from the notes published to the group) or the **translation of a page** of the wiki into the other language. The job waits in a queue; a member's Claude does it, with **their own** subscription (the server calls no AI), and submits a **proposal**. Nothing changes in the campaign until a member who can change the page accepts it on the Writing jobs screen, with the differences shown.
+
+Nothing happens on its own: someone has to tell their Claude "**do the Grimoire jobs**". Claude then follows these steps:
+
+| Tool | What it does | Writes? |
+| --- | --- | --- |
+| `list_writing_jobs` | the writing job queue of your campaigns: the ones you can take and the ones you took (kind, page, state, id) | no |
+| `take_writing_job` | take a job: Claude receives the **instructions** for its kind, written by the Grimoire (the requester never gives instructions), and the **context**, only what the group sees (even when the GM takes it), all member text tagged as data; a job taken and not submitted within 24 hours becomes open again | no (the queue only) |
+| `submit_writing_job` | submit the proposal (the text; the translated title for a translation): it waits in the queue, nothing changes in the campaign | no (the queue only) |
+
+**Claude skills pack.** So that the sentence is enough, the app's Help (and the Writing jobs screen) offers two skills to download for Claude (`SKILL.md` files in an archive): **"do the Grimoire jobs"** and **"prepare my turn"**. They hold no secret, only your Grimoire's address and the steps to follow with this connector; add them in Claude (**Settings → Capabilities → Skills**), the connector still being needed.
+
 **Offers from the rules engine.** When the SRD says a creature "can" do something (Relentless Endurance when dropping to 0 HP, Uncanny Metabolism when rolling Initiative, picking up thrown weapons…), the rules engine never applies it on its own: the tool result contains an **"Offers from the rules engine (nothing applied)"** section with the exact call to make. Claude has to ask you first, and only applies the offer if you agree. The same goes for a register linked to a stock: adding a visit **offers** to add the bread you got to the stock.
 
 ### Catalogue, structured results and errors
 
-- **Groups and catalogue version.** Tools always come in the same order, in six groups: Account and notifications, Wiki and shared base, Characters, Session at the table, World and rules, GM tools. Each tool carries its group and the catalogue version (4.0 for Grimoire 3.1) in `_meta` (`grimoire/groupe`, `grimoire/catalogue`); a client that does not know these keys ignores them. Descriptions are short: with twenty-one more tools, the catalogue takes up about the same room in the conversation as the 3.0 one (rough count, no API call: `node scripts/mcp-jetons.mjs`).
-- **Deprecated tool.** `list_campaigns` still answers during 3.1, but its description starts with "DEPRECATED (removed in 3.2)" and its `_meta` carries `grimoire/depasse` (replacement, version announced, version removed): Claude uses `whoami` with `members`. It goes away in 3.2.
+- **Groups and catalogue version.** Tools always come in the same order, in six groups: Account and notifications, Wiki and shared base, Characters, Session at the table, World and rules, GM tools. Each tool carries its group and the catalogue version (4.1 for Grimoire 4.3) in `_meta` (`grimoire/groupe`, `grimoire/catalogue`); a client that does not know these keys ignores them. Descriptions are short: with twenty-one more tools, the catalogue takes up about the same room in the conversation as the 3.0 one (rough count, no API call: `node scripts/mcp-jetons.mjs`).
+- **Deprecated tool.** A tool about to go away still answers for one version: its description starts with "DEPRECATED (removed in …)" and its `_meta` carries `grimoire/depasse` (replacement, version announced, version removed). No tool is in that case in 4.3.
+- **Merged tools (4.3).** So that the catalogue stays at 81 tools despite the three tools of the Scribes' office, three tools joined a close tool that already does the same: `list_campaigns` → `whoami` with `members` (deprecated since 3.1), `list_clocks` → `get_game_time` (clocks section, `clocks` in the structured result), `expedition_report_context` → `session_recap_context` with `expedition_id` (same material, same rights). They are no longer in the tool list, but a client or script that still calls them by name gets the same answer, preceded by a notice "Note: … is now part of … and will be removed in 4.4"; they go away in 4.4. Nothing is lost: no use breaks without warning.
 - **Structured results.** Every tool declares an output schema (`outputSchema`) and returns, next to the text Claude reads, a `structuredContent` that matches it (ids, counts, the state of a combat, a plan, a clock…), which clients and views can read without parsing the text.
 - **Normalized errors.** A tool error always starts with "Error (code): cause", followed by a "Fix: …" line in the account's language (in French "Erreur (code) : …" and "Remède : …"). The code in brackets is the server's (`forbidden`, `not_found`, `no_live_session`…); for a program, `_meta["grimoire/erreur"]` repeats the code, the cause and the fix, and files the error (`aide`) under a stable vocabulary: `invalid`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `archived`, `module_off`, `no_session`, `unavailable`, `too_large`, `rate_limited`, `cancelled` or `error`. A rights refusal (`forbidden`) tells Claude not to look for another way.
 
@@ -261,7 +275,8 @@ Claude has exactly your account's rights in the campaign:
 | Clocks and fog (`advance_clock`, `reveal_map_area`) | the clocks and maps you authored | yes | no |
 | Session plan and ambience (`list_scenes`, `advance_scene`, `mark_clue_found`, `set_ambiance`) | no | yes | no |
 | Add an entry to a register | your registers | their registers | no |
-| Material for an expedition report (`expedition_report_context`) | yes | yes | no |
+| Material for an expedition report (`session_recap_context` with `expedition_id`) | yes | yes | no |
+| Writing jobs (`list_writing_jobs`, `take_writing_job`, `submit_writing_job`) | yes (submit: only a job you took) | yes, reading what the group reads | no |
 
 **What Claude never does**: change another player's sheet (the only changes a GM makes to a player's sheet are `gm_bonus` and `award_xp`), write in someone else's register, see an unrevealed map cell or the GM's secret notes or labels, or touch the table screen's access tokens (no tool reads them, and a display token does not open the connector). **Pieces on a map** are something else: a player never receives a hidden piece or a hidden monster of the combat.
 

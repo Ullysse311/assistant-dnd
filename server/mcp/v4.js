@@ -90,7 +90,7 @@ const DESC = {
     as_id: 'Id du sondage de créneaux', as_answers: 'Réponses : numéro du créneau (1 = le premier) et yes, maybe ou no',
     reveal_map_area: 'Révèle (ou recache) une salle ou toute une carte sous brouillard (MJ ou auteur de la carte). La table la voit : demande d’abord.',
     rm_map: 'Id de la carte', rm_room: 'Salle : id, numéro ou nom (get_room)', rm_all: 'Toute la carte', rm_hide: 'Recacher au lieu de révéler', rm_announce: 'Prévenir la table (vrai par défaut)',
-    get_game_time: 'Heure et date dans le monde, moment du jour, lumière du dehors, météo du jour et prochains événements programmés que tu vois. Lecture seule.',
+    get_game_time: 'Heure et date dans le monde, moment du jour, lumière du dehors, météo du jour, prochains événements programmés et horloges (menaces, projets : segments remplis) que tu vois. Lecture seule.',
     list_clocks: 'Horloges de la campagne que tu vois (menaces, projets) : segments remplis. Lecture seule.',
     advance_clock: 'Avance (ou recule) une horloge de quelques segments (qui peut la modifier : son auteur, en général le MJ). Visible de la table si elle est montrée : demande d’abord.',
     ac_id: 'Id de l’horloge', ac_by: 'Segments (1 par défaut ; négatif : recule)',
@@ -136,7 +136,7 @@ const DESC = {
     as_id: 'Slot poll id', as_answers: 'Answers: slot number (1 = first) and yes, maybe or no',
     reveal_map_area: 'Reveal (or hide again) a room or a whole fogged map (GM or the map’s author). The table sees it: ask first.',
     rm_map: 'Map id', rm_room: 'Room: id, number or name (get_room)', rm_all: 'The whole map', rm_hide: 'Hide instead of reveal', rm_announce: 'Tell the table (default true)',
-    get_game_time: 'Time and date in the world, time of day, outdoor light, today’s weather and upcoming scheduled events you can see. Read-only.',
+    get_game_time: 'Time and date in the world, time of day, outdoor light, today’s weather, upcoming scheduled events and clocks (threats, projects: filled segments) you can see. Read-only.',
     list_clocks: 'Campaign clocks you can see (threats, projects): filled segments. Read-only.',
     advance_clock: 'Advance (or roll back) a clock by a few segments (whoever may edit it: its author, usually the GM). Seen by the table if shown: ask first.',
     ac_id: 'Clock id', ac_by: 'Segments (default 1; negative: back)',
@@ -173,7 +173,8 @@ export const SORTIES_V4 = {
   propose_slots: o({ calendar: o({ id: S, title: S, visibility: S, slots: liste({ date: S }) }) }),
   answer_slots: o({ calendars: liste({ id: S, title: S }).optional(), calendar: o({ id: S, title: S }).optional() }),
   reveal_map_area: o({ map: o({ id: S, title: S }), changed: N, revealed: N, total: N }),
-  get_game_time: o({ active: B, minute: N, phase: S, light: S, day: N.nullable(), date: S.nullable(), weather: o({ word: S }), events: liste({ id: S, title: S, at: N }) }),
+  get_game_time: o({ active: B, minute: N, phase: S, light: S, day: N.nullable(), date: S.nullable(), weather: o({ word: S }), events: liste({ id: S, title: S, at: N }),
+    clocks: liste({ id: S, title: S, segments: N, filled: N, full: B, visibility: S }) }),
   list_clocks: o({ items: liste({ id: S, title: S, segments: N, filled: N, full: B, visibility: S }) }),
   advance_clock: o({ clock: o({ id: S, title: S, segments: N, filled: N, full: B, before: N }) }),
   list_scenes: o({ plan: planSortie.nullable(), plans: liste({ id: S, title: S, status: S }) }),
@@ -527,6 +528,9 @@ export function registerV4(K) {
     { map: { id: saved.id, title: saved.title }, changed, revealed, total: g.n });
   });
 
+  const clockOut = (e) => ({ id: e.id, title: e.title, ...clockState(e.data), visibility: e.visibility });
+  const clockLine = (c) => `- ${mi(c.title)} — ${c.filled}/${c.segments}${c.full ? L(' (pleine)', ' (full)') : ''} · ${c.visibility === 'group' ? L('montrée à la table', 'shown to the table') : L('MJ seulement', 'GM only')} — id \`${c.id}\``;
+  // 4.3 (Bureau des scribes, regroupement du catalogue) : les horloges de list_clocks arrivent aussi avec le temps de jeu
   tool('get_game_time', { hints: RO, description: D.get_game_time, input: { campaign: campaignArg } },
   async ({ campaign }) => {
     const actor = actorIn(campaign);
@@ -550,14 +554,15 @@ export function registerV4(K) {
       lines.push(`- ${L('Météo', 'Weather')}${C}${MET[l.meteo] || l.meteo}${l.temps?.vent && l.temps.vent !== 'calm' ? ` · ${L('vent', 'wind')} ${l.temps.vent}` : ''}${l.temps ? '' : L(' (pas de temps réglé pour aujourd’hui)', ' (no weather set for today)')}`);
       if (evs.length) lines.push('', L('## Prochains événements', '## Upcoming events'), ...evs.map((e) => `- ${mi(e.title)} — ${inTxt(e.data.gameAt)} — id \`${e.id}\``));
     }
+    const clocks = entries.list(ctx, actor, { type: 'clock', full: true, limit: 100 }).items.map(clockOut);
+    if (clocks.length) lines.push('', L(`## Horloges (${clocks.length})`, `## Clocks (${clocks.length})`), ...clocks.map(clockLine));
     return ok(lines.join('\n'), {
+      clocks,
       active, minute: l.minute, time: hhmm(l.minute), phase: l.phase, light: l.lumiere, day, date,
       weather: { word: l.meteo, detail: l.temps || null }, events: evs.map((e) => ({ id: e.id, title: e.title, at: Number(e.data.gameAt), day: Math.floor(Number(e.data.gameAt) / DAY) })),
     });
   });
 
-  const clockOut = (e) => ({ id: e.id, title: e.title, ...clockState(e.data), visibility: e.visibility });
-  const clockLine = (c) => `- ${mi(c.title)} — ${c.filled}/${c.segments}${c.full ? L(' (pleine)', ' (full)') : ''} · ${c.visibility === 'group' ? L('montrée à la table', 'shown to the table') : L('MJ seulement', 'GM only')} — id \`${c.id}\``;
   tool('list_clocks', { hints: RO, description: D.list_clocks, input: { campaign: campaignArg } },
   async ({ campaign }) => {
     const actor = actorIn(campaign);

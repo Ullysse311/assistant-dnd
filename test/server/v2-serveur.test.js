@@ -207,8 +207,8 @@ test('connecteur : descriptions des outils et des modèles dans la langue du com
   const plain = textOf(await fr.callTool({ name: 'roll_dice', arguments: { character_id: tobin, check: 'skill', check_id: 'stealth' } }));
   assert.match(plain, /Disadvantage \(Désavantage\) : Poisoned \(Empoisonné\)/);
   // B-27 : typographie et tournures
-  const camps = textOf(await fr.callTool({ name: 'list_campaigns', arguments: {} }));
-  assert.match(camps, /Ton rôle : joueur/); assert.ok(!/\S: /.test(camps.replace(/https?:\/\//g, '')), camps);
+  const camps = textOf(await fr.callTool({ name: 'whoami', arguments: { members: true } })); // 4.3 : list_campaigns regroupé dans whoami
+  assert.match(camps, /rôle : joueur/); assert.ok(!/\S: /.test(camps.replace(/https?:\/\//g, '')), camps);
   const act = textOf(await fr.callTool({ name: 'recent_activity', arguments: { limit: 30 } }));
   assert.match(act, /julien a mis à jour la fiche de Tobin/i);
   assert.ok(!/action de jeu sur personnage/.test(act), act);

@@ -160,6 +160,8 @@ async function batirCampagne(srv, { L, u, mk, etat }) {
   C.clue = (await entree('mj', { type: 'clue', visibility: 'gm', title: L(`La clé rouillée ${mk.t('indice')}`, `The rusty key ${mk.t('clue')}`), body: L(`Elle ouvre la crypte ${mk.m('indice')}`, `It opens the crypt ${mk.m('clue')}`) })).id;
   C.plan = check(await u.mj.post(`${B}/scenes`, { title: L(`Session 1 ${mk.t('plan')}`, `Session 1 ${mk.t('plan')}`), scenes: [{ id: 'sc01', title: L(`L’auberge ${mk.t('scène')}`, `The inn ${mk.t('scene')}`), clues: [C.clue] }, { id: 'sc02', title: L(`La crypte ${mk.t('scène')}`, `The crypt ${mk.t('scene')}`) }] }), 'plan').id;
   C.amb = check(await u.mj.post(`${B}/ambiance/items`, { name: L(`Taverne animée ${mk.t('ambiance')}`, `Busy tavern ${mk.t('ambience')}`) }), 'ambiance').id;
+  // 4.3 (Bureau des scribes) : un travail d'écriture en attente (traduction de la note du groupe), demandé par le joueur
+  C.travail = check(await u.joueur.post(`${B}/scribes`, { kind: 'translate', entryId: C.noteGroupe }), 'travail d’écriture', [201]).id;
 
   // état de la campagne
   if (etat === 'eteinte') check(await u.mj.patch(B, { settings: { modules: { off: [...MODULE_IDS] } } }), 'modules éteints');

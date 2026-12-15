@@ -47,13 +47,15 @@ import { resolveExpr } from '../../shared/savedrolls.js';
 import * as rollrequests from '../services/rollrequests.js';
 import { formerTool } from '../lib/former.js';
 import { erreurOutil } from './erreurs.js';
-import { listerOutils, avisDepasse } from './catalogue.js';
+import { listerOutils, avisDepasse, REGROUPES, avisRegroupe } from './catalogue.js';
+import { registerScribes, SORTIES_SC } from './scribes.js'; // 4.3 (Bureau des scribes) : file des travaux d'écriture
 import { SORTIES, sortieJson, ecartSortie, ajouterSorties } from './sorties.js';
 
 /** Hors production (tests, banc QA6, démo) : une sortie qui s'écarte de son schéma devient une erreur visible. */
 const SORTIES_STRICTES = process.env.NODE_ENV !== 'production';
 ajouterSorties(SORTIES_V4);
 ajouterSorties(SORTIES_IX);
+ajouterSorties(SORTIES_SC);
 
 const VIS = ['private', 'gm', 'group', 'custom'];
 const RECAP_TYPES = ['session', 'note', 'quest', 'npc', 'place', 'faction', 'item', 'loot', 'event', 'clue', 'rumor', 'quote', 'handout', 'creature', 'theory', 'expedition', 'question'];
@@ -366,7 +368,9 @@ export function buildServer(ctx, user, conn = {}) {
     const desc = avisDepasse(name, lang) + description;
     const annotations = { title, ...hints };
     const meta = metaVue(name); // 3.1 (IA1) : vue MCP Apps reliée à l'outil (gardée dans tools/list)
-    catalogue.push({ name, title, description: desc, input, annotations });
+    // 4.3 : un outil regroupé dans un outil proche n'est plus annoncé, mais répond encore une version (avis en tête)
+    const regroupe = !!REGROUPES[name];
+    if (!regroupe) catalogue.push({ name, title, description: desc, input, annotations });
     const run = async (args, extra) => {
       writing = !hints?.readOnlyHint;
       let q, out;
@@ -382,6 +386,7 @@ export function buildServer(ctx, user, conn = {}) {
         recordError(ctx, { source: 'server', message: `sortie hors schéma : ${ecart}`, place: `MCP ${name}`, userId: user?.id });
         if (SORTIES_STRICTES) return erreurOutil({ code: 'internal', status: 500, cause: `${t.internal} (${ecart})`, lang });
       }
+      if (regroupe && out && !out.isError && out.content?.[0]?.type === 'text') out = { ...out, content: [{ type: 'text', text: `${avisRegroupe(name, lang)}\n\n${out.content[0].text}` }, ...out.content.slice(1)] };
       return vues.apres(name, q.args, lang === 'en' ? formerTool(ctx, out) : out);
     };
     outils.set(name, run);
@@ -872,15 +877,26 @@ export function buildServer(ctx, user, conn = {}) {
     return ok([t.activityH(items.length), '', ...(items.length ? items.map(activityLine) : [t.nothingYet])].join('\n'), { items });
   });
 
+  // 4.3 (regroupement du catalogue) : avec expedition_id, la matière d'un rapport d'expédition (ancien
+  // expedition_report_context, servi par la même fonction de v2.js) ; max_entries : 30 (session) ou 80 (expédition)
+  let v2api = null;
   tool('session_recap_context', { hints: RO,
     description: D.session_recap_context,
     input: {
       session_id: z.string().max(64).optional().describe(D.sr_session),
       since: z.string().max(40).optional().describe(D.sr_since),
-      max_entries: z.number().int().min(1).max(100).default(30),
+      expedition_id: z.string().max(64).optional().describe(D.sr_expedition),
+      max_entries: z.number().int().min(1).max(300).optional(),
       campaign: campaignArg,
     } },
-  async ({ session_id, since, max_entries, campaign }) => {
+  async ({ session_id, since, expedition_id, max_entries, campaign }) => {
+    if (expedition_id && v2api) {
+      const r = await v2api.expeditionMaterial({ expedition_id, session_id, max_entries: max_entries ?? 80, campaign });
+      const sc = r.structuredContent || {};
+      const first = sc.sessions?.[0]?.id ? ctx.db.prepare('SELECT created_at FROM entries WHERE id = ?').get(sc.sessions[0].id)?.created_at : null;
+      return ok(r.content[0].text, { campaignId: sc.campaignId, since: first || new Date().toISOString(), sessionId: null, entries: [], activityCount: 0, rollCount: 0, expedition: sc.expedition, sessions: sc.sessions });
+    }
+    max_entries = Math.min(max_entries ?? 30, 100);
     // sans argument : directement la dernière séance (en cours ou de moins de 14 jours), sinon les 7 derniers jours
     if (!session_id && !since) {
       const a0 = actorIn(campaign);
@@ -923,7 +939,7 @@ export function buildServer(ctx, user, conn = {}) {
   });
 
   // ============================================================ 2.0 (chantier J) : sorts, objets, bonus, réserves, aptitudes, XP, registres, cartes
-  registerV2({ ctx, server, lang, t, T, F, D, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, when, slimChar, TITLES_ALL: { ...TITLES, ...TITLES_V2 } });
+  v2api = registerV2({ ctx, server, lang, t, T, F, D, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, when, slimChar, TITLES_ALL: { ...TITLES, ...TITLES_V2 } });
 
   // ============================================================ 2.3 (lot « Soirée de jeu », T1) : marchand, tables, monstres maison, rencontres, plateau, demandes de jet
   registerV3({ ctx, server, lang, t, T, F, tool, ok, localError, actorIn, actorForCharacter, actorForEntry, campaignArg, idArg, RO, ADD, EDIT, myCampaigns });
@@ -937,6 +953,8 @@ export function buildServer(ctx, user, conn = {}) {
   registerV4({ ctx, user, lang, T, F, tool, ok, localError, actorIn, actorForEntry, campaignArg, RO, ADD, EDIT, myCampaigns, combatVue, slimChar, when });
   // 4.0 (table-joueurs-2) : ce qui existe déjà dans la campagne (avant de la nourrir après une session)
   registerIndex({ ctx, lang, F, tool, ok, actorIn, campaignArg, RO });
+  // 4.3 (Bureau des scribes) : file des travaux d'écriture (lister, prendre, rendre une proposition)
+  registerScribes({ ctx, lang, F, D, tool, ok, localError, actorIn, myCampaigns, campaignArg, RO });
 
   // ============================================================ prompts (le message envoyé à Claude suit la langue de l'utilisateur)
   const P = lang === 'en' ? {

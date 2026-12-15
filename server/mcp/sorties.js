@@ -83,7 +83,9 @@ export const SORTIES = {
   roll_table: o({ result: o({ tableId: S, roll: N, text: S }) }),
   list_shops: o({ shops: opt(liste({ id: S, title: S })), shop: opt(o({ id: S, title: S, items: z.array(z.any()) })) }),
   buy_from_shop: o({ sale: o({ shopId: S, qty: N, cp: N, characterId: S }) }),
-  session_recap_context: o({ campaignId: S, since: S, sessionId: nS, entries: liste({ id: S, type: S, title: S }), activityCount: N, rollCount: N }),
+  // 4.3 : avec expedition_id, la matière d'un rapport d'expédition (expedition, sessions), comme l'ancien expedition_report_context
+  session_recap_context: o({ campaignId: S, since: S, sessionId: nS, entries: liste({ id: S, type: S, title: S }), activityCount: N, rollCount: N,
+    expedition: opt(o({ id: S, title: S }).nullable()), sessions: opt(liste({ id: S, title: S })) }),
   expedition_report_context: o({ expedition: o({ id: S, title: S }).nullable(), sessions: liste({ id: S, title: S }) }),
   // monde et règles
   srd_lookup: o({ items: liste({ kind: S, id: S }), ruleset: S }),
