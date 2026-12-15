@@ -88,6 +88,7 @@ def t_retours(b):
         pN.wait_for_selector('[data-key="rt-ask"]', timeout=8000)
         assert 'dice tray' not in pN.inner_text('#view')
         assert api(pN, 'GET', '/api/admin/app-feedback')['status'] == 403
+        pN.errors[:] = [e for e in pN.errors if 'status of 403' not in e]  # le refus voulu ci-dessus
         # Julien (administrateur) : les deux retours, signés, avec l'écran et la version
         go(pJ, '#/settings/admin')
         pJ.wait_for_selector('#ou-s-admin [data-key="ad-retours"] .adm-retours', timeout=10000); settle(pJ, 400)
@@ -97,6 +98,7 @@ def t_retours(b):
         assert 'Sarah' in panel or 'sarah' in panel, panel
         assert 'Écran #/c/:id' in panel, panel
         assert not low_contrast(pJ, '[data-key="ad-retours"]'), low_contrast(pJ, '[data-key="ad-retours"]')
+        pJ.locator('[data-key="ad-retours"]').scroll_into_view_if_needed(); settle(pJ, 300)
         shot(pJ, 'retours_admin_1366_fr')
         pJ.click('[data-key="ad-retours"] [data-a="adm-rt-seen-all"]')
         pJ.wait_for_function("() => /Tout est lu/.test(document.querySelector('[data-key=\"rt-count\"]')?.innerText || '')", timeout=8000)

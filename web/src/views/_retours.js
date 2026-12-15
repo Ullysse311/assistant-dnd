@@ -81,7 +81,7 @@ export function retoursPanel(ctx) {
         ${r.errors?.length ? `<p class="small">${th('retours.adm.errors', { n: r.errors.length })}</p><ul class="small adm-stack">${r.errors.map((e) => `<li><code>${esc(e.message)}</code>${e.place ? ` · ${esc(e.place)}` : ''}${e.count > 1 ? ` ×${e.count}` : ''}</li>`).join('')}</ul>` : ''}`;
     return `<li data-key="rt-${esc(r.id)}" class="${r.seenAt ? '' : 'so-unread'}"><details${r.seenAt ? '' : ' open'}><summary>
         <span class="pill ${r.kind === 'report' ? 'warn' : ''}">${th(`retours.adm.kind.${r.kind}`)}</span>
-        ${r.seenAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}<span class="t">${qui}</span>${ou ? `<span class="s"> · ${ou}</span>` : ''}</summary>
+        ${r.seenAt ? '' : `<span class="so-dot" aria-hidden="true"></span><span class="sr">${th('soiree.notif.new')} </span>`}<span class="t">${qui}</span>${ou ? `<span class="s">${ou}</span>` : ''}</summary>
         ${corps}
         <p class="small muted">${esc(fmtDate(r.createdAt, 'medium'))}</p>
         <div class="row">${copyBtn(retourTexte(r), t('retours.adm.copy'))}${r.seenAt ? '' : `<button type="button" class="btn sm" data-a="adm-rt-seen" data-id="${esc(r.id)}">${icon('check')}<span>${th('retours.adm.seen')}</span></button>`}
