@@ -119,6 +119,7 @@ function present(ctx, actor, row, extra = {}) {
   const dz = data.dungeon || {};
   const b = dz.peuple || null;
   const terrain = !!data.grid && palOf({ kind: data.grid.kind, pal: data.grid.pal }) === 'terrain';
+  /** @type {Record<string, any>} */
   const out = { id: row.id, terrain, milieux: MILIEUX, milieu: b?.milieu || milieuDefaut(data.gen), brouillon: b, zones: dz.zones || {}, ...extra };
   out.lang = b?.lang || langDefaut(ctx, actor, row.campaign_id);
   if (b) {
@@ -183,7 +184,9 @@ export async function op(ctx, actor, mapId, body = {}) {
         if (lignes.length !== body.lignes.length) throw bad('Monstre inconnu.', 'bad_request');
         if (lignes.length) next.rencontre = { lignes, ...bilan(lignes, t.budget) }; else delete next.rencontre;
       }
-      for (const [k2, max] of [['nom', PEUPLE_LIMITS.nom], ['lire', PEUPLE_LIMITS.texte], ['note', PEUPLE_LIMITS.texte]]) {
+      /** @type {[string, number][]} */
+      const champs = [['nom', PEUPLE_LIMITS.nom], ['lire', PEUPLE_LIMITS.texte], ['note', PEUPLE_LIMITS.texte]];
+      for (const [k2, max] of champs) {
         if (body[k2] !== undefined) next[k2] = String(body[k2] ?? '').slice(0, max);
       }
       if (body.sansPiege) delete next.piege;

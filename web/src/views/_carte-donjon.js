@@ -38,6 +38,8 @@ const encKey = (ctx) => ctx.path('/entries?type=encounter&owner=me&limit=50&full
 const combatKey = (ctx) => ctx.path('/combat');
 const boardKey = (ctx, id) => ctx.path(`/entries/${id}/board`);
 const rqKey = (ctx) => ctx.path('/roll-requests');
+/** 4.3 (plans-peuples) : écran « Peupler ce donjon » de la carte (zone d'une salle en avant). */
+const ppHref = (ctx, id, zone) => ctx.href({ cid: ctx.cid, view: 'peuplement', id, params: zone ? { zone } : null });
 
 /** Donjon de la carte (MJ, carte quadrillée de donjon) : { dz, cat } ; null sinon (terrain d'extérieur : la région). */
 export function useDungeon(ctx, map, m) {
@@ -105,7 +107,11 @@ export function panel(ctx, map, m, dj) {
   const traps = dj.dz?.traps || [];
   // un jeton de piège choisi sur le plateau : sa carte de piège
   const tokTrap = ctx.ui.tok ? traps.find((p) => p.tok && p.tok === ctx.ui.tok) : null;
-  if (!rooms.length && !traps.length) return '';
+  // 4.3 (plans-peuples) : « Peupler ce donjon » (écran chargé à la demande views/peuplement.js), même sans salle (grotte)
+  const peupler = `<a class="btn sm" href="${esc(ppHref(ctx, map.id))}">${icon('dice')}<span>${th('pp.open')}</span></a>`;
+  if (!rooms.length && !traps.length) {
+    return map.data?.gen?.type === 'cave' ? `<section class="card inner dj-card" data-key="dj" aria-labelledby="dj-h"><h2 id="dj-h" class="mj-h3">${icon('djRoom')} ${th('dj.title')}</h2><p class="small muted">${th('dj.noRooms')}</p><div class="row wrap dj-btns">${peupler}</div></section>` : '';
+  }
   const cur = selRoom(ctx, rooms);
   const openTrap = tokTrap || (ctx.ui.djTrap ? traps.find((p) => p.id === ctx.ui.djTrap) : null);
   let body;
@@ -120,7 +126,7 @@ export function panel(ctx, map, m, dj) {
     const loose = traps.filter((p) => !p.room || !rooms.some((r) => r.id === p.room));
     const looseHtml = loose.length ? `<h3 class="mj-h4">${th('dj.looseTraps')}</h3><ul class="list dj-list">${loose.map((p) => trapRow(ctx, dj, p)).join('')}</ul>` : '';
     body = `${rooms.length ? `<ul class="list dj-list" data-key="dj-rooms">${list}</ul>` : `<p class="small muted">${th('dj.noRooms')}</p>`}${looseHtml}
-      <div class="row wrap dj-btns"><button type="button" class="btn sm" data-a="dj-trap-new">${icon('djTrap')}<span>${th('dj.placeTrap')}</span></button><button type="button" class="btn sm ghost" data-a="dj-hb">${icon('book')}<span>${th('dj.hb.title')}</span></button></div>`;
+      <div class="row wrap dj-btns"><button type="button" class="btn sm" data-a="dj-trap-new">${icon('djTrap')}<span>${th('dj.placeTrap')}</span></button>${peupler}<button type="button" class="btn sm ghost" data-a="dj-hb">${icon('book')}<span>${th('dj.hb.title')}</span></button></div>`;
   }
   const tv = dj.dz?.tv;
   const tvRoom = tv ? rooms.find((r) => r.id === tv.room) : null;
@@ -149,6 +155,7 @@ function roomCard(ctx, map, m, dj, r, k, traps) {
     gm && r.enc ? `<button type="button" class="btn sm${m.fogOn && rv !== 'all' ? '' : ' primary'}" data-a="dj-launch" data-k="${k}">${icon('mjSwords')}<span>${th('dj.launch')}</span></button>` : '',
     `<button type="button" class="btn sm ghost" data-a="dj-room-edit" data-k="${k}">${icon('edit')}<span>${th('dj.room.edit')}</span></button>`,
     `<button type="button" class="btn sm ghost" data-a="dj-trap-new" data-k="${k}">${icon('djTrap')}<span>${th('dj.placeTrap')}</span></button>`,
+    gm && r.id ? `<a class="btn sm ghost" href="${esc(ppHref(ctx, map.id, r.id))}">${icon('bolt')}<span>${th('pp.zone.inMap')}</span></a>` : '', // 4.3 (plans-peuples) : zone qui réagit
   ].filter(Boolean).join('');
   const read = r.read ? `<figure class="dj-read" data-key="dj-read"><figcaption class="small">${icon('scroll')} ${th('dj.room.read')}</figcaption><blockquote class="prose">${ctx.md(r.read)}</blockquote></figure>` : '';
   const note = r.note ? `<div class="dj-note" data-key="dj-note"><p class="small"><b>${th('dj.room.note')}</b></p><div class="prose small">${ctx.md(r.note)}</div></div>` : '';

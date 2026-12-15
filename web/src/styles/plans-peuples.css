@@ -1,0 +1,29 @@
+/* 4.3 (plans-peuples) : écran « Peupler ce donjon » / « Remplir les Marches » (views/peuplement.js). Téléphone d'abord :
+   boutons de 44 px, textes qui passent à la ligne, rien ne déborde à 390 px. */
+.pp-card { display: grid; gap: 10px; min-width: 0; }
+.pp-card > h2, .pp-card h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.pp-card p { margin: 0; }
+.pp-grid { display: grid; gap: 8px 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.pp-grid .field { margin: 0; min-width: 0; }
+.pp-with { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pp-with .check, .pp-pick { min-height: 44px; display: inline-flex; align-items: center; }
+.pp-btns { gap: 6px; }
+.pp-btns .btn { min-height: 44px; }
+.pp-rooms, .pp-zones { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pp-room { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.pp-room.off { background: var(--surface2); }
+.pp-room-h { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; font-size: 1.05rem; }
+.pp-num { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; border-radius: 999px; background: var(--surface2); color: var(--ink); font-size: .9rem; font-weight: 700; }
+.pp-read { margin: 0; padding: 6px 10px; border-left: 4px solid var(--brand); border-radius: 0 var(--radius, 8px) var(--radius, 8px) 0; background: var(--brand-soft); }
+.pp-read figcaption { display: flex; align-items: center; gap: 4px; color: var(--ink); margin-bottom: 2px; }
+.pp-read blockquote { margin: 0; font-family: var(--font-title); line-height: 1.45; }
+.pp-note { padding: 4px 8px; border: 1px dashed var(--line); border-radius: var(--radius, 8px); }
+.pp-line { display: flex; align-items: flex-start; gap: 6px; }
+.pp-line > svg, .pp-read svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.pp-d-low, .pp-d-trivial { background: var(--ok-soft); color: var(--ink); }
+.pp-d-moderate { background: var(--warn-soft); color: var(--ink); }
+.pp-d-high, .pp-d-beyond { background: var(--bad-soft); color: var(--ink); font-weight: 600; }
+.pp-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius, 8px); min-width: 0; overflow-wrap: anywhere; }
+.pp-zone.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.pp-zone > .grow { flex: 1 1 12rem; min-width: 0; }
+.pp-grid select, .pp-grid input, .pp-back { min-height: 44px; }

@@ -13,6 +13,7 @@ export const PATTERNS = ['solo', 'pack', 'leader'];
 export const MAX_CREATURES = 8;
 
 // nom anglais → milieux (première correspondance de chaque ligne ; plusieurs lignes peuvent s'appliquer)
+/** @type {[RegExp, string[]][]} */
 const KEYWORDS = [
   [/\b(polar|ice|frost|winter|white dragon|yeti|mammoth|remorhaz|saber-toothed|arctic)\b/i, ['arctic']],
   [/\b(camel|jackal|vulture|scorpion|desert|blue dragon|brass dragon|mummy|lamia|sphinx|androsphinx|gynosphinx|dust mephit|sand)\b/i, ['desert']],
