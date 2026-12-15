@@ -315,6 +315,35 @@ export function clientSsh(config) {
   }
   return { lancer };
 }
+/*
+ * 4.3 (copie hors serveur) : le pare-feu du serveur (deploy/install.sh et deploy/durcir.sh : « ufw limit » sur le port
+ * SSH) refuse toute nouvelle connexion d'une adresse qui en a ouvert 6 dans les 30 dernières secondes. La copie du jour
+ * en ouvre une à la suite pour chaque étape (sauvegarde, lire, continu-liste, un lot de 250 fichiers du journal
+ * continu, copie-faite) : dès que le journal continu dépasse 250 fichiers (deux lots), la sixième, celle qui note la
+ * copie sur le serveur, était refusée chaque jour (« repère non noté sur le serveur »). Les connexions d'un même
+ * contexte sont donc cadencées : au plus SSH_RAFALE départs par fenêtre de SSH_FENETRE_MS (une place reste libre pour
+ * une session ouverte à la main au même moment), sinon on attend que le plus ancien sorte de la fenêtre.
+ */
+export const SSH_FENETRE_MS = 30_000;
+export const SSH_RAFALE = 4;
+export const SSH_CADENCE = Symbol('ssh cadencé');
+/** Client SSH cadencé (idempotent) ; horloge : { maintenant(), attendre(ms) }, lues à chaque appel. */
+export function cadencerSsh(ssh, horloge) {
+  if (!ssh || ssh[SSH_CADENCE]) return ssh;
+  const departs = [];
+  async function lancer(commande, options) {
+    for (;;) {
+      const t = horloge.maintenant();
+      while (departs.length && t - departs[0] >= SSH_FENETRE_MS) departs.shift();
+      if (departs.length < SSH_RAFALE) break;
+      await horloge.attendre(departs[0] + SSH_FENETRE_MS + 1000 - t);
+    }
+    departs.push(horloge.maintenant());
+    return ssh.lancer(commande, options);
+  }
+  return { ...ssh, lancer, [SSH_CADENCE]: true };
+}
+
 const erreurSsh = (r) => {
   const e = r.stderr.trim().split(/\r?\n/).filter(Boolean).slice(-3).join(' / ');
   if (/a password is required|sudo:/.test(e)) return `${e} (le compte doit pouvoir utiliser sudo sans mot de passe)`;
@@ -360,6 +389,8 @@ export function creerContexte(config, surcharges = {}) {
   if (!('ovh' in surcharges) && config.ovh && fs.existsSync(config.ovh.conf)) {
     ctx.ovh = clientOvh(identifiantsOvh(fs.readFileSync(config.ovh.conf, 'utf8'), config.ovh.conf), { fetch: ctx.fetch });
   }
+  // 4.3 : le vrai client SSH est cadencé (pare-feu du serveur : 6 connexions en 30 s au plus, voir cadencerSsh)
+  if (!('ssh' in surcharges)) ctx.ssh = cadencerSsh(ctx.ssh, ctx);
   return ctx;
 }
 
@@ -861,6 +892,26 @@ export async function testerRestauration(ctx, fichier, { demarrer = true } = {})
 }
 
 const lireJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+
+/**
+ * 4.3 : repère envoyé au serveur (argument de « copie-faite », 4 000 caractères au plus) : le test de restauration est
+ * réduit à ce que le serveur garde (server/services/offsite.js cleanRestore : message d'erreur de 300 caractères), et le
+ * texte est en ASCII seul (lettres accentuées, apostrophes droites ou typographiques, guillemets « » en \uXXXX : JSON
+ * valide, rien à interpréter par la ligne de commande de Windows, SSH, sudo ou bash, longueur identique en octets et en
+ * caractères).
+ */
+export function repereServeur(repere) {
+  const t = repere.restoreTest;
+  const num = (n) => (n == null || !Number.isFinite(Number(n)) ? null : Number(n));
+  const court = (x, n) => (x == null ? null : String(x).replace(/[\u0000-\u001f]/g, ' ').slice(0, n)); // eslint-disable-line no-control-regex
+  const test = t && typeof t === 'object' ? {
+    date: t.date, ok: t.ok === true, archive: court(t.archive, 120), version: court(t.version, 40),
+    counts: Object.fromEntries(['users', 'campaigns', 'characters', 'entries', 'assets'].filter((k) => num(t.counts?.[k]) != null).map((k) => [k, num(t.counts[k])])),
+    migrations: num(t.migrations), uploads: num(t.uploads), app: court(t.app, 40), error: t.ok === true ? null : court(t.error, 300),
+  } : null;
+  const m = { date: repere.date, archive: court(repere.archive, 120), bytes: num(repere.bytes), sha256: repere.sha256 || null, dest: repere.dest, restoreTest: test };
+  return JSON.stringify(m).replace(/[\u007f-\uffff']/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
 const resumeTest = (t) => (t.ok
   ? `réussi : base intègre (${Object.entries(t.counts || {}).filter(([, n]) => n != null).map(([k, n]) => `${k} ${n}`).join(', ')}), fichiers envoyés ${t.uploads ?? 0}, secret ${t.secret ? 'présent' : 'absent'}${t.app ? `, Grimoire démarré ${t.app}` : ''}`
   : `ÉCHEC : ${t.error}`);
@@ -874,8 +925,10 @@ export async function copieQuotidienne(ctx, { tester = false } = {}) {
   const { log, config } = ctx;
   if (!config.sauvegardes) throw new Arret('Indique le dossier « sauvegardes » dans la configuration (là où les copies arrivent).', 2);
   const journal = (m) => { try { fs.appendFileSync(path.join(config.sauvegardes, JOURNAL_COPIE), `${new Date(ctx.maintenant()).toISOString()} ${m}\n`); } catch { /* dossier absent */ } };
+  // 4.3 : connexions SSH cadencées (pare-feu du serveur : au plus 6 en 30 s ; voir cadencerSsh)
+  const c = { ...ctx, ssh: cadencerSsh(ctx.ssh, ctx) };
   let copie;
-  try { copie = await copierSauvegarde(ctx, 'derniere'); } catch (e) { journal(`ÉCHEC copie : ${e.message}`); throw e; }
+  try { copie = await copierSauvegarde(c, 'derniere'); } catch (e) { journal(`ÉCHEC copie : ${e.message}`); throw e; }
   const fichierEtat = path.join(config.sauvegardes, ETAT_COPIE);
   const etat = lireJson(fichierEtat) || {};
   // rangement
@@ -889,7 +942,7 @@ export async function copieQuotidienne(ctx, { tester = false } = {}) {
   }
   // 3.2 (SV2) : journal continu (s'il est allumé sur le serveur) ; un échec n'empêche pas la copie de la nuit
   let continu = null;
-  try { continu = await copierContinu(ctx); } catch (e) { log.warn(`Journal continu non copié : ${e.message}`); }
+  try { continu = await copierContinu(c); } catch (e) { log.warn(`Journal continu non copié : ${e.message}`); }
   // test de restauration
   let test = null;
   const dernier = etat.dernierTest;
@@ -905,12 +958,20 @@ export async function copieQuotidienne(ctx, { tester = false } = {}) {
   // repère sur le serveur (sans gravité s'il échoue : la copie, elle, est faite)
   const repere = { date, archive: path.basename(copie.local), bytes: copie.octets, sha256: copie.sha256, dest: 'ordinateur', restoreTest: test };
   let note = false;
-  try {
-    const r = await ctx.ssh.lancer(commandeDistante(config, 'copie-faite', JSON.stringify(repere)), { entree: ctx.script() });
-    note = r.code === 0 && /@@COPIE ok/.test(r.stdout);
-    if (!note) log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${erreurSsh(r)}`);
-  } catch (e) { log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${e.message}`); }
-  journal(`copie ${path.basename(copie.local)}${copie.deja ? ' (déjà là)' : ''}${continu?.copies ? ` ; journal continu ${continu.copies}` : ''}${retirees.length ? ` ; retirées ${retirees.length}` : ''}${test ? ` ; test de restauration ${resumeTest(test)}` : ''}${note ? '' : ' ; repère non noté sur le serveur'}`);
+  let raison = '';
+  // 4.3 : connexion refusée (code 255 de ssh : pare-feu, réseau) : un second essai, une fenêtre du pare-feu plus tard
+  for (let essai = 0; essai < 2 && !note; essai++) {
+    if (essai) await ctx.attendre(SSH_FENETRE_MS + 1000);
+    try {
+      const r = await c.ssh.lancer(commandeDistante(config, 'copie-faite', repereServeur(repere)), { entree: ctx.script() });
+      note = r.code === 0 && /@@COPIE ok/.test(r.stdout);
+      raison = note ? '' : erreurSsh(r);
+      if (!note && r.code !== 255) break;
+    } catch (e) { raison = e.message; }
+  }
+  if (!note) log.warn(`Copie faite, mais le serveur n’a pas pu la noter : ${raison}`);
+  // la raison va aussi au journal (copie.log) : la tâche planifiée n'a pas de console
+  journal(`copie ${path.basename(copie.local)}${copie.deja ? ' (déjà là)' : ''}${continu?.copies ? ` ; journal continu ${continu.copies}` : ''}${retirees.length ? ` ; retirées ${retirees.length}` : ''}${test ? ` ; test de restauration ${resumeTest(test)}` : ''}${note ? '' : ` ; repère non noté sur le serveur (${raison.replace(/\s+/g, ' ').slice(0, 300)})`}`);
   if (test && !test.ok) throw new Arret(`Test de restauration en échec : ${test.error}`);
   return { copie, retirees, test, note, continu };
 }

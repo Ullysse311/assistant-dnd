@@ -534,6 +534,8 @@ Each run:
 
 The task runs under your Windows account, with no window, only when the network is available, and **catches up as soon as the computer starts** if it was off at the scheduled time. Each run adds a line to `copie.log` in the copies folder. Outside Windows, `--installer` prints the line to add to your crontab. These copies hold `.env` and the players' accounts: pick a folder that stays yours (not a shared one).
 
+A `copie.log` line that ends with "repère non noté sur le serveur (…)" (marker not recorded on the server): the copy is on your computer, but the server did not record it, and the health check ends up reporting the off-server copy as late; the reason is in brackets (since 4.3). The server firewall refuses the sixth SSH connection from one address within 30 seconds, and a copy opens one per step (including one per batch of the continuous journal, § 9.7): since 4.3, `copie` spaces out its connections (at most four per 30 seconds) and retries a refused connection once, 30 seconds later. Updating the Grimoire folder on your computer is enough (no need to reinstall the scheduled task): the next copy is recorded and the alert clears.
+
 ### 9.3 Off-server copy with rclone (optional, recommended)
 
 [rclone](https://rclone.org) copies the archives to almost any storage service: Hetzner Storage Box (SFTP), S3 object storage (OVHcloud, Scaleway, Backblaze…), Google Drive, and so on. Here is an example with a **Hetzner Storage Box**, with **encryption** done on the server:

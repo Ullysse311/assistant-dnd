@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import {
   aRetirer, extraireTarGz, testerRestauration, copieQuotidienne, scriptTache, scriptRetraitTache, lireConfig, creerContexte, sha256,
-  ETAT_COPIE, JOURNAL_COPIE, TACHE,
+  ETAT_COPIE, JOURNAL_COPIE, TACHE, cadencerSsh, repereServeur, SSH_CADENCE, SSH_FENETRE_MS, SSH_RAFALE, CONTINU_LOT,
 } from '../../scripts/serveur.mjs';
 import { migrate } from '../../server/db/index.js';
 import { cleanOffsite, readOffsite, writeOffsite } from '../../server/services/offsite.js';
@@ -234,6 +234,144 @@ test('copie quotidienne : anciennes copies rangées, test en échec signalé (co
   assert.throws(() => lireConfig(JSON.stringify({ hote: 'h', utilisateur: 'u', cle: 'k', domaine: 'd', garder: { jours: 0 } })), /garder/);
 });
 
+// ---------------------------------------------------------------- 4.3 : pare-feu du serveur (« ufw limit » sur SSH)
+/**
+ * Faux serveur derrière le pare-feu de deploy/install.sh et deploy/durcir.sh (« ufw limit 22/tcp ») : une connexion est
+ * refusée si l'adresse en a déjà ouvert 5 dans les 30 dernières secondes (la 6e). Chaque connexion dure une seconde
+ * (deux pour l'archive). Journal continu de 300 fichiers sur le serveur : deux lots.
+ */
+function bancPareFeu({ cadence = true, refuserCopieFaite = false } = {}) {
+  const dossier = tmp('grimoire-copie-parefeu-');
+  const sauvegardes = path.join(dossier, 'sauvegardes');
+  const contenu = Buffer.from('sauvegarde de la nuit');
+  const BK = '/var/backups/grimoire/quotidienne/grimoire-20261212-033002.tar.gz';
+  const continu = Array.from({ length: CONTINU_LOT + 50 }, (_, i) => {
+    const rel = `20261211-120000/seg-20261211-${String(12 + Math.floor(i / 60)).padStart(2, '0')}${String(i % 60).padStart(2, '0')}00.gdgw`;
+    const d = Buffer.from(`segment ${i}`);
+    return { rel, d, sha: sha256(d) };
+  });
+  let horloge = Date.parse('2026-12-12T12:30:00Z');
+  const departs = [];
+  const appels = [];
+  const ssh = {
+    async lancer(commande, opts = {}) {
+      const mode = /bash -s -- ([\w-]+)/.exec(commande)?.[1];
+      const recentes = departs.filter((t) => horloge - t < 30_000).length;
+      departs.push(horloge);
+      if (recentes >= 5 || (refuserCopieFaite && mode === 'copie-faite')) {
+        appels.push({ mode, at: horloge, refusee: true, commande });
+        horloge += 50;
+        return { code: 255, stdout: '', stderr: 'ssh: connect to host 203.0.113.10 port 22: Connection refused\r\n' };
+      }
+      appels.push({ mode, at: horloge, refusee: false, commande });
+      horloge += mode === 'lire' ? 2000 : 1000;
+      if (mode === 'sauvegarde') return { code: 0, stdout: `@@SAUVEGARDE ${contenu.length} ${sha256(contenu)} ${BK}\n`, stderr: '' };
+      if (mode === 'lire') { fs.writeFileSync(opts.versFichier, contenu); return { code: 0, stdout: '', stderr: '', sha256: sha256(contenu), octets: contenu.length }; }
+      if (mode === 'continu-liste') return { code: 0, stdout: continu.map((f) => `@@CONTINU ${f.d.length} ${f.sha} ${f.rel}`).join('\n') + '\n', stderr: '' };
+      if (mode === 'lire-continu-lot') {
+        const voulus = [...commande.matchAll(/'([^']*)'/g)].slice(1).map((m) => m[1]);
+        fs.writeFileSync(opts.versFichier, tarGz(voulus.map((rel) => ({ nom: rel, contenu: continu.find((f) => f.rel === rel).d }))));
+        return { code: 0, stdout: '', stderr: '' };
+      }
+      if (mode === 'copie-faite') return { code: 0, stdout: '@@COPIE ok\n', stderr: '' };
+      return { code: 2, stdout: '', stderr: `mode ${mode}` };
+    },
+  };
+  if (!cadence) ssh[SSH_CADENCE] = true; // comme avant la 4.3 : aucune attente entre deux connexions
+  const conf = { ...lireConfig(JSON.stringify({ hote: '203.0.113.10', utilisateur: 'claude', cle: '~/.ssh/claude_admin', domaine: 'grimoire.exemple.fr' })), sauvegardes };
+  fs.mkdirSync(sauvegardes, { recursive: true });
+  // test de restauration fait il y a 5 jours (réussi) : pas de test aujourd'hui, comme la plupart des jours
+  fs.writeFileSync(path.join(sauvegardes, ETAT_COPIE), JSON.stringify({ dernierTest: { date: '2026-12-07T12:30:00.000Z', ok: true } }));
+  const journal = [];
+  const ctx = creerContexte(conf, {
+    log: { info: (m) => journal.push(`==> ${m}`), ok: (m) => journal.push(`OK ${m}`), warn: (m) => journal.push(`ATTENTION ${m}`), brut: (m) => journal.push(m) },
+    ssh, ovh: null, maintenant: () => horloge, attendre: async (ms) => { horloge += ms; }, script: () => 'SCRIPT',
+  });
+  return { ctx, appels, journal, sauvegardes, dossier, journalCopie: () => fs.readFileSync(path.join(sauvegardes, JOURNAL_COPIE), 'utf8') };
+}
+/** Plus grand nombre de connexions ouvertes dans une même fenêtre de 30 s. */
+const rafale = (appels) => Math.max(...appels.map((a) => appels.filter((b) => b.at >= a.at && b.at - a.at < 30_000).length));
+
+test('copie quotidienne (4.3) : pare-feu du serveur et journal continu en deux lots — sans cadence, copie-faite était la 6e connexion en 30 s, refusée chaque jour', async () => {
+  const b = bancPareFeu({ cadence: false });
+  const r = await copieQuotidienne(b.ctx);
+  const modes = b.appels.map((a) => a.mode);
+  assert.deepEqual(modes.slice(0, 6), ['sauvegarde', 'lire', 'continu-liste', 'lire-continu-lot', 'lire-continu-lot', 'copie-faite']);
+  assert.equal(b.appels[5].refusee, true, 'la 6e connexion en moins de 30 s (copie-faite) est refusée par le pare-feu');
+  assert.ok(b.appels[5].at - b.appels[0].at < 30_000);
+  assert.equal(r.continu.copies, CONTINU_LOT + 50, 'journal continu copié (deux lots)');
+  // second essai, une fenêtre du pare-feu plus tard : noté
+  assert.equal(b.appels.length, 7);
+  assert.equal(b.appels[6].mode, 'copie-faite');
+  assert.equal(b.appels[6].refusee, false);
+  assert.ok(b.appels[6].at - b.appels[5].at > SSH_FENETRE_MS);
+  assert.equal(r.note, true);
+  assert.doesNotMatch(b.journalCopie(), /non noté/);
+  fs.rmSync(b.dossier, { recursive: true, force: true });
+});
+
+test('copie quotidienne (4.3) : connexions SSH cadencées (au plus 4 par 30 s), aucune refusée, repère noté du premier coup', async () => {
+  const b = bancPareFeu();
+  const r = await copieQuotidienne(b.ctx);
+  assert.equal(r.note, true);
+  assert.ok(b.appels.every((a) => !a.refusee), JSON.stringify(b.appels.map((a) => [a.mode, a.at])));
+  assert.deepEqual(b.appels.map((a) => a.mode), ['sauvegarde', 'lire', 'continu-liste', 'lire-continu-lot', 'lire-continu-lot', 'copie-faite']);
+  assert.ok(rafale(b.appels) <= SSH_RAFALE, `au plus ${SSH_RAFALE} connexions par 30 s`);
+  assert.match(b.journalCopie(), /copie grimoire-20261212-033002\.tar\.gz ; journal continu 300\n$/);
+  // le repère envoyé : JSON en ASCII seul, sans test (le serveur garde le précédent)
+  const json = /copie-faite '[^']*' '(.*)'$/.exec(b.appels.at(-1).commande)[1];
+  assert.match(json, /^[\x20-\x7e]+$/);
+  assert.equal(JSON.parse(json).restoreTest, null);
+  fs.rmSync(b.dossier, { recursive: true, force: true });
+});
+
+test('copie quotidienne (4.3) : serveur qui refuse toujours — deux essais, raison écrite dans copie.log (pas seulement à la console)', async () => {
+  const b = bancPareFeu({ refuserCopieFaite: true });
+  const r = await copieQuotidienne(b.ctx);
+  assert.equal(r.note, false);
+  assert.equal(b.appels.filter((a) => a.mode === 'copie-faite').length, 2);
+  assert.match(b.journalCopie(), /repère non noté sur le serveur \(ssh: connect to host 203\.0\.113\.10 port 22: Connection refused\)\n$/);
+  assert.ok(b.journal.some((l) => /ATTENTION Copie faite, mais le serveur n’a pas pu la noter : ssh: connect/.test(l)));
+  fs.rmSync(b.dossier, { recursive: true, force: true });
+});
+
+test('cadencerSsh (4.3) : au plus SSH_RAFALE départs par fenêtre de 30 s, attente sinon ; idempotent ; vrai client cadencé', async () => {
+  let t = 0;
+  const departs = [];
+  const brut = { lancer: async () => { departs.push(t); t += 100; return { code: 0, stdout: '', stderr: '' }; } };
+  const horloge = { maintenant: () => t, attendre: async (ms) => { t += ms; } };
+  const s = cadencerSsh(brut, horloge);
+  assert.equal(cadencerSsh(s, horloge), s, 'déjà cadencé : le même');
+  for (let i = 0; i < 10; i++) await s.lancer('x');
+  assert.equal(departs.length, 10);
+  for (const d of departs) assert.ok(departs.filter((e) => e >= d && e - d < SSH_FENETRE_MS).length <= SSH_RAFALE, departs.join(','));
+  assert.ok(departs[SSH_RAFALE] - departs[0] >= SSH_FENETRE_MS, 'la 5e attend que la 1re sorte de la fenêtre');
+  // le client SSH d'un contexte réel est cadencé ; un client fourni (tests) ne l'est pas d'office
+  const conf = lireConfig(JSON.stringify({ hote: '203.0.113.10', utilisateur: 'claude', cle: '~/.ssh/claude_admin', domaine: 'grimoire.exemple.fr' }));
+  assert.equal(creerContexte(conf, { ovh: null }).ssh[SSH_CADENCE], true);
+  assert.equal(creerContexte(conf, { ovh: null, ssh: brut }).ssh, brut);
+});
+
+test('repereServeur (4.3) : test de restauration réduit à ce que garde le serveur, JSON en ASCII seul et court', () => {
+  const erreur = `Le Grimoire ne démarre pas sur la copie : l’erreur « ${'é'.repeat(20)} » 'citée' "entre guillemets" \\ ${'x'.repeat(5000)}`;
+  const repere = {
+    date: '2026-12-12T12:30:00.000Z', archive: 'grimoire-20261212-033002.tar.gz', bytes: 1234, sha256: 'a'.repeat(64), dest: 'ordinateur',
+    restoreTest: { date: '2026-12-12T12:31:00.000Z', ok: false, archive: 'grimoire-20261212-033002.tar.gz', version: '3.2.1', counts: { users: 3, pirate: 9 }, migrations: 31, uploads: 4, secret: true, env: true, app: null, error: erreur, dureeMs: 61234 },
+  };
+  assert.ok(JSON.stringify(repere).length > 4000, 'le repère complet dépassait la limite de serveur-distant.sh');
+  const json = repereServeur(repere);
+  assert.match(json, /^[\x20-\x7e]+$/, 'ASCII seul');
+  assert.ok(!json.includes("'"), 'aucune apostrophe droite (rien à échapper pour bash)');
+  assert.ok(json.length < 4000, String(json.length));
+  const m = JSON.parse(json);
+  assert.equal(m.restoreTest.error, erreur.slice(0, 300));
+  assert.deepEqual(m.restoreTest.counts, { users: 3 });
+  assert.equal(m.restoreTest.secret, undefined);
+  // le serveur en tire le même repère que du repère complet
+  assert.deepEqual(cleanOffsite(m), cleanOffsite(repere));
+  assert.equal(JSON.parse(repereServeur({ ...repere, restoreTest: null })).restoreTest, null);
+});
+
 // ---------------------------------------------------------------- repère sur le serveur, bilan de santé, alertes
 test('repère de copie : nettoyé (pas de chemin, pas de texte arbitraire), test précédent gardé', () => {
   const m = cleanOffsite({ date: '2026-12-06T12:30:00Z', archive: '/x/y/grimoire-1.tar.gz', bytes: '12', sha256: 'zz', dest: 'ordinateur', autre: 'ignoré', restoreTest: { date: '2026-12-06T12:31:00Z', ok: true, counts: { users: 3, pirate: 1 }, error: 'ignoré si ok' } });
@@ -324,5 +462,18 @@ test('serveur-distant.sh copie-faite : repère écrit par le compte de l’appli
   assert.ok(args.includes('--mark-offsite') && args.includes(json), args.join(' | '));
   assert.ok(args.some((a) => a.endsWith('/scripts/backup.mjs')));
   assert.equal(run(['copie-faite', R, 'rm -rf /']).status, 2, 'seul un objet JSON est accepté');
+  // 4.3 : test de restauration en échec au long message accentué : le repère complet dépassait la limite (refusé),
+  // le repère envoyé par repereServeur passe et arrive intact (accents rendus par JSON.parse)
+  const repere = { date: '2026-12-12T12:30:00Z', archive: 'grimoire-y.tar.gz', restoreTest: { date: '2026-12-12T12:31:00Z', ok: false, error: `Base abîmée : l’index « personnages » ${'é'.repeat(4000)}` } };
+  const trop = run(['copie-faite', R, JSON.stringify(repere)]);
+  assert.equal(trop.status, 2);
+  assert.match(trop.stderr, /Repère de copie invalide/);
+  const court = repereServeur(repere);
+  const passe = run(['copie-faite', R, court]);
+  assert.equal(passe.status, 0, passe.stderr);
+  assert.match(passe.stdout, /@@COPIE ok/);
+  const recu = fs.readFileSync(sortie, 'utf8').split('\n');
+  assert.ok(recu.includes(court));
+  assert.match(JSON.parse(court).restoreTest.error, /^Base abîmée : l’index « personnages » é+$/);
   fs.rmSync(t, { recursive: true, force: true });
 });

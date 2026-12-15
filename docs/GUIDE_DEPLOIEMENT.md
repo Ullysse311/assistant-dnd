@@ -530,6 +530,8 @@ Chaque passage :
 
 La tâche tourne sous ton compte Windows, sans fenêtre, seulement avec le réseau, et elle est **rattrapée dès que l'ordinateur s'allume** s'il était éteint à l'heure prévue. Chaque passage ajoute une ligne à `copie.log` dans le dossier des copies. Hors de Windows, `--installer` affiche la ligne à mettre dans ta table cron. Ces copies contiennent `.env` et les comptes des joueurs : choisis un dossier qui reste à toi (pas un dossier partagé).
 
+Une ligne de `copie.log` qui finit par « repère non noté sur le serveur (…) » : la copie est bien chez toi, mais le serveur ne l'a pas notée, et le bilan de santé finit par dire que la copie hors serveur est en retard ; la raison est entre parenthèses (depuis la 4.3). Le pare-feu du serveur refuse la sixième connexion SSH d'une même adresse en 30 secondes, et une copie en ouvre une par étape (dont une par lot du journal continu, § 9.7) : depuis la 4.3, `copie` espace ses connexions (quatre au plus par 30 secondes) et réessaie une fois, 30 secondes plus tard, une connexion refusée. Il suffit de mettre à jour le dossier du Grimoire sur ton ordinateur (la tâche planifiée n'est pas à réinstaller) : la copie suivante est notée et l'alerte s'efface.
+
 ### 9.3 Copie hors serveur avec rclone (facultatif, conseillé)
 
 [rclone](https://rclone.org) copie les archives vers presque tout stockage : Hetzner Storage Box (SFTP), stockage objet S3 (OVHcloud, Scaleway, Backblaze…), Google Drive, etc. Exemple avec une **Hetzner Storage Box** et un **chiffrement** côté serveur :
