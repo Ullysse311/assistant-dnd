@@ -332,6 +332,11 @@ Dans **MJ → Scènes**, **Brouillon avec Claude** te propose le plan de la proc
 
 Chaque demande compte dans le suivi et les quotas de l'IA, comme les autres usages de Claude.
 
+### Travaux d'écriture confiés aux Claude de la table (4.3)
+<!-- aide: travaux -->
+
+L'écran **Plus → Travaux** (voir le guide du joueur) sert aussi au MJ : demande le **résumé de session** d'une session commencée ou la **traduction** d'une page commune, et le Claude d'un membre qui dit « fais les travaux du Grimoire » l'écrit avec **son** abonnement (le serveur n'appelle aucune IA, et rien ne compte dans les quotas de l'IA de la campagne). Ce qui est à toi seul ne passe jamais par la file : une page « MJ », privée ou personnalisée (un indice pas encore révélé, par exemple), un plan de session ou une ambiance ne se demandent pas, et le contexte que reçoit le Claude ne garde que les notes publiées au groupe, **même quand c'est ton Claude qui prend le travail**. Une proposition rendue ne change rien : un membre qui peut modifier la page l'accepte dans **À relire**, différences à l'appui (pour une de tes pages qui n'est pas écrite à plusieurs, toi seul). Un résumé accepté devient le texte de la session (il remplace le précédent, gardé dans l'historique).
+
 ### Carnet de bord en direct (3.2)
 <!-- aide: carnet-de-bord -->
 
