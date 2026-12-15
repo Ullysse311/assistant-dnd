@@ -220,8 +220,9 @@ export const DOMAINES = {
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
       followers: ['blockOf', 'combatView', 'combatant', 'fromCombat', 'outOfFight', 'packingSummary', 'remove', 'reportLines'],
       // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique) ; 4.0
-      // (immersion-scenes) : scène illustrée montrée plein écran et son image
-      regie: ['forDisplay', 'sceneForDisplay', 'shownForDisplay'],
+      // (immersion-scenes) : scène illustrée montrée plein écran et son image ; 4.3 (table-joueurs-complete) : régie
+      // remise à vide quand la campagne passe aux joueurs (campagne/tablejoueurs)
+      regie: ['forDisplay', 'reinitialiser', 'sceneForDisplay', 'shownForDisplay'],
       // écran de table
       scenes: ['tvShown'],
       // achats d'un intermède (personnage/downtime)
