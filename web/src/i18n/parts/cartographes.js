@@ -77,7 +77,6 @@ const K = {
   'cj.ok.redraw': ['Tracé refait.', 'Line redrawn.'],
   'cj.ok.remove': ['Retiré de la carte des joueurs.', 'Removed from the players’ map.'],
   'cj.ok.restore': ['Remis sur la carte.', 'Put back on the map.'],
-  'cj.court': ['Trait trop court : trace un peu plus long.', 'Line too short: draw a little longer.'],
   // ------------------------------------------------------------ liste
   'cj.liste': ['Sur la carte des joueurs', 'On the players’ map'],
   'cj.liste.vide': ['Rien encore : pose un repère ou trace une rivière dont tu te souviens.', 'Nothing yet: place a marker or draw a river you remember.'],
