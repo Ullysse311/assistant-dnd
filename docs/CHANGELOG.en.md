@@ -2,6 +2,18 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.3.1 (16 December 2026) — the table's feedback after the 15 December session
+
+**No migration, nothing more for the administrator to do** besides deploying the archive.
+
+In short:
+
+- **No duplicate in the session log** [players, GM]: a line posted to the log sometimes showed twice until the page was reloaded (the live update arrived before the answer to the post). It now shows once; same fix for the quick notes on the home page.
+- **React to any line of the log** [players, GM]: a quote, a clue or an NPC written from the wiki during the session shows in the log; reacting to it with an emoji answered "Feed line not found". Fixed (only the session itself and a poll have no reactions).
+- **The Martial Arts die shown on the sheet** [players]: for a monk, a Monk weapon (dagger, spear…) rolls the **Martial Arts** die instead of its own when it is bigger (SRD 5.2.1, p. 50): "1d8+4" for a dagger at level 5 is right. The attack line now says so: "Martial Arts: 1d8 instead of 1d4".
+- **Clearer bag sections** [players]: bigger heading, full ink, underlined; the item count is a badge (read as "2 items").
+- **Give an item to an NPC** [players]: **Give to…** on an item of the bag also offers **An NPC…**: pick an NPC from the wiki (or type their name), the quantity and a note; the item leaves the bag at once and the sheet history notes "Given to …" (can be undone like any action).
+
 ## 4.3.0 (15 December 2026) — the full player-run table, the players' map, maps that fill themselves, writing jobs
 
 **Two migrations, additive, applied on their own at start-up**: 031 (the table's feedback on the app, `app_feedback` table) and 032 (writing jobs of the Scribes' Desk, `scribe_jobs` table). No existing data is rewritten. **Nothing required from the administrator** except deploying the archive (update without downtime, rollback to the previous version possible). The daily copy to your computer is fixed once your `grimoire` folder is on 4.3 (see below).

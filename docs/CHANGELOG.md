@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 4.3.1 (16 décembre 2026) — retours de la table après la session du 15 décembre
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive.
+
+En bref :
+
+- **Fil de la session sans doublon** [joueurs, MJ] : une ligne publiée au fil apparaissait parfois deux fois jusqu'au rechargement de la page (l'avis temps réel arrivait avant la réponse de l'envoi). Elle n'apparaît plus qu'une fois ; même correction pour les notes rapides de l'accueil.
+- **Réagir à toute ligne du fil** [joueurs, MJ] : une citation, un indice ou un PNJ écrit depuis le wiki pendant la session figure au fil ; y réagir d'un emoji répondait « Ligne du fil introuvable ». C'est corrigé (seuls la session elle-même et un sondage n'ont pas de réactions).
+- **Le dé des Arts martiaux dit sur la fiche** [joueurs] : pour un moine, une arme de moine (dague, lance…) lance le dé des **Martial Arts** (Arts martiaux) à la place du sien quand il est plus gros (SRD 5.2.1, p. 50) : « 1d8+4 » pour une dague au niveau 5 est juste. La ligne de l'attaque le dit désormais : « Martial Arts (Arts martiaux) : 1d8 au lieu de 1d4 ».
+- **Sections du sac bien marquées** [joueurs] : titre plus grand, à l'encre pleine, souligné d'un trait ; le nombre d'objets est une pastille (lue « 2 objets »).
+- **Donner un objet à un PNJ** [joueurs] : **Donner à…** sur un objet du sac propose aussi **Un PNJ…** : choisir un PNJ du wiki (ou écrire son nom), la quantité et un mot ; l'objet quitte le sac aussitôt et l'historique de la fiche note « Donné à … » (annulable comme tout geste).
+
 ## 4.3.0 (15 décembre 2026) — la table entre joueurs complète, carte des joueurs, plans peuplés, travaux d'écriture
 
 **Deux migrations, additives, appliquées seules au démarrage** : 031 (retours de la table sur l'appli, table `app_feedback`) et 032 (travaux d'écriture du Bureau des scribes, table `scribe_jobs`). Aucune donnée existante n'est réécrite. **Rien d'obligatoire pour l'administrateur**, sinon déployer l'archive (mise à jour sans coupure, retour possible vers la version précédente). La copie quotidienne vers ton ordinateur se corrige quand ton dossier `grimoire` est à la 4.3 (voir plus bas).
