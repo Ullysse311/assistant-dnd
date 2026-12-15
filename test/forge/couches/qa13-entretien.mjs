@@ -233,7 +233,8 @@ export function blocsDeTests(texte) {
 export function revueOAuth({ racine, faits }) {
   const cache = new Map();
   const lire = (f) => { if (!cache.has(f)) { try { cache.set(f, fs.readFileSync(path.join(racine, f), 'utf8')); } catch { cache.set(f, null); } } return cache.get(f); };
-  const testsServeur = () => { try { return fs.readdirSync(path.join(racine, 'test/server')).filter((f) => f.endsWith('.test.js')).map((f) => `test/server/${f}`); } catch { return []; } };
+  // les tests de l'appli seulement : ceux de la Forge (forge-*.test.js) portent ces motifs en exemples, pas en preuves
+  const testsServeur = () => { try { return fs.readdirSync(path.join(racine, 'test/server')).filter((f) => f.endsWith('.test.js') && !f.startsWith('forge-')).map((f) => `test/server/${f}`); } catch { return []; } };
   return POINTS_OAUTH.map((p) => {
     const preuves = [], manques = [];
     for (const x of p.preuves) {

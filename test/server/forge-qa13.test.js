@@ -113,6 +113,8 @@ test('revue OAuth du dépôt : valeurs lues dans le code, aucun écart, chaque p
   for (const s of ['Jeton d’accès', 'Refresh', 'Code d’autorisation', 'Portées', 'Adresses de retour']) assert.equal(par[s].statut, 'vérifié', `${s} : ${par[s].manques.join(' ; ')}`);
   assert.equal(par['Jetons au repos'].statut, 'non vérifié', 'dit tel quel : constaté dans le code seulement');
   assert.ok(par.Refresh.constat.includes('aucune durée maximale'));
+  // les tests de la Forge portent ces motifs en exemples : jamais des preuves
+  for (const p of points) for (const x of p.preuves) assert.doesNotMatch(x, /test\/server\/forge-/, p.sujet);
 });
 
 test('revue OAuth : un écart (durée, PKCE, adresse acceptée à tort) ou une preuve disparue devient une remarque', async () => {
@@ -127,6 +129,7 @@ test('revue OAuth : un écart (durée, PKCE, adresse acceptée à tort) ou une p
   // dépôt sans tests : rien n'est vérifié, chaque preuve attendue manque (remarque), les manques connus sont dits sans remarque
   const vide = path.join(D, 'vide');
   fs.mkdirSync(path.join(vide, 'test', 'server'), { recursive: true });
+  fs.writeFileSync(path.join(vide, 'test', 'server', 'forge-exemple.test.js'), "test('exemple', () => { x('/api/me/password'); y('oauth_tokens'); });\n");
   const r2 = await lancer({ racine: vide, parties: ['oauth'], faits: await lireFaitsOAuth(ROOT) });
   assert.ok(r2.details.entretien.oauth.every((p) => p.statut === 'non vérifié'));
   assert.ok(r2.avertissements.some((x) => /^revue OAuth, Refresh : non vérifié par un test \(test\/server\/oauth\.test\.js : \^refresh tournant\)$/.test(x.message)), r2.avertissements.map((x) => x.message).join('\n'));
