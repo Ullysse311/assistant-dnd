@@ -209,7 +209,11 @@ def t_peuplement(b):
         pins = api(pc, 'GET', f'{B}/entries?type=pin&parent={rid}')['body']['items']
         assert len(pins) == 3 and all(x['visibility'] == 'gm' for x in pins), pins
         assert not api(pj, 'GET', f'{B}/entries?type=pin&parent={rid}')['body']['items'], 'repères cachés aux joueurs'
-        assert not api(pj, 'GET', f'{B}/entries?type=rumor&withChildren=1')['body']['items'], 'rumeurs gardées par le MJ'
+        poses = {x['id'] for x in pins}
+        rumeurs = {x['id'] for x in api(pc, 'GET', f'{B}/entries?type=rumor,note,encounter&withChildren=1&limit=200')['body']['items'] if x.get('parent_id', x.get('parentId')) in poses}
+        assert len(rumeurs) >= 6, rumeurs  # par lieu : note secrète et rumeur (et rencontre s'il y a des habitants)
+        vues = {x['id'] for x in api(pj, 'GET', f'{B}/entries?type=rumor,note,encounter&withChildren=1&limit=200')['body']['items']}
+        assert not (rumeurs & vues), 'secrets, rumeurs et rencontres des lieux gardés par le MJ'
         # le brouillon en anglais au PC : textes anglais
         go(pc, f'#/c/{cid}/peuplement/{mid}')
         pc.wait_for_selector('.view-peuplement [data-key="pp-zones"]', timeout=10000); settle(pc, 300)
