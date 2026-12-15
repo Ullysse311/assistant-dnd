@@ -40,11 +40,11 @@ const EN = {
   pb_map: 'Map entry id', pb_add: 'Pieces to add [{name?, cell, kind?, size?, hidden?, color?, combatant?, character_id?, monster?, note?}]', pb_move: 'Pieces to move [{piece, cell}]',
   pb_remove: 'Pieces to remove (ids or names)', pb_reveal: 'Hidden pieces to show (ids or names)',
   pb_kind: 'pc, npc, monster, treasure, trap, object or marker', pb_size: 'T, S, M, L, H or G', pb_color: 'Piece color',
-  request_roll: 'GM only: ask characters for a skill check, save or ability check: DC shown or hidden, Advantage or Disadvantage, secret results (GM only), a note. Players are notified and answer from their sheet. Default: the characters at the session in progress.',
+  request_roll: 'GM only (or an organizer of a players-run campaign: DC always shown, never secret): ask characters for a skill check, save or ability check: DC shown or hidden, Advantage or Disadvantage, secret results (GM only), a note. Players are notified and answer from their sheet. Default: the characters at the session in progress.',
   rq_check: 'skill, save or ability', rq_id: 'Skill or ability (str…cha)', rq_chars: 'Characters (ids or names; default: those at the session)',
   rq_dc: 'DC (optional)', rq_show: 'Show the DC to players', rq_mode: 'adv or dis', rq_secret: 'Results to the GM only', rq_note: 'Short note',
   list_roll_requests: 'Roll requests: the GM sees open ones (and closed in the last two hours) with answers and who is missing; a player sees those aimed at their characters, answered with roll_dice (character_id + request_id). Read-only.',
-  close_roll_request: 'GM only: close a roll request (answers stay readable two hours).',
+  close_roll_request: 'GM only (or an organizer of a players-run campaign): close a roll request (answers stay readable two hours).',
   cr_id: 'Request id (list_roll_requests)',
 };
 
@@ -72,11 +72,11 @@ const FR = {
   pb_map: 'Identifiant de la carte', pb_add: 'Jetons à poser [{name?, cell, kind?, size?, hidden?, color?, combatant?, character_id?, monster?, note?}]', pb_move: 'Jetons à déplacer [{piece, cell}]',
   pb_remove: 'Jetons à retirer (identifiants ou noms)', pb_reveal: 'Jetons cachés à montrer (identifiants ou noms)',
   pb_kind: 'pc, npc, monster, treasure, trap, object ou marker', pb_size: 'T, S, M, L, H ou G', pb_color: 'Couleur du jeton',
-  request_roll: 'Réservé au MJ : demande à des personnages un test de compétence, une sauvegarde ou un test de caractéristique : DD montré ou caché, avantage ou désavantage, résultats secrets (MJ seul), note. Les joueurs sont prévenus et répondent d’après leur fiche. Par défaut : les personnages de la session en cours.',
+  request_roll: 'Réservé au MJ (ou à un organisateur d’une campagne entre joueurs : DD toujours montré, jamais secret) : demande à des personnages un test de compétence, une sauvegarde ou un test de caractéristique : DD montré ou caché, avantage ou désavantage, résultats secrets (MJ seul), note. Les joueurs sont prévenus et répondent d’après leur fiche. Par défaut : les personnages de la session en cours.',
   rq_check: 'skill, save ou ability', rq_id: 'Compétence ou caractéristique (str…cha)', rq_chars: 'Personnages (identifiants ou noms ; par défaut : ceux de la session)',
   rq_dc: 'DD (facultatif)', rq_show: 'Montrer le DD aux joueurs', rq_mode: 'adv ou dis', rq_secret: 'Résultats au MJ seul', rq_note: 'Courte note',
   list_roll_requests: 'Demandes de jet : le MJ voit les ouvertes (et les closes depuis moins de deux heures) avec les réponses et qui manque ; un joueur voit celles qui visent ses personnages, auxquelles il répond avec roll_dice (character_id + request_id). Lecture seule.',
-  close_roll_request: 'Réservé au MJ : clôt une demande de jet (les réponses restent lisibles deux heures).',
+  close_roll_request: 'Réservé au MJ (ou à un organisateur d’une campagne entre joueurs) : clôt une demande de jet (les réponses restent lisibles deux heures).',
   cr_id: 'Identifiant de la demande (list_roll_requests)',
 };
 

@@ -26,6 +26,7 @@ import { actionText, numText } from './v2.js';
 import { cellIndexer, piecesLines } from './board-text.js';
 import { DESC_V3 } from './v3-text.js';
 import { assertModule } from '../lib/modules.js';
+import { peutCommeMj } from '../lib/perms.js';
 
 const norm = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const undef = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
@@ -48,6 +49,9 @@ export function registerV3(K) {
 
   // --- petites aides (services seulement) ---
   const gmOnly = (actor) => { if (!actor.isGm) throw localError(403, 'forbidden', L('Réservé au MJ de la campagne.', 'Only the campaign’s GM can do this.')); };
+  // 4.3 (table-joueurs-complete) : jets annoncés par un organisateur d'une campagne tenue par les joueurs (mêmes droits
+  // que l'appli : services/rollrequests.js, geste `jets` de shared/tenue.js ; DD montré, jamais secret)
+  const meneJets = (actor) => { if (!actor.isGm && !peutCommeMj(ctx, actor, 'jets')) throw localError(403, 'forbidden', actor.tenue?.joueurs ? L('Réservé aux organisateurs de la campagne.', 'Campaign organizers only.') : L('Réservé au MJ de la campagne.', 'Only the campaign’s GM can do this.')); };
   const gmIds = (actor) => new Set(campaigns.listMembers(ctx, actor.campaignId).filter((m) => m.role === 'gm').map((m) => m.id));
   const memberName = (actor) => { const m = new Map(campaigns.listMembers(ctx, actor.campaignId).map((x) => [x.id, x.displayName])); return (id) => m.get(id) || ''; };
   const settingsOf = (actor) => myCampaigns().find((c) => c.id === actor.campaignId)?.settings || {};
@@ -493,7 +497,7 @@ export function registerV3(K) {
     } },
   async ({ check, check_id, characters: chars, dc, show_dc, mode, secret, note, campaign }) => {
     const actor = actorIn(campaign);
-    gmOnly(actor);
+    meneJets(actor);
     const id = checkId(check, check_id);
     const targets = chars?.length ? playerCharIds(actor, chars) : 'present';
     const r = rollrequests.create(ctx, actor, undef({ check: { type: check, id }, targets, dc, showDc: show_dc, mode, secret, note }));
@@ -513,7 +517,7 @@ export function registerV3(K) {
       if (r.note) out.push(F.member(r.note, null));
       for (const tgt of r.targets) {
         const a = r.answers.find((x) => x.characterId === tgt.characterId);
-        out.push(`- ${tgt.name}${C}${a ? `${a.total ?? '?'}${a.nat != null ? ` (d20 ${a.nat})` : ''}${a.success === true ? ` — ${L('réussi', 'success')}` : a.success === false ? ` — ${L('raté', 'failure')}` : ''}` : L('pas encore répondu', 'no answer yet')}${!actor.isGm && !a && r.open ? ` → roll_dice \`${JSON.stringify({ character_id: tgt.characterId, request_id: r.id })}\`` : ''}`);
+        out.push(`- ${tgt.name}${C}${a ? `${a.total ?? '?'}${a.nat != null ? ` (d20 ${a.nat})` : ''}${a.success === true ? ` — ${L('réussi', 'success')}` : a.success === false ? ` — ${L('raté', 'failure')}` : ''}` : L('pas encore répondu', 'no answer yet')}${!actor.isGm && !a && r.open && tgt.mine !== false ? ` → roll_dice \`${JSON.stringify({ character_id: tgt.characterId, request_id: r.id })}\`` : ''}`);
       }
       out.push('');
     }
@@ -525,7 +529,7 @@ export function registerV3(K) {
     input: { request_id: z.string().min(1).max(64).describe(D.cr_id), campaign: campaignArg } },
   async ({ request_id, campaign }) => {
     const actor = actorIn(campaign);
-    gmOnly(actor);
+    meneJets(actor);
     const r = rollrequests.close(ctx, actor, request_id);
     return ok(L(`**${checkText(r.term)}** — demande close (${r.answers.length}/${r.targets.length} réponse(s)).`, `**${checkText(r.term)}** — request closed (${r.answers.length}/${r.targets.length} answer(s)).`), { request: { id: r.id, open: r.open } });
   });

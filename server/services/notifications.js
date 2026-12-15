@@ -64,7 +64,8 @@ const TEXT = {
     // 2.2.1 (lot « Serveur serein ») : alertes automatiques aux administrateurs (services/alerts.js), hors campagne
     admin_alert: (p) => ({ title: `${ALERT_TITLE.fr[p.action] || 'Alerte'} : ${p.label || ''}`, body: p.text || '' }),
     // 2.3 (lot « Soirée de jeu ») : le MJ demande un jet (services/rollrequests.js)
-    roll_request: (p) => ({ title: 'Le MJ demande un jet', body: [p.name, [p.check?.en && p.check?.fr && p.check.en !== p.check.fr ? `${p.check.en} (${p.check.fr})` : p.check?.en || p.check?.fr, p.dc ? `DD ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' : ') }),
+    // 4.3 (table-joueurs-complete) : jet annoncé par un organisateur d'une campagne entre joueurs (`by`)
+    roll_request: (p) => ({ title: p.by ? `${p.by} annonce un jet` : 'Le MJ demande un jet', body: [p.name, [p.check?.en && p.check?.fr && p.check.en !== p.check.fr ? `${p.check.en} (${p.check.fr})` : p.check?.en || p.check?.fr, p.dc ? `DD ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(' : ') }),
     // 2.3 (M4) : carte X d'un membre, sans dire qui (services/safety.js)
     // 2.4 (M7) : événement programmé atteint par le temps de jeu (services/gameevents.js)
     game_event: (p) => ({ title: `Événement : ${p.title || ''}`, body: 'Le temps de jeu l’a atteint.' }),
@@ -118,7 +119,7 @@ const TEXT = {
     recap: (p) => ({ title: 'Session recap published', body: p.title || '' }),
     season: (p) => ({ title: p.year ? `The ${p.year} season is ready` : 'The season is ready', body: p.title || '' }),
     admin_alert: (p) => ({ title: `${ALERT_TITLE.en[p.action] || 'Alert'}: ${p.label || ''}`, body: p.text || '' }),
-    roll_request: (p) => ({ title: 'The GM asks for a roll', body: [p.name, [p.check?.en, p.check?.en && p.dc ? `DC ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(': ') }),
+    roll_request: (p) => ({ title: p.by ? `${p.by} calls for a roll` : 'The GM asks for a roll', body: [p.name, [p.check?.en, p.check?.en && p.dc ? `DC ${p.dc}` : ''].filter(Boolean).join(' · ')].filter(Boolean).join(': ') }),
     game_event: (p) => ({ title: `Event: ${p.title || ''}`, body: 'Game time has reached it.' }),
     downtime: (p) => ({ title: { declared: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, resumed: `Downtime to review: ${p.by} · ${p.title?.en || ''}`, done: `Downtime approved: ${p.title?.en || ''}`, progress: `Downtime approved (in progress): ${p.title?.en || ''}`, rejected: `Downtime declined: ${p.title?.en || ''}` }[p.action] || 'Downtime', body: p.note || (['declared', 'resumed'].includes(p.action) ? `${p.days || 0} game day(s).` : '') }),
     gift: (p) => ({ title: { offered: `${p.by} gives you: ${p.what?.en || ''}`, accepted: `${p.by} accepted: ${p.what?.en || ''}`, declined: `${p.by} declined: ${p.what?.en || ''}`, returned: `${p.by} gave back: ${p.what?.en || ''}` }[p.action] || 'Gift', body: p.action === 'offered' ? `For ${p.name || ''}: accept or decline in the Grimoire.` : '' }),

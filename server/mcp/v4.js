@@ -100,7 +100,7 @@ const DESC = {
     as_op: 'next, start, played, skip ou reset', as_scene: 'Id de la scène (sauf next)', as_plan: 'Id du plan (facultatif : celui de la session)',
     mark_clue_found: 'Note qu’un indice du plan a été trouvé (ou l’annule) (MJ). Ne le publie pas : publish_entry le montre au groupe.',
     mc_clue: 'Id de l’indice', mc_found: 'Trouvé (vrai par défaut)', mc_scene: 'Scène où il a été trouvé',
-    set_ambiance: 'Ambiance sonore de l’écran de table (MJ) : list, play une ambiance, stop, cut, pause, resume, volume. La table l’entend : demande d’abord.',
+    set_ambiance: 'Ambiance sonore de l’écran de table (MJ, ou organisateur d’une campagne entre joueurs : ambiances de la table) : list, play une ambiance, stop, cut, pause, resume, volume. La table l’entend : demande d’abord.',
     sa_action: 'list, play, stop, cut, pause, resume ou volume', sa_ambiance: 'Ambiance (id ou nom)', sa_volume: 'Volume 0 à 100',
   },
   en: {
@@ -146,7 +146,7 @@ const DESC = {
     as_op: 'next, start, played, skip or reset', as_scene: 'Scene id (except next)', as_plan: 'Plan id (optional: the session’s)',
     mark_clue_found: 'Note that a plan clue was found (or undo it) (GM). Does not publish it: publish_entry shows it to the group.',
     mc_clue: 'Clue id', mc_found: 'Found (default true)', mc_scene: 'Scene where it was found',
-    set_ambiance: 'Ambient sound on the table screen (GM): list, play an ambience, stop, cut, pause, resume, volume. The table hears it: ask first.',
+    set_ambiance: 'Ambient sound on the table screen (GM, or an organizer of a players-run campaign: the table’s ambiences): list, play an ambience, stop, cut, pause, resume, volume. The table hears it: ask first.',
     sa_action: 'list, play, stop, cut, pause, resume or volume', sa_ambiance: 'Ambience (id or name)', sa_volume: 'Volume 0 to 100',
   },
 };

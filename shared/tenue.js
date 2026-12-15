@@ -8,7 +8,9 @@
      chuchotements) ne s'ouvre à quiconque, par construction.
    - MJ nommé sans compte : `settings.mjHors` (texte libre, 80 caractères), montré sur la couverture et dans le journal.
    - Gestes « comme un MJ » : liste blanche GESTES, lue par `peutCommeMj` (server/lib/perms.js) ; un geste absent de la
-     liste reste réservé au MJ (outil du MJ caché dans une campagne entre joueurs). */
+     liste reste réservé au MJ (outil du MJ caché dans une campagne entre joueurs).
+   - 4.3 (table-joueurs-complete) : la table de jeu entre joueurs (écran de table, jets annoncés, régie, son et musique)
+     s'ouvre aux organisateurs, sans jamais rien montrer que le groupe ne voit déjà. */
 
 export const TENUE_JOUEURS = 'joueurs';
 export const MJ_HORS_MAX = 80;
@@ -18,9 +20,13 @@ export const ORGANISATEURS_MAX = 10;
  * Liste blanche des gestes réservés au MJ qu'une campagne tenue par les joueurs ouvre :
  * - 'joueurs' : à tout membre au rôle `player` (jamais à un invité ni à l'écran de table) ;
  * - 'organisateur' : aux seuls organisateurs.
- * Tout autre geste reste au MJ (plan de session, ambiance, régie, rencontres préparées, demandes de jet, prétirés…).
+ * Tout autre geste reste au MJ (plan de session et scène illustrée, rencontres préparées, prétirés…).
  * Un geste n'ouvre jamais une lecture réservée au MJ : le bilan (`bilan`) ne contient que ce que voit le groupe. Seule
  * exception, `retours` : les retours anonymes de fin de session, écrits pour qui tient la table (totaux et mots mélangés).
+ * 4.3 (table-joueurs-complete) : `ecran`, `jets`, `regie`, `son` (services/display.js, rollrequests.js, regie.js,
+ * ambiance.js, musique.js) : l'écran de table ne montre toujours que ce que voit le groupe (acteur de l'écran), un jet
+ * annoncé a son DD connu de tous et n'est jamais secret, les sons sont ceux de la table (publiés au groupe), jamais
+ * ceux d'un ancien MJ ; un écran lancé par un organisateur s'éteint quand il cesse de l'être.
  */
 export const GESTES = Object.freeze({
   // voie joueurs : ce qui attend d'habitude le MJ
@@ -43,6 +49,11 @@ export const GESTES = Object.freeze({
   bascule: 'organisateur', // passer la campagne en mode normal (un membre devient MJ)
   maison: 'organisateur', // 4.1 : gérer tout le contenu maison (chaque joueur crée et gère déjà le sien)
   retours: 'organisateur', // 4.2.1 : lire les retours anonymes de fin de session (totaux et mots mélangés)
+  // 4.3 (table-joueurs-complete) : mener la table de jeu
+  ecran: 'organisateur', // écran de table : créer, lister et révoquer ses liens, aperçu, invitation montrée en QR code
+  jets: 'organisateur', // jets annoncés à toute la table (DD connu de tous, jamais secrets), clos par un organisateur
+  regie: 'organisateur', // régie de l'écran : fiche publiée montrée, écran noir, minuteur, PNJ qui parle, file (jamais un plan)
+  son: 'organisateur', // ambiances de la table (fichiers et ambiances publiés au groupe), YouTube à l'écran, son propre Spotify
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 
