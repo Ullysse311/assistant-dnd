@@ -1,0 +1,68 @@
+/* 4.3 (chantier cartographes) : « Carte des joueurs » (views/carte-joueurs.js). Chaque règle vise une classe cj- écrite
+   par ce seul écran : la feuille part avec lui, chargé à la demande (scripts/decoupage.mjs). La scène (.ct-pz,
+   .mj-pz-layer) est celle des cartes. Téléphone d'abord (cibles de 44 px, un doigt trace), puis PC (liste à côté). */
+.cj-tete .mj-h2 { margin: 0; overflow-wrap: anywhere; }
+:root .cj-tete select.cj-pick { min-height: 44px; max-width: 100%; }
+.cj-barre { display: grid; gap: 8px; }
+/* 44 px au doigt comme à la souris (« :root » passe devant les variantes resserrées .seg.sm et .btn.sm des apparences) */
+:root .cj-barre .seg label > span { min-height: 44px; min-width: 44px; justify-content: center; }
+:root .cj-barre .btn, :root .cj-detail .btn, :root .cj-tete .btn { min-height: 44px; }
+:root .cj-detail .iconbtn, :root .cj-zoom .iconbtn { min-width: 44px; min-height: 44px; }
+.cj-barre .cj-hint { margin: 0; }
+.cj-corps { display: grid; gap: 12px; align-items: start; }
+@media (min-width: 900px) { .cj-corps { grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); } }
+.cj-col { display: grid; gap: 6px; justify-items: center; min-width: 0; }
+.cj-zoom { width: 100%; justify-content: flex-end; }
+.cj-scene { display: flex; justify-content: center; width: 100%; }
+.cj-pz .cj-fond, .cj-fond > img, .cj-fond > svg, .cj-pz .cj-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cj-fond > img { object-fit: fill; user-select: none; -webkit-user-drag: none; }
+.cj-pale { opacity: .45; filter: saturate(.6); }
+.cj-parchemin { color: var(--muted); background: var(--surface); }
+.cj-pz .cj-svg { pointer-events: none; overflow: visible; z-index: 1; }
+/* tracés : un halo à la couleur du fond sous chaque trait (lisible sur toute carte) ; pointillés = incertain. Épaisseur
+   divisée par le zoom (non-scaling-stroke ne voit pas la transformation CSS du calque) : le trait garde sa taille à l'écran */
+.cj-tr .cj-halo { fill: none; stroke: var(--surface); stroke-width: calc(7px / var(--pz-s, 1)); stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
+.cj-tr .cj-ligne { fill: none; stroke: var(--ink); stroke-width: calc(3.5px / var(--pz-s, 1)); stroke-linecap: round; stroke-linejoin: round; }
+.cj-tr.cj-g-riviere .cj-ligne { stroke: #2b6cb0; }
+.cj-tr.cj-g-chemin .cj-ligne { stroke: #9c5b1f; }
+.cj-tr.cj-doute .cj-ligne { stroke-dasharray: 7 6; }
+.cj-tr.cj-sel .cj-halo { stroke: var(--focus, var(--brand)); stroke-width: calc(11px / var(--pz-s, 1)); opacity: 1; }
+.cj-svg .cj-brouillon { fill: none; stroke: var(--brand); stroke-width: calc(3.5px / var(--pz-s, 1)); stroke-linecap: round; stroke-linejoin: round; }
+/* repères (boutons de 44 px à toute échelle) et signatures des tracés (initiales de l'auteur) */
+.cj-rep, .cj-sig, .cj-nom { position: absolute; z-index: 2; transform-origin: 0 0; }
+.cj-rep { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 3px solid var(--ink);
+  background: var(--surface); color: var(--ink); font: 700 14px/1 var(--font-num, inherit); cursor: pointer;
+  transform: scale(calc(1 / var(--pz-s, 1))) translate(-50%, -50%); box-shadow: var(--shadow); }
+.cj-rep.cj-mien { border-color: var(--brand); }
+.cj-rep.cj-doute { border-style: dashed; }
+.cj-rep.cj-sel { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.cj-rep:focus-visible { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.cj-trace .cj-rep { pointer-events: none; }
+.cj-sig { display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px; border: 2px solid var(--ink);
+  background: var(--surface); color: var(--ink); font: 700 11px/1 var(--font-num, inherit); pointer-events: none;
+  transform: scale(calc(1 / var(--pz-s, 1))) translate(-50%, -50%); }
+.cj-sig.cj-sel { border-color: var(--focus, var(--brand)); }
+.cj-nom { max-width: 150px; padding: 1px 6px; border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 12px; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; transform: scale(calc(1 / var(--pz-s, 1))) translate(-50%, 26px); }
+/* légende, liste, détail */
+.cj-leg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; width: 100%; }
+.cj-leg-i { display: inline-flex; align-items: center; gap: 6px; }
+.cj-trait { display: inline-block; flex: none; width: 22px; height: 0; border-top: 3px solid var(--ink); }
+.cj-trait.cj-g-riviere { border-top-color: #2b6cb0; }
+.cj-trait.cj-g-chemin { border-top-color: #9c5b1f; }
+.cj-trait.cj-doute { border-top-style: dashed; }
+.cj-trait.cj-g-p { width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 50%; }
+.cj-trait.cj-g-p.cj-doute { border-style: dashed; }
+.cj-cote { display: grid; gap: 12px; min-width: 0; }
+.cj-h2 { margin: 0; font-size: var(--fs-2); overflow-wrap: anywhere; }
+.cj-liste ul { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.cj-li { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.cj-li > span { min-width: 0; overflow-wrap: anywhere; }
+.cj-li small { display: block; color: var(--ink); opacity: 1; font-size: var(--fs-0); }
+.cj-li.cj-sel { border-color: var(--brand); box-shadow: inset 0 0 0 2px var(--brand); }
+.cj-detail .row.between { flex-wrap: nowrap; align-items: flex-start; }
+.cj-note { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cj-pill { display: inline-block; padding: 0 8px; border: 1px solid var(--ink); border-radius: 999px; }
+.cj-pill.cj-doute { border-style: dashed; }
+.cj-vide { margin: 0; }

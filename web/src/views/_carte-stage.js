@@ -163,6 +163,9 @@ let lastGesture = 0;
 /** Le dernier geste (déplacement, trait, toucher d'outil) vient-il de finir ? (pour ignorer le « clic » qui suit) */
 export const stJustHandled = () => Date.now() - lastGesture < 320;
 
+// 4.3 (cartographes) : un gestionnaire par écran ; le cadre dit lequel (data-cth, absent : celui de la carte), choisi à
+// chaque premier appui (la carte des joueurs pose le sien sans débrancher celui de la carte du MJ)
+const HS = new Map();
 let H = null;
 let ready = false;
 let wheelT = null;
@@ -171,9 +174,10 @@ let space = false;
  * Branche les écouteurs (une fois). h : { kind(ctx, el, ev) → 'paint'|'drag'|'tap'|'select'|null (ev : appui en cours), start(ctx, el, pt),
  * move(ctx, el, pt), end(ctx, el, pt), cancel(ctx, el), tap(ctx, el, pt), grab(ctx, el, pt, pinEl) → vrai si un élément
  * est saisi (outil « select » : il suit alors move/end/cancel, sinon le geste déplace la carte) } ; pt : point relatif.
+ * nom : gestionnaire des cadres `.ct-pz[data-cth="nom"]` (vide : les autres cadres).
  */
-export function installStage(h) {
-  H = h;
+export function installStage(h, nom = '') {
+  HS.set(nom, h);
   if (ready) return;
   ready = true;
   const ptrs = new Map();
@@ -184,6 +188,7 @@ export function installStage(h) {
   document.addEventListener('pointerdown', (ev) => {
     const el = ev.target.closest?.('.ct-pz');
     if (!el || ev.button === 2) return;
+    if (ptrs.size === 0) H = HS.get(el.dataset.cth || '') || null;
     // un repère (bouton) se saisit avec l'outil « Sélectionner » ; sinon il garde son clic
     const pin = ev.target.closest('.mj-pin, [data-grab]');
     // genre du geste au point visé (2.2 : un jeton saisissable, la règle ou un gabarit partent aussi d'un jeton)

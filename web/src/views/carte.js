@@ -1146,7 +1146,9 @@ async function pinForm(ctx, map, kind, geo, { rumors = false } = {}) {
 function renderView(ctx) {
   const { th, icon } = ctx;
   const q = ctx.use(mapsKey(ctx));
-  const tools = canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>${isGm(ctx) ? `<button type="button" class="btn" data-a="lieu-new">${icon('home')}<span>${th('lieu.new')}</span></button>` : ''}` : '';
+  // 4.3 (cartographes) : la carte des joueurs, tracée de mémoire par-dessus (écran à part : views/carte-joueurs.js)
+  const cjLien = `<a class="btn" href="${esc(ctx.href({ cid: ctx.cid, view: 'carte-joueurs', id: ctx.ui.mapId || ctx.route.id || '' }))}">${icon('users')}<span>${th('cj.lien')}</span></a>`;
+  const tools = `${canCreate(ctx) ? `<button type="button" class="btn primary" data-a="map-new">${icon('plus')}<span>${th('mj.map.new')}</span></button>${isGm(ctx) ? `<button type="button" class="btn" data-a="lieu-new">${icon('home')}<span>${th('lieu.new')}</span></button>` : ''}` : ''}${cjLien}`;
   let maps = q.data?.items;
   let offline = null;
   if (!maps && q.error && (q.error.status === 0 || q.error.code === 'offline')) {
