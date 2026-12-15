@@ -527,6 +527,7 @@ export const cas = [
       'route:POST /campaigns/:cid/entries/:id/peuplement',
       'route:POST /campaigns/:cid/entries/:id/marches',
       'ecran:peuplement',
+      'aide:peuplement',
     ],
     verifie_par: [
       'QA4',
