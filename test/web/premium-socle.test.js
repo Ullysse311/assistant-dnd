@@ -40,8 +40,10 @@ test('icônes d’outil : sprite Lucide à jour, toutes les icônes du prototype
   assert.equal(sprite, spriteLucide(), 'web/icons/lucide.svg : node scripts/icones.mjs --lucide');
   assert.equal(TRAIT_LUCIDE, 1.75);
   // les 41 icônes du prototype (design/premium/prototype/index.html), et les 13 de la coquille (premium-coquille :
-  // espace MJ, barre latérale, menu « … », fil d'Ariane ; test/web/premium-coquille.test.js)
-  assert.equal(LUCIDE.length, 41 + 13);
+  // espace MJ, barre latérale, menu « … », fil d'Ariane ; test/web/premium-coquille.test.js), et celle de
+  // « Signaler un souci » (retours de la table, message-square-warning)
+  assert.equal(LUCIDE.length, 41 + 13 + 1);
+  assert.ok(LUCIDE.includes('message-square-warning'));
   for (const n of ['flame', 'dices', 'wand-sparkles', 'sun-moon', 'undo-2', 'chevrons-up-down']) assert.ok(LUCIDE.includes(n), n);
   const symboles = [...sprite.matchAll(/<symbol id="i-([a-z0-9-]+)"([^>]*)>/g)];
   assert.deepEqual(symboles.map((m) => m[1]), LUCIDE);
