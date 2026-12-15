@@ -38,6 +38,8 @@ export const DOMAINES = {
       'demandes-acces', 'restauration', 'donnees-perso', 'identite',
       // 4.0 (musique) : compte Spotify lié par chacun (PKCE, jetons chiffrés, rafraîchissement)
       'spotify',
+      // 4.3 (rail) : retours de la table sur l'appli (deux questions après une session, « Signaler un souci »)
+      'retours',
     ],
     interface: {
       // tout domaine prévient ses membres (cloche, temps réel, push)
@@ -161,6 +163,8 @@ export const DOMAINES = {
       recap: ['combatSummary'],
       // jets demandés par une rencontre, une salle ou un piège (MJ)
       rollrequests: ['create', 'playerChars'],
+      // 4.3 (rail) : les retours sur l'appli (compte/retours) ne se demandent qu'à qui était à une session terminée
+      safety: ['endedSessions', 'wasThere'],
       // rapport d'expédition (monde) ; soirée commencée par le MJ d'une sortie (mj)
       sessions: ['digest', 'feed', 'start'],
     },
@@ -209,6 +213,8 @@ export const DOMAINES = {
       brouillon: ['contexte', 'valider'],
       // écran de table
       dungeon: ['tvExtra'],
+      // 4.3 (rail) : langue de la table, pour le résumé de session de l'IA (compte/ai) : rien de propre à une table
+      encounters: ['tableLang'],
       // écran de table : un document en morceaux recollé ; suppression par la route commune (avec ses morceaux)
       morceaux: ['pourEcran', 'retirer'],
       // suivants au combat, dans les préparatifs et le rapport d'expédition ; suppression par la route commune
