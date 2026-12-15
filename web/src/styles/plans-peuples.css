@@ -26,4 +26,5 @@
 .pp-zone { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius, 8px); min-width: 0; overflow-wrap: anywhere; }
 .pp-zone.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .pp-zone > .grow { flex: 1 1 12rem; min-width: 0; }
-.pp-grid select, .pp-grid input, .pp-back { min-height: 44px; }
+/* cibles de 44 px aussi à la souris (les champs et .btn.sm de l'appli font 36 à 40 px au PC) */
+:root .pp-card .pp-grid :is(select, input), :root .btn.sm.pp-back, :root .pp-btns .btn.sm { min-height: 44px; }
