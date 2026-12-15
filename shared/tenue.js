@@ -54,6 +54,7 @@ export const GESTES = Object.freeze({
   jets: 'organisateur', // jets annoncés à toute la table (DD connu de tous, jamais secrets), clos par un organisateur
   regie: 'organisateur', // régie de l'écran : fiche publiée montrée, écran noir, minuteur, PNJ qui parle, file (jamais un plan)
   son: 'organisateur', // ambiances de la table (fichiers et ambiances publiés au groupe), YouTube à l'écran, son propre Spotify
+  calque: 'organisateur', // 4.3 : carte des joueurs, retirer le repère ou le tracé d'un autre, masquer le calque
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 

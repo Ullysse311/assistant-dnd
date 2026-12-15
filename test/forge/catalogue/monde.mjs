@@ -482,6 +482,31 @@ export const cas = [
     ],
   },
   {
+    id: 'monde.carte-joueurs',
+    titre: { fr: 'Carte des joueurs : ce dont la table se souvient, tracé par-dessus la carte du MJ' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir la carte des joueurs depuis la carte (ou en créer une seule : parchemin vierge ou image)',
+      'Poser un repère (nom, note, sûr ou incertain) et tracer une rivière du doigt',
+      'Un autre joueur trace la même rivière autrement : les deux restent, signés',
+      'Le MJ (ou un organisateur) retire un repère mal placé et masque la carte des joueurs',
+    ],
+    attendu: 'La carte du MJ n’est jamais touchée ; chacun ne corrige que les siens ; jamais un invité ni l’écran de table',
+    elements: [
+      'route:GET /campaigns/:cid/entries/:id/calque',
+      'route:POST /campaigns/:cid/entries/:id/calque',
+      'ecran:carte-joueurs',
+      'aide:carte-joueurs',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/shared/calque.test.js',
+      'unit:test/server/calque.test.js',
+      'unit:test/web/carte-joueurs.test.js',
+      'e2e:test_cartographes.py',
+    ],
+  },
+  {
     id: 'monde.donjons',
     titre: { fr: 'Donjons : salles et pièges' },
     acteur: 'mj',

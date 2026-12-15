@@ -3,7 +3,8 @@
 // reçoit la projection de shared/mapdata.js (cases non révélées remplacées par « ? », graine, notes et salles du MJ
 // retirées, étiquettes et symboles cachés retirés, image d'origine remplacée par l'image masquée).
 // Toute nouvelle route qui renvoie la data d'une entrée « map » doit passer par projectEntryData (qui retire aussi le
-// plateau de jeu, la carte de région et le donjon, servis à part par services/board.js, region.js et dungeon.js).
+// plateau de jeu, la carte de région, le donjon et la carte des joueurs, servis à part par services/board.js, region.js,
+// dungeon.js et calque.js).
 import { bad } from '../lib/errors.js';
 import { canReadEntry } from '../lib/perms.js';
 import { projectMapData, validateMapData, PROTECTED_KEYS, isFogged, publicImageOf } from '../../shared/mapdata.js';
@@ -20,9 +21,10 @@ export const fullMapView = (actor, row) => !!row && !!actor && !actor.display &&
 
 /** data sans le plateau de jeu (jetons, gabarits : servis par services/board.js, projetés pour chacun) ni la carte de
     région (2.4 : routes, dangers, événements des cases : servis par services/region.js, projetés pour chacun) ni les
-    pièges posés et l'écran de table du donjon (2.5, M6-M8 : services/dungeon.js, MJ et auteur seulement). */
-const SIDE_KEYS = ['board', 'region', 'dungeon'];
-const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, ...rest }) => rest)(data) : data);
+    pièges posés et l'écran de table du donjon (2.5, M6-M8 : services/dungeon.js, MJ et auteur seulement) ni la carte
+    des joueurs (4.3, cartographes : calque tracé par les membres, services/calque.js). */
+const SIDE_KEYS = ['board', 'region', 'dungeon', 'calque'];
+const withoutBoard = (data) => (data && typeof data === 'object' && SIDE_KEYS.some((k) => k in data) ? (({ board: _b, region: _r, dungeon: _d, calque: _c, ...rest }) => rest)(data) : data);
 /** data telle qu'un lecteur doit la recevoir (entrées « map » ; depuis la 3.1, lien des repères « pin » et énigme d'un « handout »). ctx : la base,
     pour vérifier la cible d'un repère (sans ctx, le lien d'un repère n'est jamais transmis). */
 export function projectEntryData(actor, row, data, ctx = null) {
@@ -69,8 +71,8 @@ export function guardPinWrite(ctx, actor, before, after) {
  */
 export function guardMapWrite(actor, row, before, after) {
   if (!row || row.type !== 'map' || !after || typeof after !== 'object') return after;
-  // plateau de jeu (2.2), carte de région (2.4) et donjon (2.5, M6-M8) : jamais écrits par ici, quel que soit l'auteur
-  // (seulement par services/board.js, services/region.js et services/dungeon.js)
+  // plateau de jeu (2.2), carte de région (2.4), donjon (2.5, M6-M8) et carte des joueurs (4.3) : jamais écrits par ici,
+  // quel que soit l'auteur (seulement par services/board.js, region.js, dungeon.js et calque.js)
   const keepBoard = (out) => {
     for (const k of SIDE_KEYS) { if (before && before[k] !== undefined) out[k] = before[k]; else delete out[k]; }
     return out;

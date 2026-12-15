@@ -172,9 +172,11 @@ export const DOMAINES = {
 
   monde: {
     nom: { fr: 'Monde et règles', en: 'World and rules' },
-    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, atlas à plusieurs niveaux, carte de région, Marches de '
+    role: 'Référence de règles (versions de règles, contenu maison), cartes et leur brouillard, carte des joueurs, atlas à plusieurs niveaux, carte de région, Marches de '
       + 'l’Ouest (expéditions, préparatifs, rappels), temps de jeu et événements programmés, « pendant ce temps… » entre deux sessions.',
-    services: ['srd', 'homebrew', 'visuels', 'cartes', 'atlas', 'region', 'marches', 'packing', 'reminders', 'gameevents', 'pendant'],
+    services: ['srd', 'homebrew', 'visuels', 'cartes', 'atlas', 'region', 'marches', 'packing', 'reminders', 'gameevents', 'pendant',
+      // 4.3 (cartographes) : carte des joueurs, calque tracé de mémoire par les membres par-dessus une carte
+      'calque'],
     interface: {
       // garde-fous et projection des cartes, appelés par les entrées ; vue complète pour le plateau et les salles
       cartes: ['afterMapWrite', 'fullMapView', 'guardMapWrite', 'guardPinWrite', 'mapPublicAsset', 'projectEntryData'],

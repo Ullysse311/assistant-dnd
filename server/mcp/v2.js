@@ -15,6 +15,7 @@ import { projectMapData, decodeMap, cellName, isFogged, hasGrid, SQ, HEX } from 
 import { ABILITIES, ITEM_CATEGORIES } from '../../shared/i18n-terms.js';
 import { DESC_V2 } from './v2-text.js';
 import * as boardSvc from '../services/board.js';
+import * as calqueSvc from '../services/calque.js';
 import { gridInfo } from '../../shared/mapdata.js';
 import { MOBILIER, isDoorCode, planHasContent } from '../../shared/plan.js';
 import { piecesLines } from './board-text.js';
@@ -893,8 +894,25 @@ export function registerV2(K) {
         }
       } catch { /* plateau illisible : la carte reste lisible */ }
     }
+    // 4.3 (cartographes) : carte des joueurs (calque tracé de mémoire par les membres), en lecture seule, telle que le
+    // lecteur la voit (masquée : rien d'autre que le masque pour qui ne modère pas ; vue des joueurs : idem)
+    let calque;
+    const cq = calqueSvc.pourLecteur(ctx, actor, map_id);
+    if (cq && (cq.calque.masque || cq.calque.items.length)) {
+      const vus = as_players && cq.calque.masque ? [] : cq.calque.items;
+      calque = { masque: cq.calque.masque, items: vus.map((x) => ({ id: x.id, k: x.k })) };
+      const GENRE = { riviere: L('rivière', 'river'), chemin: L('chemin', 'path'), autre: L('tracé', 'line') };
+      out.push('', `## ${L('Carte des joueurs', 'Players’ map')} (${vus.length})`);
+      if (cq.calque.masque) out.push(L('- Masquée par le MJ : les joueurs ne la voient pas.', '- Hidden by the GM: players do not see it.'));
+      for (const x of vus.slice(0, 40)) {
+        const pos = x.k === 'p' ? ` (${Math.round(x.x * 100)}${L(' %', '%')}, ${Math.round(x.y * 100)}${L(' %', '%')})` : '';
+        const quoi = x.k === 'p' ? L('repère', 'marker') : GENRE[x.g] || GENRE.autre;
+        out.push(`- ${quoi}${x.nom ? ` ${F.memberInline(x.nom)}` : ''}${pos} — ${L('par', 'by')} ${cq.auteurs[x.by] || '?'} · ${x.sur === false ? L('incertain', 'uncertain') : L('sûr', 'sure')}${x.note ? ` · ${F.memberInline(x.note)}` : ''}`);
+      }
+      if (vus.length > 40) out.push(L(`- … et ${vus.length - 40} autres`, `- … and ${vus.length - 40} more`));
+    }
     if (e.body) out.push('', `## ${L('Texte', 'Text')}`, '', F.member(F.clip(e.body, 4000), e.ownerName));
-    return ok(out.join('\n'), { map: s.info, pins, pieces });
+    return ok(out.join('\n'), { map: s.info, pins, pieces, ...(calque ? { calque } : {}) });
   });
 
   // ------------------------------------------------------------------------------------------------ rapport d'expédition

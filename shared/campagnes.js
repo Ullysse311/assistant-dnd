@@ -50,8 +50,8 @@ export const CLONE_WIKI_TYPES = ['npc', 'place', 'faction', 'item', 'creature', 
 export const CLONE_GM_TYPES = ['table', 'list', 'trap', 'shop', 'encounter', 'ambiance', 'plan'];
 /** Réglages qui décrivent l'avancement du jeu et non la campagne : pas repris par un clone. */
 export const CLONE_DROP_SETTINGS = ['gameDate', 'clock', 'display'];
-/** Clés d'une carte qui portent l'état du jeu (plateau, région parcourue, donjon) : pas reprises par un clone. */
-export const CLONE_DROP_MAP_KEYS = ['board', 'region', 'dungeon'];
+/** Clés d'une carte qui portent l'état du jeu (plateau, région parcourue, donjon, carte des joueurs) : pas reprises par un clone. */
+export const CLONE_DROP_MAP_KEYS = ['board', 'region', 'dungeon', 'calque'];
 
 /**
  * Une entrée part-elle dans un clone ? row : { type, visibility, collab, owner_id, deleted_at } ; gmIds : MJ de la
@@ -105,7 +105,7 @@ export function cloneSettings(settings) {
 }
 
 /**
- * Données d'une entrée clonée : la carte perd son plateau, sa région parcourue et son donjon ; une quête redevient
+ * Données d'une entrée clonée : la carte perd son plateau, sa région parcourue, son donjon et sa carte des joueurs ; une quête redevient
  * ouverte ; un plan de séance redevient un brouillon (clonePlanData, keep : anciens identifiants repris).
  */
 export function cloneData(type, data, { keep = null } = {}) {
