@@ -9,7 +9,7 @@ import {
   SOCLE, NOYAU, zoneRetenue, lecturesDeCles, lit, rangerTextes, rangerStyles, reglesDe, partiesDuSelecteur, classesDe,
   themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, zonesDesFichiers, amorceCode, amorceHtml,
   classeur, classesExigees, blocsDe, texteDeBlocs, declarationsDe, famille, specificite, sujetDe, cooccurrence, signature,
-  enConflit, decouperFeuilles,
+  enConflit, decouperFeuilles, clesHorsClient, HORS_CLIENT,
 } from '../../scripts/decoupage.mjs';
 import vm from 'node:vm';
 
@@ -55,6 +55,21 @@ test('lecturesDeCles et lit : en toutes lettres, préfixe construit, base compl�
   assert.ok(lit(l, 'reg.group.add.dons'), 'base passée à une aide');
   assert.ok(!lit(l, 'nav.wiki'));
   assert.ok(!lit(l, 'wiki.title'));
+});
+
+test('clesHorsClient (4.3, cure du socle) : seules les clés lues par les vues MCP Apps et par aucun écran quittent le socle', () => {
+  const client = new Map([
+    ['web/src/views/login.js', "t('auth.login'); t(`mar.dice.${face}`);"],
+    ['web/src/core/shell.js', "th('nav.settings')"],
+  ]);
+  const hors = new Map([['web/src/mcp-apps/fiche.js', "t('mar.sheet.title'); t('mar.dice.d20'); t('auth.login'); t('mar.sheet.hp')"]]);
+  const cles = ['auth.login', 'nav.settings', 'mar.sheet.title', 'mar.sheet.hp', 'mar.dice.d20', 'mar.jamais.lue'];
+  const r = clesHorsClient(cles, client, hors);
+  // mar.dice.d20 : aussi lue par un écran (préfixe construit) ; auth.login : lue des deux côtés ; mar.jamais.lue : lue
+  // par personne (reste au socle, comme toute clé dont on ne sait rien)
+  assert.deepEqual([...r].sort(), ['mar.sheet.hp', 'mar.sheet.title']);
+  assert.equal(clesHorsClient(cles, client, new Map()).size, 0);
+  assert.equal(HORS_CLIENT, 'mcp-apps');
 });
 
 test('rangerTextes : chaque clé dans la zone des fichiers qui la lisent', () => {

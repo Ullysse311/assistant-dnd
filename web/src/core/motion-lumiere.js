@@ -87,7 +87,7 @@ export async function enableTilt(want) {
 /** Sans permission à demander (Android, PC), l'inclinaison peut être rebranchée au démarrage si la personne l'avait voulue. */
 export const tiltNeedsPermission = () => typeof window !== 'undefined' && typeof window.DeviceOrientationEvent?.requestPermission === 'function';
 /**
- * Préférence tiltLight appliquée (core/app.js, au démarrage et à chaque changement). Sur iPhone, la permission ne peut être
+ * Préférence tiltLight appliquée (4.3 : src/noyau.js, à son arrivée et à chaque changement). Sur iPhone, la permission ne peut être
  * demandée que sur un geste : elle l'est au premier toucher de la personne (Safari ne la redemande pas une fois donnée).
  */
 export function syncTilt(want) {
@@ -102,7 +102,7 @@ export function syncTilt(want) {
 let waiting = false;
 
 let installed = false;
-/** Écoutes uniques (core/app.js au démarrage). */
+/** Écoutes uniques (4.3 : posées par le noyau de campagne, src/noyau.js, à son arrivée). */
 export function installLight() {
   if (installed || typeof document === 'undefined') return;
   installed = true;

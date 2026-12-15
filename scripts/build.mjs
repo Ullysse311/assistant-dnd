@@ -20,7 +20,7 @@ import * as esbuild from 'esbuild';
 import { lazyMeta, isPublicView, registryCode, noyauCode, socleImport, optionnels, dynamicTargets, analyser, indexHtml, precompress, dropCompressed, staleChunks } from './paquets.mjs';
 import { ecrire as ecrireVuesMcp } from './mcp-apps.mjs';
 import { APPARENCE_DEFAUT } from '../shared/apparences.js';
-import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, morceauxAuGeste, nomDeZone, rangerTextes, rangerStyles, classeur, decouperFeuilles, cooccurrence, classesExigees, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
+import { SOCLE, NOYAU as Z_NOYAU, zonesDesFichiers, morceauxAuGeste, nomDeZone, rangerTextes, clesHorsClient, HORS_CLIENT, rangerStyles, classeur, decouperFeuilles, cooccurrence, classesExigees, themesDe, aDesReglesCommunes, themeParDefaut, manifesteHtml, amorceCode, amorceHtml } from './decoupage.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -142,6 +142,15 @@ function sourcesDe(metafile) {
   return out;
 }
 
+/** 4.3 (cure du socle) : sources des vues MCP Apps (web/src/mcp-apps, assemblées à part : scripts/mcp-apps.mjs). */
+function sourcesMcpApps() {
+  const dir = path.join(SRC, 'mcp-apps');
+  const out = new Map();
+  if (!fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js')).sort()) out.set(`web/src/mcp-apps/${f}`, fs.readFileSync(path.join(dir, f), 'utf8'));
+  return out;
+}
+
 /** 3.0 (UX13) : textes d'interface par zone (socle, noyau, vue à la demande), un fichier à empreinte par langue et zone. */
 const TEXTES_PARTAGES = 4;
 /** 4.0 (poids-3) : une zone de textes au geste plus petite (textes français) reste dans le noyau : pas de requête pour si peu. */
@@ -149,6 +158,13 @@ const TEXTES_GESTE_MIN = 1024;
 function decouperTextes(dicts, sources, zones) {
   // 4.0 (poids) : une clé lue par quelques vues seulement (au plus TEXTES_PARTAGES) part avec chacune d'elles
   const { parZone } = rangerTextes(Object.keys(dicts.fr), sources, zones, { partage: TEXTES_PARTAGES });
+  // 4.3 (cure du socle) : les clés que seules les vues MCP Apps lisent (textes en ligne dans leurs pages) quittent le
+  // socle pour une zone à part, qu'aucun écran ne demande (le dictionnaire complet les garde)
+  const hors = clesHorsClient(parZone.get(SOCLE) || [], sources, sourcesMcpApps());
+  if (hors.size) {
+    parZone.set(SOCLE, parZone.get(SOCLE).filter((k) => !hors.has(k)));
+    parZone.set(HORS_CLIENT, [...hors]);
+  }
   // 4.0 (poids-3) : zones des morceaux chargés au geste (« geste:<chemin> ») ; les plus petites rejoignent le noyau
   const octets = (cles) => Buffer.byteLength(JSON.stringify(Object.fromEntries(cles.filter((k) => k in dicts.fr).map((k) => [k, dicts.fr[k]]))));
   for (const [zone, cles] of [...parZone]) {

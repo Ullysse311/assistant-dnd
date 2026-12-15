@@ -4,7 +4,7 @@
    joueur, invité (lecture seule). */
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 
 const USER_RE = /^[a-z0-9._-]{3,32}$/;
 

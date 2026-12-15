@@ -15,14 +15,16 @@
    - flipDelta, flipKeyframes, flip : technique FLIP ; stagger : échelonnement ;
    - odometerHtml : PV qui défilent comme un compteur mécanique (CSS seul, styles/mouvement.css) ;
    - bleedHtml : barre de PV qui « saigne » (la part perdue s'efface en retard) ;
-   - feedback(kind, o) : dégâts, soins, repos long, sceau… (effet visuel + vibration + son) ;
+   - feedback(kind, o) : dégâts, soins, repos long, sceau… (vibration + son ; effet visuel : core/motion-retours.js) ;
    - vtBefore, vtAfter, vtDone : transitions nommées entre écrans (data-vt sur la source et la destination) ;
-   - afterRender(root) : passe après chaque rendu (core/app.js) : PV qui changent, indicateur d'onglet, plans d'en-tête. */
+   - afterRender(root) : passe après chaque rendu (core/app.js) : listes (FLIP), indicateur d'onglet, passes ajoutées
+     par onAfterRender (PV qui changent, plans d'en-tête, encre…).
+   4.3 (cure du socle) : la lumière (motion-lumiere.js), l'encre (motion-encre.js) et le repli du défilement des
+   en-têtes (motion-tableau.js) et les effets visuels des gestes (motion-retours.js : secousse, halo, chandelle, PV qui
+   changent) ne servent que sur les écrans de campagne : le noyau (src/noyau.js) les installe et branche leurs passes par
+   onAfterRender ; le socle (écran de connexion) ne les porte plus. */
 import { motionLevel } from './theme.js';
 import { play } from './sound.js';
-import { inkPass } from './motion-encre.js';
-import { installLight, relight } from './motion-lumiere.js';
-import { installTableau } from './motion-tableau.js';
 
 // ------------------------------------------------------------ ressorts
 /** Réglages de ressort nommés (raideur k, amortissement c, masse m). « doux » : sans dépassement visible ; « vif » : léger
@@ -250,64 +252,11 @@ export function buzz(kind) {
 // ------------------------------------------------------------ retour des gestes (VP6)
 /* Effets visuels par Web Animations : ils survivent au morph et n'interceptent rien (pointer-events inchangés).
    Version réduite : un fondu de couleur, sans déplacement ; aucune : rien. */
-const anim = (el, frames, o) => { try { return el?.animate ? el.animate(frames, o) : null; } catch (e) { return null; } };
-function hurt(el) {
-  const lvl = motionLevel();
-  if (lvl === 'none' || !el) return;
-  const glow = 'color-mix(in srgb, var(--bad) 55%, transparent)';
-  if (lvl === 'normal') anim(el, [{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(1px)' }, { transform: 'translateX(0)' }], { duration: 360, easing: 'ease-out' });
-  anim(el, [{ boxShadow: `0 0 0 0 ${glow}`, filter: 'none' }, { boxShadow: `0 0 18px 4px ${glow}`, offset: 0.25 }, { boxShadow: '0 0 0 0 transparent' }], { duration: lvl === 'normal' ? 560 : 300, easing: 'ease-out' });
-}
-function heal(el) {
-  const lvl = motionLevel();
-  if (lvl === 'none' || !el) return;
-  if (lvl === 'reduced') { anim(el, [{ boxShadow: '0 0 0 0 transparent' }, { boxShadow: '0 0 14px 3px color-mix(in srgb, var(--ok) 45%, transparent)', offset: 0.3 }, { boxShadow: '0 0 0 0 transparent' }], { duration: 300 }); return; }
-  // halo vert qui monte : un calque décoratif posé sur la page, à la place de l'élément, le temps de l'effet (aucun clic
-  // pris ; hors de l'élément pour qu'un nouveau rendu de l'écran ne l'efface pas en route)
-  const r = el.getBoundingClientRect();
-  if (!r.width || !r.height) return;
-  const halo = document.createElement('span');
-  halo.className = 'mvt-halo';
-  halo.setAttribute('aria-hidden', 'true');
-  halo.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(el).borderRadius}`;
-  document.body.appendChild(halo);
-  const a = anim(halo, [{ opacity: 0, transform: 'translateY(40%) scaleY(.6)' }, { opacity: 1, offset: 0.35 }, { opacity: 0, transform: 'translateY(-55%) scaleY(1.1)' }], { duration: 580, easing: 'cubic-bezier(.2, .7, .2, 1)' });
-  const drop = () => halo.remove();
-  if (a) { a.onfinish = drop; a.oncancel = drop; } else drop();
-  setTimeout(drop, 800);
-}
-let candleAt = 0;
-/** Repos long : la chandelle s'éteint puis se rallume (calque décoratif, au plus une fois par seconde). */
-function candle() {
-  const lvl = motionLevel();
-  if (lvl === 'none' || typeof document === 'undefined' || now() - candleAt < 1000) return;
-  candleAt = now();
-  const el = document.createElement('div');
-  el.className = 'mvt-candle';
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = '<svg viewBox="0 0 40 64" width="40" height="64"><defs><radialGradient id="mvt-flame" cx="50%" cy="70%" r="60%"><stop offset="0" style="stop-color:color-mix(in srgb, var(--warn) 20%, var(--surface))"/><stop offset=".45" style="stop-color:var(--warn)"/><stop offset="1" style="stop-color:var(--bad);stop-opacity:0"/></radialGradient></defs>'
-    + '<path class="mvt-candle-flame" d="M20 6c6 9 9 14 9 19a9 9 0 0 1-18 0c0-5 3-10 9-19z" fill="url(#mvt-flame)"/><path class="mvt-candle-smoke" d="M20 22c-3-5 3-8 0-13s3-7 1-10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0"/>'
-    + '<rect x="13" y="34" width="14" height="28" rx="3" fill="currentColor" opacity=".85"/><path d="M20 28v7" stroke="currentColor" stroke-width="1.6"/></svg>';
-  document.body.appendChild(el);
-  const flame = el.querySelector('.mvt-candle-flame');
-  const smoke = el.querySelector('.mvt-candle-smoke');
-  const d = lvl === 'normal' ? 580 : 320;
-  anim(el, [{ opacity: 0 }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: d, fill: 'forwards' });
-  if (lvl === 'normal') {
-    anim(flame, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.2, .1)', opacity: 0, offset: 0.35 }, { transform: 'scale(.2, .1)', opacity: 0, offset: 0.5 }, { transform: 'scale(1.15)', opacity: 1, offset: 0.8 }, { transform: 'scale(1)', opacity: 1 }], { duration: d, easing: 'ease-in-out' });
-    anim(smoke, [{ opacity: 0, transform: 'translateY(0)' }, { opacity: 0.6, offset: 0.4 }, { opacity: 0, transform: 'translateY(-10px)', offset: 0.75 }, { opacity: 0 }], { duration: d });
-    const veil = document.createElement('div');
-    veil.className = 'mvt-voile';
-    veil.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(veil);
-    anim(veil, [{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], { duration: d, easing: 'ease-in-out' });
-    setTimeout(() => veil.remove(), d + 80);
-  }
-  setTimeout(() => el.remove(), d + 80);
-}
-/** Sceau posé (publication, validation) : un petit rebond de l'élément. */
-function seal(el) { if (motionOn() && el) anim(el, [{ transform: 'scale(1)' }, { transform: 'scale(.94)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 420, easing: curve('ressort') }); }
-
+export const anim = (el, frames, o) => { try { return el?.animate ? el.animate(frames, o) : null; } catch (e) { return null; } };
+let effets = null;
+/** 4.3 (cure du socle) : effets visuels des gestes (core/motion-retours.js : secousse, halo, chandelle, sceau), posés
+    par le noyau de campagne ; sans lui (écran de connexion), la vibration et le son seulement. */
+export const setEffets = (fn) => { effets = typeof fn === 'function' ? fn : null; };
 /**
  * Retour d'un geste. kind : damage | heal | rest | seal | save | crit. o : { el (élément visé), sound (nom du son, false
  * pour aucun), buzz (false pour aucune vibration) }. Les effets visuels des PV passent aussi par afterRender (toute
@@ -316,28 +265,7 @@ function seal(el) { if (motionOn() && el) anim(el, [{ transform: 'scale(1)' }, {
 export function feedback(kind, o = {}) {
   if (o.buzz !== false) buzz(kind);
   if (o.sound) play(o.sound);
-  if (kind === 'rest') candle();
-  else if (kind === 'seal') seal(o.el);
-  else if (kind === 'damage' && o.el) hurt(o.el);
-  else if (kind === 'heal' && o.el) heal(o.el);
-}
-
-/** PV affichés qui changent d'un rendu à l'autre : secousse et lueur rouge (baisse), halo vert (hausse). */
-const hpSeen = new Map();
-function hpChanges(root) {
-  const els = root.querySelectorAll('[data-mvt-hp]');
-  if (!els.length) return;
-  const byKey = new Map();
-  for (const el of els) { const k = el.dataset.mvtHp; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(el); }
-  for (const [k, list] of byKey) {
-    const v = Number(list[0].dataset.mvtV);
-    if (!Number.isFinite(v)) continue;
-    const prev = hpSeen.get(k);
-    hpSeen.set(k, v);
-    if (prev === undefined || prev === v) continue;
-    for (const el of list) (v < prev ? hurt : heal)(el);
-  }
-  if (hpSeen.size > 200) hpSeen.clear();
+  effets?.(kind, o);
 }
 
 // ------------------------------------------------------------ indicateur d'onglet « liquide » (VP41)
@@ -462,25 +390,20 @@ export const onAfterRender = (fn) => { hooks.push(fn); return () => { hooks = ho
 export function afterRender(root) {
   if (typeof document === 'undefined') return;
   const r = root || document;
-  try { hpChanges(document); } catch (e) { console.error(e); }
   try { flipLists(r); } catch (e) { console.error(e); }
-  try { relight(); } catch (e) { console.error(e); }
   try { liquidTabs(); } catch (e) { console.error(e); }
-  try { inkPass(r); } catch (e) { console.error(e); }
   for (const fn of hooks) { try { fn(r); } catch (e) { console.error(e); } }
 }
 
 let installed = false;
-/** Écoutes uniques (appelé au démarrage par core/app.js) : lien suivi (transitions nommées), bascules (VP41), lumière
-    (VP17), repli du défilement des en-têtes (VP18). */
+/** Écoutes uniques (appelé au démarrage par core/app.js) : lien suivi (transitions nommées), bascules (VP41) ; 4.3 : la
+    lumière (VP17) et le repli du défilement des en-têtes (VP18) sont installés par le noyau de campagne. */
 export function installMotion() {
   if (installed || typeof document === 'undefined') return;
   installed = true;
   document.addEventListener('click', pickHero, { capture: true, passive: true });
   document.addEventListener('change', onToggle, { passive: true });
   document.addEventListener('click', onPress, { passive: true });
-  installLight();
-  installTableau();
 }
 
 // ------------------------------------------------------------ bascules (VP41) : interrupteur qui bascule avec un léger rebond

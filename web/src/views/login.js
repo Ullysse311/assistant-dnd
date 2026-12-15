@@ -4,7 +4,7 @@
    d'autorisation du connecteur Claude, qui reprend ensuite (/authorize avec les mêmes paramètres). */
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 import { stepHtml, stepHandlers, passkeySignIn, passkeyReady, METHODS } from './_double-auth-connexion.js';
 import { authorizeTarget } from './_double-auth-logic.js';
 import { motionLevel } from '../core/theme.js';

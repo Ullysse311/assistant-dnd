@@ -4,7 +4,7 @@
    double authentification la garde ; après le nouveau mot de passe, le code (ou la clé d'accès) est demandé. */
 import { fieldHtml } from '../core/dom.js';
 import { signedIn, acceptMe } from '../core/app.js';
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 import { stepHtml, stepHandlers, METHODS } from './_double-auth-connexion.js';
 
 /** Session ouverte (directement, ou après le code de la double authentification). */

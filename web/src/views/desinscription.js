@@ -1,6 +1,6 @@
 /* Lien de désinscription d'un courriel (2.7, A6) : #/desinscription/<jeton signé>, écran public, sans session. Dit ce
    qui sera coupé (GET /api/mail/unsubscribe/<jeton>), puis coupe au clic (POST /api/mail/unsubscribe). */
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 
 // 4.0 (poids-3) : écran public secondaire chargé à la demande (hors du socle : squelette bref à la première ouverture)
 export const lazy = { id: 'desinscription', scope: 'global', auth: false, layout: 'bare', title: 'mail.unsub.title' };

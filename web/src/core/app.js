@@ -13,14 +13,12 @@ import { pushUndo } from './undo.js';
 import { setSoundEnabled, play } from './sound.js';
 import { setUnits, dist, distText } from './units.js';
 import * as shell from './shell.js';
-import { setCampaignRuleset, refResolver } from './ruleset.js';
 import { setCampaignModules, viewOn } from './modules.js';
 import { titrePrefixe } from './essai.js';
 import { preparerZone } from './paquets.js';
 import { wantTexts, chargerAuGeste, annoncerTextes } from './i18n.js';
 import { themeReady } from './theme.js';
 import { installMotion, afterRender as motionAfterRender, vtBefore, vtAfter, vtDone, heroPending, setVibrate } from './motion.js';
-import { syncTilt } from './motion-lumiere.js';
 
 /** Vues (écrans) et modules du tableau de bord, enregistrés depuis src/views/index.js et src/widgets/index.js. */
 export const views = new Map();
@@ -293,7 +291,8 @@ function makeCtx(r) {
   const me = getMe();
   const cid = r.name === 'campaign' ? r.cid : null;
   const camp = cid && me ? store.use(`/api/campaigns/${cid}`) : null;
-  setCampaignRuleset(camp?.data?.settings, cid);
+  // 4.3 (cure du socle) : version de règles de la campagne (core/ruleset.js), posée par le noyau de campagne (shell.hooks.regles)
+  shell.hooks.regles?.campagne(camp?.data?.settings, cid);
   // 2.6 (A14) : modules éteints et vocabulaire de la campagne ; s'ils changent, les données de la campagne sont relues
   if (setCampaignModules(camp?.data?.settings, cid)) { lusParAdresse.clear(); setTimeout(() => store.invalidate(`/api/campaigns/${cid}/`), 0); } // modules changés : rien de l'ancien état à prélire
   const cp = cid && me ? useCampaignPrefs(cid) : null;
@@ -332,7 +331,7 @@ function makeCtx(r) {
 }
 /** Liens vers les règles dans le Markdown : « [[srd:genre:id|libellé]] » et « [[Nom]] » d'une règle (views/_peek.js). */
 function mdRules(ctx) {
-  const resolve = refResolver();
+  const resolve = shell.hooks.regles?.resolveur() || null;
   return {
     srdHref: (kind, id) => href({ cid: ctx.cid, view: 'regles', id: kind, rest: [id] }),
     refOf: resolve ? (label) => { const r = resolve(ctx, label); return r ? { ...r, href: href({ cid: ctx.cid, view: 'regles', id: r.kind, rest: [r.id] }) } : null; } : null,
@@ -652,7 +651,8 @@ export async function boot({ viewsList = [], widgetsList = [], noyau = null } = 
   onLang(() => { ls.set('gdg.lang', getLang()); app.render(); });
   onPrefs(() => {
     const p = userPrefs();
-    applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units);
+    // (4.3, cure du socle : l'inclinaison de la lumière, syncTilt, suit les préférences depuis le noyau de campagne, src/noyau.js)
+    applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); setTermsStyle(p.termsStyle); setUnits(p.units);
     app.render();
   });
 
@@ -723,7 +723,7 @@ export async function signedIn(user, { navigate = true, next = null, campaignId 
     if (user?.lang !== getLang()) { user.lang = getLang(); api.patch('/api/me', { lang: getLang() }, { label: 'prefs' }).catch(() => {}); }
   } else if (user?.lang) setLang(user.lang);
   const p = userPrefs();
-  applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); syncTilt(p.tiltLight); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
+  applyDisplay(p); setSoundEnabled(p.sounds); setVibrate(p.gestureVibrate); setTermsStyle(p.termsStyle); setUnits(p.units); applyTheme(p);
   // 3.0 (UX13) : le noyau de campagne (souvent déjà là : préchargé pendant la saisie) avant d'aller à la campagne
   try { await Promise.all([ensureNoyau(), Promise.race([themeReady(), new Promise((ok) => setTimeout(ok, 4000))])]); } catch (e) { /* « Réessayer » à l'écran */ }
   if (!navigate) return;

@@ -13,7 +13,6 @@ import { themeInfo, currentTheme } from './theme.js';
 import { canUndo, lastUndoLabel, onUndo } from './undo.js';
 import { store } from './store.js';
 import { visibleSpaces, locate, landingView, tabLanding, barSpaces, isSpace, SPACES } from './spaces.js';
-import { hudHtml, hudCharacter, hudSpaces, hudLigne } from './hud.js';
 import { cleanIdList, LIMITS } from '../../../shared/listes.js';
 import { offViewIds, typeCampagne } from './modules.js';
 import { noticeHtml } from './notices.js';
@@ -35,10 +34,19 @@ let lastCtx = null;
  *   épinglés et le courant) ; tabsTail(ctx, space, here, rail) → lien « Tout » d'un espace à hub (3.0, UX2 :
  *   core/fil.js, chargé avec le noyau de campagne) ;
  * - 4.0 premium (core/coquille-table.js, noyau) : table(ctx) → section « À la table » de la barre latérale ;
- *   portrait(ctx, c) → portrait de la carte « moi » ; enJeu(ctx) → vrai pendant une session en cours (pastille).
+ *   portrait(ctx, c) → portrait de la carte « moi » ; enJeu(ctx) → vrai pendant une session en cours (pastille) ;
+ * - 4.3 (cure du socle) : hud → bandeau du personnage (core/hud.js : { html, character, spaces, ligne }), posé par le
+ *   noyau de campagne (il n'est montré que dans une campagne, qui ne s'affiche qu'avec lui).
+ * - 4.3 (cure du socle) : regles → version de règles de la campagne affichée (core/ruleset.js : { campagne(settings, cid),
+ *   resolveur() }), posé par le noyau de campagne ; core/app.js l'appelle à chaque rendu (sans noyau : aucune campagne).
  * Les données lues par ces fonctions sont suivies : la coquille se redessine quand elles changent.
  */
-export const hooks = { bell: null, banner: null, pills: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null, table: null, portrait: null, enJeu: null };
+export const hooks = { bell: null, banner: null, pills: null, liveCombat: null, hudCharacter: null, afterRender: null, moduleOff: null, crumbs: null, visit: null, recentsMenu: null, tabs: null, tabsTail: null, table: null, portrait: null, enJeu: null, hud: null, regles: null };
+// 4.3 (cure du socle) : bandeau du personnage (core/hud.js), posé par le noyau de campagne (hooks.hud) ; sans lui, rien
+const hudCharacter = (ctx, pick) => (hooks.hud ? hooks.hud.character(ctx, pick) : null);
+const hudHtml = (ctx, c, o) => (hooks.hud ? hooks.hud.html(ctx, c, o) : '');
+const hudLigne = (ctx, c) => (hooks.hud ? hooks.hud.ligne(ctx, c) : null);
+const hudSpaces = () => hooks.hud?.spaces || [];
 let shellDeps = new Set();
 store.onChange((key) => { if (lastCtx && (key === '*' || shellDeps.has(key))) lastCtx.render?.(); });
 
@@ -211,7 +219,7 @@ export function render(ctx) {
       try { moi = hudCharacter(ctx, hooks.hudCharacter); } catch (e) { console.error(e); moi = null; }
       // le bandeau : dans l'en-tête des espaces de jeu (Ce soir, Personnage), au téléphone comme au PC ; la carte « moi »
       // de la barre latérale ouverte n'en garde qu'une ligne (PV, CA), comme le prototype (4.0, premium-finitions)
-      if (moi && here && hudSpaces.includes(here.space.id)) {
+      if (moi && here && hudSpaces().includes(here.space.id)) {
         try { hud = hudHtml(ctx, moi, { key: 'hud', nuit: tel }); } catch (e) { console.error(e); hud = ''; }
       }
       if (ouverte && hooks.table) { try { table = hooks.table(ctx) || ''; } catch (e) { console.error(e); table = ''; } }

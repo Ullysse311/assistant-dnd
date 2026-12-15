@@ -21,6 +21,8 @@ import { ANCIENS_THEMES } from '../shared/apparences.js';
 /** Zone d'un fichier source : 'socle', 'noyau' ou l'identifiant d'une vue à la demande. */
 export const SOCLE = 'socle';
 export const NOYAU = 'noyau';
+/** 4.3 (cure du socle) : zone des textes que seules lisent les vues MCP Apps (jamais demandée par un écran du client). */
+export const HORS_CLIENT = 'mcp-apps';
 
 /**
  * Zones des fichiers sources d'après la carte d'esbuild et l'analyse des paquets (analyser() de paquets.mjs).
@@ -194,6 +196,19 @@ export function rangerTextes(cles, sources, zones, { partage = 0 } = {}) {
     }
   }
   return { zoneDe, parZone };
+}
+
+/**
+ * 4.3 (cure du socle) : clés que seules lisent des sources hors du client, parmi `cles` (les vues MCP Apps du connecteur,
+ * web/src/mcp-apps : assemblées à part, leurs textes en ligne). Introuvables dans le client, elles restaient au socle par
+ * prudence alors qu'aucun écran ne les demande. sourcesClient, sourcesHors : Map(fichier → texte). Rend un Set.
+ */
+export function clesHorsClient(cles, sourcesClient, sourcesHors) {
+  const hors = [...sourcesHors.values()].map(lecturesDeCles);
+  const candidates = cles.filter((k) => hors.some((l) => lit(l, k)));
+  if (!candidates.length) return new Set();
+  const client = [...sourcesClient.values()].map(lecturesDeCles);
+  return new Set(candidates.filter((k) => !client.some((l) => lit(l, k))));
 }
 
 // ---------------------------------------------------------------------------------------------------- feuilles de style

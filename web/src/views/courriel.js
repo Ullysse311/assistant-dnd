@@ -1,7 +1,7 @@
 /* Lien de vérification d'une adresse de courriel (2.7, A6) : #/courriel/<jeton>, écran public (le lien peut s'ouvrir
    sur un autre appareil, sans session). Le jeton n'est envoyé qu'au clic sur « Confirmer ton adresse » (un robot de
    messagerie qui ouvre les liens pour les analyser ne le consomme pas) : POST /api/mail/verify, usage unique. */
-import { langSeg, authHead } from './_shared.js';
+import { langSeg, authHead } from './_entree.js';
 import { getMe } from '../core/prefs.js';
 import { store } from '../core/store.js';
 

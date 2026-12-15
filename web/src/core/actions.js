@@ -18,13 +18,12 @@ import { setLang } from './i18n.js';
 import { getMe, setUserPrefs, userPrefs, onPrefs } from './prefs.js';
 import { play } from './sound.js';
 import { ambient, setAmbient } from './theme.js';
-import { hudActions } from './hud.js';
 import { lastToast } from './dom.js';
 import { store } from './store.js';
 import { viewOn } from './modules.js';
 import { noticeActions } from './notices.js';
 import { ecranNettoye } from '../../../shared/ecran-claude.js'; // 3.1 (IA6) : Claude qui voit l'écran
-import { langSeg } from '../views/_shared.js'; // 4.2 (contenu-bilingue) : langue en un geste depuis le menu
+import { langSeg } from '../views/_entree.js'; // 4.2 (contenu-bilingue) : langue en un geste depuis le menu
 
 /** Menu « … » de l'en-tête : compte, annuler, ambiance de nuit, plan de la campagne (tous les espaces), nouveautés, Claude,
     barre de commande (4.0 premium : venue de l'en-tête, même action cmd-open et même nom). */
@@ -193,7 +192,6 @@ const GLOBAL = {
     app.render();
     setTimeout(() => { const b = document.querySelector(`.pin-sheet [data-a="pin-move"][data-id="${el.dataset.id}"][data-d="${el.dataset.d}"]`); (b && !b.disabled ? b : document.querySelector(`.pin-sheet [data-a="pin-move"][data-id="${el.dataset.id}"]:not([disabled])`))?.focus(); }, 40);
   },
-  ...hudActions,
 };
 /** 4.3 (rail) : module des retours de la table (feuille « Signaler un souci », panneau des Réglages), chargé au geste
  *  depuis le socle seulement : ses textes arrivent avec lui (zone au geste) au lieu de peser sur l'écran des Réglages. */
