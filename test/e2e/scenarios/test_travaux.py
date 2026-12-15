@@ -50,7 +50,7 @@ def t_travaux(b):
         items = camps['items'] if isinstance(camps, dict) else camps
         cid = next(c['id'] for c in items if c['name'] == 'Mages de Toulouse')
         B = f'/api/campaigns/{cid}'
-        page = api(pJ, 'POST', f'{B}/entries', {'type': 'npc', 'title': PAGE, 'body': 'Le passeur du gué, bourru mais honnête.\nIl ne traverse jamais la nuit.', 'visibility': 'group', 'collab': True})['body']
+        page = api(pJ, 'POST', f'{B}/entries', {'type': 'npc', 'title': PAGE, 'body': 'Le passeur du gué, bourru mais honnête.\nIl ne traverse jamais la nuit.', 'visibility': 'group', 'collab': True, 'lang': 'fr'})['body']
         # Julien (PC, français) : l'écran, la carte d'honnêteté et les compétences
         go(pJ, f'#/c/{cid}/travaux')
         pJ.wait_for_selector('[data-key="honest"]', timeout=10000); settle(pJ, 300)
@@ -89,6 +89,8 @@ def t_travaux(b):
         no_overflow(pS, 'travaux relire 390')
         assert not low_contrast(pS), low_contrast(pS)
         assert not small_targets(pS, '#view .trv-btns .btn, #view .trv-skills .btn'), small_targets(pS, '#view .trv-btns .btn, #view .trv-skills .btn')
+        # la capture montre la proposition et ses différences (le haut de l'écran est déjà vérifié ci-dessus)
+        pS.evaluate("document.querySelector('.trv-detail').scrollIntoView({ block: 'start' })"); settle(pS, 200)
         shot(pS, 'travaux_relire_390_en')
         pS.click('.trv-detail [data-a="trv-accept"]')
         pS.wait_for_function("() => /the page is up to date/.test([...document.querySelectorAll('.toast')].map((t) => t.innerText).join(' '))", timeout=8000)
@@ -100,6 +102,8 @@ def t_travaux(b):
         pJ.wait_for_selector('[data-key="sec-done"]', timeout=8000)
         pJ.click('[data-key="sec-done"] > summary'); settle(pJ, 300)
         assert 'Accepté par' in pJ.inner_text('[data-key="sec-done"]')
+        pJ.evaluate("document.querySelectorAll('#toasts .toast').forEach((e) => e.remove())")
+        pJ.evaluate("document.querySelector('[data-key=\"sec-done\"]').scrollIntoView({ block: 'center' })"); settle(pJ, 200)
         shot(pJ, 'travaux_termine_1366_fr')
         clean(pJ); clean(pS)
         assert_clean(pJ, 'julien'); assert_clean(pS, 'sarah')

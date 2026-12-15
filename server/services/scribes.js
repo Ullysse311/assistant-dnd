@@ -129,7 +129,10 @@ export function voir(ctx, actor, id) {
   return out;
 }
 
-/** Pages qu'on peut viser pour un genre : sessions ou pages communes du wiki (recherche facultative dans le titre). */
+/**
+ * Pages qu'on peut viser pour un genre : sessions ou pages communes du wiki (recherche facultative dans le titre).
+ * @param {any} ctx @param {import('../lib/types.js').Actor} actor @param {{ kind?: any, q?: any }} [opts]
+ */
 export function cibles(ctx, actor, { kind, q } = {}) {
   const k = oneOf(kind, GENRES, { name: 'genre' });
   const types = k === 'recap' ? ['session'] : TYPES_TRADUISIBLES;
@@ -179,6 +182,7 @@ export function demander(ctx, actor, body = {}) {
 /**
  * Contexte d'un travail, ce que voit le GROUPE seulement (jamais une note privée, « MJ » ou personnalisée, même pour
  * le MJ qui prend le travail). Données brutes : le connecteur les met en forme et balise le texte des membres.
+ * @returns {Record<string, any>} recap : { session, notes } ; translate : { original, existing }
  */
 export function contexte(ctx, actor, j, page) {
   const e = entries.get(ctx, actor, page.id, { withContext: false });
