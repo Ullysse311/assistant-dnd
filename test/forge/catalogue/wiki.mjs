@@ -403,4 +403,34 @@ export const cas = [
       'e2e:test_souvenirs_saison.py',
     ],
   },
+  // 4.3 (Bureau des scribes) : écran Travaux, demander un travail, relire et accepter une proposition
+  {
+    id: 'wiki.travaux-ecriture',
+    titre: { fr: 'Demander un travail d’écriture, relire la proposition, l’accepter ou la refuser' },
+    acteur: 'joueur',
+    etapes: [
+      'Ouvrir Plus → Travaux ; lire « Rien ne part tout seul »',
+      'Demander le résumé d’une session commencée, ou la traduction d’une page commune',
+      'Relire la proposition rendue par le Claude d’un membre (différences), puis Accepter ou Refuser',
+    ],
+    attendu: 'Seules les pages publiées au groupe se demandent ; aucune consigne libre ; rien ne change avant Accepter, écrit avec les droits de qui accepte (révision gardée) ; refus : la page ne change pas ; mis à jour en direct',
+    elements: [
+      'ecran:travaux',
+      'route:GET /campaigns/:cid/scribes',
+      'route:GET /campaigns/:cid/scribes/targets',
+      'route:GET /campaigns/:cid/scribes/:id',
+      'route:POST /campaigns/:cid/scribes',
+      'route:POST /campaigns/:cid/scribes/:id/take',
+      'route:POST /campaigns/:cid/scribes/:id/proposal',
+      'route:POST /campaigns/:cid/scribes/:id/accept',
+      'route:POST /campaigns/:cid/scribes/:id/refuse',
+      'aide:travaux',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/scribes.test.js',
+      'unit:test/web/travaux.test.js',
+      'e2e:test_travaux.py',
+    ],
+  },
 ];

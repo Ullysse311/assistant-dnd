@@ -1,6 +1,6 @@
 // Généré par scripts/build.mjs : ne pas modifier à la main.
 // Chaque fichier de src/views/ (ou dossier avec index.js) exporte par défaut sa définition.
-// 62 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
+// 63 vue(s) chargée(s) à la demande (export const lazy = { … } : voir scripts/paquets.mjs).
 const m0 = { ...{ id: 'activite', title: 'nav.activite', icon: 'wkPulse', nav: true, order: 30 }, load: () => import('./activite.js') };
 const m1 = { ...{ id: 'aide', scope: 'campaign', title: 'nav.aide', icon: 'question', nav: true, order: 95 }, load: () => import('./aide.js') };
 const m2 = { ...{ id: 'ambiance', title: 'amb.title', navTitle: 'amb.nav', icon: 'volume', nav: true, order: 61, roles: ['gm'], space: 'mj', spaceAfter: 'ecran-mj' }, load: () => import('./ambiance.js') };
@@ -60,9 +60,10 @@ const m55 = { ...{ id: 'sorts', scope: 'campaign', title: 'g2.nav.sorts', navTit
 const m56 = { ...{ id: 'succes', title: 'nav.succes', icon: 'mjTrophy', nav: true, order: 74 }, load: () => import('./succes.js') };
 const m57 = { ...{ id: 'suivants', scope: 'campaign', title: 'fl.title', navTitle: 'fl.nav', icon: 'users', nav: true, order: 28, space: 'compagnie', spaceAfter: 'butin' }, load: () => import('./suivants.js') };
 const m58 = { ...{ id: 'tableau', scope: 'campaign', title: 'hp.tb.title', icon: 'dice', nav: false, roles: ['gm', 'player'] }, load: () => import('./tableau.js') };
-const m59 = { ...{ id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' }, load: () => import('./tv.js') };
-const m60 = { ...{ id: 'vitrine', scope: 'campaign', title: 'hp.vit.title', icon: 'star', nav: false }, load: () => import('./vitrine.js') };
-const m61 = { ...{ id: 'voyage', scope: 'campaign', title: 'nav.voyage', icon: 'map', nav: true, order: 60 }, load: () => import('./voyage.js') };
-const m62 = { ...{ id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 }, load: () => import('./wiki.js') };
+const m59 = { ...{ id: 'travaux', scope: 'campaign', title: 'trv.title', icon: 'scroll', nav: true, order: 61, roles: ['gm', 'player'], space: 'plus', spaceAfter: 'claude' }, load: () => import('./travaux.js') };
+const m60 = { ...{ id: 'tv', scope: 'global', auth: false, layout: 'bare', title: 'soir.tv.title' }, load: () => import('./tv.js') };
+const m61 = { ...{ id: 'vitrine', scope: 'campaign', title: 'hp.vit.title', icon: 'star', nav: false }, load: () => import('./vitrine.js') };
+const m62 = { ...{ id: 'voyage', scope: 'campaign', title: 'nav.voyage', icon: 'map', nav: true, order: 60 }, load: () => import('./voyage.js') };
+const m63 = { ...{ id: 'wiki', title: 'nav.wiki', icon: 'wkBase', nav: true, order: 20 }, load: () => import('./wiki.js') };
 
-export default [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62];
+export default [m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m38, m39, m40, m41, m42, m43, m44, m45, m46, m47, m48, m49, m50, m51, m52, m53, m54, m55, m56, m57, m58, m59, m60, m61, m62, m63];

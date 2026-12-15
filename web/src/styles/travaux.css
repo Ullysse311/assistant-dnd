@@ -1,0 +1,22 @@
+/* 4.3 (Bureau des scribes) : écran Travaux (views/travaux.js) : file des travaux d'écriture, proposition à relire */
+.trv-h2 { display: flex; align-items: center; gap: var(--esp-2); margin: 0 0 var(--esp-2); font-size: var(--t-l, 1.1rem); }
+.trv-h2 .ic { flex: none; color: var(--brand); }
+.trv-h3 { margin: var(--esp-3) 0 var(--esp-1); font-size: var(--t-m, 1rem); }
+.trv-p { margin: 0 0 var(--esp-2); overflow-wrap: anywhere; }
+.trv-honest { border-left: 4px solid var(--brand); }
+.trv-skills { gap: var(--esp-2); }
+.trv-skills .btn, .trv-btns .btn { min-height: 44px; }
+.trv-ask { display: grid; gap: var(--esp-2); }
+.trv-field select { width: 100%; max-width: 100%; min-height: 44px; }
+.trv-sec { margin-top: var(--gap, 1rem); }
+.trv-done > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: var(--esp-2); list-style: none; }
+.trv-list { list-style: none; margin: 0; padding: 0 var(--esp-3); display: grid; }
+.trv-job { display: grid; gap: var(--esp-1); padding: var(--esp-3) 0; border-top: 1px solid var(--line); min-width: 0; }
+.trv-job:first-child { border-top: 0; }
+.trv-top { gap: var(--esp-1); }
+.trv-t { font-weight: 600; overflow-wrap: anywhere; min-height: 24px; }
+.trv-btns { gap: var(--esp-2); margin-top: var(--esp-1); }
+.trv-detail { display: grid; gap: var(--esp-1); padding: var(--esp-2) 0 0; min-width: 0; }
+.trv-stale { display: flex; gap: var(--esp-2); align-items: flex-start; margin: 0; padding: var(--esp-2); border-radius: var(--r-3); background: var(--warn-soft, var(--surface2)); color: var(--ink); }
+.trv-read > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.trv-empty { margin: var(--esp-3) 0; }
