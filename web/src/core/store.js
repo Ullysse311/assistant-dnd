@@ -342,6 +342,8 @@ export function onEvent(evt) {
     case 'admin': invalidate('/api/admin'); break;
     // message à tous posé, remplacé ou retiré (2.7, A7) : le bandeau se relit
     case 'announcement': invalidate('/api/announcements'); break;
+    // télécommande du conteur (après la 4.3.1) : créée, ouverte, un geste, éteinte (l'avis ne part qu'aux organisateurs)
+    case 'conteur': invalidate(`${base}/telecommandes`, { exact: true }); break;
     case 'resync': invalidate(base); break;
     case 'replayed': invalidate(evt.url.split('?')[0]); break;
     default: break;

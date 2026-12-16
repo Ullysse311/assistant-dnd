@@ -704,4 +704,41 @@ export const cas = [
       'e2e:test_table_joueurs_complete.py',
     ],
   },
+  // après la 4.3.1 (telecommande) : lien d'un soir, sans compte, pour le MJ hors de l'appli
+  {
+    id: 'campagnes.telecommande',
+    titre: { fr: 'Un organisateur donne au MJ hors de l’appli la télécommande du conteur : un lien d’un soir, sans compte' },
+    acteur: 'joueur',
+    etapes: [
+      'Mener la table → Télécommande du conteur → Créer la télécommande (et son QR code sur l’écran de table)',
+      'Le conteur scanne le QR code ou ouvre le lien sur son téléphone, sans compte',
+      'Il annonce un jet, le clôt, montre une fiche publiée sur l’écran de table, lance une ambiance, met l’écran noir',
+      'Un autre téléphone ouvre le même lien ; le conteur rend la télécommande (ou un organisateur la coupe)',
+    ],
+    attendu: 'Le lien n’est montré qu’une fois et se lie au premier appareil (un autre : « déjà tenue », 409) ; la télécommande ne lit et ne montre que '
+      + 'ce que voit le groupe (fiches et ambiances publiées, noms des personnages, compte du jet) et n’ouvre aucune autre route ; chaque geste est fait '
+      + 'au nom de l’organisateur qui l’a créée et noté dans son journal ; elle s’éteint (rendue, coupée, fin de session, 12 h, pas ouverte en 15 min, '
+      + 'créateur qui n’organise plus) ; campagne avec un MJ, joueur qui n’organise pas, invité : 403',
+    elements: [
+      'ecran:mener',
+      'ecran:conteur',
+      'ecran:tv',
+      'route:GET /campaigns/:cid/telecommandes',
+      'route:POST /campaigns/:cid/telecommandes',
+      'route:PUT /campaigns/:cid/telecommandes/ecran',
+      'route:DELETE /campaigns/:cid/telecommandes/ecran',
+      'route:DELETE /campaigns/:cid/telecommandes/:ref',
+      'route:POST /conteur/:token/lier',
+      'route:POST /conteur/:token/etat',
+      'route:POST /conteur/:token/geste',
+      'route:POST /conteur/:token/rendre',
+      'aide:mener',
+    ],
+    verifie_par: [
+      'QA4',
+      'unit:test/server/telecommande.test.js',
+      'unit:test/web/telecommande-logic.test.js',
+      'e2e:test_telecommande.py',
+    ],
+  },
 ];

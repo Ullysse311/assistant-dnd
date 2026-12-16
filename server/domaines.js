@@ -152,7 +152,9 @@ export const DOMAINES = {
       // 3.2 (lot 9, VP14) : rétrospective « La saison » (agrégats du bilan avec les droits du lecteur)
       'saison',
       // 4.0 (table-joueurs-2) : « Après la session » (repérage sans IA, création en lot, journal) et index pour Claude
-      'apres-session'],
+      'apres-session',
+      // télécommande du conteur (après la 4.3.1) : lien d'un soir sans compte, jets annoncés, écran de table, ambiance
+      'telecommande'],
     interface: {
       // salles de donjon (MJ) : jetons et révélations sur le plateau ; 4.3 (plans-peuples) : onTokenMoved, une salle dont
       // la zone est armée réagit quand un personnage y entre (mj/peuplement)
@@ -218,7 +220,8 @@ export const DOMAINES = {
       'musique'],
     interface: {
       // campagne archivée ou module éteint : l'ambiance s'arrête ; suppression par la route commune
-      ambiance: ['forget', 'remove'],
+      // télécommande du conteur (table/telecommande) : lancer une ambiance de la table, faire silence ; ce qui joue
+      ambiance: ['command', 'currentOf', 'forget', 'remove'],
       // 3.2 (MJ3) : l'IA (mode « plan ») lit la matière du brouillon avec les droits du MJ et vérifie la réponse
       brouillon: ['contexte', 'valider'],
       // écran de table
@@ -232,7 +235,8 @@ export const DOMAINES = {
       // écran de table : ce que la régie montre (écran noir, minuteur, PNJ qui parle, ouverture, générique) ; 4.0
       // (immersion-scenes) : scène illustrée montrée plein écran et son image ; 4.3 (table-joueurs-complete) : régie
       // remise à vide quand la campagne passe aux joueurs (campagne/tablejoueurs)
-      regie: ['forDisplay', 'reinitialiser', 'sceneForDisplay', 'shownForDisplay'],
+      // télécommande du conteur (table/telecommande) : command (montrer une fiche publiée, la retirer, écran noir), stateOf
+      regie: ['command', 'forDisplay', 'reinitialiser', 'sceneForDisplay', 'shownForDisplay', 'stateOf'],
       // écran de table
       scenes: ['tvShown'],
       // achats d'un intermède (personnage/downtime)

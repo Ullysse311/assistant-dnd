@@ -1,0 +1,105 @@
+/* Télécommande du conteur (après la 4.3.1).
+   1. Bloc de « Mener la table » (views/_telecommande.js) : lien tout juste créé avec son QR code, liste et journal.
+   2. La télécommande elle-même (views/conteur.js, #/conteur/<jeton>) : pensée pour un téléphone tenu d'une main, une
+      colonne, tuiles de 2 × 2 (cibles de 44 px au moins), contraste AA dans chaque thème.
+   3. Écran de table (views/tv.js) : QR code du lien, sur le modèle de celui d'une invitation (sondage.css). */
+
+/* ---------------------------------------------------------------- 1. « Mener la table » */
+/* champ et bouton « Créer la télécommande » : côte à côte au PC, l'un sous l'autre sur un téléphone étroit (libellé entier) */
+.tjc-b-tlc .tlc-form .mj-add { flex-wrap: wrap; }
+.tjc-b-tlc .tlc-form .mj-add input { flex: 1 1 12rem; min-width: 0; }
+.tjc-b-tlc .tlc-form .mj-add .btn { flex: 0 0 auto; white-space: nowrap; max-width: none; }
+.tlc-form { gap: var(--esp-1, 4px); }
+.tlc-new { display: flex; align-items: flex-start; gap: var(--esp-3, 16px); flex-wrap: wrap; }
+.tlc-new .tlc-qr { flex: none; width: 9.5rem; background: #fff; padding: 6px; border-radius: var(--r-2, 8px); }
+.tlc-new .tlc-qr:empty { display: none; }
+.tlc-new .tlc-qr svg { display: block; width: 100%; height: auto; }
+.tlc-new > .grow { min-width: min(100%, 14rem); }
+.tlc-new .ou-copybox { flex-wrap: wrap; }
+.tlc-url { word-break: break-all; font-size: var(--t-s, .9rem); }
+.tlc-onscreen { display: flex; align-items: center; gap: .4em; margin: var(--esp-1, 4px) 0 0; }
+.tlc-onscreen .ic { width: 1.1em; height: 1.1em; flex: none; }
+.tlc-list { display: flex; flex-direction: column; gap: var(--esp-2, 8px); }
+.list.tlc-list > li.tlc-item { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.tlc-ih { gap: var(--esp-2, 8px); }
+.tlc-ih .t { font-weight: 700; }
+.tlc-item .pill { margin-inline-start: .3em; }
+.tlc-p-liee { background: var(--ok); color: var(--on-ok, #fff); }
+.tlc-e-eteinte .t { color: var(--muted); }
+.tlc-jd { margin-top: var(--esp-1, 4px); }
+.tlc-jd > summary { display: inline-flex; align-items: center; gap: .35em; cursor: pointer; min-height: 44px; font-size: var(--t-s, .9rem); }
+.tlc-jd > summary .ic { width: 1.05em; height: 1.05em; }
+.tlc-journal { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--t-s, .9rem); }
+.tlc-journal li { display: flex; align-items: center; gap: .5em; min-width: 0; }
+.tlc-journal .ic { width: 1em; height: 1em; flex: none; color: var(--muted); }
+.tlc-jt { flex: none; min-width: 3.2em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tlc-jx { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- 2. la télécommande (#/conteur/<jeton>) */
+.tlc-r { max-width: 34rem; margin: 0 auto; padding: max(var(--esp-3, 16px), env(safe-area-inset-top)) var(--esp-3, 16px) max(var(--esp-4, 24px), env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: var(--esp-3, 16px); min-height: 100dvh; box-sizing: border-box; }
+.tlc-rload { margin: 30vh auto 0; color: var(--muted); font-weight: 700; }
+.tlc-rh { display: flex; align-items: center; gap: var(--esp-2, 8px); }
+.tlc-rh h1 { margin: 0; font-size: var(--t-l, 1.25rem); line-height: 1.2; }
+.tlc-rh p { margin: 0; color: var(--muted); font-size: var(--t-s, .9rem); }
+.tlc-rlogo { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r-2, 10px); background: var(--brand); color: var(--brand-ink, #fff); }
+.tlc-rlogo .ic { width: 1.5rem; height: 1.5rem; }
+.tlc-rpower { flex: none; width: 44px; height: 44px; }
+.tlc-rsoir { display: flex; align-items: flex-start; gap: .6em; margin: 0; padding: var(--esp-2, 8px) var(--esp-3, 12px); border: 1px solid var(--brand); border-radius: var(--radius, 10px); background: var(--brand-soft, var(--surface2)); }
+.tlc-rsoir > .ic { width: 1.4em; height: 1.4em; flex: none; margin-top: .1em; color: var(--brand); }
+.tlc-rtele { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2, 10px); padding: var(--esp-2, 10px) var(--esp-3, 12px); border-radius: var(--radius, 10px); background: var(--surface2); border: 1px solid var(--line); }
+.tlc-rtele > .ic { width: 1.6em; height: 1.6em; flex: none; color: var(--brand); }
+.tlc-rtele b { overflow-wrap: anywhere; }
+.tlc-rtele > .grow { flex: 1 1 10rem; min-width: 0; }
+.tlc-rtele > .btn { flex: 0 0 auto; margin-inline-start: auto; white-space: nowrap; max-width: none; }
+.tlc-rtele-vide > .ic { color: var(--muted); }
+.tlc-rlive { font-weight: 700; color: var(--ok); }
+.tlc-rlive::before { content: ''; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: currentColor; margin-inline-end: .3em; vertical-align: .05em; }
+.tlc-rjet { display: flex; flex-direction: column; gap: var(--esp-1, 6px); padding: var(--esp-3, 12px); border-radius: var(--radius, 10px); border: 2px solid var(--brand); background: var(--surface); }
+.tlc-rjet h2 { display: flex; align-items: center; gap: .4em; margin: 0; font-size: var(--t-s, .9rem); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.tlc-rjet h2 .ic { width: 1.2em; height: 1.2em; }
+.tlc-rjet-nom { margin: 0; font-size: var(--t-l, 1.2rem); display: flex; flex-wrap: wrap; align-items: baseline; gap: .4em; }
+.tlc-rjet-big { margin: 0; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.tlc-rjet-clos { border-color: var(--line); }
+.tlc-rjet-clos .tlc-rjet-big { color: var(--muted); }
+.tlc-tuiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--esp-2, 10px); }
+.tlc-tuile { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 2px; min-height: 8.5rem; padding: var(--esp-3, 14px); text-align: start;
+  border-radius: calc(var(--radius, 10px) + 4px); border: 1px solid var(--line); background: var(--surface); color: var(--text, var(--ink)); font: inherit; cursor: pointer; }
+.tlc-tuile:hover { border-color: var(--brand); }
+.tlc-tuile:focus-visible { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.tlc-tuile b { font-size: 1.05rem; line-height: 1.2; }
+.tlc-tuile small { color: var(--muted); line-height: 1.25; overflow-wrap: anywhere; }
+.tlc-tic { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-bottom: auto; border-radius: var(--r-2, 10px); background: var(--surface2); }
+.tlc-tic .ic { width: 1.4rem; height: 1.4rem; }
+.tlc-tuile.on { border: 2px solid var(--brand); background: var(--brand-soft, var(--surface2)); }
+.tlc-tuile.on .tlc-tic { background: var(--brand); color: var(--brand-ink, #fff); }
+.tlc-tuile.on small { color: var(--text, var(--ink)); font-weight: 700; }
+.tlc-rpanel { display: flex; flex-direction: column; gap: var(--esp-2, 10px); }
+.tlc-rph { align-items: center; gap: var(--esp-2, 8px); }
+.tlc-rph h2 { margin: 0; font-size: var(--t-l, 1.2rem); }
+.tlc-rph .btn { min-height: 44px; }
+.tlc-rsub { margin: 0; font-size: var(--t-m, 1rem); }
+.tlc-rform select, .tlc-rform input { min-height: 44px; }
+.tlc-rform .seg label { min-height: 44px; }
+.tlc-rdocs { display: flex; flex-direction: column; gap: 4px; }
+.tlc-rdoc { display: flex; align-items: center; gap: .5em; width: 100%; min-height: 48px; padding: .5em .75em; border-radius: var(--r-2, 8px); border: 1px solid var(--line); background: var(--surface); color: var(--text, var(--ink)); font: inherit; text-align: start; cursor: pointer; }
+.tlc-rdoc .grow { min-width: 0; overflow-wrap: anywhere; }
+.tlc-rdoc .ic { width: 1.1em; height: 1.1em; flex: none; color: var(--muted); }
+.tlc-rdoc.on { border: 2px solid var(--brand); font-weight: 700; }
+.tlc-rdoc.on .ic { color: var(--brand); }
+.tlc-rdoc:focus-visible { outline: 3px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.tlc-rjournal { padding: var(--esp-2, 10px) var(--esp-3, 12px); border-radius: var(--radius, 10px); background: var(--surface2); }
+.tlc-rjournal h2 { margin: 0 0 var(--esp-1, 4px); font-size: var(--t-s, .9rem); }
+.tlc-rborne { display: flex; align-items: flex-start; gap: .5em; margin: auto 0 0; color: var(--muted); }
+.tlc-rborne .ic { width: 1.1em; height: 1.1em; flex: none; margin-top: .15em; }
+.tlc-rfin { margin-top: 15vh; text-align: center; }
+.tlc-rfin h1 { font-size: var(--t-l, 1.3rem); }
+.tlc-rfin-ic .ic { width: 2.6rem; height: 2.6rem; color: var(--muted); }
+
+/* ---------------------------------------------------------------- 3. écran de table : QR code du lien */
+.tlc-tv-k { display: flex; align-items: center; gap: .4em; margin: 0 0 .3em; color: var(--brand); font-weight: 700; font-size: clamp(1rem, min(1.8vw, 3.2vh), 2rem); }
+.tlc-tv-k .ic { width: 1.2em; height: 1.2em; }
+.tv-panel h2.tlc-tv-h { display: block; color: var(--ink); text-transform: none; letter-spacing: normal; font-family: var(--font-title); font-weight: var(--title-weight, 700); font-size: clamp(1.6rem, min(3.6vw, 6.5vh), 4.2rem); line-height: 1.1; margin: 0 0 .4em; }
+.tlc-tv-b { list-style: none; margin: 0 0 .6em; padding: 0; display: flex; flex-direction: column; gap: .3em; font-size: clamp(1rem, min(1.9vw, 3.4vh), 2.2rem); }
+.tlc-tv-b li { display: flex; align-items: center; gap: .5em; }
+.tlc-tv-b .ic { width: 1.1em; height: 1.1em; flex: none; color: var(--muted); }

@@ -10,7 +10,9 @@
    - Gestes « comme un MJ » : liste blanche GESTES, lue par `peutCommeMj` (server/lib/perms.js) ; un geste absent de la
      liste reste réservé au MJ (outil du MJ caché dans une campagne entre joueurs).
    - 4.3 (table-joueurs-complete) : la table de jeu entre joueurs (écran de table, jets annoncés, régie, son et musique)
-     s'ouvre aux organisateurs, sans jamais rien montrer que le groupe ne voit déjà. */
+     s'ouvre aux organisateurs, sans jamais rien montrer que le groupe ne voit déjà.
+   - Télécommande du conteur (après la 4.3.1, geste `telecommande`) : un organisateur donne au MJ hors de l'appli un lien
+     d'un soir, sans compte, borné à ces mêmes gestes de la table (shared/telecommande.js). */
 
 export const TENUE_JOUEURS = 'joueurs';
 export const MJ_HORS_MAX = 80;
@@ -55,6 +57,9 @@ export const GESTES = Object.freeze({
   regie: 'organisateur', // régie de l'écran : fiche publiée montrée, écran noir, minuteur, PNJ qui parle, file (jamais un plan)
   son: 'organisateur', // ambiances de la table (fichiers et ambiances publiés au groupe), YouTube à l'écran, son propre Spotify
   calque: 'organisateur', // 4.3 : carte des joueurs, retirer le repère ou le tracé d'un autre, masquer le calque
+  // télécommande du conteur (après la 4.3.1) : créer, montrer en QR code sur l'écran de table, couper le lien d'un soir
+  // donné au MJ hors de l'appli (services/telecommande.js : seulement jets annoncés, fiches publiées, ambiances de la table)
+  telecommande: 'organisateur',
 });
 export const GESTES_IDS = Object.freeze(Object.keys(GESTES));
 

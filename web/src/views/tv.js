@@ -19,7 +19,8 @@
    #/tv/apercu-<campagne>, ouvert dans un cadre de l'écran du MJ, lit GET /api/campaigns/:cid/regie/apercu (mêmes
    filtres que l'écran, sans le son) et se relit quand la régie le lui demande (postMessage de la même origine).
    4.3 (table-joueurs-complete) : campagne entre joueurs, écran lancé par un organisateur (mêmes filtres : ce que voit le
-   groupe) ; le dernier jet annoncé y compte les réussites (views/_tv-jets.js), relu à chaque avis `rollreq`. */
+   groupe) ; le dernier jet annoncé y compte les réussites (views/_tv-jets.js), relu à chaque avis `rollreq`.
+   Après la 4.3.1 : QR code de la télécommande du conteur (lien d'un soir, sans compte), comme celui d'une invitation. */
 import { condText, hpWord, hpTone } from './_soiree.js';
 import { holdWake } from './_soiree-mode.js';
 import { modelOf, mapSvg } from './_carte-render.js';
@@ -40,6 +41,7 @@ import { cinemaSync, cinemaDrop, cinemaVoice, cinemaSting, cinemaNiveau, cameraO
 import { tvMusiqueKey, tvMusiqueSync, tvMusiqueDrop } from './_musique-tv.js'; // 4.0 (musique) : lecteur YouTube
 import { sceneTvHtml } from './_scene-tv.js'; // 4.0 (immersion-scenes) : scène illustrée plein écran
 import { docGrandHtml } from './_document-grand.js'; // 4.0 (immersion-scenes) : document montré en grand
+import './_telecommande-icones.js'; // télécommande du conteur (après la 4.3.1) : QR code du lien d'un soir
 import { jetsTvHtml } from './_tv-jets.js'; // 4.3 (table-joueurs-complete) : jet annoncé entre joueurs (« 3 sur 5 ont réussi »)
 import { app } from '../core/app.js';
 import { portraitHtml } from '../core/portrait.js'; // 3.1 (VP3) : portrait des personnages dans l'ordre du combat
@@ -310,6 +312,20 @@ function inviteHtml(ctx, inv, storeKey) {
 }
 
 /**
+ * Télécommande du conteur (après la 4.3.1) : QR code du lien d'un soir, envoyé par un organisateur, jusqu'à ce que le
+ * conteur l'ouvre (le serveur le retire alors) ou que son délai d'ouverture passe.
+ */
+function conteurHtml(ctx, c, storeKey) {
+  const { esc, th, icon } = ctx;
+  let qr = '';
+  try { qr = qrSvg(c.url, { label: ctx.t('tlc.qrLabel') }); } catch (e) { qr = ''; }
+  return `<section class="tv-panel tv-invite tlc-tv" aria-labelledby="tv-tlc-h" data-key="tv-conteur" data-poll-gone="${esc(c.until || '')}" data-poll-key="${esc(storeKey)}">
+    <div class="tv-iqqr">${qr}</div><div class="tv-iqtxt"><p class="tlc-tv-k">${icon('tlcRemote')}<span>${th('tlc.tv.title')}${c.label ? ` · ${esc(c.label)}` : ''}</span></p><h2 id="tv-tlc-h" class="tlc-tv-h">${th('tlc.tv.scan')}</h2>
+    <ul class="tlc-tv-b"><li>${icon('lock')}<span>${th('tlc.tv.b1')}</span></li><li>${icon('tlcRemote')}<span>${th('tlc.tv.b2')}</span></li><li>${icon('tlcPower')}<span>${th('tlc.tv.b3')}</span></li></ul>
+    <p class="tv-iqmeta">${th('tlc.tv.until', { t: ctx.fmtDate(c.until, 'time') })}</p></div></section>`;
+}
+
+/**
  * Écran d'attente (3.0, VP7) : la carte de région publiée au groupe (son image) glisse lentement en deux plans
  * (parallaxe ; immobile quand les animations sont réduites), avec la citation du soir par-dessus.
  */
@@ -360,6 +376,8 @@ export default {
     const head = `<header class="tv-top" data-key="tv-top"><div><h1>${esc(s.campaign?.name || '')}</h1><p>${s.session ? esc(s.session.title) : th('soir.tv.noSession')}${s.label ? ` · ${esc(s.label)}` : ''}</p></div>${tools}</header>`;
     // QR code d'invitation envoyé par le MJ (2.8, A11) : il prend tout l'écran tant qu'il est montré
     if (s.invite?.url) { setTimeout(ensureTicker, 0); return `<div class="tv tv-hasinvite" data-key="tv">${head}<div class="tv-grid tv-solo">${inviteHtml(ctx, s.invite, keyOf(token))}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`; }
+    // télécommande du conteur (après la 4.3.1) : son QR code prend aussi tout l'écran tant qu'il est montré
+    if (s.conteur?.url) { setTimeout(ensureTicker, 0); return `<div class="tv tv-hasinvite" data-key="tv">${head}<div class="tv-grid tv-solo">${conteurHtml(ctx, s.conteur, keyOf(token))}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`; }
     // bilan de la soirée envoyé par le MJ : la page « Bilan de la soirée » prend tout l'écran (jusqu'à ce qu'il la retire
     // ou qu'une nouvelle soirée commence) ; le serveur l'a déjà réduit à ce que voit le groupe, sans les lignes retirées
     if (s.recap) return `<div class="tv tv-recap" data-key="tv">${head}<div class="tv-grid tv-solo rc-tvgrid">${tvRecapHtml(ctx, s.recap)}</div><p class="tv-foot">${th('soir.tv.readOnly')}</p></div>`;

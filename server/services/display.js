@@ -33,6 +33,7 @@ import { immersionDe } from '../../shared/immersion.js'; // 4.0 (immersion-scene
 import { assertTientTable, audienceCommeMj } from '../lib/perms.js';
 import { estJoueurs, gestePermis } from '../../shared/tenue.js';
 import { pourEcran as jetsPourEcran } from './rollrequests.js'; // 4.3 (table-joueurs-complete) : jet annoncé
+import { pourEcran as conteurPourEcran } from './telecommande.js'; // télécommande du conteur : QR code du lien d'un soir
 
 const MAX_TOKENS = 10;
 const REF_RE = /^[0-9a-f]{12}$/;
@@ -307,6 +308,8 @@ function stateOf(ctx, row, assetUrl) {
     immersion: { mouvement: immersionDe(settings).tvMouvement },
     // 4.3 (table-joueurs-complete) : jet annoncé à la table entre joueurs (compte des réussites, DD connu de tous)
     jets: jetsPourEcran(ctx, actor.campaignId, settings),
+    // télécommande du conteur : QR code du lien d'un soir montré par un organisateur (en mémoire, jusqu'à ce qu'il serve)
+    conteur: conteurPourEcran(ctx, actor.campaignId),
     at: now(),
   };
 }
@@ -420,6 +423,8 @@ export function preview(ctx, actor) {
   const st = stateOf(ctx, row, urls);
   // l'invitation (lien en clair) ne sort jamais vers l'écran du MJ : seulement le fait qu'elle est montrée
   if (st.invite) st.invite = /** @type {any} */ ({ url: '', role: st.invite.role, expiresAt: st.invite.expiresAt, until: st.invite.until, hidden: true });
+  // même chose pour le lien de la télécommande du conteur
+  if (st.conteur) st.conteur = /** @type {any} */ ({ url: '', until: st.conteur.until, label: st.conteur.label, hidden: true });
   return { state: st, dice: diceOf(ctx, row) };
 }
 

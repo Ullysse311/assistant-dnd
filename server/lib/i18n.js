@@ -582,6 +582,13 @@ const EXACT = {
   'Campagne tenue par les joueurs : on n’y invite pas de MJ (passe-la d’abord en mode normal).': 'Campaign run by the players: you cannot invite a GM (switch it back to normal mode first).',
   'La campagne doit garder au moins un organisateur.': 'The campaign must keep at least one organizer.',
   'Réservé aux organisateurs de la campagne.': 'Campaign organizers only.',
+  // télécommande du conteur (après la 4.3.1)
+  'Télécommande introuvable ou éteinte.': 'Remote not found or switched off.',
+  'Cette télécommande est déjà tenue par un autre appareil : demande un nouveau lien à un organisateur.': 'This remote is already held by another device: ask an organizer for a new link.',
+  'La télécommande du conteur sert aux campagnes tenues par les joueurs.': 'The storyteller’s remote is for campaigns run by the players.',
+  'Trop de télécommandes en service : coupe d’abord une ancienne.': 'Too many remotes in use: switch an old one off first.',
+  'Trop de gestes. Patiente un instant.': 'Too many actions. Wait a moment.',
+  'Fiche introuvable : seuls un PNJ, un lieu, un document ou une carte publiés se montrent sur l’écran de table.': 'Entry not found: only a published NPC, place, handout or map can be shown on the table screen.',
   'Seul un joueur peut organiser la campagne.': 'Only a player can organize the campaign.',
   'Au plus 10 organisateurs.': 'At most 10 organizers.',
   'La campagne a déjà un MJ sur le Grimoire.': 'The campaign already has a GM on the Grimoire.',

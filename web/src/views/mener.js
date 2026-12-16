@@ -4,17 +4,20 @@
      clore ; chaque joueur visé lance depuis sa fiche et l'écran de table compte les réussites ;
    - Écran de table (_mj-tv.js) : créer, lister et révoquer ses liens, son des écrans, dés à l'écran ;
    - Régie (_regie.js) : fiche publiée au groupe montrée en grand, écran noir, minuteur, PNJ qui parle, file, musique ;
-   - Son de la table : vers l'écran Ambiance sonore (ambiances et fichiers audio publiés au groupe).
-   Le serveur décide de chaque geste (shared/tenue.js, gestes ecran, jets, regie, son ; perms.assertTientTable) : un
+   - Son de la table : vers l'écran Ambiance sonore (ambiances et fichiers audio publiés au groupe) ;
+   - Télécommande du conteur (_telecommande.js, après la 4.3.1) : lien d'un soir, sans compte, pour le MJ hors de l'appli.
+   Le serveur décide de chaque geste (shared/tenue.js, gestes ecran, jets, regie, son, telecommande ; perms.assertTientTable) : un
    joueur qui n'organise pas, un invité ou une campagne avec un MJ ne trouvent ici qu'une explication. */
 import { head, skel } from './_mj.js';
 import { commeMj, modeJoueurs } from './_table-joueurs.js';
 import { tvPanelBody, tvActions, tvForms } from './_mj-tv.js';
 import { regiePanelBody, regieActions, regieForms } from './_regie.js';
 import { gmRequestsHtml } from './_jets.js';
+import { tlcPanelBody, tlcActions, tlcForms } from './_telecommande.js';
+import './_telecommande-icones.js';
 import { moduleOn } from '../core/modules.js';
 
-const GESTES = ['jets', 'ecran', 'regie', 'son'];
+const GESTES = ['jets', 'ecran', 'regie', 'son', 'telecommande'];
 
 function bloc(ctx, id, iconName, titleKey, hintKey, body) {
   return `<section class="card tjc-bloc tjc-b-${id}" data-key="tjc-${id}" aria-labelledby="tjc-h-${id}"><h2 id="tjc-h-${id}" class="tjc-h">${ctx.icon(iconName)}<span>${ctx.th(titleKey)}</span></h2>
@@ -51,8 +54,9 @@ export default {
       ${peut('jets') ? bloc(ctx, 'jets', 'd20', 'tjc.jets', 'tjc.jetsHint', gmRequestsHtml(ctx)) : ''}
       ${peut('ecran') ? bloc(ctx, 'ecran', 'mjScreen', 'marches.tv.title', 'tjc.ecranHint', tvPanelBody(ctx)) : ''}
       ${peut('regie') ? bloc(ctx, 'regie', 'mjScreen', 'cin.rg.title', 'tjc.regieHint', regiePanelBody(ctx)) : ''}
-      ${peut('son') ? sonBloc(ctx) : ''}</div>`;
+      ${peut('son') ? sonBloc(ctx) : ''}
+      ${peut('telecommande') ? bloc(ctx, 'tlc', 'tlcRemote', 'tlc.title', 'tlc.hint', tlcPanelBody(ctx)) : ''}</div>`;
   },
-  actions: { ...tvActions, ...regieActions },
-  forms: { ...tvForms, ...regieForms },
+  actions: { ...tvActions, ...regieActions, ...tlcActions },
+  forms: { ...tvForms, ...regieForms, ...tlcForms },
 };
