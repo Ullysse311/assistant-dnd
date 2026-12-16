@@ -2,6 +2,21 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.4.0 (16 December 2026) — the storyteller's remote
+
+**One migration, additive, applied on its own at start-up**: 033 (storyteller's remotes and their log, `table_remotes` and `table_remote_log` tables). No existing data is rewritten. **Nothing more for the administrator to do** besides deploying the archive (update without downtime, rollback to the previous version possible).
+
+In short:
+
+- **The storyteller's remote** [players]: in a campaign run by the players, the GM who stays outside the app gets a one-evening link, **with no account**: **Run the table → Storyteller’s remote → Create the remote**. Its QR code and link are shown only once; **On the table screen** puts the QR code full size on the TV, ready to scan. The first phone that opens it (within 15 minutes) holds it; any other device is refused.
+- **What it does, and nothing else** [players, GM]: announce a roll to one player or everyone (DC known to the whole table) and close it; show an entry **published to the group** full size on the table screen (NPC, place, handout, map) or remove it; black screen; start one of the table's ambiences or silence it. No character sheets, no notes, nothing hidden: it is not a GM account.
+- **It switches off by itself** [players]: at the end of the session, 12 h after its creation at the latest, if it is not opened in time, when the storyteller **hands it back** or when an organizer **switches it off**. Every action is written in its **Log**, read by the organizers and by the remote; three at most at a time.
+
+In detail:
+
+- The remote's actions are made in the name of the organizer who created it (notices say “Max announces a roll”); it switches off if they stop organizing, if the campaign is handed back to a GM or archived. At most 30 actions a minute. The link only opens its own routes, never another part of the app.
+- **For developers**: `telecommande` action (organizers) in `shared/tenue.js`; `shared/telecommande.js`, `telecommande` service (table domain), routes `/api/campaigns/:cid/telecommandes…` and `/api/conteur/:token/{lier,etat,geste,rendre}`; public view `#/conteur/<token>`; `conteur` live event; migration 033 (next free 034).
+
 ## 4.3.2 (16 December 2026) — one name per kind of note
 
 **No migration, nothing more for the administrator to do** besides deploying the archive. No data changes: only names and on-screen hints.

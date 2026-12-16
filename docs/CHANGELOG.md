@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 4.4.0 (16 décembre 2026) — la télécommande du conteur
+
+**Une migration, additive, appliquée seule au démarrage** : 033 (télécommandes du conteur et leur journal, tables `table_remotes` et `table_remote_log`). Aucune donnée existante n'est réécrite. **Rien à faire de plus pour l'administrateur**, sinon déployer l'archive (mise à jour sans coupure, retour possible vers la version précédente).
+
+En bref :
+
+- **La télécommande du conteur** [joueurs] : dans une campagne tenue par les joueurs, le MJ qui reste hors de l'appli reçoit un lien d'un soir, **sans compte** : **Mener la table → Télécommande du conteur → Créer la télécommande**. Son QR code et son lien ne sont montrés qu'une fois ; **Sur l'écran de table** met le QR code en grand sur la télé, à scanner. Le premier téléphone qui l'ouvre (dans les 15 minutes) la tient ; un autre appareil est refusé.
+- **Ce qu'elle fait, et rien d'autre** [joueurs, MJ] : annoncer un jet à un joueur ou à tous (DD connu de toute la table) et le clore ; montrer en grand sur l'écran de table une fiche **publiée au groupe** (PNJ, lieu, document, carte) ou la retirer ; écran noir ; lancer une ambiance de la table ou faire silence. Ni fiches de personnage, ni notes, ni rien de caché : ce n'est pas un compte de MJ.
+- **Elle s'éteint seule** [joueurs] : à la fin de la session, au plus tard 12 h après sa création, si elle n'est pas ouverte à temps, quand le conteur la **rend** ou quand un organisateur la **coupe**. Chaque geste est noté dans son **Journal**, lu par les organisateurs et par la télécommande ; trois au plus à la fois.
+
+En détail :
+
+- Les gestes de la télécommande sont faits au nom de l'organisateur qui l'a créée (les avis disent « Max annonce un jet ») ; elle s'éteint s'il cesse d'organiser, si la campagne repasse à un MJ ou est archivée. Au plus 30 gestes par minute. Le lien n'ouvre que ses propres routes, jamais une autre partie de l'appli.
+- **Pour les développeurs** : geste `telecommande` (organisateurs) dans `shared/tenue.js` ; `shared/telecommande.js`, service `telecommande` (domaine table), routes `/api/campaigns/:cid/telecommandes…` et `/api/conteur/:jeton/{lier,etat,geste,rendre}` ; vue publique `#/conteur/<jeton>` ; avis temps réel `conteur` ; migration 033 (prochaine libre 034).
+
 ## 4.3.2 (16 décembre 2026) — un nom par sorte de note
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Rien ne change dans les données : seuls les noms et les repères à l'écran.
