@@ -373,7 +373,9 @@ def ouvrir(b, visite, user, w, lang, theme):
 
 AU_REPOS = """() => new Promise((ok) => { let y = -1, n = 0, k = 0;
   const t = () => { const v = window.scrollY; if (v === y) n++; else { n = 0; y = v; } if (n >= 3 || ++k > 240) ok(); else requestAnimationFrame(t); };
-  requestAnimationFrame(t); })"""
+  requestAnimationFrame(t); setTimeout(ok, 5000); })"""
+# 4.4 : la minuterie de 5 s borne l'attente quand la page ne donne plus d'images (requestAnimationFrame muet) : le
+# 16 décembre 2026, un ouvrier est resté bloqué plus de 20 min sur settings-apparence pendant la prise des références.
 
 
 # 4.2 : changement d'écran fini : transition de vue terminée (core/app.js pose data-vt le temps de la transition) et
