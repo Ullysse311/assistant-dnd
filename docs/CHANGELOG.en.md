@@ -2,6 +2,17 @@
 
 English release notes for the players, the GM and the administrator, shown in the app under **Help → What's new** for the version in service. The full development log, in French, is `CHANGELOG.md`.
 
+## 4.3.2 (16 December 2026) — one name per kind of note
+
+**No migration, nothing more for the administrator to do** besides deploying the archive. No data changes: only names and on-screen hints.
+
+In short:
+
+- **My notebook** [players, GM] (Character): your notes, private by default; a note shared with the group shows "Also in the wiki (Free pages)" there; the home card is called "My notebook: quick notes".
+- **Free pages** [players, GM] (the wiki type, formerly "Notes"): the shared notes; each says "From …'s notebook" and who reads it (its author only, its author and the GM, the whole group, chosen members).
+- **Moment** [players, GM] (session log, formerly "Note"): the free line of the log, next to Loot, Death, Quote…
+- **Help** [players]: "Where to write what?" in the player's guide.
+
 ## 4.3.1 (16 December 2026) — the table's feedback after the 15 December session
 
 **No migration, nothing more for the administrator to do** besides deploying the archive.

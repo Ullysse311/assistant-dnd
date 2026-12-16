@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 4.3.2 (16 décembre 2026) — un nom par sorte de note
+
+**Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive. Rien ne change dans les données : seuls les noms et les repères à l'écran.
+
+En bref :
+
+- **Mon carnet** [joueurs, MJ] (Personnage) : tes notes, privées par défaut ; une note partagée au groupe y porte « Aussi dans le wiki (Pages libres) » ; la carte de l'accueil s'appelle « Mon carnet : notes rapides ».
+- **Pages libres** [joueurs, MJ] (le type du wiki, avant « Notes ») : les notes partagées ; chacune dit « Du carnet de … » et qui la lit (son auteur seul, son auteur et le MJ, tout le groupe, les membres choisis).
+- **Moment** [joueurs, MJ] (fil de la session, avant « Note ») : la ligne libre du fil, à côté de Butin, Mort, Citation…
+- **Aide** [joueurs] : « Où écrire quoi ? » dans le guide du joueur ; les trois noms sont dans le glossaire de l'interface.
+
 ## 4.3.1 (16 décembre 2026) — retours de la table après la session du 15 décembre
 
 **Aucune migration, rien à faire de plus pour l'administrateur**, sinon déployer l'archive.
