@@ -175,7 +175,7 @@ function noteItem(ctx, e) {
     <div class="esp-note-h">
       ${mine ? `<button type="button" class="iconbtn sm esp-pin${e.pinned ? ' on' : ''}" data-a="c-pin" data-id="${esc(e.id)}" aria-pressed="${!!e.pinned}" aria-label="${th(e.pinned ? 'espace.note.unpin' : 'espace.note.pin')}" title="${th(e.pinned ? 'espace.note.unpin' : 'espace.note.pin')}">${icon('pin')}</button>` : ''}
       <small class="muted" title="${esc(ctx.fmtDate(e.createdAt, 'datetime'))}">${esc(ctx.fmtDate(e.createdAt, 'datetime'))}${e.updatedAt !== e.createdAt ? ` · ${th('espace.note.edited', { when: ctx.fmtRel(e.updatedAt) })}` : ''}</small>
-      ${e.data?.testimony ? `<span class="pill line">${th('espace.testimony.pill')}</span>` : ''}${e.data?.passage ? `<span class="pill line">${th('espace.passage.pill')}</span>` : ''}
+      ${e.data?.testimony ? `<span class="pill line">${th('espace.testimony.pill')}</span>` : ''}${e.data?.passage ? `<span class="pill line">${th('espace.passage.pill')}</span>` : ''}${e.visibility === 'group' ? `<span class="pill line esp-inwiki">${icon('book')}<span>${th('espace.note.inWiki')}</span></span>` : ''}
       <span class="grow"></span>${visChip(ctx, e)}</div>
     <div class="prose esp-note-b${long && !open ? ' esp-clamp' : ''}" data-note-body="${esc(e.id)}" id="nb-${esc(e.id)}">${withTags(ctx, mdEntry(ctx, e, e.body || e.title))}</div>
     ${long ? `<button type="button" class="btn ghost sm esp-more" data-a="c-expand" data-id="${esc(e.id)}" aria-expanded="${open}" aria-controls="nb-${esc(e.id)}">${icon(open ? 'chevu' : 'chevd')}<span>${th(open ? 'espace.note.less' : 'espace.note.readMore')}</span></button>` : ''}

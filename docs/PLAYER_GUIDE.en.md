@@ -55,7 +55,7 @@ On a phone, five spaces sit at the bottom of the screen (a green dot on Tonight 
 | Space | What you find there |
 | --- | --- |
 | Tonight | Home, Session, Combat, Dice, Travel |
-| Character | Sheet, My spells, Bag, Notebook, Collections, Goals, Overview |
+| Character | Sheet, My spells, Bag, My notebook, Collections, Goals, Overview |
 | Company | Campaign wiki, What's new, Quests, Timeline, Loot, Hirelings, Rumors, Quotes, Session recaps, Relationships, Handouts, To the GM, Trophy room (Pantheon, Achievements, Coats of arms), Campaign book |
 | Marches | Map, Upcoming expeditions (Expeditions, Availability), Downtime |
 | More | Rules, Search, Claude, Help, Settings |
@@ -66,6 +66,7 @@ On a phone, five spaces sit at the bottom of the screen (a green dot on Tonight 
 - **Your character banner**, at the top of Tonight and Character, on a phone as on a computer (on a computer, on a second line of the header when room is short or when it has conditions to show; elsewhere, your sidebar card keeps its "HP, AC" line): HP, AC, conditions, Concentration, spell slots left, Heroic Inspiration. Tap the HP to record damage or healing.
 - Action messages offer **Undo** for a few seconds; after an undo, **"Undone: … · Redo"** does it again (see "Undo, redo and the trash").
 - **Depending on the campaign** (2.6), your GM may put away the tools the table does not use (expeditions, tithe, quotes…): their screens disappear for everyone, and an old address says "Module turned off in this campaign". Nothing is deleted: everything comes back when the GM turns it on again. Without expeditions, the **Marches** space is called **World**; the GM may also choose the campaign's words ("Expeditions" instead of "Expeditions", "tax" instead of "tithe"…).
+- **Where to write what?** (4.3.2): three places, three names. **My notebook** (Character): your notes, private by default; a note you share with the group shows "Also in the wiki" there. **Free pages** (the wiki type): those shared notes, with "From …'s notebook" and who reads them (its author only, the GM, the whole group). **Moment**: a line of the session log ("What just happened?"), next to Loot, Death, Quote…
 
 ### Searching the campaign
 <!-- aide: recherche -->

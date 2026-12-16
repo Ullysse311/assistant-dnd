@@ -12,6 +12,7 @@ Relevé sur la 2.13 : « session » nommait déjà l'événement dans le modèle
 | --- | --- | --- |
 | L'événement de jeu : planifié, lancé, mis en pause, terminé, numéroté, avec ses présents | **session** (« Lancer la session », « Session 12 », « présents de la session ») | **session** |
 | Ce qu'on note pendant la session, une ligne à la fois | **fil de la session** (le fil, le fil commun) | **session log** (shared log) |
+| (4.3.2) Une ligne libre du fil (genre « note » des données) | **moment** | **moment** |
 | Le texte écrit à la fin (par le MJ ou Claude), publié au groupe | **résumé de session** | **session summary** |
 | Les chiffres calculés : distinctions, dés, combats, butin, statistiques | **bilan de session** (« Bilans de session ») | **session recap** |
 | La préparation scène par scène | **plan de session** | **session plan** |
@@ -31,6 +32,8 @@ Refusés : **séance** (partout) ; **soirée** sauf dans « mode Soirée » et l
 | Les personnes et leurs héros | **joueur**, **personnage**, **PNJ** | **player**, **character**, **NPC** | PJ (dire « personnage ») |
 | Une partie West Marches proposée par les joueurs | **expédition** (« Expéditions à venir ») | **expedition** | sortie ; outing (sauf le titre que la campagne choisit dans Réglages → Modules → Vocabulaire, et le sens « sortie » = *output* : prix, fondu) |
 | Les membres de la campagne, comme public d'une publication | **groupe** (« publier au groupe ») | **group** | — |
+| (4.3.2) Les notes d'un joueur, privées par défaut | **Mon carnet** | **My notebook** | — |
+| (4.3.2) Une entrée « note » lue dans le wiki | **page libre** (« Pages libres », « Du carnet de … ») | **free page** | — |
 | Les personnes réunies pour une session | **la table** (« écran de table », « toute la table est prévenue ») | **the table** | — |
 | Les personnages ensemble, dans la fiction | **compagnie** | **company** | — |
 | Un message par la poste électronique | **courriel** | **email** | e-mail |

@@ -216,7 +216,7 @@ export default {
   'w.quetes.status.personal': 'Personnelle',
   'w.quetes.status.done': 'Terminée',
   'w.quetes.status.abandoned': 'Abandonnée',
-  'w.notes.title': 'Notes rapides',
+  'w.notes.title': 'Mon carnet : notes rapides',
   'w.notes.desc': 'Note une idée en deux secondes, privée ou partagée, et retrouve tes dernières notes.',
   'w.notes.new': 'Nouvelle note',
   'w.notes.placeholder': 'Un nom, un indice, un soupçon…',

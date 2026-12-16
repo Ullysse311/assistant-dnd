@@ -55,7 +55,7 @@ Au téléphone, cinq espaces en bas de l'écran (un point vert sur Ce soir penda
 | Espace | Ce que tu y trouves |
 | --- | --- |
 | Ce soir | Accueil, Session, Combat, Dés, Voyage |
-| Personnage | Fiche, Mes sorts, Sac, Carnet, Collections, Objectifs, Vue d'ensemble |
+| Personnage | Fiche, Mes sorts, Sac, Mon carnet, Collections, Objectifs, Vue d'ensemble |
 | Compagnie | Base commune, Quoi de neuf, Quêtes, Chronologie, Butin, Suivants, Rumeurs, Citations, Bilans de session, Relations, Documents, Au MJ, Salle des trophées (Panthéon, Succès, Armoiries), Livre de campagne |
 | Marches | Carte, Expéditions à venir (Expéditions, Disponibilités), Intermèdes |
 | Plus | Règles, Recherche, Claude, Aide, Réglages |
@@ -66,6 +66,7 @@ Au téléphone, cinq espaces en bas de l'écran (un point vert sur Ce soir penda
 - **Le bandeau de ton personnage**, en haut de Ce soir et de Personnage, au téléphone comme au PC (au PC, sur une seconde ligne de l'en-tête quand la place manque ou qu'il a des états à montrer ; ailleurs, ta carte de la barre latérale en garde la ligne « PV, CA ») : PV, CA, états, concentration, emplacements de sorts restants, Inspiration héroïque. Touche les PV pour noter des dégâts ou des soins.
 - Les messages des actions proposent **« Annuler »** pendant quelques secondes ; après une annulation, **« Annulé : … · Rétablir »** refait le geste (voir « Annuler, rétablir et la corbeille »).
 - **Selon la campagne** (2.6), ton MJ peut ranger les outils dont la table ne se sert pas (expéditions, dîme, citations…) : leurs écrans disparaissent pour tout le monde, et une ancienne adresse dit « Module désactivé dans cette campagne ». Rien n'est effacé : tout revient quand le MJ le rallume. Sans expéditions, l'espace **Marches** s'appelle **Monde** ; le MJ peut aussi choisir les mots de la campagne (« Expéditions » au lieu d'« Expéditions », « impôt » au lieu de « dîme »…).
+- **Où écrire quoi ?** (4.3.2) : trois endroits, trois noms. **Mon carnet** (Personnage) : tes notes, privées par défaut ; une note que tu partages au groupe y porte « Aussi dans le wiki ». **Pages libres** (le type du wiki) : ces notes partagées, avec « Du carnet de … » et qui les lit (son auteur seul, le MJ, tout le groupe). **Moment** : une ligne du fil de la session (« Qu'est-ce qui vient de se passer ? »), à côté de Butin, Mort, Citation…
 
 ### Chercher dans la campagne
 <!-- aide: recherche -->

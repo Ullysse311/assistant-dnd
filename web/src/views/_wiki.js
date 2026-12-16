@@ -176,7 +176,10 @@ export function tagsHtml(ctx, tags, { link = true } = {}) {
 export const typePill = (ctx, type) => `<span class="pill wk-type">${ctx.icon(typeIcon(type))}<span>${esc(typeLabel(type))}</span></span>`;
 /** « Par Julien · publié il y a 2 j · modifié il y a 3 min ». */
 export function byline(ctx, e) {
-  const parts = [t('wiki.by', { name: e.ownerName || '?' })];
+  // 4.3.2 : une page libre (entrée « note ») vient du carnet de son auteur ; elle dit aussi qui la lit
+  const libre = e.type === 'note';
+  const parts = [t(libre ? 'wiki.fromNotebook' : 'wiki.by', { name: e.ownerName || '?' })];
+  if (libre && e.visibility) parts.push(t('wiki.readBy.' + (['private', 'gm', 'group', 'custom'].includes(e.visibility) ? e.visibility : 'private')));
   if (e.visibility === 'group' && e.revealedAt) parts.push(t('wiki.publishedRel', { when: fmtRel(e.revealedAt) }));
   else parts.push(t('wiki.createdRel', { when: fmtRel(e.createdAt) }));
   if (e.updatedAt && e.updatedAt !== e.createdAt) parts.push(t('wiki.updatedRel', { when: fmtRel(e.updatedAt) }));

@@ -201,7 +201,7 @@ export default {
   'w.quetes.status.personal': 'Personal',
   'w.quetes.status.done': 'Done',
   'w.quetes.status.abandoned': 'Abandoned',
-  'w.notes.title': 'Quick notes',
+  'w.notes.title': 'My notebook: quick notes',
   'w.notes.desc': 'Jot down an idea in seconds, private or shared, and see your latest notes.',
   'w.notes.new': 'New note',
   'w.notes.placeholder': 'A name, a clue, a hunch…',
